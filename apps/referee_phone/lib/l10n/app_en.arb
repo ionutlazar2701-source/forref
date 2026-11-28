@@ -19,6 +19,7 @@
   "homeFallback": "HOME",
   "awayFallback": "AWAY",
   "setupTitle": "Match setup",
+  "setupSave": "Save match",
   "homeTeam": "Home team",
   "awayTeam": "Away team",
   "date": "Date",

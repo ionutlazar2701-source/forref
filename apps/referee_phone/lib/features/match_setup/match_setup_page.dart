@@ -46,24 +46,68 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  Future<Match?> _storedMatch() async {
+    if (!mounted) return null;
+    try {
+      final database = AppScope.of(context).database;
+      return await database.getMatch(widget.matchId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool _allowsEdit(Match? stored) =>
+      stored != null && stored.status == MatchStatus.setup;
+
+  Future<void> _leaveEditor() async {
+    if (!mounted) return;
+    void leave() {
+      if (!mounted) return;
+      final current = Navigator.of(context);
+      if (current.canPop()) {
+        current.pop();
+        return;
+      }
+      current.pushNamedAndRemoveUntil(
+        AppRouter.matches,
+        (route) => false,
+      );
+    }
+
+    final animation = ModalRoute.of(context)?.animation;
+    final entranceBusy = animation != null &&
+        animation.status != AnimationStatus.completed &&
+        animation.status != AnimationStatus.dismissed;
+    if (!entranceBusy) {
+      leave();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => leave());
+  }
+
   Future<void> _load() async {
-    final match =
-        await AppScope.of(context).database.getMatch(widget.matchId);
-    if (!mounted || match == null) return;
+    final match = await _storedMatch();
+    if (!mounted) return;
+    if (!_allowsEdit(match)) {
+      await _leaveEditor();
+      return;
+    }
+    final stored = match!;
     _session?.dispose();
-    _home.text = match.teams.home.name ?? '';
-    _away.text = match.teams.away.name ?? '';
-    _competition.text = match.competition ?? '';
-    _venue.text = match.venue ?? '';
-    _half.text = '${match.settings.halfDurationSeconds ~/ 60}';
-    _referee.text = match.crew.referee?.name ?? '';
-    _ar1.text = match.crew.assistant1?.name ?? '';
-    _ar2.text = match.crew.assistant2?.name ?? '';
-    _fourth.text = match.crew.fourthOfficial?.name ?? '';
+    _home.text = stored.teams.home.name ?? '';
+    _away.text = stored.teams.away.name ?? '';
+    _competition.text = stored.competition ?? '';
+    _venue.text = stored.venue ?? '';
+    _half.text = '${stored.settings.halfDurationSeconds ~/ 60}';
+    _referee.text = stored.crew.referee?.name ?? '';
+    _ar1.text = stored.crew.assistant1?.name ?? '';
+    _ar2.text = stored.crew.assistant2?.name ?? '';
+    _fourth.text = stored.crew.fourthOfficial?.name ?? '';
+    final database = AppScope.of(context).database;
     setState(() {
       _session = MatchSession(
-        database: AppScope.of(context).database,
-        match: match,
+        database: database,
+        match: stored,
       );
     });
     final rulesStore = AppScope.of(context).matchCaptureContext?.rulesStore;
@@ -93,9 +137,15 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
     super.dispose();
   }
 
-  Future<void> _persistSetup() async {
+  Future<bool> _persistSetup() async {
     final session = _session;
-    if (session == null) return;
+    if (session == null) return false;
+    final stored = await _storedMatch();
+    if (!mounted) return false;
+    if (!_allowsEdit(stored)) {
+      await _leaveEditor();
+      return false;
+    }
     final minutes = int.tryParse(_half.text.trim()) ?? 45;
     await session.replace(
       session.match.copyWith(
@@ -125,9 +175,16 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         ),
       ),
     );
+    return true;
   }
 
   Future<void> _persistCompetitionRules() async {
+    final stored = await _storedMatch();
+    if (!mounted) return;
+    if (!_allowsEdit(stored)) {
+      await _leaveEditor();
+      return;
+    }
     final rulesStore = AppScope.of(context).matchCaptureContext?.rulesStore;
     if (rulesStore == null) return;
     await rulesStore.saveForMatch(
@@ -144,20 +201,40 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
     return CrewMember(name: trimmed);
   }
 
-  Future<void> _goLive() async {
-    await _persistSetup();
-    final session = _session;
-    if (session == null) return;
-    if (session.match.status == MatchStatus.setup) {
-      await session.goReady();
+  Future<void> _saveAndClose() async {
+    final saved = await _persistSetup();
+    if (!mounted || !saved) return;
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+      return;
     }
-    if (!mounted) return;
-    await Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRouter.liveMatch,
-      (route) =>
-          route.settings.name == AppRouter.matches || route.isFirst,
-      arguments: widget.matchId,
+    await navigator.pushNamedAndRemoveUntil(
+      AppRouter.matches,
+      (route) => false,
     );
+  }
+
+  Future<void> _chooseFormat(PhoneCompetitionFormatChoice choice) async {
+    final stored = await _storedMatch();
+    if (!mounted) return;
+    if (!_allowsEdit(stored)) {
+      await _leaveEditor();
+      return;
+    }
+    setState(() => _formatChoice = choice);
+    await _persistCompetitionRules();
+  }
+
+  Future<void> _setPenaltyShootOut(bool value) async {
+    final stored = await _storedMatch();
+    if (!mounted) return;
+    if (!_allowsEdit(stored)) {
+      await _leaveEditor();
+      return;
+    }
+    setState(() => _penaltyShootOutAfterMatchEnd = value);
+    await _persistCompetitionRules();
   }
 
   Future<void> _addPlayer({required bool home}) async {
@@ -196,7 +273,18 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         );
       },
     );
-    if (added != true || _session == null) return;
+    if (added != true || !mounted || _session == null) {
+      number.dispose();
+      name.dispose();
+      return;
+    }
+    final stored = await _storedMatch();
+    if (!mounted || !_allowsEdit(stored)) {
+      number.dispose();
+      name.dispose();
+      if (mounted) await _leaveEditor();
+      return;
+    }
     final shirt = int.tryParse(number.text.trim());
     final player = Player(
       playerId: clientId(),
@@ -257,41 +345,28 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
           Text(l10n.competitionFormatTitle),
           ListTile(
             title: Text(l10n.competitionFormatNoExtraTime),
-            trailing:
-                _formatChoice ==
+            trailing: _formatChoice ==
                     PhoneCompetitionFormatChoice.noAdditionalPlayingPeriods
                 ? const Icon(Icons.check)
                 : null,
-            onTap: () async {
-              setState(
-                () => _formatChoice =
-                    PhoneCompetitionFormatChoice.noAdditionalPlayingPeriods,
-              );
-              await _persistCompetitionRules();
-            },
+            onTap: () => _chooseFormat(
+              PhoneCompetitionFormatChoice.noAdditionalPlayingPeriods,
+            ),
           ),
           ListTile(
             title: Text(l10n.competitionFormatExtraTimeMayApply),
-            trailing:
-                _formatChoice ==
+            trailing: _formatChoice ==
                     PhoneCompetitionFormatChoice.additionalPlayingPhaseMayApply
                 ? const Icon(Icons.check)
                 : null,
-            onTap: () async {
-              setState(
-                () => _formatChoice =
-                    PhoneCompetitionFormatChoice.additionalPlayingPhaseMayApply,
-              );
-              await _persistCompetitionRules();
-            },
+            onTap: () => _chooseFormat(
+              PhoneCompetitionFormatChoice.additionalPlayingPhaseMayApply,
+            ),
           ),
           CheckboxListTile(
             title: Text(l10n.penaltyShootOutAfterMatchEnd),
             value: _penaltyShootOutAfterMatchEnd,
-            onChanged: (value) async {
-              setState(() => _penaltyShootOutAfterMatchEnd = value ?? false);
-              await _persistCompetitionRules();
-            },
+            onChanged: (value) => _setPenaltyShootOut(value ?? false),
             controlAffinity: ListTileControlAffinity.leading,
           ),
           TextField(
@@ -331,8 +406,8 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
-            onPressed: _goLive,
-            child: Text(l10n.liveMatch),
+            onPressed: _saveAndClose,
+            child: Text(l10n.setupSave),
           ),
         ),
       ),

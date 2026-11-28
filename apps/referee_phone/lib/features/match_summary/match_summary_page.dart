@@ -26,8 +26,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   }
 
   Future<void> _load() async {
-    final match =
-        await AppScope.of(context).database.getMatch(widget.matchId);
+    final match = await AppScope.of(context).database.getMatch(widget.matchId);
     if (!mounted || match == null) return;
     _session?.dispose();
     final session = MatchSession(
@@ -50,8 +49,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
     final session = _session;
     if (session == null) return;
     final l10n = AppLocalizations.of(context);
-    final incomplete =
-        session.validator.incompleteCount(session.match.events);
+    final incomplete = session.validator.incompleteCount(session.match.events);
     if (incomplete > 0) {
       final go = await showDialog<bool>(
         context: context,
@@ -117,10 +115,17 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
               child: Text(l10n.finishMatch),
             ),
           TextButton(
-            onPressed: () => Navigator.of(context).pushNamed(
-              AppRouter.liveMatch,
-              arguments: widget.matchId,
-            ),
+            onPressed: () {
+              final navigator = Navigator.of(context);
+              if (navigator.canPop()) {
+                navigator.pop();
+                return;
+              }
+              navigator.pushNamedAndRemoveUntil(
+                AppRouter.matches,
+                (route) => false,
+              );
+            },
             child: Text(l10n.backToMatch),
           ),
         ],

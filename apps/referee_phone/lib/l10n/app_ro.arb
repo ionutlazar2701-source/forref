@@ -19,6 +19,7 @@
   "homeFallback": "ACASĂ",
   "awayFallback": "DEPLASARE",
   "setupTitle": "Pregătire meci",
+  "setupSave": "Salvează meciul",
   "homeTeam": "Echipa gazdă",
   "awayTeam": "Echipa oaspete",
   "date": "Dată",
