@@ -212,6 +212,12 @@ abstract class AppLocalizations {
   /// **'Match setup'**
   String get setupTitle;
 
+  /// No description provided for @setupSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save match'**
+  String get setupSave;
+
   /// No description provided for @homeTeam.
   ///
   /// In en, this message translates to:

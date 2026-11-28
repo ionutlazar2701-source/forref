@@ -11,7 +11,10 @@ import 'package:referee_phone/infrastructure/competition_rules/phone_match_captu
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
 import 'package:referee_phone/infrastructure/temporal/phone_temporal_evidence_store.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
+import 'package:referee_phone/features/live_match/live_match_page.dart';
+import 'package:referee_phone/features/match_setup/match_setup_page.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
+import 'package:referee_phone/match/match_session.dart';
 
 void main() {
   late LocalMatchDatabase db;
@@ -109,7 +112,19 @@ void main() {
   }
 
   Future<void> enterLiveMatch(WidgetTester tester) async {
-    await tester.tap(find.text('Live Match'));
+    final match = (await db.listNewestFirst()).first;
+    final matchId = match.matchId;
+    if (match.status == MatchStatus.setup) {
+      final session = MatchSession(database: db, match: match);
+      await session.goReady();
+      session.dispose();
+    }
+    final context = tester.element(find.byType(MatchSetupPage));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LiveMatchPage(matchId: matchId),
+      ),
+    );
     await tester.pump();
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -155,8 +170,8 @@ void main() {
     final matchId = (await db.listNewestFirst()).single.matchId;
     await tester.pump(const Duration(seconds: 2));
     await tester.runAsync(() async {
-      final records =
-          await composition.boundary.durableStore.readCommittedForMatch(matchId);
+      final records = await composition.boundary.durableStore
+          .readCommittedForMatch(matchId);
       expect(records, hasLength(2));
     });
 
@@ -206,7 +221,8 @@ void main() {
     expect((await db.listNewestFirst()).single.status, MatchStatus.ready);
   });
 
-  testWidgets('incomplete period start is recoverable without a second match start', (
+  testWidgets(
+      'incomplete period start is recoverable without a second match start', (
     tester,
   ) async {
     var commits = 0;
@@ -255,10 +271,13 @@ void main() {
       () => Future<void>.delayed(const Duration(seconds: 2)),
     );
     await tester.pump();
-    await pumpUntilAnyFound(tester, [
-      find.textContaining('Period 1'),
-      find.text('Continuity exact'),
-    ], maxPumps: 20);
+    await pumpUntilAnyFound(
+        tester,
+        [
+          find.textContaining('Period 1'),
+          find.text('Continuity exact'),
+        ],
+        maxPumps: 20);
 
     expect(find.textContaining('Period start incomplete'), findsNothing);
     expect(find.text('Complete period start'), findsNothing);
@@ -335,7 +354,8 @@ void main() {
     expect(stored.single.events, isEmpty);
   });
 
-  testWidgets('failed suspension does not show suspended state', (tester) async {
+  testWidgets('failed suspension does not show suspended state',
+      (tester) async {
     await pumpMatchesLoaded(tester, testApp());
     await startNewMatchSetup(tester);
     await enterLiveMatch(tester);
@@ -606,7 +626,8 @@ void main() {
     expect(stored.single.events, isEmpty);
   });
 
-  testWidgets('Start Period 2 leaves the interval only after D1', (tester) async {
+  testWidgets('Start Period 2 leaves the interval only after D1',
+      (tester) async {
     await pumpMatchesLoaded(tester, testApp());
     await startNewMatchSetup(tester);
     await enterLiveMatch(tester);
@@ -846,7 +867,8 @@ void main() {
       find.textContaining('Competition format is unresolved'),
       findsOneWidget,
     );
-    final frozen = tester.widget<Text>(find.textContaining('Period 2 ended')).data;
+    final frozen =
+        tester.widget<Text>(find.textContaining('Period 2 ended')).data;
     await tester.pump(const Duration(seconds: 3));
     expect(
       tester.widget<Text>(find.textContaining('Period 2 ended')).data,

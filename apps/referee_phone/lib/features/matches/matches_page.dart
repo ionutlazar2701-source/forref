@@ -50,8 +50,14 @@ class _MatchesPageState extends State<MatchesPage> {
     final route = switch (match.status) {
       MatchStatus.setup => AppRouter.matchSetup,
       MatchStatus.completed => AppRouter.matchSummary,
-      _ => AppRouter.liveMatch,
+      MatchStatus.ready ||
+      MatchStatus.live ||
+      MatchStatus.paused ||
+      MatchStatus.halfTime ||
+      MatchStatus.fullTime =>
+        null,
     };
+    if (route == null) return;
     await Navigator.of(context).pushNamed(route, arguments: match.matchId);
     await _reload();
   }

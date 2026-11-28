@@ -66,6 +66,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupTitle => 'Match setup';
 
   @override
+  String get setupSave => 'Save match';
+
+  @override
   String get homeTeam => 'Home team';
 
   @override

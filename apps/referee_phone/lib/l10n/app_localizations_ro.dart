@@ -66,6 +66,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get setupTitle => 'Pregătire meci';
 
   @override
+  String get setupSave => 'Salvează meciul';
+
+  @override
   String get homeTeam => 'Echipa gazdă';
 
   @override
