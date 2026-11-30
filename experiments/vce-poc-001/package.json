@@ -1,0 +1,13 @@
+{
+  "name": "forref-vce-poc-001",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Experimental Zepp OS offline audio capture feasibility app. Not production Match Core.",
+  "scripts": {
+    "test": "node --test",
+    "inspect": "node tools/inspect-audio.js",
+    "build": "zeus build -t \"Amazfit Bip 6\" && zeus prune",
+    "preview": "zeus preview"
+  }
+}

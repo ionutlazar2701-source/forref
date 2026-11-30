@@ -1,0 +1,41 @@
+# VCE-POC-001 hardware test matrix
+
+Target: Amazfit Bip 6, Zepp OS, API_LEVEL 4.2 on the current official device list.
+
+Observer: founder. Date and result stay empty until the watch is in hand.
+
+Evidence classes must stay separate. A unit-test pass does not fill a physical row. A simulator session does not fill a physical row. Another project's screenshots do not fill a physical row.
+
+Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALIDATION.md).
+
+| ID | Setup | Action | What to write down | Observation | Result |
+| --- | --- | --- | --- | --- | --- |
+| H01 | App just opened. Phone may still be nearby from install. | Do not press Record. Wait 10 seconds. | Phase, any new file size, any system recording indicator. | | PENDING |
+| H02 | Developer Mode, Device information. | Read API_LEVEL. Read the on-watch `src=`, `keys=`, `type=`, and `WxH` line. | API_LEVEL, deviceSource, key count, key type, resolution. | | PENDING |
+| H03 | `IDLE`, `Keys log`. | Press Record, speak for about 5 seconds, press Stop. | Each phase in order. Final phase. Size in bytes. Header hex. Container line. `REC` duration. | | PENDING |
+| H04 | Same session, after H03. | Press Record again and stop after about 2 seconds. | Second path or attempt, second size, confirmation the first size is not reused as this result. | | PENDING |
+| H05 | `IDLE`. | Press Record and immediately press Stop. | Whether the result is `SAVED` with a small file or `FAILED`, and the error text. | | PENDING |
+| H06 | `RECORDING`. | Leave the page with the physical key that exits an app, then open the app again. | Phase after return. Whether `SAVED` appears only when a size is shown. Error text if the page was destroyed. | | PENDING |
+| H07 | `Clock on` before Record. | Record for about 10 seconds while the simulated clock runs. Compare both numbers with a stopwatch. | Stopwatch seconds, `SIM` seconds, `REC` seconds. | | PENDING |
+| H08 | `Clock on`, do not record. | Wait 30 seconds. | Whether `SIM` advances while the phase stays `IDLE` and no file appears. | | PENDING |
+| H09 | Phone powered off or out of Bluetooth range. App already installed. | Repeat a 5-second screen recording. | Phase, size, hex. Any message that asks for the phone. | | PENDING |
+| H10 | Phone still away. | Turn on airplane mode on the watch if the watch has that control, then record. If the watch has no such control, write `not available`. | Phase and size, or `not available`. | | PENDING |
+| H11 | `Keys log`. Page open. | Click each of the two physical keys once. | Key name and event name shown for each click. Whether the phase stayed `IDLE`. Whether the app exited. | | PENDING |
+| H12 | `Keys log`. | Double-click each key if the log shows a distinct event. | Event name, or `no distinct event`. Phase stays `IDLE`. | | PENDING |
+| H13 | `Keys hold`. | Hold one key for about one second, release, then hold it again. Do not continue to five seconds. | Whether recording starts and stops. Whether a system voice or power UI also opens. Phase and size. | | PENDING |
+| H14 | `Keys PTT`. | Press and hold one key, speak, release, without reaching five seconds. | Whether `PRESS` and `RELEASE` appear. Whether `REC` follows the hold. Phase and size. If the app exits, write that and stop this row. | | PENDING |
+| H15 | After a `SAVED` row. | Press Play. | Audible playback, silence, or the `play-failed` text. | | PENDING |
+| H16 | After `SAVED`. | Read the container and `p=` packet count. | Exact container token and packet count. Do not convert that into a transcript or a sample rate. | | PENDING |
+| H17 | `RECORDING` for a quiet room. | Stop after 5 seconds. | Size compared with H03. Header hex. | | PENDING |
+| H18 | Let one recording reach the on-screen 60-second cap. | Wait for the page to stop itself. | Phase sequence, size, `REC` near 60 seconds, error text if it fails. | | PENDING |
+| H19 | During `RECORDING`. | Cover the watch or switch away only if H06 was safe. Otherwise skip and write `skipped`. | Whether the file still reaches `SAVED` after a return. | | PENDING |
+| H20 | Any `FAILED` row. | Copy the full error line. | Exact text, including a permission code if the firmware prints one. | | PENDING |
+
+## Result vocabulary
+
+- `PASS` means the founder saw that behavior on this Bip 6.
+- `FAIL` means the founder saw a different behavior. Include the phase and the log line.
+- `BLOCKED` means the watch, the installer, or the account stopped the row before the action.
+- `PENDING` means this row has not been run.
+
+No row above is `PASS` in this revision.
