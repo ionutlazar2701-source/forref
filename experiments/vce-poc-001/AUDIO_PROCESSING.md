@@ -10,7 +10,7 @@ The official Node script reads a big-endian uint32 length, then takes the payloa
 
 A frame is accepted only when the length is from 1 through 1275 and the payload fits in the bytes already read. 1275 is the Opus packet maximum in RFC 6716. The FAQ does not print that cap. A longer length stops the walk and is reported as `length-out-of-range`. An unfinished tail is `zepp-framed-truncated`. `OggS` and `OpusHead` stay their own tokens and are not fed to the length walk.
 
-No recording file has been copied off the Bip 6. The parser is checked against buffers built in the same layout as the FAQ script. A01 and A02 are the check against a real watch file. Until those rows are filled, the watch file's frame layout is not confirmed.
+No recording file has been copied off the Bip 6. On 2026-11-30 the founder analyzed one saved take on package 0.2.0. The watch reported 19,532 bytes through `readSync`, 392 `zepp-framed` packets, spare order `decreasing`, PCM `blocked no-device-decoder`, signal `unavailable pcm-blocked`, parse 193 ms, `SIM held`, and system memory `1465020/3145728`. The features line and playback after Analyze were not copied. Those readings are in [HARDWARE_TEST_MATRIX.md](HARDWARE_TEST_MATRIX.md). They do not include a copied file, so the desktop decoder has not run on this recording.
 
 `readSync` walks the file in 512-byte reads. That is the parse path. `readFileSync` is compared with that walk only when the file is at most 8192 bytes. A larger file is reported as `skipped-size` rather than loaded whole. The note on screen is the result: `match`, `skipped-size`, `returned-string`, `undefined`, `length-mismatch`, `prefix-mismatch`, `unexpected-type`, or `threw`.
 
