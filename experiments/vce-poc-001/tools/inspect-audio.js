@@ -15,8 +15,10 @@ console.log(JSON.stringify({
   container: result.container,
   packets: result.packets,
   truncated: result.truncated,
+  spareOrder: result.spareOrder,
   headerHex: result.headerHex,
   pcm: result.pcm,
   pcmDecoded: false,
   evidence: result.evidence,
+  error: result.error,
 }, null, 2))

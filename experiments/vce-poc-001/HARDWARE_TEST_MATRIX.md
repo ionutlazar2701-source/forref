@@ -30,6 +30,18 @@ Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALID
 | H18 | Let one recording reach the on-screen 60-second cap. | Wait for the page to stop itself. | Phase sequence, size, `REC` near 60 seconds, error text if it fails. | | PENDING |
 | H19 | During `RECORDING`. | Cover the watch or switch away only if H06 was safe. Otherwise skip and write `skipped`. | Whether the file still reaches `SAVED` after a return. | | PENDING |
 | H20 | Any `FAILED` row. | Copy the full error line. | Exact text, including a permission code if the firmware prints one. | 2026-11-30, package 0.1.0, Record press: `arm-threw PERMISSION DENIED device os mic`. That names `device:os.mic`. Package 0.1.1 declares it. Repeat the record rows after reinstall. | FAIL on 0.1.0; repeat on 0.1.1 |
+| A01 | Package 0.2.0. After a `SAVED` take. | Press Analyze. | Access line, byte count, `readSync`, and the `readFileSync` note. | 2026-11-30, package 0.2.0. Founder: `19532 B readSync skipped-size`. | PASS |
+| A02 | Same analysis. | Read the packet line. | Container token, packet count, spare order, and any error text. | 2026-11-30, package 0.2.0. Founder: `392 zepp-framed decreasing`. No length error was copied. | PASS |
+| A03 | Same analysis. | Read the PCM, signal, and features lines. | They stay `blocked` / `unavailable`. Copy the reason. A number in those lines is a failure. | 2026-11-30, package 0.2.0. Founder: PCM `blocked no-device-decoder`. Signal `unavailable pcm-blocked`. The features line was not copied. | PASS for PCM and signal; features line not copied |
+| A04 | Same analysis. | Read Parse, SIM, and mem. | Parse milliseconds. Whether SIM held. The mem line, including `unavailable` if that is what the watch prints. | 2026-11-30, package 0.2.0. Founder: parse `193 ms`, `SIM held`, mem `1465020/3145728`. | PASS |
+| A05 | After Analyze. | Press Play. | Playback still works. | | PENDING |
+| A06 | Start a new Record after Analyze. | Confirm the analysis text clears and a new take can reach `SAVED`. | Phase and whether the previous analysis disappeared. | | PENDING |
+| B01 | Package 0.2.1. After `SAVED`. | Press Analyze. | Access and Packets lines. They should still show `readSync` and `zepp-framed`. | | PENDING |
+| B02 | Same analysis. | Read PCM and Signal. | PCM stays `blocked no-device-decoder`. Signal stays `unavailable pcm-blocked`. A sample count here is a failure. | | PENDING |
+| B03 | Same analysis. | Read Features. | The `toc` config, bandwidth, mean size, and either a nominal ms value or `incomplete`. | | PENDING |
+| B04 | Same analysis. | Read Probe. | `wasm`, `eval`, and `fn` as `yes` or `no`, exactly as printed. | | PENDING |
+| B05 | Same analysis. | Read Parse, REF, SIM, Export, and mem. | Parse ms, `REF +N`, `SIM frozen` or `SIM moved`, export note, checksum, length, and mem. | | PENDING |
+| B06 | After B05, if a copy of `vce-export.txt` is available without adding a new phone service. | Run `node tools/decode-reference.js` on that file. | The command's `decoded` field and `reason`. If the file was not copied, write `not copied`. | | PENDING |
 
 ## Result vocabulary
 
@@ -38,4 +50,4 @@ Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALID
 - `BLOCKED` means the watch, the installer, or the account stopped the row before the action.
 - `PENDING` means this row has not been run.
 
-No row above is `PASS` in this revision.
+H03, H15, and A01–A04 contain founder readings from this Bip 6. B01–B06 are the package 0.2.1 rows and remain `PENDING`. The other rows remain `PENDING`.

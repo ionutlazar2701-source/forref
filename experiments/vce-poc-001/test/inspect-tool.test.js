@@ -18,7 +18,7 @@ test('the host inspector reports framing and refuses PCM', () => {
   const tool = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../tools/inspect-audio.js')
   const stdout = execFileSync(process.execPath, [tool, file], { encoding: 'utf8' })
   const report = JSON.parse(stdout)
-  assert.equal(report.container, 'length-prefixed')
+  assert.equal(report.container, 'zepp-framed')
   assert.equal(report.packets, 2)
   assert.equal(report.pcm, 'not-decoded')
   assert.equal(report.pcmDecoded, false)

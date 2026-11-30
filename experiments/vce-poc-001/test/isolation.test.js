@@ -44,6 +44,20 @@ test('the manifest declares the microphone permission the watch named', () => {
   assert.deepEqual(manifest.permissions, ['data:os.device.info', 'device:os.mic'])
 })
 
+test('watch sources do not import the desktop Opus decoder', () => {
+  const files = listJs(root).filter((file) => !file.includes(`${path.sep}test${path.sep}`) && !file.includes(`${path.sep}tools${path.sep}`))
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8')
+    const capabilityProbe = file.endsWith(`${path.sep}shared${path.sep}capability.js`)
+    assert.equal(source.includes('opusscript'), false, path.relative(root, file))
+    if (!capabilityProbe) {
+      assert.equal(source.includes('WebAssembly'), false, path.relative(root, file))
+    }
+    assert.equal(source.includes('node:fs'), false, path.relative(root, file))
+    assert.equal(source.includes('WebAssembly.instantiate'), false, path.relative(root, file))
+  }
+})
+
 test('device imports stay in the device modules', () => {
   const shared = listJs(path.join(root, 'shared'))
   for (const file of shared) {

@@ -80,7 +80,7 @@ File tools used, all documented from API_LEVEL 2.0: [statSync](https://docs.zepp
 
 Documented access to encoded audio is the recorder file plus `readSync`. This app reads the file in 512-byte chunks, keeps a 16-byte header hex on screen, and walks the bytes.
 
-Documented PCM access: none found on the Recorder or media create pages. The classifier returns `pcm: "not-decoded"` for every container. The host command `node tools/inspect-audio.js <file>` does the same and prints `pcmDecoded: false`.
+Documented PCM access: none found on the Recorder or media create pages. The classifier returns `pcm: "not-decoded"` for every container. The host command `node tools/inspect-audio.js <file>` does the same and prints `pcmDecoded: false`. Package 0.2.1 keeps that block and records the decoder-file and packet-header results in [LOCAL_DECODING.md](LOCAL_DECODING.md).
 
 Container tokens this build can print:
 
@@ -88,12 +88,12 @@ Container tokens this build can print:
 | --- | --- |
 | `ogg` | First bytes are `OggS`. |
 | `opus-head` | First bytes are `OpusHead`. |
-| `length-prefixed` | The whole buffer splits into frames of `uint32` big-endian size, `uint32` big-endian timestamp, then a payload of that size. The size must be 1–1275, which is the Opus packet maximum in RFC 6716. Timestamps must not decrease. |
-| `length-prefixed-prefix` | At least one such frame, with an incomplete tail. |
-| `length-prefixed-broken` | One valid frame, then a frame that breaks the size or timestamp rule. |
+| `zepp-framed` | The whole buffer splits into frames of a big-endian uint32 length, four spare bytes, then a payload of that length. The length must be 1–1275. The spare bytes are not a validity check. |
+| `zepp-framed-truncated` | At least one such frame, with an incomplete tail. |
+| `zepp-framed-broken` | One valid frame, then a length outside 1–1275. |
 | `unknown` | None of the above. |
 
-`length-prefixed` is a hypothesis check inspired by the frame layout in `lefred/bip6-ideas` (`tools/zepp_opus_to_ogg.py` and `server-example/zepp-opus.js`). That project states the layout from its own Bip 6 files. It is not an official format page. This probe does not copy their Ogg muxer, their sample-rate constant, or their channel constant. A matching walk is not PCM and is not a sample rate.
+The frame layout is the loop in [Watch recorded opus audio file format conversion](https://docs.zepp.com/docs/guides/faq/opus-to-mp3/). That page skips the four spare bytes. An earlier probe treated those bytes as a timestamp and called the result a hypothesis. A matching walk is not PCM and is not a measured sample rate.
 
 H16 records the token from a real file. A full-file host run waits until a file is copied off the watch. This build does not include that copy.
 
@@ -122,7 +122,7 @@ The simulated clock adds 1000 only while a take is `ARMING` or `RECORDING` and a
 
 Command: `npm test` in `experiments/vce-poc-001`.
 
-Result: 29 tests passed, 0 failed. Covered areas: lifecycle acknowledgement, empty and unreadable files, start rejection, start timeout, the 60-second cap, destroy-without-save, resume re-check, frame walking, button modes, simulated-clock ticks, the record-started clock, host inspector output, and the import boundary.
+Result: 36 tests passed, 0 failed. Covered areas: lifecycle acknowledgement, empty and unreadable files, start rejection, start timeout, the 60-second cap, destroy-without-save, resume re-check, the official frame walk, button modes, simulated-clock ticks, the record-started clock, watch analysis blocking, desktop PCM diagnostics, host inspector output, and the import boundary.
 
 Not executed here:
 

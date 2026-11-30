@@ -1,6 +1,7 @@
 import { align, createWidget, prop, text_style, widget } from '@zos/ui'
 import { ProbeMode, interpretKey, labelConstant, nextProbeMode } from '../shared/button-probe.js'
-import { createSimulatedClock, syncSimulatedClock } from '../shared/clock.js'
+import { buildWatchAnalysis } from '../shared/analysis.js'
+import { createElapsedReference, createSimulatedClock, syncSimulatedClock } from '../shared/clock.js'
 import { createCaptureSession } from '../shared/session.js'
 import {
   KEY_EVENTS,
@@ -12,7 +13,10 @@ import {
   inspectRecording,
   listenKeys,
   loadStatus,
+  probeRuntime,
   readDeviceFacts,
+  readMemory,
+  readRecordingChunked,
   statRecording,
   writeStatus,
 } from './device-io.js'
@@ -20,6 +24,7 @@ import {
   createTranslator,
   nextLanguage,
   probeLabel,
+  renderAnalysis,
   renderClock,
   renderDetail,
 } from './i18n.js'
@@ -40,8 +45,12 @@ Page({
     let platformStatus = 'n/a'
     let deviceLine = ''
     let pageNote = ''
+    let analysis = null
     let recorderRef = null
     const clock = createSimulatedClock()
+    const reference = createElapsedReference()
+    let analysisRunning = false
+    let analysisToken = 0
 
     createWidget(widget.FILL_RECT, {
       x: 0,
@@ -57,21 +66,21 @@ Page({
       translate = createTranslator(language)
       paint()
     })
-    const phase = textWidget(PAD, 42, INNER, 36, 28, 'IDLE')
-    const detail = textWidget(PAD, 80, INNER, 96, 16, '')
-    const clockText = textWidget(PAD, 178, INNER, 24, 16, '')
-    const record = buttonWidget(PAD, 206, INNER, 64, translate('record'), () => {
+    const phase = textWidget(PAD, 40, INNER, 32, 26, 'IDLE')
+    const detail = textWidget(PAD, 74, INNER, 72, 15, '')
+    const clockText = textWidget(PAD, 148, INNER, 22, 15, '')
+    const record = buttonWidget(PAD, 172, INNER, 56, translate('record'), () => {
       if (!activeSession) return
       const current = activeSession.snapshot().phase
       if (current === 'RECORDING' || current === 'ARMING') activeSession.requestStop('screen')
       else activeSession.requestStart()
     })
-    const keys = buttonWidget(PAD, 278, 175, 42, translate('keysLog'), () => {
+    const keys = buttonWidget(PAD, 234, 114, 40, translate('keysLog'), () => {
       probeMode = nextProbeMode(probeMode)
       pageNote = `probe ${probeMode}`
       paint()
-    })
-    const play = buttonWidget(PAD + 183, 278, 175, 42, translate('play'), () => {
+    }, 14)
+    const play = buttonWidget(PAD + 122, 234, 114, 40, translate('play'), () => {
       if (!activeSession || activeSession.snapshot().phase !== 'SAVED') {
         pageNote = translate('playBlocked')
         paint()
@@ -85,8 +94,11 @@ Page({
         pageNote = `play-failed ${messageOf(err)}`
       }
       paint()
-    })
-    const log = textWidget(PAD, 328, INNER, 112, 14, '')
+    }, 14)
+    const analyze = buttonWidget(PAD + 244, 234, 114, 40, translate('analyze'), () => {
+      runAnalysis()
+    }, 14)
+    const log = textWidget(PAD, 278, INNER, 168, 12, '')
 
     function paint() {
       const snap = activeSession
@@ -94,7 +106,7 @@ Page({
         : { phase: 'FAILED', error: pageNote || 'session-missing', size: 0, logs: [], recordElapsedMs: 0 }
       phase.setProperty(prop.TEXT, snap.phase)
       detail.setProperty(prop.TEXT, renderDetail(translate, snap))
-      clockText.setProperty(prop.TEXT, renderClock(translate, clock.elapsed(), snap.recordElapsedMs || 0))
+      clockText.setProperty(prop.TEXT, renderClock(translate, clock.elapsed(), snap.recordElapsedMs || 0, reference.elapsed()))
       const stopping = snap.phase === 'RECORDING' || snap.phase === 'ARMING'
       record.setProperty(prop.MORE, {
         text: stopping ? translate('stop') : translate('record'),
@@ -102,9 +114,70 @@ Page({
       })
       keys.setProperty(prop.MORE, { text: probeLabel(translate, probeMode) })
       play.setProperty(prop.MORE, { text: translate('play') })
+      analyze.setProperty(prop.MORE, { text: translate('analyze') })
       lang.setProperty(prop.MORE, { text: translate('lang') })
       title.setProperty(prop.TEXT, translate('title'))
-      log.setProperty(prop.TEXT, [deviceLine, `platform ${platformStatus}`, pageNote].concat(snap.logs || []).join('\n'))
+      const baseLog = [deviceLine, `platform ${platformStatus}`, pageNote].concat(snap.logs || []).join('\n')
+      log.setProperty(prop.TEXT, analysis ? `${renderAnalysis(translate, analysis)}\n${deviceLine}` : baseLog)
+    }
+
+    function runAnalysis() {
+      if (!activeSession || activeSession.snapshot().phase !== 'SAVED') {
+        pageNote = translate('analyzeBlocked')
+        paint()
+        return
+      }
+      if (analysisRunning) return
+      analysisRunning = true
+      const token = analysisToken + 1
+      analysisToken = token
+      const snap = activeSession.snapshot()
+      const simBefore = clock.elapsed()
+      const memoryBefore = readMemory()
+      const started = deviceNow()
+      const refBefore = reference.elapsed()
+      const refTicksBefore = reference.ticks()
+      let probe
+      try {
+        probe = probeRuntime()
+      } catch (err) {
+        probe = { notes: [messageOf(err)] }
+      }
+      pageNote = translate('analyzing')
+      paint()
+      readRecordingChunked(
+        snap.statPath || snap.path,
+        snap.size,
+        (fn) => setTimeout(fn, 0),
+        (err, inspection) => {
+          if (token !== analysisToken) return
+          analysisRunning = false
+          if (err || !inspection) {
+            pageNote = `analyze-failed ${messageOf(err)}`
+            analysis = null
+            paint()
+            return
+          }
+          analysis = buildWatchAnalysis({
+            bytesRead: inspection.bytesRead,
+            classification: inspection.classification,
+            readFileSyncNote: inspection.readFileSyncNote,
+            parseMs: deviceNow() - started,
+            simBefore,
+            simAfter: clock.elapsed(),
+            refBefore,
+            refAfter: reference.elapsed(),
+            refTicksBefore,
+            refTicksAfter: reference.ticks(),
+            memoryBefore,
+            memoryAfter: readMemory(),
+            probe,
+            exported: inspection.exported,
+          })
+          pageNote = ''
+          paint()
+        },
+      )
     }
 
     refreshScreen((note) => {
@@ -154,6 +227,11 @@ Page({
         },
       })
       activeSession.subscribe((snap) => {
+        if (snap.phase === 'ARMING') {
+          analysis = null
+          analysisToken += 1
+          analysisRunning = false
+        }
         syncSimulatedClock(clock, snap.phase)
         platformStatus = readStatus(recorderRef)
         paint()
@@ -178,6 +256,7 @@ Page({
     let ticks = 0
     tickId = setInterval(() => {
       clock.addTick(1000)
+      reference.addTick(1000)
       ticks += 1
       if (ticks % 60 === 0) {
         refreshScreen((note) => {
@@ -266,7 +345,7 @@ function textWidget(x, y, w, h, size, value) {
   })
 }
 
-function buttonWidget(x, y, w, h, label, onClick) {
+function buttonWidget(x, y, w, h, label, onClick, textSize = 18) {
   return createWidget(widget.BUTTON, {
     x,
     y,
@@ -276,7 +355,7 @@ function buttonWidget(x, y, w, h, label, onClick) {
     normal_color: 0x1c1c1c,
     press_color: 0x333333,
     color: 0xffffff,
-    text_size: 18,
+    text_size: textSize,
     text: label,
     click_func: onClick,
   })

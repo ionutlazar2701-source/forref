@@ -26,7 +26,7 @@ test('saved is acknowledged only after a non-empty readable file', () => {
   assert.equal(snap.savedAcknowledged, true)
   assert.equal(snap.size, harness.file.length)
   assert.equal(snap.bytesRead, harness.file.length)
-  assert.equal(snap.container.container, 'length-prefixed')
+  assert.equal(snap.container.container, 'zepp-framed')
   assert.equal(snap.container.pcm, 'not-decoded')
   assert.equal(snap.headerHex, toHex(harness.file))
 })

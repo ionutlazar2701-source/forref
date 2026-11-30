@@ -22,17 +22,18 @@ test('opus head is identified without decoding samples', () => {
   assert.equal(result.pcm, 'not-decoded')
 })
 
-test('a complete length-prefixed buffer is a framing hypothesis', () => {
+test('a complete official frame buffer is zepp-framed and not PCM', () => {
   const bytes = encodeFrames([
     { packet, timestamp: 10 },
     { packet, timestamp: 20 },
   ])
   const result = classifyEncodedAudio(bytes)
-  assert.equal(result.container, 'length-prefixed')
+  assert.equal(result.container, 'zepp-framed')
   assert.equal(result.packets, 2)
   assert.equal(result.truncated, false)
   assert.equal(result.pcm, 'not-decoded')
-  assert.equal(result.evidence, 'framing-hypothesis')
+  assert.equal(result.evidence, 'official-frame')
+  assert.equal(result.spareOrder, 'non-decreasing')
 })
 
 test('a walker split inside a frame matches a single buffer', () => {
@@ -45,7 +46,7 @@ test('a walker split inside a frame matches a single buffer', () => {
   walker.push(bytes.subarray(3, 10))
   walker.push(bytes.subarray(10))
   const result = walker.finish()
-  assert.equal(result.container, 'length-prefixed')
+  assert.equal(result.container, 'zepp-framed')
   assert.equal(result.packets, 2)
   assert.equal(result.bytesAccepted, bytes.length)
 })
@@ -53,18 +54,19 @@ test('a walker split inside a frame matches a single buffer', () => {
 test('an incomplete tail stays a prefix hypothesis', () => {
   const bytes = encodeFrames([{ packet, timestamp: 5 }])
   const result = classifyEncodedAudio(concat(bytes, new Uint8Array([0, 1])))
-  assert.equal(result.container, 'length-prefixed-prefix')
+  assert.equal(result.container, 'zepp-framed-truncated')
   assert.equal(result.packets, 1)
   assert.equal(result.truncated, true)
 })
 
-test('a decreasing timestamp does not become a clean container', () => {
+test('the four spare bytes do not decide whether the frame is valid', () => {
   const bytes = encodeFrames([
     { packet, timestamp: 20 },
     { packet, timestamp: 10 },
   ])
   const result = classifyEncodedAudio(bytes)
-  assert.equal(result.container, 'length-prefixed-broken')
+  assert.equal(result.container, 'zepp-framed')
+  assert.equal(result.spareOrder, 'decreasing')
   assert.equal(result.pcm, 'not-decoded')
 })
 
