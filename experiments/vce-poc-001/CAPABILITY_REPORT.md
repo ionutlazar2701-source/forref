@@ -101,7 +101,7 @@ H16 records the token from a real file. A full-file host run waits until a file 
 
 [setInterval](https://docs.zepp.com/docs/reference/device-app-api/newAPI/global/setInterval/) and [setTimeout](https://docs.zepp.com/docs/reference/device-app-api/newAPI/global/setTimeout/) are global and start at API_LEVEL 2.0. The page uses them for the file-check delays, the 60-second cap, and a one-second display tick.
 
-The simulated clock adds 1000 only when `Clock on` is active and a callback arrives. It does not read the recorder. `REC` uses `Date.now` around the recording interval. `Date.now` is not given a dedicated page in the recorder documents; if it is missing, session setup fails visibly with `Date.now-missing`. H07 compares both figures with a stopwatch.
+The simulated clock adds 1000 only while a take is `ARMING` or `RECORDING` and a callback arrives. Record enters that phase and resets the clock. Stop, failure, and the 60-second cap leave the phase and freeze the displayed value. The clock does not read the recorder. `REC` uses `Date.now` around the recording interval. `Date.now` is not given a dedicated page in the recorder documents; if it is missing, session setup fails visibly with `Date.now-missing`. H07 compares both figures with a stopwatch.
 
 [setPageBrightTime](https://docs.zepp.com/docs/reference/device-app-api/newAPI/display/setPageBrightTime/) keeps this page lit for 600000 ms so the founder can read the log. The official result `0` means the call was accepted. Any other result is printed. The setting ends when the page is destroyed. This is screen time, not a background microphone.
 
@@ -122,7 +122,7 @@ The simulated clock adds 1000 only when `Clock on` is active and a callback arri
 
 Command: `npm test` in `experiments/vce-poc-001`.
 
-Result: 26 tests passed, 0 failed. Covered areas: lifecycle acknowledgement, empty and unreadable files, start rejection, start timeout, the 60-second cap, destroy-without-save, resume re-check, frame walking, button modes, simulated-clock ticks, host inspector output, and the import boundary.
+Result: 29 tests passed, 0 failed. Covered areas: lifecycle acknowledgement, empty and unreadable files, start rejection, start timeout, the 60-second cap, destroy-without-save, resume re-check, frame walking, button modes, simulated-clock ticks, the record-started clock, host inspector output, and the import boundary.
 
 Not executed here:
 

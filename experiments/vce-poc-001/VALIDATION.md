@@ -69,7 +69,7 @@ Developer Mode can also collect device logs and screenshots. Those actions use t
 
 The local app id `104206101` is only for this sideload. It is not a store id.
 
-Package 0.1.0 reached `FAILED` on the first Record press with `arm-threw PERMISSION DENIED device os mic`. Package 0.1.1 adds that permission code. Scan the new preview QR so the watch installs 0.1.1. The permission is part of the installed package. Reopening 0.1.0 does not add it. If 0.1.1 still reports the same line, delete `VCE POC 001` from the watch and scan the QR again.
+Package 0.1.0 reached `FAILED` on the first Record press with `arm-threw PERMISSION DENIED device os mic`. Package 0.1.1 declares `device:os.mic`. On that package the founder recorded and replayed audio, after pressing Clock on and then Record. Package 0.1.2 keeps the permission and performs both actions from Record. Scan the 0.1.2 preview QR. The installed package is the one that contains the permission and the combined control.
 
 ## How to read the page
 
@@ -77,7 +77,7 @@ The large word is the lifecycle phase: `IDLE`, `ARMING`, `RECORDING`, `STOPPING`
 
 `SAVED` is the only success acknowledgement. It appears after the file size is greater than zero and the watch reads bytes back. `VERIFYING` is not success. A stop animation is not success.
 
-`SIM` is the simulated clock. It moves only after `Clock on`, and only by the one-second callbacks that actually fire. `REC` is the wall-clock span of the current recording, from `Date.now` on the watch. Neither number is match time.
+`SIM` is the simulated clock. Record starts it and resets it. Stop freezes the number on screen. It moves only by the one-second callbacks that fire while a take is arming or recording. `REC` is the wall-clock span of the current recording, from `Date.now` on the watch. Neither number is match time.
 
 `Keys log` is the default. Physical keys are printed in the lower log and do not start the microphone. `Keys hold` arms a long-press toggle. `Keys PTT` arms an unverified press-to-start and release-to-stop attempt. Change mode only from the on-screen key button.
 

@@ -10,6 +10,9 @@ export function createSimulatedClock() {
     stop() {
       running = false
     },
+    reset() {
+      elapsed = 0
+    },
     addTick(milliseconds) {
       if (!running) return
       const step = Number(milliseconds)
@@ -22,4 +25,16 @@ export function createSimulatedClock() {
       return running
     },
   }
+}
+
+export function syncSimulatedClock(clock, phase) {
+  const live = phase === 'ARMING' || phase === 'RECORDING'
+  if (live) {
+    if (!clock.isRunning()) {
+      clock.reset()
+      clock.start()
+    }
+    return
+  }
+  if (clock.isRunning()) clock.stop()
 }

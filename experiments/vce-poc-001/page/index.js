@@ -1,6 +1,6 @@
 import { align, createWidget, prop, text_style, widget } from '@zos/ui'
 import { ProbeMode, interpretKey, labelConstant, nextProbeMode } from '../shared/button-probe.js'
-import { createSimulatedClock } from '../shared/clock.js'
+import { createSimulatedClock, syncSimulatedClock } from '../shared/clock.js'
 import { createCaptureSession } from '../shared/session.js'
 import {
   KEY_EVENTS,
@@ -66,17 +66,12 @@ Page({
       if (current === 'RECORDING' || current === 'ARMING') activeSession.requestStop('screen')
       else activeSession.requestStart()
     })
-    const clockButton = buttonWidget(PAD, 278, 114, 42, translate('clockOn'), () => {
-      if (clock.isRunning()) clock.stop()
-      else clock.start()
-      paint()
-    })
-    const keys = buttonWidget(PAD + 122, 278, 114, 42, translate('keysLog'), () => {
+    const keys = buttonWidget(PAD, 278, 175, 42, translate('keysLog'), () => {
       probeMode = nextProbeMode(probeMode)
       pageNote = `probe ${probeMode}`
       paint()
     })
-    const play = buttonWidget(PAD + 244, 278, 114, 42, translate('play'), () => {
+    const play = buttonWidget(PAD + 183, 278, 175, 42, translate('play'), () => {
       if (!activeSession || activeSession.snapshot().phase !== 'SAVED') {
         pageNote = translate('playBlocked')
         paint()
@@ -104,9 +99,6 @@ Page({
       record.setProperty(prop.MORE, {
         text: stopping ? translate('stop') : translate('record'),
         normal_color: colorFor(snap.phase),
-      })
-      clockButton.setProperty(prop.MORE, {
-        text: clock.isRunning() ? translate('clockOff') : translate('clockOn'),
       })
       keys.setProperty(prop.MORE, { text: probeLabel(translate, probeMode) })
       play.setProperty(prop.MORE, { text: translate('play') })
@@ -162,6 +154,7 @@ Page({
         },
       })
       activeSession.subscribe((snap) => {
+        syncSimulatedClock(clock, snap.phase)
         platformStatus = readStatus(recorderRef)
         paint()
         console.log(`vce ${snap.phase} saved=${snap.savedAcknowledged} size=${snap.size} err=${snap.error}`)

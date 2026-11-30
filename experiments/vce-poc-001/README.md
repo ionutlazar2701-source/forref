@@ -12,7 +12,7 @@ Status: **HUMAN GATE PENDING**. Physical-device validation is **LOCAL GATE REQUI
 
 - The microphone controller is created only after a deliberate Record press.
 - The screen shows `SAVED` only after `stat` reports a size above zero and a read returns bytes.
-- A simulated clock counts one-second timer callbacks. It is not match time.
+- Record starts the simulated clock. Stop freezes it. The clock counts one-second timer callbacks and is not match time.
 - Physical keys are logged. They do not start a recording until the founder selects `Keys hold` or `Keys PTT` on screen.
 - Encoded bytes are classified on the watch. PCM samples are not decoded.
 - Nothing on the capture path calls the phone or the network.
@@ -32,4 +32,4 @@ node tools/inspect-audio.js path/to/exported-file
 
 Installation and the physical test matrix are in [VALIDATION.md](VALIDATION.md) and [HARDWARE_TEST_MATRIX.md](HARDWARE_TEST_MATRIX.md). The evidence register is [CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
 
-Package 0.1.0 failed on the first Record press with `arm-threw PERMISSION DENIED device os mic`. Package 0.1.1 declares `device:os.mic`. Install 0.1.1 from a new preview QR before repeating the record rows.
+Package 0.1.1 recorded and replayed on the Bip 6. The founder had to press Clock on and then Record. Package 0.1.2 starts the simulated clock from Record and freezes it on Stop. Install 0.1.2 from a new preview QR.

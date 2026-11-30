@@ -5,7 +5,7 @@ import {
   interpretKey,
   nextProbeMode,
 } from '../shared/button-probe.js'
-import { createSimulatedClock } from '../shared/clock.js'
+import { createSimulatedClock, syncSimulatedClock } from '../shared/clock.js'
 
 const events = {
   KEY_EVENT_CLICK: 1,
@@ -46,6 +46,33 @@ test('probe modes cycle back to log-only', () => {
   assert.equal(mode, ProbeMode.PRESS_RELEASE_ATTEMPT)
   mode = nextProbeMode(mode)
   assert.equal(mode, ProbeMode.LOG_ONLY)
+})
+
+test('record starts the simulated clock and stop freezes the value', () => {
+  const clock = createSimulatedClock()
+  syncSimulatedClock(clock, 'IDLE')
+  clock.addTick(1000)
+  assert.equal(clock.elapsed(), 0)
+  syncSimulatedClock(clock, 'ARMING')
+  clock.addTick(1000)
+  syncSimulatedClock(clock, 'RECORDING')
+  clock.addTick(1000)
+  assert.equal(clock.elapsed(), 2000)
+  syncSimulatedClock(clock, 'STOPPING')
+  clock.addTick(5000)
+  assert.equal(clock.elapsed(), 2000)
+  assert.equal(clock.isRunning(), false)
+  syncSimulatedClock(clock, 'ARMING')
+  assert.equal(clock.elapsed(), 0)
+  assert.equal(clock.isRunning(), true)
+})
+
+test('a failed phase does not start the simulated clock', () => {
+  const clock = createSimulatedClock()
+  syncSimulatedClock(clock, 'FAILED')
+  clock.addTick(1000)
+  assert.equal(clock.elapsed(), 0)
+  assert.equal(clock.isRunning(), false)
 })
 
 test('the simulated clock advances only while it is running', () => {
