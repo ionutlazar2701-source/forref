@@ -29,7 +29,7 @@ Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALID
 | H17 | `RECORDING` for a quiet room. | Stop after 5 seconds. | Size compared with H03. Header hex. | | PENDING |
 | H18 | Let one recording reach the on-screen 60-second cap. | Wait for the page to stop itself. | Phase sequence, size, `REC` near 60 seconds, error text if it fails. | | PENDING |
 | H19 | During `RECORDING`. | Cover the watch or switch away only if H06 was safe. Otherwise skip and write `skipped`. | Whether the file still reaches `SAVED` after a return. | | PENDING |
-| H20 | Any `FAILED` row. | Copy the full error line. | Exact text, including a permission code if the firmware prints one. | | PENDING |
+| H20 | Any `FAILED` row. | Copy the full error line. | Exact text, including a permission code if the firmware prints one. | 2026-11-30, package 0.1.0, Record press: `arm-threw PERMISSION DENIED device os mic`. That names `device:os.mic`. Package 0.1.1 declares it. Repeat the record rows after reinstall. | FAIL on 0.1.0; repeat on 0.1.1 |
 
 ## Result vocabulary
 

@@ -31,3 +31,5 @@ node tools/inspect-audio.js path/to/exported-file
 ## Device build
 
 Installation and the physical test matrix are in [VALIDATION.md](VALIDATION.md) and [HARDWARE_TEST_MATRIX.md](HARDWARE_TEST_MATRIX.md). The evidence register is [CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
+
+Package 0.1.0 failed on the first Record press with `arm-threw PERMISSION DENIED device os mic`. Package 0.1.1 declares `device:os.mic`. Install 0.1.1 from a new preview QR before repeating the record rows.

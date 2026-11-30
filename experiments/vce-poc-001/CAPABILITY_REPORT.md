@@ -36,7 +36,7 @@ No match event is created. The simulated clock is a counter of timer callbacks o
 
 `app.json` targets those three deviceSource values, `designWidth` 390, `minVersion` 4.2.0. The same official table lists Amazfit Active 2 (Square) at 390 × 450 with different deviceSource values. This package does not target that watch.
 
-The page calls `getDeviceInfo` from `@zos/device`. The official page documents permission `data:os.device.info` and the fields `width`, `height`, `keyNumber`, `keyType`, and `deviceSource`. That permission is the only entry in `app.json`. The on-screen line is what H02 must copy. The table above is not a substitute for that reading.
+The page calls `getDeviceInfo` from `@zos/device`. The official page documents permission `data:os.device.info` and the fields `width`, `height`, `keyNumber`, `keyType`, and `deviceSource`. `app.json` declares that code, and, from the 0.1.0 watch result, `device:os.mic`. The on-screen line is what H02 must copy. The table above is not a substitute for that reading.
 
 ## Recorder, documented
 
@@ -50,7 +50,7 @@ The page calls `getDeviceInfo` from `@zos/device`. The official page documents p
 - States are `IDLE`, `PREPARING`, `STARTING`, and `RECORDING`.
 - `getStatus()` returns one of those state values. The documentation does not publish the numeric values, so this app compares `recorder.state` at runtime and prints `unknown:<number>` when the value matches none of them.
 
-The Recorder page does not document a PCM buffer, a sample rate, a channel count, or a microphone permission code. [API Permission Control](https://docs.zepp.com/docs/guides/framework/device/permission/) says an API that needs authorization documents its permission code. None is printed on the Recorder page, so none was invented here. If the watch rejects `start()` with a permission string, H20 records that string. `device:os.mic` appears in the reference project and is not used in this manifest.
+The Recorder page does not document a PCM buffer, a sample rate, a channel count, or a microphone permission code. [API Permission Control](https://docs.zepp.com/docs/guides/framework/device/permission/) says an API that needs authorization documents its permission code, and that a firmware rejection names the code to add to `permissions`. On 2026-11-30 the Bip 6 rejected `start()` with `arm-threw PERMISSION DENIED device os mic`. Package 0.1.1 therefore declares `device:os.mic` next to `data:os.device.info`. The permission string stays in `app.json`. The page does not call `queryPermission` or `requestPermission`: the same guide says the production firmware has no dynamic-privilege section, and that adding the code to `app.json` completes the request. If 0.1.1 repeats the same rejection, that is new evidence for a runtime request.
 
 [Zepp OS 3.0 New Features](https://docs.zepp.com/docs/guides/version-info/new-features-30/) describes the multimedia interface as file-based audio in MP3. The Recorder reference instead says the supported recorder codec is OPUS. This probe follows the Recorder reference and does not call an undocumented MP3 recorder.
 
@@ -115,7 +115,7 @@ The simulated clock adds 1000 only when `Clock on` is active and a callback arri
 - Its README says the local CLI cache names the Bip 6 `pamir`, 390×450, max API 4.2, on zeus 1.9.1. `pamir` is not a name on the official device list page. The resolution and API_LEVEL match that list.
 - It reports that adding Bip 6 `deviceSource` entries broke icon packaging on zeus 1.9.1. This package still uses the official ids, because the preview guide selects a target by device. The build log below records what this workspace's CLI did.
 - It sends audio through the phone and a server. That path is excluded. Capture here has no Side Service, no `fetch`, and no upload.
-- Its manifest lists permission strings that the Recorder page does not. Those strings are excluded.
+- Its manifest lists permission strings that the Recorder page does not. This package now declares one of them, `device:os.mic`, because the Bip 6 named that code. The other strings from that manifest stay excluded.
 - Its Opus-to-Ogg converter is the source of the framing hypothesis above. It is not run on the watch and it does not declare a recording successful.
 
 ## Logic executed in this workspace
@@ -147,7 +147,7 @@ The reference project's zeus 1.9.1 report, that Bip 6 `deviceSource` entries bre
 
 The same CLI session listed Amazfit Active 2 (Square), Amazfit Active 2 NFC (Square), and Amazfit Bip Max in the device chooser before the target flag was set. They share a square width class in the current device index. They are not entries in the built manifest.
 
-The `.zab` contains `device.zip` and `app-side.zip`. `app-side.zip` contains the manifest and no side-service program. Strings in the compiled device page include `data://vce-rec-`, `SAVED`, and `page-destroyed`. They do not include `http`, `fetch`, `match_core`, `firebase`, or `device:os.mic`.
+The `.zab` contains `device.zip` and `app-side.zip`. `app-side.zip` contains the manifest and no side-service program. Strings in the compiled device page include `data://vce-rec-`, `SAVED`, and `page-destroyed`. They do not include `http`, `fetch`, `match_core`, `firebase`, or `device:os.mic`. The microphone permission is declared in `app.json` and is not a string inside the page program.
 
 zpm writes `packageInfo.expiredTime` as `172800` on this build path. This report does not treat that field as a proven install lifetime. `dist/` is not committed. The founder runs `zeus preview` on the test day, because preview also requires that person's Zepp Open Platform login. This workspace did not log in and did not generate a QR code.
 
@@ -159,7 +159,7 @@ This build is a package result. It is not a simulator session and it is not a wa
 2. The Recorder API documents an OPUS file and no PCM samples. On-watch PCM decoding is not available from the pages reviewed.
 3. Getting the encoded file onto a computer is a later step. It is omitted here so capture does not gain a phone dependency.
 4. JS tap interception is documented as unavailable. Press-and-release push-to-talk is an explicit probe, not a supported claim.
-5. A microphone permission code is not documented on the Recorder page. A firmware rejection would be new evidence from H20.
+5. Package 0.1.0 failed H20 with `device:os.mic`. Package 0.1.1 declares that code. H03 on 0.1.1 is still required.
 6. `create(id.RECORDER)` may or may not touch the microphone before `start()`. H01 is required before any claim that idle is silent.
 7. `Date.now`, `setInterval`, and file-flush timing are not certified by the documentation reviewed here.
 8. Merge into a production branch, and any connection to Match Core, are out of scope.
@@ -171,7 +171,7 @@ The founder installs this package on the Bip 6 and fills [HARDWARE_TEST_MATRIX.m
 After those notes exist, the next build decision is one of these, and only from the notes:
 
 - If H03 or H09 reaches `SAVED`, the next experiment is a separate file-export probe for one saved file, then `tools/inspect-audio.js` on that file.
-- If H20 reports a permission code, add that exact code to the manifest and repeat H03.
+- H20 on package 0.1.0 reported `device:os.mic`. That code is now in the manifest. Repeat H03 on package 0.1.1.
 - If H14 does not receive `PRESS` and `RELEASE`, Zepp OS push-to-talk is not available to this JS app. The screen button remains the deliberate control.
 - If H09 fails without the phone, on-watch capture is not yet an offline capability.
 

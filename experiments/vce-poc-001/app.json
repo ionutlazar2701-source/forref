@@ -5,8 +5,8 @@
     "appName": "VCE POC 001",
     "appType": "app",
     "version": {
-      "code": 1,
-      "name": "0.1.0"
+      "code": 2,
+      "name": "0.1.1"
     },
     "icon": "icon.png",
     "vender": "FORREF-experiment",
@@ -19,7 +19,7 @@
       "minVersion": "4.2.0"
     }
   },
-  "permissions": ["data:os.device.info"],
+  "permissions": ["data:os.device.info", "device:os.mic"],
   "targets": {
     "default": {
       "module": {

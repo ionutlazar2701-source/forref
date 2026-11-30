@@ -39,6 +39,11 @@ test('experiment JavaScript does not reach Match Core, network, or a side servic
   }
 })
 
+test('the manifest declares the microphone permission the watch named', () => {
+  const manifest = JSON.parse(readFileSync(path.join(root, 'app.json'), 'utf8'))
+  assert.deepEqual(manifest.permissions, ['data:os.device.info', 'device:os.mic'])
+})
+
 test('device imports stay in the device modules', () => {
   const shared = listJs(path.join(root, 'shared'))
   for (const file of shared) {

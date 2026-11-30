@@ -69,6 +69,8 @@ Developer Mode can also collect device logs and screenshots. Those actions use t
 
 The local app id `104206101` is only for this sideload. It is not a store id.
 
+Package 0.1.0 reached `FAILED` on the first Record press with `arm-threw PERMISSION DENIED device os mic`. Package 0.1.1 adds that permission code. Scan the new preview QR so the watch installs 0.1.1. The permission is part of the installed package. Reopening 0.1.0 does not add it. If 0.1.1 still reports the same line, delete `VCE POC 001` from the watch and scan the QR again.
+
 ## How to read the page
 
 The large word is the lifecycle phase: `IDLE`, `ARMING`, `RECORDING`, `STOPPING`, `VERIFYING`, `SAVED`, `FAILED`.
