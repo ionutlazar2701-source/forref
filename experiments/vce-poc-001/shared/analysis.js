@@ -1,3 +1,6 @@
+import { interpretProbe } from './capability.js'
+import { summarizeCompressedDomain } from './compressed-domain.js'
+
 export const WATCH_READ_FILE_LIMIT = 8192
 
 export const PCM_BLOCK = Object.freeze({
@@ -25,12 +28,19 @@ export function buildWatchAnalysis(input) {
     packets,
     pcm: PCM_BLOCK,
     signal: { state: 'unavailable', reason: 'pcm-blocked' },
-    features: { state: 'blocked', reason: 'pcm-blocked' },
+    features: summarizeCompressedDomain(classification && classification.payload),
+    probe: interpretProbe(input.probe),
+    exported: input.exported || { note: 'not-run' },
     performance: {
       parseMs: Number.isFinite(input.parseMs) ? input.parseMs : null,
       simBefore: input.simBefore,
       simAfter: input.simAfter,
       simUnchanged: input.simBefore === input.simAfter,
+      refBefore: input.refBefore,
+      refAfter: input.refAfter,
+      refTicksBefore: Number(input.refTicksBefore) || 0,
+      refTicksAfter: Number(input.refTicksAfter) || 0,
+      refAdvanced: (Number(input.refTicksAfter) || 0) > (Number(input.refTicksBefore) || 0),
       memoryBefore: input.memoryBefore || { unavailable: 'not-run' },
       memoryAfter: input.memoryAfter || { unavailable: 'not-run' },
     },

@@ -80,7 +80,7 @@ File tools used, all documented from API_LEVEL 2.0: [statSync](https://docs.zepp
 
 Documented access to encoded audio is the recorder file plus `readSync`. This app reads the file in 512-byte chunks, keeps a 16-byte header hex on screen, and walks the bytes.
 
-Documented PCM access: none found on the Recorder or media create pages. The classifier returns `pcm: "not-decoded"` for every container. The host command `node tools/inspect-audio.js <file>` does the same and prints `pcmDecoded: false`. Package 0.2.0 follows the official conversion layout and records the decoder block in [AUDIO_PROCESSING.md](AUDIO_PROCESSING.md).
+Documented PCM access: none found on the Recorder or media create pages. The classifier returns `pcm: "not-decoded"` for every container. The host command `node tools/inspect-audio.js <file>` does the same and prints `pcmDecoded: false`. Package 0.2.1 keeps that block and records the decoder-file and packet-header results in [LOCAL_DECODING.md](LOCAL_DECODING.md).
 
 Container tokens this build can print:
 

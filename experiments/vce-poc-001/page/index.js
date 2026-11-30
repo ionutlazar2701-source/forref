@@ -1,7 +1,7 @@
 import { align, createWidget, prop, text_style, widget } from '@zos/ui'
 import { ProbeMode, interpretKey, labelConstant, nextProbeMode } from '../shared/button-probe.js'
 import { buildWatchAnalysis } from '../shared/analysis.js'
-import { createSimulatedClock, syncSimulatedClock } from '../shared/clock.js'
+import { createElapsedReference, createSimulatedClock, syncSimulatedClock } from '../shared/clock.js'
 import { createCaptureSession } from '../shared/session.js'
 import {
   KEY_EVENTS,
@@ -13,8 +13,10 @@ import {
   inspectRecording,
   listenKeys,
   loadStatus,
+  probeRuntime,
   readDeviceFacts,
   readMemory,
+  readRecordingChunked,
   statRecording,
   writeStatus,
 } from './device-io.js'
@@ -46,6 +48,9 @@ Page({
     let analysis = null
     let recorderRef = null
     const clock = createSimulatedClock()
+    const reference = createElapsedReference()
+    let analysisRunning = false
+    let analysisToken = 0
 
     createWidget(widget.FILL_RECT, {
       x: 0,
@@ -93,7 +98,7 @@ Page({
     const analyze = buttonWidget(PAD + 244, 234, 114, 40, translate('analyze'), () => {
       runAnalysis()
     }, 14)
-    const log = textWidget(PAD, 280, INNER, 160, 14, '')
+    const log = textWidget(PAD, 278, INNER, 168, 12, '')
 
     function paint() {
       const snap = activeSession
@@ -101,7 +106,7 @@ Page({
         : { phase: 'FAILED', error: pageNote || 'session-missing', size: 0, logs: [], recordElapsedMs: 0 }
       phase.setProperty(prop.TEXT, snap.phase)
       detail.setProperty(prop.TEXT, renderDetail(translate, snap))
-      clockText.setProperty(prop.TEXT, renderClock(translate, clock.elapsed(), snap.recordElapsedMs || 0))
+      clockText.setProperty(prop.TEXT, renderClock(translate, clock.elapsed(), snap.recordElapsedMs || 0, reference.elapsed()))
       const stopping = snap.phase === 'RECORDING' || snap.phase === 'ARMING'
       record.setProperty(prop.MORE, {
         text: stopping ? translate('stop') : translate('record'),
@@ -122,32 +127,57 @@ Page({
         paint()
         return
       }
+      if (analysisRunning) return
+      analysisRunning = true
+      const token = analysisToken + 1
+      analysisToken = token
       const snap = activeSession.snapshot()
       const simBefore = clock.elapsed()
       const memoryBefore = readMemory()
       const started = deviceNow()
-      let inspection
+      const refBefore = reference.elapsed()
+      const refTicksBefore = reference.ticks()
+      let probe
       try {
-        inspection = inspectRecording(snap.statPath || snap.path, snap.size)
+        probe = probeRuntime()
       } catch (err) {
-        pageNote = `analyze-failed ${messageOf(err)}`
-        analysis = null
-        paint()
-        return
+        probe = { notes: [messageOf(err)] }
       }
-      const finished = deviceNow()
-      analysis = buildWatchAnalysis({
-        bytesRead: inspection.bytesRead,
-        classification: inspection.classification,
-        readFileSyncNote: inspection.readFileSyncNote,
-        parseMs: finished - started,
-        simBefore,
-        simAfter: clock.elapsed(),
-        memoryBefore,
-        memoryAfter: readMemory(),
-      })
-      pageNote = ''
+      pageNote = translate('analyzing')
       paint()
+      readRecordingChunked(
+        snap.statPath || snap.path,
+        snap.size,
+        (fn) => setTimeout(fn, 0),
+        (err, inspection) => {
+          if (token !== analysisToken) return
+          analysisRunning = false
+          if (err || !inspection) {
+            pageNote = `analyze-failed ${messageOf(err)}`
+            analysis = null
+            paint()
+            return
+          }
+          analysis = buildWatchAnalysis({
+            bytesRead: inspection.bytesRead,
+            classification: inspection.classification,
+            readFileSyncNote: inspection.readFileSyncNote,
+            parseMs: deviceNow() - started,
+            simBefore,
+            simAfter: clock.elapsed(),
+            refBefore,
+            refAfter: reference.elapsed(),
+            refTicksBefore,
+            refTicksAfter: reference.ticks(),
+            memoryBefore,
+            memoryAfter: readMemory(),
+            probe,
+            exported: inspection.exported,
+          })
+          pageNote = ''
+          paint()
+        },
+      )
     }
 
     refreshScreen((note) => {
@@ -197,7 +227,11 @@ Page({
         },
       })
       activeSession.subscribe((snap) => {
-        if (snap.phase === 'ARMING') analysis = null
+        if (snap.phase === 'ARMING') {
+          analysis = null
+          analysisToken += 1
+          analysisRunning = false
+        }
         syncSimulatedClock(clock, snap.phase)
         platformStatus = readStatus(recorderRef)
         paint()
@@ -222,6 +256,7 @@ Page({
     let ticks = 0
     tickId = setInterval(() => {
       clock.addTick(1000)
+      reference.addTick(1000)
       ticks += 1
       if (ticks % 60 === 0) {
         refreshScreen((note) => {

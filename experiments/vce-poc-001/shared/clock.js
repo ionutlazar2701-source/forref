@@ -27,6 +27,26 @@ export function createSimulatedClock() {
   }
 }
 
+// Page-lifetime reference. It is not stopped or reset by recording or analysis.
+export function createElapsedReference() {
+  let elapsed = 0
+  let ticks = 0
+  return {
+    addTick(milliseconds) {
+      const step = Number(milliseconds)
+      if (!(step > 0)) return
+      elapsed += step
+      ticks += 1
+    },
+    elapsed() {
+      return elapsed
+    },
+    ticks() {
+      return ticks
+    },
+  }
+}
+
 export function syncSimulatedClock(clock, phase) {
   const live = phase === 'ARMING' || phase === 'RECORDING'
   if (live) {

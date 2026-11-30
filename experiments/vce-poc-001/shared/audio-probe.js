@@ -3,6 +3,10 @@ import { asBytes, toHex } from './labels.js'
 // The Zepp conversion FAQ reads a big-endian uint32 length and takes the
 // payload at offset 8. RFC 6716 limits one Opus packet to 1275 bytes. The
 // FAQ does not state that cap. This parser uses it as a boundary check.
+const FRAME_MS = [
+  10, 20, 40, 60, 10, 20, 40, 60, 10, 20, 40, 60, 10, 20, 10, 20,
+  2.5, 5, 10, 20, 2.5, 5, 10, 20, 2.5, 5, 10, 20, 2.5, 5, 10, 20,
+]
 const MAX_OPUS_PACKET = 1275
 const FRAME_HEADER = 8
 const OGG_MAGIC = [0x4f, 0x67, 0x67, 0x53]
@@ -17,6 +21,15 @@ export function createFrameWalker() {
   let spareLast = null
   let spareOrder = 'none'
   let error = ''
+  let sizeSum = 0
+  let sizeMin = null
+  let sizeMax = 0
+  const configCounts = new Array(32).fill(0)
+  const codeCounts = [0, 0, 0, 0]
+  let monoPackets = 0
+  let stereoPackets = 0
+  let nominalMs = 0
+  let nominalIncomplete = false
 
   function push(chunk) {
     const bytes = asBytes(chunk)
@@ -50,6 +63,7 @@ export function createFrameWalker() {
       const frameLength = FRAME_HEADER + sizeField
       if (pending.length < frameLength) return
       noteSpare(spare)
+      notePayload(sizeField, pending)
       packets += 1
       pending = new Uint8Array(pending.subarray(frameLength))
     }
@@ -65,6 +79,30 @@ export function createFrameWalker() {
     if (spareOrder !== 'decreasing' && value < spareLast) spareOrder = 'decreasing'
     else if (spareOrder === 'single') spareOrder = 'non-decreasing'
     spareLast = value
+  }
+
+  function notePayload(sizeField, frame) {
+    sizeSum += sizeField
+    if (sizeMin === null || sizeField < sizeMin) sizeMin = sizeField
+    if (sizeField > sizeMax) sizeMax = sizeField
+    const toc = frame[FRAME_HEADER]
+    const config = toc >> 3
+    const stereo = (toc >> 2) & 1
+    const code = toc & 3
+    if (config >= 0 && config < 32) configCounts[config] += 1
+    codeCounts[code] += 1
+    if (stereo === 1) stereoPackets += 1
+    else monoPackets += 1
+    let frames = 1
+    if (code === 1 || code === 2) frames = 2
+    else if (code === 3) {
+      if (sizeField < 2) nominalIncomplete = true
+      else {
+        frames = frame[FRAME_HEADER + 1] & 63
+        if (frames < 1) nominalIncomplete = true
+      }
+    }
+    if (!nominalIncomplete && config < 32) nominalMs += FRAME_MS[config] * frames
   }
 
   function finish() {
@@ -87,6 +125,18 @@ export function createFrameWalker() {
       spareLast,
       error,
       evidence: container.indexOf('zepp-framed') === 0 ? 'official-frame' : 'bytes',
+      payload: {
+        count: packets,
+        sizeSum,
+        sizeMin: sizeMin === null ? 0 : sizeMin,
+        sizeMax,
+        configCounts,
+        codeCounts,
+        monoPackets,
+        stereoPackets,
+        nominalMs: nominalIncomplete ? null : nominalMs,
+        nominalState: nominalIncomplete ? 'incomplete' : 'toc-complete',
+      },
     }
   }
 

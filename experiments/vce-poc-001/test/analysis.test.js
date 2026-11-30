@@ -4,7 +4,7 @@ import { buildWatchAnalysis, formatMemory } from '../shared/analysis.js'
 import { classifyEncodedAudio } from '../shared/audio-probe.js'
 import { encodeFrames } from './helpers.js'
 
-test('watch analysis keeps PCM, signal, and features blocked', () => {
+test('watch analysis keeps PCM blocked and reports packet features', () => {
   const bytes = encodeFrames([{ packet: new Uint8Array([1, 2, 3, 4]), timestamp: 1 }])
   const report = buildWatchAnalysis({
     bytesRead: bytes.length,
@@ -21,9 +21,13 @@ test('watch analysis keeps PCM, signal, and features blocked', () => {
   assert.equal(report.pcm.state, 'blocked')
   assert.equal(report.pcm.reason, 'no-device-decoder')
   assert.equal(report.signal.state, 'unavailable')
-  assert.equal(report.features.state, 'blocked')
+  assert.equal(report.features.available, true)
+  assert.equal(report.features.source, 'opus-toc')
+  assert.equal(report.features.nominalMs, 20)
+  assert.equal(report.signal.reason, 'pcm-blocked')
   assert.equal(report.performance.parseMs, 12)
   assert.equal(report.performance.simUnchanged, true)
+  assert.equal(report.performance.refAdvanced, false)
   assert.equal(formatMemory(report.performance.memoryAfter), 'mem 10/20')
   assert.equal(formatMemory({ unavailable: 'empty' }), 'mem empty')
 })
