@@ -1,7 +1,8 @@
 import { asBytes, toHex } from './labels.js'
 
-// RFC 6716 limits one Opus packet to 1275 bytes. The cap is a sanity bound
-// for the third-party framing hypothesis. It is not a Zepp OS sample rate.
+// The Zepp conversion FAQ reads a big-endian uint32 length and takes the
+// payload at offset 8. RFC 6716 limits one Opus packet to 1275 bytes. The
+// FAQ does not state that cap. This parser uses it as a boundary check.
 const MAX_OPUS_PACKET = 1275
 const FRAME_HEADER = 8
 const OGG_MAGIC = [0x4f, 0x67, 0x67, 0x53]
@@ -10,9 +11,12 @@ const OPUS_HEAD = [0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64]
 export function createFrameWalker() {
   let pending = new Uint8Array(0)
   let packets = 0
-  let lastTimestamp = null
   let state = 'open'
   let bytesAccepted = 0
+  let spareFirst = null
+  let spareLast = null
+  let spareOrder = 'none'
+  let error = ''
 
   function push(chunk) {
     const bytes = asBytes(chunk)
@@ -37,21 +41,30 @@ export function createFrameWalker() {
 
     while (state === 'open' && pending.length >= FRAME_HEADER) {
       const sizeField = readUint32BE(pending, 0)
-      const timestamp = readUint32BE(pending, 4)
-      if (sizeField <= 0 || sizeField > MAX_OPUS_PACKET) {
+      const spare = readUint32BE(pending, 4)
+      if (sizeField < 1 || sizeField > MAX_OPUS_PACKET) {
         state = 'invalid'
-        return
-      }
-      if (lastTimestamp !== null && timestamp < lastTimestamp) {
-        state = 'invalid'
+        error = `length-out-of-range ${sizeField}`
         return
       }
       const frameLength = FRAME_HEADER + sizeField
       if (pending.length < frameLength) return
-      lastTimestamp = timestamp
+      noteSpare(spare)
       packets += 1
       pending = new Uint8Array(pending.subarray(frameLength))
     }
+  }
+
+  function noteSpare(value) {
+    if (spareFirst === null) {
+      spareFirst = value
+      spareLast = value
+      spareOrder = 'single'
+      return
+    }
+    if (spareOrder !== 'decreasing' && value < spareLast) spareOrder = 'decreasing'
+    else if (spareOrder === 'single') spareOrder = 'non-decreasing'
+    spareLast = value
   }
 
   function finish() {
@@ -59,9 +72,9 @@ export function createFrameWalker() {
     let container = 'unknown'
     if (state === 'ogg') container = 'ogg'
     else if (state === 'opus-head') container = 'opus-head'
-    else if (state === 'invalid') container = packets > 0 ? 'length-prefixed-broken' : 'unknown'
-    else if (packets > 0 && pending.length === 0) container = 'length-prefixed'
-    else if (packets > 0 && truncated) container = 'length-prefixed-prefix'
+    else if (state === 'invalid') container = packets > 0 ? 'zepp-framed-broken' : 'unknown'
+    else if (packets > 0 && pending.length === 0) container = 'zepp-framed'
+    else if (packets > 0 && truncated) container = 'zepp-framed-truncated'
 
     return {
       container,
@@ -69,7 +82,11 @@ export function createFrameWalker() {
       packets,
       truncated,
       bytesAccepted,
-      evidence: container.indexOf('length-prefixed') === 0 ? 'framing-hypothesis' : 'bytes',
+      spareOrder,
+      spareFirst,
+      spareLast,
+      error,
+      evidence: container.indexOf('zepp-framed') === 0 ? 'official-frame' : 'bytes',
     }
   }
 
@@ -84,6 +101,33 @@ export function classifyEncodedAudio(bytes) {
     ...walker.finish(),
     headerHex: toHex(view),
   }
+}
+
+export function readOfficialPayloads(bytes) {
+  const view = asBytes(bytes)
+  const frames = []
+  let pos = 0
+  if (startsWith(view, OGG_MAGIC)) return { ok: false, reason: 'ogg', frames }
+  if (startsWith(view, OPUS_HEAD)) return { ok: false, reason: 'opus-head', frames }
+  while (pos + FRAME_HEADER <= view.length) {
+    const sizeField = readUint32BE(view, pos)
+    if (sizeField < 1 || sizeField > MAX_OPUS_PACKET) {
+      return { ok: false, reason: `length-out-of-range ${sizeField}`, frames, offset: pos }
+    }
+    const frameLength = FRAME_HEADER + sizeField
+    if (pos + frameLength > view.length) {
+      return { ok: false, reason: 'truncated', frames, offset: pos }
+    }
+    frames.push({
+      length: sizeField,
+      spare: readUint32BE(view, pos + 4),
+      payload: view.subarray(pos + FRAME_HEADER, pos + frameLength),
+    })
+    pos += frameLength
+  }
+  if (pos !== view.length) return { ok: false, reason: 'truncated', frames, offset: pos }
+  if (frames.length === 0) return { ok: false, reason: 'unknown', frames }
+  return { ok: true, frames }
 }
 
 function concat(left, right) {

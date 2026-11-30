@@ -30,6 +30,12 @@ Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALID
 | H18 | Let one recording reach the on-screen 60-second cap. | Wait for the page to stop itself. | Phase sequence, size, `REC` near 60 seconds, error text if it fails. | | PENDING |
 | H19 | During `RECORDING`. | Cover the watch or switch away only if H06 was safe. Otherwise skip and write `skipped`. | Whether the file still reaches `SAVED` after a return. | | PENDING |
 | H20 | Any `FAILED` row. | Copy the full error line. | Exact text, including a permission code if the firmware prints one. | 2026-11-30, package 0.1.0, Record press: `arm-threw PERMISSION DENIED device os mic`. That names `device:os.mic`. Package 0.1.1 declares it. Repeat the record rows after reinstall. | FAIL on 0.1.0; repeat on 0.1.1 |
+| A01 | Package 0.2.0. After a `SAVED` take. | Press Analyze. | Access line, byte count, `readSync`, and the `readFileSync` note. | | PENDING |
+| A02 | Same analysis. | Read the packet line. | Container token, packet count, spare order, and any error text. | | PENDING |
+| A03 | Same analysis. | Read the PCM, signal, and features lines. | They stay `blocked` / `unavailable`. Copy the reason. A number in those lines is a failure. | | PENDING |
+| A04 | Same analysis. | Read Parse, SIM, and mem. | Parse milliseconds. Whether SIM held. The mem line, including `unavailable` if that is what the watch prints. | | PENDING |
+| A05 | After Analyze. | Press Play. | Playback still works. | | PENDING |
+| A06 | Start a new Record after Analyze. | Confirm the analysis text clears and a new take can reach `SAVED`. | Phase and whether the previous analysis disappeared. | | PENDING |
 
 ## Result vocabulary
 

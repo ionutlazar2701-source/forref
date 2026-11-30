@@ -109,7 +109,7 @@ When a later, separate step copies a `vce-rec-N.opus` file onto a computer, run:
 node tools/inspect-audio.js path/to/vce-rec-N.opus
 ```
 
-The tool prints a container label. `pcmDecoded` stays false. A `length-prefixed` label supports the third-party framing hypothesis for that file. It does not produce PCM, and it does not set a sample rate.
+The tool prints a container label. `pcmDecoded` stays false. `zepp-framed` means the official length-prefixed loop accepted the file. It does not produce PCM. Desktop PCM, when a file is copied off the watch, comes only from `node tools/decode-reference.js`. That command is a Node reference. It is not the watch decoder.
 
 ## What to send back
 

@@ -1,3 +1,4 @@
+import { formatMemory } from '../shared/analysis.js'
 import { formatDuration } from '../shared/labels.js'
 
 const TABLES = {
@@ -19,6 +20,15 @@ const TABLES = {
     rec: 'REC',
     cap: 'cap 60s',
     playBlocked: 'play blocked until SAVED',
+    analyze: 'Analyze',
+    analyzeBlocked: 'analyze blocked until SAVED',
+    access: 'Access',
+    packets: 'Packets',
+    signal: 'Signal',
+    features: 'Features',
+    parse: 'Parse',
+    simHeld: 'SIM held',
+    simMoved: 'SIM moved',
     deviceUnavailable: 'device info unavailable',
   },
   ro: {
@@ -39,6 +49,15 @@ const TABLES = {
     rec: 'REC',
     cap: 'limită 60s',
     playBlocked: 'redare blocată până la SAVED',
+    analyze: 'Analiză',
+    analyzeBlocked: 'analiză blocată până la SAVED',
+    access: 'Acces',
+    packets: 'Pachete',
+    signal: 'Semnal',
+    features: 'Caracteristici',
+    parse: 'Parsare',
+    simHeld: 'SIM fix',
+    simMoved: 'SIM mutat',
     deviceUnavailable: 'info dispozitiv indisponibilă',
   },
 }
@@ -71,6 +90,24 @@ export function renderDetail(translate, snapshot) {
 
 export function renderClock(translate, simulatedMs, recordMs) {
   return `${translate('sim')} ${formatDuration(simulatedMs)}  ${translate('rec')} ${formatDuration(recordMs)}  ${translate('cap')}`
+}
+
+export function renderAnalysis(translate, report) {
+  if (!report) return ''
+  const packetText = report.packets
+    ? `${report.packets.count} ${report.packets.container} ${report.packets.spareOrder}${report.packets.error ? ` ${report.packets.error}` : ''}`
+    : translate('none')
+  const parseMs = report.performance.parseMs === null ? translate('none') : `${report.performance.parseMs} ms`
+  return [
+    `${translate('access')}: ${report.access.bytesRead} B ${report.access.method} ${report.access.readFileSync}`,
+    `${translate('packets')}: ${packetText}`,
+    `${translate('pcm')}: ${report.pcm.state} ${report.pcm.reason}`,
+    `${translate('signal')}: ${report.signal.state} ${report.signal.reason}`,
+    `${translate('features')}: ${report.features.state} ${report.features.reason}`,
+    `${translate('parse')}: ${parseMs}`,
+    report.performance.simUnchanged ? translate('simHeld') : translate('simMoved'),
+    formatMemory(report.performance.memoryAfter),
+  ].join('\n')
 }
 
 export function probeLabel(translate, mode) {

@@ -32,4 +32,4 @@ node tools/inspect-audio.js path/to/exported-file
 
 Installation and the physical test matrix are in [VALIDATION.md](VALIDATION.md) and [HARDWARE_TEST_MATRIX.md](HARDWARE_TEST_MATRIX.md). The evidence register is [CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
 
-Package 0.1.1 recorded and replayed on the Bip 6. The founder had to press Clock on and then Record. Package 0.1.2 starts the simulated clock from Record and freezes it on Stop. Install 0.1.2 from a new preview QR.
+Package 0.1.2 recorded and replayed on the Bip 6. Package 0.2.0 keeps that capture path, parses the official OPUS frame layout on the watch, and blocks PCM, signal levels, and feature extraction because the watch runtime has no Opus decoder. The research record is [AUDIO_PROCESSING.md](AUDIO_PROCESSING.md).

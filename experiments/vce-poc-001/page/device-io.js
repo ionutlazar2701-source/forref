@@ -1,3 +1,4 @@
+import { getPerformance } from '@zos/app'
 import { codec, create, id } from '@zos/media'
 import {
   O_RDONLY,
@@ -24,6 +25,7 @@ import {
 } from '@zos/interaction'
 import { setPageBrightTime } from '@zos/display'
 import { getDeviceInfo } from '@zos/device'
+import { WATCH_READ_FILE_LIMIT } from '../shared/analysis.js'
 import { createFrameWalker } from '../shared/audio-probe.js'
 import { toHex } from '../shared/labels.js'
 
@@ -159,10 +161,44 @@ export function inspectRecording(path, size) {
       console.log(`close-failed ${messageOf(err)}`)
     }
   }
+  const headerBytes = header.subarray(0, headerLength)
   return {
     bytesRead,
-    headerHex: toHex(header.subarray(0, headerLength)),
+    headerHex: toHex(headerBytes),
     classification: walker.finish(),
+    readFileSyncNote: compareWholeFile(path, total, headerBytes),
+  }
+}
+
+function compareWholeFile(path, size, header) {
+  if (size > WATCH_READ_FILE_LIMIT) return 'skipped-size'
+  let raw
+  try {
+    raw = readFileSync({ path })
+  } catch (err) {
+    return `threw ${messageOf(err)}`
+  }
+  if (raw === undefined || raw === null) return 'undefined'
+  if (typeof raw === 'string') return 'returned-string'
+  const bytes = raw instanceof ArrayBuffer
+    ? new Uint8Array(raw)
+    : (raw instanceof Uint8Array ? raw : null)
+  if (!bytes) return 'unexpected-type'
+  if (bytes.length !== size) return 'length-mismatch'
+  const prefix = Math.min(header.length, bytes.length)
+  for (let index = 0; index < prefix; index += 1) {
+    if (bytes[index] !== header[index]) return 'prefix-mismatch'
+  }
+  return 'match'
+}
+
+export function readMemory() {
+  try {
+    const profile = getPerformance('memory')
+    if (!profile || !profile.memory) return { unavailable: 'empty' }
+    return profile.memory
+  } catch (err) {
+    return { unavailable: messageOf(err) }
   }
 }
 
