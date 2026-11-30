@@ -1,0 +1,48 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 104206101,
+    "appName": "VCE POC 001",
+    "appType": "app",
+    "version": {
+      "code": 3,
+      "name": "0.1.2"
+    },
+    "icon": "icon.png",
+    "vender": "FORREF-experiment",
+    "description": "Experimental offline audio capture for hardware feasibility. Not a match application."
+  },
+  "runtime": {
+    "apiVersion": {
+      "compatible": "4.2.0",
+      "target": "4.2.0",
+      "minVersion": "4.2.0"
+    }
+  },
+  "permissions": ["data:os.device.info", "device:os.mic"],
+  "targets": {
+    "default": {
+      "module": {
+        "page": {
+          "pages": ["page/index"]
+        }
+      },
+      "designWidth": 390,
+      "platforms": [
+        { "name": "Bip 6", "deviceSource": 9765121, "st": "s", "dw": 390 },
+        { "name": "Bip 6 CN", "deviceSource": 9765120, "st": "s", "dw": 390 },
+        { "name": "Bip 6 alt", "deviceSource": 10158337, "st": "s", "dw": 390 }
+      ]
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "appName": "VCE POC 001"
+    },
+    "ro-RO": {
+      "appName": "VCE POC 001"
+    }
+  },
+  "defaultLanguage": "en-US",
+  "debug": false
+}
