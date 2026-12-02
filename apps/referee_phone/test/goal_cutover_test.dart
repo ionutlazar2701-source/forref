@@ -9,7 +9,9 @@ import 'package:referee_phone/infrastructure/database/local_match_database.dart'
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/match/new_match.dart';
+import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/match_application/kick_off_authority.dart';
+import 'support/configuration_binding.dart';
 
 void main() {
   late Directory temp;
@@ -22,6 +24,11 @@ void main() {
     db = LocalMatchDatabase.memory();
     composition = await MatchApplicationComposition.open(storageRoot: temp);
     identity = await PhoneCaptureIdentityStore(temp).loadOrCreate();
+    bindAppConfiguration(
+      database: db,
+      store: composition.boundary.durableStore,
+      rulesStore: MatchCompetitionRulesStore(temp),
+    );
   });
 
   tearDown(() async {

@@ -33,14 +33,14 @@ final class MatchSession extends ChangeNotifier {
   bool get canUndoFullTime =>
       _undoFullTime && lifecycle.canUndoFullTime(_match);
 
-  int displayedElapsed([DateTime? now]) =>
-      clock.currentElapsed(_match.currentState, (now ?? DateTime.now()).toUtc());
+  int displayedElapsed([DateTime? now]) => clock.currentElapsed(
+      _match.currentState, (now ?? DateTime.now()).toUtc());
 
   Future<void> replace(Match next) async {
+    await database.upsertMatch(next);
     _match = next;
     _syncTicker();
     notifyListeners();
-    await database.upsertMatch(_match);
   }
 
   Future<void> goReady() {

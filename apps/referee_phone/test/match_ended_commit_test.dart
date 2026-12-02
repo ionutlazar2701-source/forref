@@ -8,6 +8,7 @@ import 'package:referee_phone/infrastructure/match_memory/match_application_comp
 import 'package:referee_phone/infrastructure/temporal/phone_temporal_evidence_store.dart';
 import 'package:referee_phone/match_application/authoritative_capture_command.dart';
 import 'package:referee_phone/match_application/kick_off_authority.dart';
+import 'support/configuration_binding.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -412,7 +413,7 @@ Future<_Opened> _open(Directory temp) async {
   );
   final composition = await MatchApplicationComposition.open(storageRoot: temp);
   final identity = await PhoneCaptureIdentityStore(temp).loadOrCreate();
-  final rulesStore = MatchCompetitionRulesStore(temp);
+  final rulesStore = storageOnlyRules(temp);
   await rulesStore.ensureForMatch('match-1');
   final opened = _Opened(
     composition: composition,

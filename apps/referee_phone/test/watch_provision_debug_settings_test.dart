@@ -11,6 +11,7 @@ import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dar
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/infrastructure/temporal/phone_temporal_evidence_store.dart';
 import 'package:referee_phone/match/new_match.dart';
+import 'support/configuration_binding.dart';
 
 void main() {
   const installationId = '6f1e2d3c-4b5a-4678-9abc-def012345678';
@@ -27,9 +28,15 @@ void main() {
     temp = await Directory.systemTemp.createTemp('watch_provision_settings_');
     composition = await MatchApplicationComposition.open(storageRoot: temp);
     identity = await PhoneCaptureIdentityStore(temp).loadOrCreate();
+    final rulesStore = MatchCompetitionRulesStore(temp);
     matchCaptureContext = PhoneMatchCaptureContext(
       identity: identity,
-      rulesStore: MatchCompetitionRulesStore(temp),
+      rulesStore: rulesStore,
+    );
+    bindAppConfiguration(
+      database: db,
+      store: composition.boundary.durableStore,
+      rulesStore: rulesStore,
     );
     evidence = PhoneTemporalEvidenceStore(storageRoot: temp);
   });

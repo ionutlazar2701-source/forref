@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
-import 'package:forref_match_persistence/watch_identity.dart';
+import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
 
 void main() {
@@ -122,6 +122,13 @@ void main() {
           .readAsStringSync(),
     ) as Map<String, Object?>;
     canonical = fixture['canonical']! as String;
+    composition.boundary.durableStore.observeConfiguration =
+        (matchId, stage) async {
+      return WatchConfigurationObservation(
+        contentHash: fixture['contentHash']! as String,
+        rulesFingerprint: 'rules-unresolved',
+      );
+    };
     bridge = WatchProvisionDebugBridge(
       boundary: composition.boundary,
       phoneOriginDeviceId: identity.originDeviceId,

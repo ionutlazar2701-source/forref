@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:match_core/match_core.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 
 part 'local_match_database.g.dart';
 
@@ -87,9 +88,54 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
       );
 
   final MatchJson codec = const MatchJson();
+  Future<void> Function(Match match, Future<void> Function() persist)?
+      _configurationCommit;
+
+  /// Runs at the start of an authorized match write. Tests use it as a barrier.
+  Future<void> Function(Match match)? beforeMatchWriteForTest;
+
+  /// Installs the only authorization gate for [upsertMatch].
+  ///
+  /// The gate receives a one-shot [persist] that writes this call's match and
+  /// no other. A second bind is refused. An unbound database refuses writes.
+  void bindConfigurationCommit(
+    Future<void> Function(Match match, Future<void> Function() persist) commit,
+  ) {
+    if (_configurationCommit != null) {
+      throw StateError('configuration boundary already bound');
+    }
+    _configurationCommit = commit;
+  }
 
   /// Persist the whole aggregate. No network.
-  Future<void> upsertMatch(Match match) {
+  ///
+  /// The bound gate decides whether this match may change. [persist] is the
+  /// private write for this call only. It expires when the gate finishes, when
+  /// it is used, and when it fails.
+  Future<void> upsertMatch(Match match) async {
+    final commit = _configurationCommit;
+    if (commit == null) {
+      throw ConfigurationFrozen('boundary-unavailable');
+    }
+    var open = true;
+    Future<void> persist() async {
+      if (!open) {
+        throw ConfigurationFrozen('authorization-expired');
+      }
+      open = false;
+      await _writeMatch(match);
+    }
+
+    try {
+      await commit(match, persist);
+    } finally {
+      open = false;
+    }
+  }
+
+  Future<void> _writeMatch(Match match) async {
+    final hook = beforeMatchWriteForTest;
+    if (hook != null) await hook(match);
     return transaction(() async {
       await into(matches).insertOnConflictUpdate(
         MatchesCompanion(
@@ -142,8 +188,7 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   }
 
   Future<Match?> getMatch(String matchId) async {
-    final row = await (select(matches)
-          ..where((t) => t.matchId.equals(matchId)))
+    final row = await (select(matches)..where((t) => t.matchId.equals(matchId)))
         .getSingleOrNull();
     if (row == null) return null;
     return _assemble(row);

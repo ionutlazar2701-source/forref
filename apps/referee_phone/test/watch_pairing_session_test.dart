@@ -11,7 +11,9 @@ import 'package:referee_phone/infrastructure/match_memory/match_application_comp
 import 'package:referee_phone/match/new_match.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
+import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
+import 'support/configuration_binding.dart';
 
 const historicalInstallation = '11111111-1111-4111-8111-111111111111';
 const watchInstallation = '22222222-2222-4222-8222-222222222222';
@@ -30,6 +32,11 @@ void main() {
     database = LocalMatchDatabase.memory();
     composition = await MatchApplicationComposition.open(storageRoot: temp);
     identity = await PhoneCaptureIdentityStore(temp).loadOrCreate();
+    bindAppConfiguration(
+      database: database,
+      store: composition.boundary.durableStore,
+      rulesStore: MatchCompetitionRulesStore(temp),
+    );
   });
 
   tearDown(() async {
