@@ -97,7 +97,19 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
 
   /// Development-only selected-match activation. General lock and activation
   /// requests stay on the historical handler and the watch side service.
+  ///
+  /// A true value opens the path for tests. A debug build also opens it when
+  /// the storage root currently contains the controlled-activation file, so a
+  /// gate written after this bridge was constructed is visible.
   final bool controlledSelectedActivation;
+
+  bool get _selectedActivationOpen {
+    if (controlledSelectedActivation) return true;
+    final root = storageRoot;
+    if (root == null) return false;
+    return controlledActivationGate(root);
+  }
+
   final bool Function() _debugPermitted;
 
   HttpServer? _server;
@@ -416,7 +428,7 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       return _refused('message');
     }
     if (operation == 'selected-lock' || operation == 'selected-activation') {
-      if (!controlledSelectedActivation) return _refused('prepare-only');
+      if (!_selectedActivationOpen) return _refused('prepare-only');
       return answerSelectedWatchAdmission(
         operation: operation,
         body: body,

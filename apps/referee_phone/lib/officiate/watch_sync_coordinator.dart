@@ -30,6 +30,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
   LocalMatchDatabase? _database;
   String _origin = '';
   String _principal = '';
+  int provisionPort = forrefWatchProvisionPort;
 
   WatchProvisionDebugBridge? get pairBridge => _pair;
   WatchProvisionDebugBridge? get transferBridge => _transfer;
@@ -57,6 +58,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
     return _transfer ??= WatchProvisionDebugBridge(
       boundary: boundary,
       phoneOriginDeviceId: _origin,
+      port: provisionPort,
       storageRoot: root,
       database: _database,
       controlledSelectedActivation: controlledActivationGate(root),
@@ -73,6 +75,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
     return _pair ??= WatchProvisionDebugBridge(
       boundary: boundary,
       phoneOriginDeviceId: _origin,
+      port: provisionPort,
       correlationFile: File('${root.path}/$pairWatchCorrelationName'),
     );
   }
@@ -115,27 +118,40 @@ class WatchSyncCoordinator extends ChangeNotifier {
       noteLink('unpaired');
       return;
     }
-    if (_transfer?.disposition == WatchProvisionBridgeDisposition.listening ||
+    final stored = WatchTransferRegistry(
+      File('${root.path}/${WatchTransferRegistry.fileName}'),
+    ).read();
+    WatchTransferEntry? inflight;
+    WatchTransferEntry? verified;
+    if (stored != null) {
+      for (final entry in stored) {
+        if (entry.phase == 'waiting' || entry.phase == 'syncing') {
+          inflight = entry;
+        } else if (entry.phase == 'verified') {
+          verified = entry;
+        }
+      }
+    }
+    final holdActivation =
+        controlledActivationGate(root) && inflight == null && verified != null;
+    if (_transfer?.disposition == WatchProvisionBridgeDisposition.listening) {
+      if (holdActivation &&
+          _pair?.disposition == WatchProvisionBridgeDisposition.listening) {
+        await _pair?.stop();
+      }
+      noteLink('ready');
+      return;
+    }
+    if (!holdActivation &&
         _pair?.disposition == WatchProvisionBridgeDisposition.listening) {
       noteLink('ready');
       return;
     }
     noteLink('reconnecting');
-    final stored = WatchTransferRegistry(
-      File('${root.path}/${WatchTransferRegistry.fileName}'),
-    ).read();
-    WatchTransferEntry? inflight;
-    if (stored != null) {
-      for (final entry in stored) {
-        if (entry.phase == 'waiting' || entry.phase == 'syncing') {
-          inflight = entry;
-        }
-      }
-    }
-    if (inflight != null) {
+    if (inflight != null || holdActivation) {
       await _pair?.stop();
       final started = await requireTransferBridge().listenForTransfer(
-        inflight.matchId,
+        (inflight ?? verified)!.matchId,
       );
       noteLink(
         started == WatchProvisionBridgeDisposition.listening
@@ -159,6 +175,25 @@ class WatchSyncCoordinator extends ChangeNotifier {
           ? 'ready'
           : 'offline',
     );
+  }
+
+  /// Debug-only. Writes the controlled-activation file, reads it back, and
+  /// rebinds the listener. Pairing files and transfer records are not deleted.
+  /// A release build returns `closed` and writes nothing.
+  Future<String> openControlledActivation() async {
+    if (!kDebugMode) return 'closed';
+    final root = _root;
+    if (root == null) return 'unverified';
+    final file = File('${root.path}/$controlledActivationGateName');
+    try {
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync('controlled', flush: true);
+      if (file.readAsStringSync().trim() != 'controlled') return 'unverified';
+    } on Object {
+      return 'unverified';
+    }
+    await restore();
+    return controlledActivationGate(root) ? 'controlled' : 'unverified';
   }
 
   Future<void> close() async {

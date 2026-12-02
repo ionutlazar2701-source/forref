@@ -357,6 +357,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get watchActivationGate => 'Activation test';
+
+  @override
+  String get watchActivationGateClosed =>
+      'Closed. Tap to write the debug gate.';
+
+  @override
+  String get watchActivationGateOpen => 'Controlled. The debug gate read back.';
+
+  @override
+  String get watchActivationGateUnverified =>
+      'The debug gate did not read back.';
+
+  @override
   String get watchProvisionTitle => 'Watch provision';
 
   @override

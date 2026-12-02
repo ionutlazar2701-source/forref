@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { activateSelectedMatch } from "../utils/selected_activation.js";
 import { commitVerified, readPersistentRequestEvidence, transferRootName } from "../utils/match_registry.js";
-import { readControlledActivation } from "../utils/selected_gate.js";
+import { enableControlledActivation, readControlledActivation } from "../utils/selected_gate.js";
 import { createSelectedTransport } from "../utils/selected_transport.js";
 import { blockedDuringPrepare, dispatchSideRequest, SELECTED_MATCH_PROTOCOL_V1 } from "../utils/provision_bridge.js";
 import { resolveSelectedMatch } from "../utils/selected_match.js";
@@ -473,6 +473,42 @@ test("request evidence comes from the per-match registry", async () => {
   assert.equal(blockedDuringPrepare("REPORT_WATCH_ACTIVATED_V1"), true);
   assert.equal(readControlledActivation(() => ({ status: "ok", text: "controlled\n" })), true);
   assert.equal(readControlledActivation(() => ({ status: "ok", text: "open" })), false);
+  const selectPage = readFileSync(new URL("../page/gt/select/index.page.js", import.meta.url), "utf8");
+  assert.equal(selectPage.includes("_activation"), false);
+  assert.equal(selectPage.includes("resolveSelectedMatch"), true);
+  assert.equal(selectPage.includes("admissionActivated"), true);
+  assert.equal(selectPage.includes("activationReported"), false);
+  assert.equal(selectPage.includes("activationUncertain"), false);
+  const settings = readFileSync(new URL("../page/gt/settings/index.page.js", import.meta.url), "utf8");
+  assert.equal(settings.includes("enableControlledActivation"), true);
+  assert.equal(settings.includes("settings-activation-gate"), true);
+  assert.equal(settings.slice(settings.indexOf("build() {")).includes("enableControlledActivation"), false);
+  const files = {};
+  const fs = {
+    readFileSync(request) {
+      if (!Object.prototype.hasOwnProperty.call(files, request.path)) throw new Error("ENOENT: not found");
+      return files[request.path];
+    },
+    writeFileSync(request) {
+      files[request.path] = request.data;
+    },
+  };
+  const enabled = enableControlledActivation(fs);
+  assert.equal(enabled.status, "controlled");
+  assert.equal(files["data://forref_controlled_activation_v1.txt"], "controlled");
+  files["data://forref_watch_match_registry_v1.txt"] = "kept";
+  const again = enableControlledActivation(fs);
+  assert.equal(again.status, "controlled");
+  assert.equal(files["data://forref_watch_match_registry_v1.txt"], "kept");
+  const broken = enableControlledActivation({
+    writeFileSync() {
+      throw new Error("full");
+    },
+    readFileSync() {
+      throw new Error("full");
+    },
+  });
+  assert.equal(broken.status, "unverified");
   await assert.rejects(() => createSelectedTransport({ controlled: false, post() {} })({ operation: "selected-lock" }));
   await assert.rejects(() => createSelectedTransport({ controlled: true, post() {} })({ operation: "lock" }));
   let fetched = false;

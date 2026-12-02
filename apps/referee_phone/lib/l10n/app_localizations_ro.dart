@@ -360,6 +360,21 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get watchActivationGate => 'Test de activare';
+
+  @override
+  String get watchActivationGateClosed =>
+      'Închis. Atinge pentru a scrie poarta de depanare.';
+
+  @override
+  String get watchActivationGateOpen =>
+      'Controlat. Poarta de depanare s-a citit înapoi.';
+
+  @override
+  String get watchActivationGateUnverified =>
+      'Poarta de depanare nu s-a citit înapoi.';
+
+  @override
   String get watchProvisionTitle => 'Provizionare ceas';
 
   @override

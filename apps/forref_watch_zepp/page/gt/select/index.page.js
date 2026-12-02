@@ -8,6 +8,7 @@ import { INSTALLATION_FILE } from "../../../utils/installation_id";
 import { MATCH_REGISTRY_FILE, readMatchRegistry, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { CONTROLLED_ACTIVATION_FILE, readControlledActivation } from "../../../utils/selected_gate";
+import { resolveSelectedMatch } from "../../../utils/selected_match";
 import { startControlledActivation } from "../../../utils/selected_entry";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
@@ -32,6 +33,31 @@ function gateOpen() {
   return readControlledActivation(() => readDurableText({ readFileSync: readFileSync }, CONTROLLED_ACTIVATION_FILE));
 }
 
+function openProvision(matchId) {
+  return (rootName, admissionName) => {
+    if (rootName !== transferRootName(matchId) || admissionName !== transferAdmissionName(matchId)) return null;
+    return createFileProvisionStore({ readFileSync: readFileSync, writeFileSync: writeFileSync }, durablePath(rootName), durablePath(admissionName));
+  };
+}
+
+function admissionLabel(matchId) {
+  let resolved = null;
+  try {
+    resolved = resolveSelectedMatch({
+      matchId: matchId,
+      registry: registryStore(),
+      installation: installationStore(),
+      openProvision: openProvision(matchId),
+    });
+  } catch (err) {
+    resolved = null;
+  }
+  const state = resolved && resolved.ok ? resolved.context.admissionState : "";
+  if (state === "WATCH_ACTIVATED") return t("admissionActivated");
+  if (state === "WATCH_CONFIG_VERIFIED") return t("configVerified");
+  return t("admissionUnread");
+}
+
 function runningApp() {
   const lookup = globalThis.getApp;
   return typeof lookup === "function" ? lookup() : null;
@@ -44,7 +70,6 @@ function minutesOf(entry) {
 Page({
   onInit() {
     this._matchId = "";
-    this._activation = "";
     this._busy = false;
   },
   build() {
@@ -64,9 +89,8 @@ Page({
       const rows = [
         { label: selected.awayName },
         { label: minutes + " + " + minutes },
-        { label: t("configVerified"), color: TEXT_WARNING },
+        { label: admissionLabel(selected.matchId), color: TEXT_WARNING },
       ];
-      if (this._activation) rows.push({ label: this._activation, color: TEXT_WARNING });
       if (gateOpen()) {
         rows.push({
           label: t("controlledActivate"),
@@ -98,7 +122,6 @@ Page({
   },
   showList() {
     this._matchId = "";
-    this._activation = "";
     this.paint();
   },
   activate(matchId) {
@@ -120,20 +143,13 @@ Page({
       matchId: matchId,
       registry: registryStore(),
       installation: installationStore(),
-      openProvision: (rootName, admissionName) => {
-        if (rootName !== transferRootName(matchId) || admissionName !== transferAdmissionName(matchId)) return null;
-        return createFileProvisionStore({ readFileSync: readFileSync, writeFileSync: writeFileSync }, durablePath(rootName), durablePath(admissionName));
-      },
+      openProvision: openProvision(matchId),
       sideRequest: request,
-    }).then((result) => {
+    }).then(() => {
       this._busy = false;
-      if (result && result.reported) this._activation = t("activationReported");
-      else if (result && result.activated) this._activation = t("activationLocal");
-      else this._activation = t("activationUncertain");
       this.paint();
     }).catch(() => {
       this._busy = false;
-      this._activation = t("activationUncertain");
       this.paint();
     });
   },
