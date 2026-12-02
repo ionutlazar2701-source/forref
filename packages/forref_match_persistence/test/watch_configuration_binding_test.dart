@@ -14,6 +14,41 @@ void main() {
     if (temp.existsSync()) temp.deleteSync(recursive: true);
   });
 
+  test('uncertain rules evidence refuses the lock and writes nothing',
+      () async {
+    final store =
+        SqliteDurableMatchStore.open(File('${temp.path}/rules.sqlite'));
+    await store.saveWatchProvisionPrepared(_stage());
+    store.observeConfiguration = (matchId, stage) async {
+      return const WatchConfigurationObservation(
+        contentHash: 'hash-b',
+        rulesFingerprint: '',
+        rulesEvidenceAvailable: false,
+      );
+    };
+    final locked = await store.lockPreparedWatchAuthority(
+      matchId: 'match-b',
+      contentHash: 'hash-b',
+      writerDeviceId: 'watch-1',
+      principalId: 'ref-1',
+    );
+    expect(
+        (locked as GenerationOneRootCommitFailure).reason, 'rules-uncertain');
+    expect(await store.readGenerationOneAuthorityRoot('match-b'), isNull);
+    expect(await store.readWatchConfigurationBinding('match-b'), isNull);
+    final admitted = await store.commitConfigurationChange(
+      matchId: 'match-b',
+      propose: (stage) async => const WatchConfigurationObservation(
+        contentHash: 'hash-b',
+        rulesFingerprint: 'rules-b',
+        rulesEvidenceAvailable: false,
+      ),
+      apply: () async {},
+    );
+    expect((admitted as ConfigurationChangeRefused).reason, 'rules-uncertain');
+    await store.close();
+  });
+
   test('a lock without a live configuration observation writes nothing',
       () async {
     final store =

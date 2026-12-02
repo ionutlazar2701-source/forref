@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
+import '../support/configuration_binding.dart';
 
 void main() {
   late LocalMatchDatabase db;
@@ -14,6 +15,7 @@ void main() {
 
   setUp(() {
     db = LocalMatchDatabase.memory();
+    bindStorageOnlyMatchWrites(db);
   });
 
   tearDown(() async {

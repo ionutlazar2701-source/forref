@@ -3,17 +3,10 @@ import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
+import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
 
-/// A configuration write disagreed with the authority or provision rows.
-final class ConfigurationFrozen implements Exception {
-  ConfigurationFrozen(this.reason);
-
-  final String reason;
-
-  @override
-  String toString() => 'ConfigurationFrozen($reason)';
-}
+export 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 
 /// Puts Drift matches and competition rules on the Match Memory writer lock.
 ///
@@ -31,18 +24,16 @@ final class MatchConfigurationBoundary {
   final MatchCompetitionRulesStore rulesStore;
 
   void bind() {
-    database.configurationCommit = commitMatch;
-    rulesStore.configurationCommit = commitRules;
+    database.bindConfigurationCommit(commitMatch);
+    rulesStore.bindConfigurationCommit(commitRules);
     store.observeConfiguration = _observeStored;
   }
 
-  Future<void> commitMatch(Match match) async {
+  Future<void> commitMatch(Match match, Future<void> Function() persist) async {
     final result = await store.commitConfigurationChange(
       matchId: match.matchId,
       propose: (stage) => _propose(match, stage, rulesOverride: null),
-      apply: () => database.duringConfigurationPermit(
-        () => database.upsertMatch(match),
-      ),
+      apply: persist,
     );
     if (result is ConfigurationChangeRefused) {
       throw ConfigurationFrozen(result.reason);
@@ -51,21 +42,24 @@ final class MatchConfigurationBoundary {
 
   Future<void> commitRules(
     String matchId,
-    CompetitionRulesContext rules, {
-    required bool ensureOnly,
-  }) async {
+    CompetitionRulesContext rules,
+    bool ensureOnly,
+    Future<void> Function() persist,
+  ) async {
     final result = await store.commitConfigurationChange(
       matchId: matchId,
       propose: (stage) async {
-        final stored = await rulesStore.storedForMatch(matchId);
+        final evidence = await rulesStore.readEvidence(matchId);
+        if (evidence is CompetitionRulesUncertain) {
+          return _uncertain(await database.getMatch(matchId), stage);
+        }
+        final stored =
+            evidence is CompetitionRulesFound ? evidence.rules : null;
         final next = ensureOnly ? (stored ?? rules) : rules;
         final match = await database.getMatch(matchId);
         return _observation(match, stage, next);
       },
-      apply: () => rulesStore.duringConfigurationPermit(() {
-        if (ensureOnly) return rulesStore.ensureForMatch(matchId);
-        return rulesStore.saveForMatch(matchId, rules);
-      }),
+      apply: persist,
     );
     if (result is ConfigurationChangeRefused) {
       throw ConfigurationFrozen(result.reason);
@@ -77,8 +71,11 @@ final class MatchConfigurationBoundary {
     WatchProvisionPhoneStage stage,
   ) async {
     final match = await database.getMatch(matchId);
-    final stored = await rulesStore.storedForMatch(matchId);
-    final rules = stored ?? MatchCompetitionRulesStore.unresolvedDefault;
+    final evidence = await rulesStore.readEvidence(matchId);
+    if (evidence is CompetitionRulesUncertain) return _uncertain(match, stage);
+    final rules = evidence is CompetitionRulesFound
+        ? evidence.rules
+        : MatchCompetitionRulesStore.unresolvedDefault;
     return _observation(match, stage, rules);
   }
 
@@ -87,10 +84,32 @@ final class MatchConfigurationBoundary {
     WatchProvisionPhoneStage? stage, {
     required CompetitionRulesContext? rulesOverride,
   }) async {
-    final stored = await rulesStore.storedForMatch(match.matchId);
+    final evidence = await rulesStore.readEvidence(match.matchId);
+    if (evidence is CompetitionRulesUncertain) return _uncertain(match, stage);
+    final stored = evidence is CompetitionRulesFound ? evidence.rules : null;
     final rules =
         rulesOverride ?? stored ?? MatchCompetitionRulesStore.unresolvedDefault;
     return _observation(match, stage, rules);
+  }
+
+  WatchConfigurationObservation _uncertain(
+    Match? match,
+    WatchProvisionPhoneStage? stage,
+  ) {
+    return WatchConfigurationObservation(
+      contentHash: _contentHash(match, stage),
+      rulesFingerprint: '',
+      rulesEvidenceAvailable: false,
+    );
+  }
+
+  String? _contentHash(Match? match, WatchProvisionPhoneStage? stage) {
+    if (match == null || stage == null) return null;
+    return documentForSavedMatch(
+      match: match,
+      principalId: stage.principalId,
+      installationId: stage.writerDeviceId,
+    )?.contentHash;
   }
 
   WatchConfigurationObservation _observation(
@@ -98,16 +117,8 @@ final class MatchConfigurationBoundary {
     WatchProvisionPhoneStage? stage,
     CompetitionRulesContext rules,
   ) {
-    String? hash;
-    if (match != null && stage != null) {
-      hash = documentForSavedMatch(
-        match: match,
-        principalId: stage.principalId,
-        installationId: stage.writerDeviceId,
-      )?.contentHash;
-    }
     return WatchConfigurationObservation(
-      contentHash: hash,
+      contentHash: _contentHash(match, stage),
       rulesFingerprint: rulesStore.fingerprintFor(rules),
     );
   }

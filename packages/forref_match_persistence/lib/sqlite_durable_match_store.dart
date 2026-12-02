@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -85,10 +86,16 @@ final class WatchConfigurationObservation {
   const WatchConfigurationObservation({
     required this.contentHash,
     required this.rulesFingerprint,
+    this.rulesEvidenceAvailable = true,
   });
 
   final String? contentHash;
   final String rulesFingerprint;
+
+  /// False when the competition-rules file cannot be validated.
+  ///
+  /// A fingerprint is not evidence in that case.
+  final bool rulesEvidenceAvailable;
 }
 
 /// Hash pair committed in the same transaction as a watch authority root.
@@ -242,7 +249,8 @@ final class SqliteDurableMatchStore
   SqliteDurableMatchStore._(this._db);
 
   final Database _db;
-  Future<void> _queue = Future<void>.value();
+  final List<void Function()> _pending = [];
+  var _busy = false;
 
   /// Test-only abort injected after insert and before `COMMIT`.
   ///
@@ -1758,6 +1766,12 @@ final class SqliteDurableMatchStore
         );
       }
       final observed = await observer(matchId, stage);
+      if (!observed.rulesEvidenceAvailable) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'rules-uncertain',
+        );
+      }
       if (observed.contentHash != contentHash ||
           observed.rulesFingerprint.isEmpty) {
         _db.execute('ROLLBACK');
@@ -1841,6 +1855,7 @@ final class SqliteDurableMatchStore
     required WatchProvisionPhoneStage? stage,
     required WatchConfigurationObservation proposed,
   }) {
+    if (!proposed.rulesEvidenceAvailable) return 'rules-uncertain';
     final root = _readGenerationOneAuthorityRootLocked(matchId);
     final binding = _readConfigurationBindingLocked(matchId);
     if (root != null) {
@@ -2489,11 +2504,36 @@ final class SqliteDurableMatchStore
     return _db.select('PRAGMA $name').first.columnAt(0).toString();
   }
 
+  /// Runs [action] after every earlier action, in the zone that submitted it.
+  ///
+  /// The queue is a list of closures, not a future chain. A future created
+  /// when the store opened, or completed in a test zone that has stopped
+  /// pumping, must not be what wakes the next caller.
   Future<T> _serialized<T>(Future<T> Function() action) {
-    final result = _queue.then((_) => action());
-    _queue =
-        result.then((_) {}, onError: (Object error, StackTrace stackTrace) {});
-    return result;
+    final caller = Zone.current;
+    final result = Completer<T>();
+    _pending.add(() {
+      caller.scheduleMicrotask(() {
+        caller.run(() async {
+          try {
+            result.complete(await action());
+          } catch (error, stackTrace) {
+            result.completeError(error, stackTrace);
+          } finally {
+            _busy = false;
+            _drain();
+          }
+        });
+      });
+    });
+    _drain();
+    return result.future;
+  }
+
+  void _drain() {
+    if (_busy || _pending.isEmpty) return;
+    _busy = true;
+    _pending.removeAt(0)();
   }
 
   Future<void> close() {

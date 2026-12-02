@@ -178,10 +178,12 @@ void main() {
         ),
       ),
     );
-    expect(await rulesStore.storedForMatch(matchB.matchId), isNull);
+    expect(await rulesStore.readEvidence(matchB.matchId),
+        isA<CompetitionRulesMissing>());
     await rulesStore.ensureForMatch(matchB.matchId);
     expect(
-      await rulesStore.storedForMatch(matchB.matchId),
+      (await rulesStore.readEvidence(matchB.matchId) as CompetitionRulesFound)
+          .rules,
       MatchCompetitionRulesStore.unresolvedDefault,
     );
     expect(

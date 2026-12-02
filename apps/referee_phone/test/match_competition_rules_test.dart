@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:forref_match_core/forref_match_core.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
+import 'support/configuration_binding.dart';
 import 'package:referee_phone/infrastructure/competition_rules/phone_match_capture_context.dart';
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
@@ -21,7 +22,7 @@ void main() {
   });
 
   test('new match gets explicit unresolved competition rules', () async {
-    final store = MatchCompetitionRulesStore(temp);
+    final store = storageOnlyRules(temp);
     await store.ensureForMatch('match-1');
     final rules = await store.loadForMatch('match-1');
     expect(rules.additionalPlayingPhase, AdditionalPlayingPhaseDisposition.unresolved);
@@ -30,16 +31,16 @@ void main() {
   });
 
   test('default rules are not NONE_REQUIRED', () async {
-    final store = MatchCompetitionRulesStore(temp);
+    final store = storageOnlyRules(temp);
     await store.ensureForMatch('match-1');
     final rules = await store.loadForMatch('match-1');
     expect(rules.additionalPlayingPhase, isNot(AdditionalPlayingPhaseDisposition.noneRequired));
   });
 
   test('unresolved rules survive close and reopen', () async {
-    final store = MatchCompetitionRulesStore(temp);
+    final store = storageOnlyRules(temp);
     await store.ensureForMatch('match-1');
-    final reopened = MatchCompetitionRulesStore(temp);
+    final reopened = storageOnlyRules(temp);
     final rules = await reopened.loadForMatch('match-1');
     expect(rules.additionalPlayingPhase, AdditionalPlayingPhaseDisposition.unresolved);
   });
@@ -49,9 +50,9 @@ void main() {
       rulesetId: 'ifab',
       additionalPlayingPhase: AdditionalPlayingPhaseDisposition.noneRequired,
     );
-    final store = MatchCompetitionRulesStore(temp);
+    final store = storageOnlyRules(temp);
     await store.saveForMatch('match-1', rules);
-    final reopened = MatchCompetitionRulesStore(temp);
+    final reopened = storageOnlyRules(temp);
     expect(await reopened.loadForMatch('match-1'), rules);
   });
 
@@ -95,7 +96,7 @@ void main() {
       additionalPlayingPhase: AdditionalPlayingPhaseDisposition.unresolved,
       penaltyShootOutAfterMatchEnd: true,
     );
-    final store = MatchCompetitionRulesStore(temp);
+    final store = storageOnlyRules(temp);
     await store.saveForMatch('match-1', rules);
     final loaded = await store.loadForMatch('match-1');
     expect(loaded.additionalPlayingPhase, AdditionalPlayingPhaseDisposition.unresolved);
@@ -165,7 +166,7 @@ Future<_Opened> _open(Directory temp) async {
   );
   final composition = await MatchApplicationComposition.open(storageRoot: temp);
   final identity = await PhoneCaptureIdentityStore(temp).loadOrCreate();
-  final rulesStore = MatchCompetitionRulesStore(temp);
+  final rulesStore = storageOnlyRules(temp);
   await rulesStore.ensureForMatch('match-1');
   addTearDown(composition.close);
   return _Opened(

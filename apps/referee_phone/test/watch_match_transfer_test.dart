@@ -7,13 +7,16 @@ import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
+import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/match/new_match.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
+import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
+import 'support/configuration_binding.dart';
 
 const historicalInstallation = '11111111-1111-4111-8111-111111111111';
 const watchInstallation = '22222222-2222-4222-8222-222222222222';
@@ -32,6 +35,11 @@ void main() {
     database = LocalMatchDatabase.memory();
     composition = await MatchApplicationComposition.open(storageRoot: temp);
     identity = await PhoneCaptureIdentityStore(temp).loadOrCreate();
+    bindAppConfiguration(
+      database: database,
+      store: composition.boundary.durableStore,
+      rulesStore: MatchCompetitionRulesStore(temp),
+    );
   });
 
   tearDown(() async {
@@ -362,7 +370,18 @@ void main() {
         away: Team(teamId: 'team-other-001', name: 'Other'),
       ),
     );
-    await database.upsertMatch(changed);
+    await expectLater(
+      database.upsertMatch(changed),
+      throwsA(
+        isA<ConfigurationFrozen>().having(
+          (error) => error.reason,
+          'reason',
+          'provision-mismatch',
+        ),
+      ),
+    );
+    final stored = await database.getMatch(matches.first.matchId);
+    expect(stored!.teams.away.teamId, matches.first.teams.away.teamId);
     final conflicted = await sendMatchToWatch(
       storageRoot: temp,
       database: database,

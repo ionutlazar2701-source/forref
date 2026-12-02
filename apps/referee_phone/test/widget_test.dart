@@ -12,6 +12,7 @@ import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dar
 import 'package:referee_phone/infrastructure/temporal/phone_temporal_evidence_store.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
+import 'support/configuration_binding.dart';
 
 void main() {
   late LocalMatchDatabase db;
@@ -26,9 +27,15 @@ void main() {
     temp = await Directory.systemTemp.createTemp('referee_widget_');
     composition = await MatchApplicationComposition.open(storageRoot: temp);
     identity = await PhoneCaptureIdentityStore(temp).loadOrCreate();
+    final rulesStore = MatchCompetitionRulesStore(temp);
     matchCaptureContext = PhoneMatchCaptureContext(
       identity: identity,
-      rulesStore: MatchCompetitionRulesStore(temp),
+      rulesStore: rulesStore,
+    );
+    bindAppConfiguration(
+      database: db,
+      store: composition.boundary.durableStore,
+      rulesStore: rulesStore,
     );
     evidence = PhoneTemporalEvidenceStore(storageRoot: temp);
   });

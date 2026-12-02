@@ -1,6 +1,6 @@
 # MCT-003.0 — Road to Live Match
 
-**Status:** discovery accepted. MCT-003.1 is accepted and software closed. MCT-003.2A is implemented and waiting for architecture review. MCT-003.2B and MCT-003.2C are not authorized. Official match start stays blocked.
+**Status:** discovery accepted. MCT-003.1 is software closed. MCT-003.2A-R is implemented and awaits final architecture review. MCT-003.2B and MCT-003.2C are not authorized. Official match start stays blocked.
 **Pinned baseline:** PR #91, `cursor/mct-002-multi-match-4ae8`, `fe40ed571a6739c2f247c8951b600792599277f3`.
 **Discovery commit:** `fe8dfff67be849811db85361825c1d98fb9f31d5` (PR #96).
 **Governing plan:** [FORREF — MCT-003 | Road to Live Match — Research & Cursor Execution Plan](https://docs.google.com/document/d/1RPUpMI25nM6O3nfbqMs3r2mzRYOPtrujeWBva9GjyZY/edit), Revision 1, 2 December 2026. This report follows that plan and records where the pinned source contradicts it.
@@ -35,6 +35,25 @@ Founder accepted the discovery subject to these requirements. AR-01 and AR-02 ar
 8. MCT-003.7 — Integrated Hardware Validation.
 
 Identifiers stay as assigned. MCT-003.8 is a mandatory dependency of official Live Match entry. A component may take its own hardware check earlier. Integrated official-start certification is MCT-003.7 and follows admission of the D1 contract. Experimental clock behavior stays isolated from this sequence and is not official match execution.
+
+**AR-07 — Configuration permit leakage. Closed in MCT-003.2A-R.** A match write and a rules write each receive a one-shot persist closure for that call's value. The closure expires when it is used, when it fails, and when the gate returns. Another match's write does not receive it. An unbound database or rules store refuses the write. There is no instance-wide permit counter. The Match Memory queue is a list of the caller's own closures. It does not wake the next caller through a future created in another zone.
+
+**AR-08 — Competition rules durability. Closed in MCT-003.2A-R.** The rules file is replaced by writing a temporary file, reading it back, and renaming it over the durable file. An interrupted replacement leaves the previous file. A missing file is not the same as an empty, truncated, or unreadable file. Those reads are uncertain. The store does not substitute the unresolved rules context for an uncertain file, and it does not overwrite that file. A lock or configuration admission refuses `rules-uncertain` and writes no root.
+
+**AR-09 — Pre-authority configuration revision. Recorded, not implemented.** After `CONFIG_PREPARED` and before a generation-1 root, a different teams or half-length write stays refused. The product still needs a controlled revision before authority assignment. That protocol is a separate decision. It is not built here, and the current refusal stays in force.
+
+A future revision needs its own identity, distinct from a silent overwrite of the prepared stage. The previous prepared stage and registry row stay as superseded evidence. They are not deleted. The phone transfers the new canonical document. The watch's verified copy is stale when its hash is not the revision hash. An offline watch keeps the old verified document, does not start, and does not invent the new one. `lockPreparedWatchAuthority` refuses a hash that is not the current prepared stage, so a superseded revision cannot acquire a root. If the new stage never commits, the previous stage remains. If the new stage commits and the watch acknowledgement does not, recovery is a transfer retry. No root is deleted, because none exists yet. Once a root exists, revision stays refused.
+
+Unresolved, and blocking that future slice: who may start a revision, whether the watch must acknowledge the old hash as stale before the phone replaces the stage, and which screen presents it.
+
+**AR-10 — Rollback. Closed in MCT-003.2A-R.**
+
+- Before any generation-1 root exists, this slice has no binding to preserve. A configuration edit is an ordinary write. Reverting the code is possible only while no root has been committed.
+- After a root and a `watch_configuration_bindings` row exist, do not deploy a build that writes Drift or the rules file without reading that row. Keeping the SQLite rows does not enforce them if the writer ignores the table. The forward correction is to keep this boundary. Disable the operational entry point rather than removing the check.
+- After an ambiguous lock attempt, the committed root and binding stay. A failed retry does not delete them, and it does not unlock configuration writes.
+- The rules file keeps the same JSON object. The temporary file is not authority. A restart does not promote it. The bindings table is additive. No historical Match Record is rewritten.
+
+An unbound database in this build throws `boundary-unavailable` and writes nothing. That is the enforceable condition. It is not a promise about an older binary.
 
 ## 1. Executive technical assessment
 
@@ -212,7 +231,7 @@ Read-only. Explicit match id to registry row to per-match root and admission to 
 
 ### MCT-003.2A — Configuration integrity and concurrency
 
-**Status.** Implemented, pending architecture review. The phone binds Drift `upsertMatch`, `MatchSession.replace`, and the competition-rules file to `MatchConfigurationBoundary`. That boundary and `lockPreparedWatchAuthority` share one `BEGIN IMMEDIATE` transaction in Match Memory. The lock observes the current match and rules fingerprint before inserting the root and `watch_configuration_bindings`. A later write for that match is refused when the proposed content hash or rules fingerprint differs. Another match is not included in the binding. `blockedDuringPrepare` stays. The watch lock request, activation, the hub, the clock, and MATCH READY stay closed. Production code does not start calling the lock.
+**Status.** Reliability closure implemented, awaiting final architecture review. The shared permit counter is gone. Each authorized write gets a one-shot persist closure. The rules file is replaced only after a validated temporary file, and that replacement does not wait on a file future. AR-09 is recorded and not implemented. The boundary and `lockPreparedWatchAuthority` still share one `BEGIN IMMEDIATE` transaction. A later write for that match is refused when the proposed content hash or rules fingerprint differs, or when the rules file is uncertain. Another match is not included in the binding. `blockedDuringPrepare` stays. The watch lock request, activation, the hub, the clock, and MATCH READY stay closed. Production code does not start calling the lock. AR-09's pre-authority revision is not authorized.
 
 ### MCT-003.2B — Selected-match authority lock
 
