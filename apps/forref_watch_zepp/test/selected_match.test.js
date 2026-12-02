@@ -458,6 +458,36 @@ test("registry corruption and an unreadable installation are refused", () => {
   assertNoLeak(fresh);
 });
 
+test("a throwing or malformed installation read is refused without a write", () => {
+  const kept = installation;
+  function refused(read) {
+    const box = harness([matchA, matchB]);
+    const before = box.installation.raw;
+    box.installation.read = read;
+    const result = box.resolve(matchA.matchId);
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "installation-unreadable");
+    assert.equal(result.context, null);
+    assert.equal(box.opened.length, 0);
+    assert.equal(box.installation.raw, before);
+    assert.equal(before, kept);
+    assertNoLeak(box);
+    return result;
+  }
+  refused(() => {
+    throw new Error("adapter");
+  });
+  refused(() => null);
+  refused(() => 45);
+  refused(() => ({ status: "ok", text: 45 * 60 * 1000 }));
+  refused(() => ({
+    status: "ok",
+    get text() {
+      throw new Error("torn");
+    },
+  }));
+});
+
 test("resolution leaves a historical root unread and unwritten", () => {
   const historical = createMemoryProvisionStore();
   historical.root = canonicalWatchProvisionV1(matchA);

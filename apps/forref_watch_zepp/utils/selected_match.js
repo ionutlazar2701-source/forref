@@ -59,6 +59,32 @@ function admissionRefusal(loaded) {
   return "admission-invalid";
 }
 
+function readableInstallation(store) {
+  return {
+    read() {
+      const read = store.read();
+      if (!read || typeof read !== "object" || Array.isArray(read) || typeof read.status !== "string") {
+        throw new Error("installation-read");
+      }
+      if (read.status === "ok" && read.text != null && read.text !== "" && typeof read.text !== "string") {
+        throw new Error("installation-read");
+      }
+      return read;
+    },
+  };
+}
+
+function installationReason(installation) {
+  if (!installation || typeof installation !== "object" || typeof installation.ok !== "boolean") {
+    return "installation-unreadable";
+  }
+  if (installation.ok && typeof installation.id === "string" && installation.id) return "";
+  if (installation.reason === "unreadable") return "installation-unreadable";
+  if (installation.reason === "corrupt") return "installation-corrupt";
+  if (installation.ok) return "installation-unreadable";
+  return "installation-missing";
+}
+
 function ambiguous(matches) {
   const ids = Object.create(null);
   const hashes = Object.create(null);
@@ -82,7 +108,8 @@ function ambiguous(matches) {
  *   only those two reads.
  * - readInstallationId reads the installation file. On a missing, unreadable,
  *   or corrupt id it logs the existing FORREF_PROVISION diagnostic and writes
- *   nothing. The minting installation loader stays unused.
+ *   nothing. A throw, a non-object read, or a non-string payload becomes
+ *   installation-unreadable. The minting installation loader stays unused.
  *
  * The registry row has no principal. The principal is taken from the canonical
  * document. Pair and enroll team ids are refused so a fixture cannot resolve.
@@ -109,12 +136,14 @@ export function resolveSelectedMatch(deps) {
   if (fixtureTeam(row.homeTeamId) || fixtureTeam(row.awayTeamId)) return refuse("fixture");
 
   if (!deps.installation || typeof deps.installation.read !== "function") return refuse("installation-missing");
-  const installation = readInstallationId(deps.installation);
-  if (!installation.ok || !installation.id) {
-    if (installation.reason === "unreadable") return refuse("installation-unreadable");
-    if (installation.reason === "corrupt") return refuse("installation-corrupt");
-    return refuse("installation-missing");
+  let installation;
+  try {
+    installation = readInstallationId(readableInstallation(deps.installation));
+  } catch (err) {
+    return refuse("installation-unreadable");
   }
+  const failedInstallation = installationReason(installation);
+  if (failedInstallation) return refuse(failedInstallation);
 
   if (typeof deps.openProvision !== "function") return refuse("root-missing");
   let store;
