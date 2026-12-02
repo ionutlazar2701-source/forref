@@ -1,6 +1,6 @@
 # MCT-003.0 — Road to Live Match
 
-**Status:** discovery accepted. MCT-003.1 is software closed. MCT-003.2A-R2 is implemented and awaits final architecture review. MCT-003.2B and MCT-003.2C are not authorized. Official match start stays blocked.
+**Status:** discovery accepted. MCT-003.1 and MCT-003.2A are software closed. MCT-003.2B is implemented and awaits Founder Architecture Review. MCT-003.2C is not authorized. Official match start stays blocked.
 **Pinned baseline:** PR #91, `cursor/mct-002-multi-match-4ae8`, `fe40ed571a6739c2f247c8951b600792599277f3`.
 **Discovery commit:** `fe8dfff67be849811db85361825c1d98fb9f31d5` (PR #96).
 **Governing plan:** [FORREF — MCT-003 | Road to Live Match — Research & Cursor Execution Plan](https://docs.google.com/document/d/1RPUpMI25nM6O3nfbqMs3r2mzRYOPtrujeWBva9GjyZY/edit), Revision 1, 2 December 2026. This report follows that plan and records where the pinned source contradicts it.
@@ -13,7 +13,7 @@ This file does not certify a Bip 6, a D1 commit on the watch, or an official mat
 
 Founder accepted the discovery subject to these requirements. AR-01 and AR-02 are recorded here and are outside MCT-003.1.
 
-**AR-01 — Configuration integrity. Implemented in MCT-003.2A, pending architecture review.** The Drift match row and the Match Memory authority root stay separate stores. MCT-003.2A puts both the configuration write and the authority lock on the Match Memory immediate transaction. The lock reads the live Drift match and the rules file before it inserts the generation-1 root and a configuration binding in that same transaction. A configuration write takes the same transaction, compares the proposed hash and rules fingerprint with the binding or the prepared stage, and writes the other store only when they agree. A throw before `COMMIT` rolls the authority rows back. A committed root is not deleted. MCT-003.2B and MCT-003.2C do not reopen this boundary.
+**AR-01 — Configuration integrity. Software closed in MCT-003.2A.** The Drift match row and the Match Memory authority root stay separate stores. MCT-003.2A puts both the configuration write and the authority lock on the Match Memory immediate transaction. The lock reads the live Drift match and the rules file before it inserts the generation-1 root and a configuration binding in that same transaction. A configuration write takes the same transaction, compares the proposed hash and rules fingerprint with the binding or the prepared stage, and writes the other store only when they agree. A throw before `COMMIT` rolls the authority rows back. A committed root is not deleted. MCT-003.2B and MCT-003.2C do not reopen this boundary.
 
 **AR-02 — Official match start. Future certification slice.** Official START GAME waits for a dedicated slice, MCT-003.8, that implements and certifies the watch-local `MATCH_STARTED` / `PERIOD_STARTED` contract and a watch-local D1 port. A clock checkpoint stays a projection. An experimental record stays outside Match Memory. MCT-003.1 does not start a clock and does not write either record.
 
@@ -38,7 +38,7 @@ Identifiers stay as assigned. MCT-003.8 is a mandatory dependency of official Li
 
 **AR-07 — Configuration permit leakage. Closed in MCT-003.2A-R.** A match write and a rules write each receive a one-shot persist closure for that call's value. The closure expires when it is used, when it fails, and when the gate returns. Another match's write does not receive it. An unbound database or rules store refuses the write. There is no instance-wide permit counter. The Match Memory queue is a list of the caller's own closures. It does not wake the next caller through a future created in another zone.
 
-**AR-08 — Competition rules evidence. Implemented in MCT-003.2A-R2, pending architecture review.** AR-07 and AR-10 stay as closed. AR-09 stays a documented future capability.
+**AR-08 — Competition rules evidence. Software closed in MCT-003.2A-R2.** AR-07 and AR-10 stay as closed. AR-09 stays a documented future capability.
 
 **AR-08.1.** A stored rules entry accepts an omitted optional field and a legacy document that contains only `rulesetId`. A present `penaltyShootOutAfterMatchEnd` must be a boolean. A present `additionalPlayingPhase` must be a supported wire value. `rulesetId` must be a non-empty identifier token. A string, a number, a null, an unknown disposition, or a malformed identifier makes the whole file uncertain. The store does not rewrite that file into a default.
 
@@ -227,7 +227,7 @@ These names describe evidence. They are not new semantic types. Persisted eviden
 
 ## 5. Implementation plan for MCT-003.1 through MCT-003.8
 
-**AR-06 order.** MCT-003.1, then MCT-003.2A, MCT-003.2B, MCT-003.2C, MCT-003.3, MCT-003.4, MCT-003.5, MCT-003.8, MCT-003.6, and MCT-003.7. The headings below keep their identifiers. Official Live Match entry is MCT-003.6 and requires MCT-003.8. MCT-003.1 is implemented. MCT-003.2A is implemented and under review. Later slices are not. Stack only on an accepted ancestor. Do not merge PR #91, #90, #92, #88, or #83 as part of a slice. Default the new entry points closed.
+**AR-06 order.** MCT-003.1, then MCT-003.2A, MCT-003.2B, MCT-003.2C, MCT-003.3, MCT-003.4, MCT-003.5, MCT-003.8, MCT-003.6, and MCT-003.7. The headings below keep their identifiers. Official Live Match entry is MCT-003.6 and requires MCT-003.8. MCT-003.1 and MCT-003.2A are software closed. MCT-003.2B is implemented and under Founder Architecture Review. Later slices are not. Stack only on an accepted ancestor. Do not merge PR #91, #90, #92, #88, or #83 as part of a slice. Default the new entry points closed.
 
 ### MCT-003.1 — Canonical selected-match resolver
 
@@ -237,11 +237,31 @@ Read-only. Explicit match id to registry row to per-match root and admission to 
 
 ### MCT-003.2A — Configuration integrity and concurrency
 
-**Status.** MCT-003.2A-R2 is implemented and awaits final architecture review. AR-07 and AR-10 stay closed. AR-08.1 rejects a malformed rules field instead of treating it as false or unresolved. AR-08.2 records whether a bound fingerprint came from a stored entry. A missing explicit entry fails closed and is not rebuilt from the unresolved default, including by a write for another match. The primary rules file is read back after replacement. A failed or uncertain persistence outcome is not reported as a successful write. AR-09 is recorded and not implemented. `blockedDuringPrepare` stays. The watch lock request, activation, the hub, the clock, and MATCH READY stay closed. Production code does not start calling the lock.
+**Status.** Software closed at `2e14685a12971698259ea4bc51676fa7b49a2080`. AR-07 and AR-10 stay closed. AR-08.1 rejects a malformed rules field instead of treating it as false or unresolved. AR-08.2 records whether a bound fingerprint came from a stored entry. A missing explicit entry fails closed and is not rebuilt from the unresolved default, including by a write for another match. The primary rules file is read back after replacement. A failed or uncertain persistence outcome is not reported as a successful write. AR-09 is recorded and not implemented. `blockedDuringPrepare` stays. The watch lock request, activation, the hub, the clock, and MATCH READY stay closed. Production code does not start calling the lock.
 
 ### MCT-003.2B — Selected-match authority lock
 
-Not authorized. Look up the selected match's stage and archived registry row. Bind every request to operation, match id, hash, writer, generation, and request id. Require `CONFIG_PREPARED` or an identical existing lock inside the SQL transaction from MCT-003.2A. Replaying a committed lock returns the same receipt. Do not roll back an ambiguous durable lock. Do not remove `blockedDuringPrepare` in this slice. No clock start.
+**Status.** Implemented on baseline `2e14685a12971698259ea4bc51676fa7b49a2080`. Awaits Founder Architecture Review. The controlled entry is `lockSelectedMatchAuthority`. It does not read the transfer listener's match id. The watch methods `SUBMIT_WATCH_LOCK_V1` and `REPORT_WATCH_ACTIVATED_V1` stay refused by `blockedDuringPrepare`. Activation, the hub, the clock, and MATCH READY stay closed.
+
+The request names operation `lock`, match id, content hash, writer device, principal, generation 1, and a request id. The request id is correlation. The sporting receipt is the existing `PhoneAuthorityLockReceipt`: hash, writer, generation, and durable. Pairing evidence is `readPairedWatch`. The writer must be that installation. The transfer registry must contain a verified row for that match id, with the same hash, installation, generation, and request id. A missing row is `unknown-match`. The newest registry row and the active correlation file are not substitutes.
+
+`lockSelectedMatchAuthority` on the Match Memory store runs inside the existing immediate transaction. A new lock requires `CONFIG_PREPARED`, a canonical document that matches the request, a live configuration hash, and competition-rules evidence whose fingerprint was read from a stored entry. An inferred `unresolvedDefault` is `rules-not-explicit`. A binding stored with `rules_explicit = 0` is not admitted and is not upgraded. Uncertain rules stay `rules-uncertain`. An identical `PHONE_AUTHORITY_LOCKED` row replays: the same root and binding stay, and the stage is not rewritten. Any other stage, including a later `WATCH_ACTIVATED` marker planted in the stage column, is refused and left in place. Sporting history still refuses a new root. An exception before `COMMIT` rolls the transaction back. The caller re-reads. A committed row becomes the same receipt. A rolled-back attempt leaves no root.
+
+Explicit stored rules are evidence for this phone lock. They do not mean FWatch can execute that format. Additional playing time, a penalty shoot-out, and a non-IFAB ruleset remain future readiness gates. This slice does not change the canonical transfer schema.
+
+| Prior durable state | Identical selected-match request | Result |
+| --- | --- | --- |
+| `CONFIG_PREPARED`, explicit rules, matching identity | First lock | `PHONE_AUTHORITY_LOCKED`, one generation-1 root, one binding, lock receipt |
+| `PHONE_AUTHORITY_LOCKED` for the same identity | Replay, including after a lost response or a process restart | Same logical receipt. Stage, root, and binding stay |
+| Any other stage, including a later `WATCH_ACTIVATED` marker | Replay | Refused as `stage`. The stored stage stays |
+| No prepared stage | Lock | `stage-missing`. No root |
+| Hash, writer, principal, or generation differs | Lock | Mismatch. No write |
+| Rules inferred or a binding with `rules_explicit = 0` | Lock | `rules-not-explicit`. The flag is not upgraded |
+| Rules file uncertain | Lock | `rules-uncertain`. The file is not rewritten |
+| Existing sporting history | Lock | `existing phone-authoritative history`. No new root |
+| Exception before `COMMIT` | Lock | Rollback. Re-read shows no root. A later identical request may commit once |
+
+**Rollback.** Before any selected lock, removing the phone entry point leaves the prepared rows. After a root exists, do not delete it and do not ship a writer that ignores the binding. The watch caller is still blocked, so stopping the phone entry point stops new locks. An ambiguous attempt is re-read and not undone.
 
 ### MCT-003.2C — Watch activation and recovery
 
@@ -271,7 +291,7 @@ Depends on MCT-003.8. Live boots only with a validated selector and an admitted 
 
 Depends on MCT-003.8. One build records the commit, watch version, phone version, and test counts. Run `npm test` in `apps/forref_watch_zepp`, `flutter analyze` and `flutter test` in `apps/referee_phone`, and `./tool/verify_cloud.sh`. Then the integrated physical protocol in section 8, including official start. A component may have its own hardware check before this slice. Integrated official-start certification happens here, after the D1 contract is admitted. Report software, hardware, and official-record status as separate lines. Tests do not authorize a merge.
 
-**Proposal.** MCT-003.2B and MCT-003.3 may grow unit tests before either has an operational button. Neither button is enabled until its slice passes and section 9 is signed for that step. MCT-003.2B, MCT-003.2C, and MCT-003.8 stay closed until the founder authorizes each one. MCT-003.2A does not enable a button.
+**Proposal.** MCT-003.2B's controlled phone lock is under Founder Architecture Review. Its operational watch button stays disabled. MCT-003.2C and MCT-003.8 stay closed until the founder authorizes each one. MCT-003.2A does not enable a button.
 
 ## 6. File-level scope and acceptance
 
@@ -279,7 +299,7 @@ Depends on MCT-003.8. One build records the commit, watch version, phone version
 | --- | --- | --- |
 | 003.1 | `utils/selected_match.js` and `test/selected_match.test.js`. The architecture note records AR-01 through AR-06. The select page stays unchanged. | Matches A, B, and C resolve to their own hash, teams, and duration: A 45 minutes, B 35 minutes, C 30 minutes. A tampered root, a reloaded store, and a later transfer of another match do not change the resolved identity. A throwing or malformed installation read returns `installation-unreadable` and a null context. No lock call. No clock file write. No installation mint. |
 | 003.2A | `sqlite_durable_match_store.dart`, `match_configuration_boundary.dart`, `local_match_database.dart`, `match_session.dart`, `match_competition_rules_store.dart`, and `main.dart`. | **AR-01.** Match B at 35 minutes can be edited before a stage exists. After the stage, a 30-minute edit is refused and a stale hash does not acquire a root. After the root, B stays at 35 minutes across both queue orders, a throw before `COMMIT`, and a process restart. A score-only write is allowed. A and C stay editable. The watch lock request stays blocked. |
-| 003.2B | `watch_provision_debug_bridge.dart`, `watch_match_transfer.dart`, and the transfer registry. Not the watch lock caller. | The selected match's prepared stage is the only lock target. A replay returns the same receipt. An ambiguous lock is re-read and not undone. `blockedDuringPrepare` stays until this slice is separately authorized. |
+| 003.2B | `selected_match_authority_lock.dart`, `sqlite_durable_match_store.dart`, and their tests. The transfer registry is read and not rewritten. Not the watch lock caller. | The selected match's prepared stage is the only lock target. A replay returns the same receipt and does not rewrite a later stage. An ambiguous lock is re-read and not undone. `blockedDuringPrepare` stays. |
 | 003.2C | `provision_bridge.js`, `watch_provision.js`, and the provision page. | **AR-05.** Activate B after C was transferred. Restart either side. Drop the response at activation and report. B's receipt is the same. A and C are untouched. The same canonical checks still resolve B after activation. The clock files are byte-identical. CONFIG VERIFIED is not WATCH ACTIVATED. |
 | 003.3 | `live_session.js`, `clock_segment.js`, `clock_store_paths.js`, `clock_device.js`, foreground bind, telemetry only where it would otherwise record the prototype as the selected match. Not `app-service/clock_service.js` in the first cut. | **AR-03.** A is 45 minutes, B is 35, C is 30, taken from the canonical documents. Selecting C does not rewrite B's segment. A legacy `forref_clock004` file is not adopted. A corrupt segment for a started match stays unrecovered as a new session. Existing clock tests that use `positiveLimit` still pass because the prototype path is unchanged. |
 | 003.4 | `select`, `hub`, `ready`, `warmup`, `incident` pages, and the resolver. No new route. | Select B, prepare, stop the phone, open the hub, and see B's names and 35 minutes. A and C stay verified and unstarted. A direct Live push without a selector is refused. Warm-up does not move the clock phase. |
@@ -359,15 +379,15 @@ These are unresolved. This file does not choose them.
 3. **H4.** Whether both team names are required before a phone row is eligible to send. Transfer already refuses empty names. The phone list rule is still open.
 4. **H6.** Extra time lives in two phone stores that can disagree. Readiness should omit extra time until H6 is signed. That omission is a proposal.
 5. **H5, H7, H8.** Unchanged from PR #90 section 14. They are not closed by transfer or by this discovery.
-6. **Write authorization.** MCT-003.2A freezes the canonical configuration of a match when its generation-1 root commits, and a throw before `COMMIT` does not leave a binding. Enabling the operational lock remains MCT-003.2B. An ambiguous lock is re-read and not undone.
+6. **Write authorization.** MCT-003.2A freezes the canonical configuration of a match when its generation-1 root commits, and a throw before `COMMIT` does not leave a binding. MCT-003.2B adds the controlled phone-side selected-match lock. The operational watch caller stays blocked. An ambiguous lock is re-read and not undone.
 7. **Official start.** **AR-02** assigns this to MCT-003.8. The slice has to certify a watch-local MatchStarted and D1 contract, including the gap between `MATCH_STARTED` and `PERIOD_STARTED`. A clock checkpoint or an experimental record does not stand in for that contract. MCT-003.5 stores the toss and does not start the match.
 8. **Debug transport.** PREPARE uses the debug loopback listener. It is not a production Bluetooth session. Production permissions stay a later release gate.
 9. **Visual design** remains open in `docs/open-decisions.md`. Slices reuse current geometry and copy. They do not draw a new screen.
 
 ## 10. Recommendation for the first slice
 
-**Proposal.** MCT-003.2A is the slice under review. MCT-003.1, including the AR-04 read closure, stays closed. PREPARE, the operational lock, activation, the hub, and Live stay closed. AR-05 waits for MCT-003.2C. AR-02 waits for MCT-003.8. MCT-003.2B is not authorized.
+**Proposal.** MCT-003.2B is the slice under Founder Architecture Review. MCT-003.1 and MCT-003.2A stay software closed. The operational watch lock, activation, the hub, and Live stay closed. AR-05 waits for MCT-003.2C. AR-02 waits for MCT-003.8. MCT-003.2C is not authorized.
 
-That slice can be certified without the blocked MatchStarted port, without closing H3 for a running clock, and without weakening `blockedDuringPrepare`. It names the document a later lock would target.
+The controlled lock can be reviewed without the blocked MatchStarted port, without closing H3 for a running clock, and without weakening `blockedDuringPrepare`. It locks one selected match. It does not activate the watch.
 
 **Fact.** Opening Live today starts neither the transferred match nor official time. It boots the global prototype clock, which will show 45:00 when no limit was stored. The operational end state is MCT-003.6 after MCT-003.8, then the integrated device gate in MCT-003.7. The prototype clock remains outside that chain.

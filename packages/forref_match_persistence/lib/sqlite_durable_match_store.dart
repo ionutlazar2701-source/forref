@@ -874,6 +874,26 @@ final class SqliteDurableMatchStore
     );
   }
 
+  /// Selected-match admission. A new lock requires CONFIG_PREPARED and
+  /// explicit rules evidence. An identical PHONE_AUTHORITY_LOCKED row is
+  /// replayed without rewriting the stage.
+  Future<GenerationOneRootCommitResult> lockSelectedMatchAuthority({
+    required String matchId,
+    required String contentHash,
+    required String writerDeviceId,
+    required String principalId,
+  }) {
+    return _serialized(
+      () async => _lockPreparedWatchAuthority(
+        matchId: matchId,
+        contentHash: contentHash,
+        writerDeviceId: writerDeviceId,
+        principalId: principalId,
+        selectedMatchAdmission: true,
+      ),
+    );
+  }
+
   /// Runs [apply] only while the proposed configuration matches the authority
   /// and provision rows. The immediate transaction is the concurrency boundary.
   Future<ConfigurationChangeResult> commitConfigurationChange({
@@ -1758,18 +1778,43 @@ final class SqliteDurableMatchStore
     required String contentHash,
     required String writerDeviceId,
     required String principalId,
+    bool selectedMatchAdmission = false,
   }) async {
     _db.execute('BEGIN IMMEDIATE');
     try {
       final stage = _readWatchProvisionStageLocked(matchId);
-      if (stage == null ||
-          stage.contentHash != contentHash ||
+      if (stage == null) {
+        _db.execute('ROLLBACK');
+        return GenerationOneRootCommitFailure(
+          reason: selectedMatchAdmission
+              ? 'stage-missing'
+              : 'prepared watch provision does not match the lock',
+        );
+      }
+      if (stage.contentHash != contentHash ||
           stage.writerDeviceId != writerDeviceId ||
           stage.principalId != principalId) {
         _db.execute('ROLLBACK');
         return const GenerationOneRootCommitFailure(
           reason: 'prepared watch provision does not match the lock',
         );
+      }
+      if (selectedMatchAdmission &&
+          stage.stage != 'CONFIG_PREPARED' &&
+          stage.stage != 'PHONE_AUTHORITY_LOCKED') {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(reason: 'stage');
+      }
+      if (selectedMatchAdmission &&
+          !_canonicalMatchesLock(
+            stage: stage,
+            matchId: matchId,
+            contentHash: contentHash,
+            writerDeviceId: writerDeviceId,
+            principalId: principalId,
+          )) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(reason: 'canonical');
       }
       final observer = observeConfiguration;
       if (observer == null) {
@@ -1792,6 +1837,20 @@ final class SqliteDurableMatchStore
         _db.execute('ROLLBACK');
         return const GenerationOneRootCommitFailure(
           reason: 'rules-uncertain',
+        );
+      }
+      if (selectedMatchAdmission && !observed.rulesExplicit) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'rules-not-explicit',
+        );
+      }
+      if (selectedMatchAdmission &&
+          existingBinding != null &&
+          !existingBinding.rulesExplicit) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'rules-not-explicit',
         );
       }
       if (observed.contentHash != contentHash ||
@@ -1855,19 +1914,25 @@ final class SqliteDurableMatchStore
           ],
         );
       }
-      _db.execute(
-        '''
-        UPDATE watch_provision_stages
-        SET stage = ?
-        WHERE match_id = ?
-        ''',
-        ['PHONE_AUTHORITY_LOCKED', matchId],
-      );
+      final replay =
+          selectedMatchAdmission && stage.stage == 'PHONE_AUTHORITY_LOCKED';
+      if (!replay) {
+        _db.execute(
+          '''
+          UPDATE watch_provision_stages
+          SET stage = ?
+          WHERE match_id = ?
+          ''',
+          ['PHONE_AUTHORITY_LOCKED', matchId],
+        );
+      }
       final abort = abortWatchAuthorityCommitForTest;
       if (abort != null) abort();
       _commitTransaction();
-      return const GenerationOneRootCommitSuccess(
-        diagnostics: 'phone authority locked for the watch writer',
+      return GenerationOneRootCommitSuccess(
+        diagnostics: replay
+            ? 'selected-lock-replay'
+            : 'phone authority locked for the watch writer',
       );
     } catch (error) {
       _rollbackIfNeeded();
@@ -1875,6 +1940,23 @@ final class SqliteDurableMatchStore
         reason: 'phone authority lock aborted: $error',
       );
     }
+  }
+
+  bool _canonicalMatchesLock({
+    required WatchProvisionPhoneStage stage,
+    required String matchId,
+    required String contentHash,
+    required String writerDeviceId,
+    required String principalId,
+  }) {
+    final document = parseWatchProvisionV1(stage.canonical).document;
+    return document != null &&
+        document.matchId == matchId &&
+        document.contentHash == contentHash &&
+        document.contentHash == stage.contentHash &&
+        document.writerDeviceId == writerDeviceId &&
+        document.principalId == principalId &&
+        document.provisionVersion == 1;
   }
 
   String? _configurationRefusal({
