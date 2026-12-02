@@ -87,9 +87,30 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
       );
 
   final MatchJson codec = const MatchJson();
+  Future<void> Function(Match match)? configurationCommit;
+  int _configurationPermitDepth = 0;
 
   /// Persist the whole aggregate. No network.
+  ///
+  /// [configurationCommit] runs this write inside the Match Memory immediate
+  /// transaction. The permit depth avoids re-entering that callback from the
+  /// authorized apply step.
   Future<void> upsertMatch(Match match) {
+    final commit = configurationCommit;
+    if (commit == null || _configurationPermitDepth > 0) {
+      return _writeMatch(match);
+    }
+    return commit(match);
+  }
+
+  Future<T> duringConfigurationPermit<T>(Future<T> Function() body) {
+    _configurationPermitDepth += 1;
+    return body().whenComplete(() {
+      _configurationPermitDepth -= 1;
+    });
+  }
+
+  Future<void> _writeMatch(Match match) {
     return transaction(() async {
       await into(matches).insertOnConflictUpdate(
         MatchesCompanion(
@@ -142,8 +163,7 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   }
 
   Future<Match?> getMatch(String matchId) async {
-    final row = await (select(matches)
-          ..where((t) => t.matchId.equals(matchId)))
+    final row = await (select(matches)..where((t) => t.matchId.equals(matchId)))
         .getSingleOrNull();
     if (row == null) return null;
     return _assemble(row);

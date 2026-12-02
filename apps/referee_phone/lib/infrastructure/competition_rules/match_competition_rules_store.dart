@@ -14,27 +14,60 @@ final class MatchCompetitionRulesStore {
   static const unresolvedDefault = CompetitionRulesContext(rulesetId: 'ifab');
 
   final File _file;
+  Future<void> Function(
+    String matchId,
+    CompetitionRulesContext rules, {
+    required bool ensureOnly,
+  })? configurationCommit;
+  int _configurationPermitDepth = 0;
+
+  String fingerprintFor(CompetitionRulesContext rules) {
+    return sha256Hex(jsonEncode(_encode(rules)));
+  }
 
   Future<CompetitionRulesContext> loadForMatch(String matchId) async {
     final all = await _readAll();
     return all[matchId] ?? unresolvedDefault;
   }
 
+  /// Null when this match has no explicit rules row.
+  Future<CompetitionRulesContext?> storedForMatch(String matchId) async {
+    final all = await _readAll();
+    return all[matchId];
+  }
+
   Future<void> saveForMatch(
     String matchId,
     CompetitionRulesContext rules,
   ) async {
-    final all = await _readAll();
-    all[matchId] = rules;
-    await _writeAll(all);
+    final commit = configurationCommit;
+    if (commit == null || _configurationPermitDepth > 0) {
+      final all = await _readAll();
+      all[matchId] = rules;
+      await _writeAll(all);
+      return;
+    }
+    await commit(matchId, rules, ensureOnly: false);
   }
 
   /// Creates an explicit unresolved rules entry for a new match.
   Future<void> ensureForMatch(String matchId) async {
-    final all = await _readAll();
-    if (all.containsKey(matchId)) return;
-    all[matchId] = unresolvedDefault;
-    await _writeAll(all);
+    final commit = configurationCommit;
+    if (commit == null || _configurationPermitDepth > 0) {
+      final all = await _readAll();
+      if (all.containsKey(matchId)) return;
+      all[matchId] = unresolvedDefault;
+      await _writeAll(all);
+      return;
+    }
+    await commit(matchId, unresolvedDefault, ensureOnly: true);
+  }
+
+  Future<T> duringConfigurationPermit<T>(Future<T> Function() body) {
+    _configurationPermitDepth += 1;
+    return body().whenComplete(() {
+      _configurationPermitDepth -= 1;
+    });
   }
 
   Future<Map<String, CompetitionRulesContext>> _readAll() async {
@@ -78,7 +111,8 @@ final class MatchCompetitionRulesStore {
     }
     return CompetitionRulesContext(
       rulesetId: rulesetId,
-      additionalPlayingPhase: _decodeDisposition(json['additionalPlayingPhase']),
+      additionalPlayingPhase:
+          _decodeDisposition(json['additionalPlayingPhase']),
       penaltyShootOutAfterMatchEnd:
           json['penaltyShootOutAfterMatchEnd'] == true,
     );

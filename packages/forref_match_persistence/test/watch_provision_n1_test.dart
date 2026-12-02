@@ -168,6 +168,12 @@ void main() {
     expect((await reopened.readWatchProvisionStage('match-1'))?.stage,
         'CONFIG_PREPARED');
     expect(await reopened.readGenerationOneAuthorityRoot('match-1'), isNull);
+    reopened.observeConfiguration = (matchId, stage) async {
+      return const WatchConfigurationObservation(
+        contentHash: 'hash-1',
+        rulesFingerprint: 'rules-1',
+      );
+    };
     expect(
       await reopened.lockPreparedWatchAuthority(
         matchId: 'match-1',

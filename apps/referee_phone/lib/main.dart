@@ -7,6 +7,7 @@ import 'package:referee_phone/infrastructure/competition_rules/phone_match_captu
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
 import 'package:referee_phone/infrastructure/temporal/phone_temporal_evidence_store.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
+import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +17,12 @@ Future<void> main() async {
   );
   final identity = await PhoneCaptureIdentityStore(storageRoot).loadOrCreate();
   final rulesStore = MatchCompetitionRulesStore(storageRoot);
+  final database = LocalMatchDatabase();
+  MatchConfigurationBoundary(
+    database: database,
+    store: composition.boundary.durableStore,
+    rulesStore: rulesStore,
+  ).bind();
   final matchCaptureContext = PhoneMatchCaptureContext(
     identity: identity,
     rulesStore: rulesStore,
@@ -23,7 +30,7 @@ Future<void> main() async {
   final temporalEvidence = PhoneTemporalEvidenceStore(storageRoot: storageRoot);
   runApp(
     RefereeApp(
-      database: LocalMatchDatabase(),
+      database: database,
       matchApplication: composition.boundary,
       captureIdentity: identity,
       matchCaptureContext: matchCaptureContext,

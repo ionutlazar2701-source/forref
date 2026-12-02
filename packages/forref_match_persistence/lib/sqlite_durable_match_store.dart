@@ -78,6 +78,46 @@ final class WatchProvisionPhoneStage {
   final String principalId;
 }
 
+/// Current teams, half length, and competition-rules fingerprint.
+///
+/// [contentHash] is null when the match cannot form a provision document.
+final class WatchConfigurationObservation {
+  const WatchConfigurationObservation({
+    required this.contentHash,
+    required this.rulesFingerprint,
+  });
+
+  final String? contentHash;
+  final String rulesFingerprint;
+}
+
+/// Hash pair committed in the same transaction as a watch authority root.
+final class WatchConfigurationBinding {
+  const WatchConfigurationBinding({
+    required this.matchId,
+    required this.contentHash,
+    required this.rulesFingerprint,
+  });
+
+  final String matchId;
+  final String contentHash;
+  final String rulesFingerprint;
+}
+
+sealed class ConfigurationChangeResult {
+  const ConfigurationChangeResult();
+}
+
+final class ConfigurationChangeApplied extends ConfigurationChangeResult {
+  const ConfigurationChangeApplied();
+}
+
+final class ConfigurationChangeRefused extends ConfigurationChangeResult {
+  const ConfigurationChangeRefused(this.reason);
+
+  final String reason;
+}
+
 sealed class WatchProvisionStageWrite {
   const WatchProvisionStageWrite();
 }
@@ -213,6 +253,20 @@ final class SqliteDurableMatchStore
   /// set this, so a sporting abort cannot roll back a provision stage.
   void Function()? abortIdentityCommitForTest;
 
+  /// Reads the live configuration while a watch-authority transaction is open.
+  ///
+  /// The callback receives the stage already read in that transaction. It must
+  /// not call back into this store. A missing callback refuses the lock.
+  Future<WatchConfigurationObservation> Function(
+    String matchId,
+    WatchProvisionPhoneStage stage,
+  )? observeConfiguration;
+
+  /// Test-only abort after the watch-authority rows are inserted and before
+  /// `COMMIT`. A throw rolls those rows back and does not delete a root that
+  /// an earlier transaction already committed.
+  void Function()? abortWatchAuthorityCommitForTest;
+
   final Random _identityRandom = Random.secure();
 
   /// Opens [file], applies the D1 pragmas, and creates the append-only table.
@@ -325,6 +379,13 @@ final class SqliteDurableMatchStore
         stage TEXT NOT NULL,
         writer_device_id TEXT NOT NULL,
         principal_id TEXT NOT NULL
+      )
+    ''');
+    _db.execute('''
+      CREATE TABLE IF NOT EXISTS watch_configuration_bindings (
+        match_id TEXT PRIMARY KEY,
+        content_hash TEXT NOT NULL,
+        rules_fingerprint TEXT NOT NULL
       )
     ''');
     _db.execute('''
@@ -771,7 +832,11 @@ final class SqliteDurableMatchStore
     );
   }
 
-  /// Inserts the watch root and marks PHONE_AUTHORITY_LOCKED in one transaction.
+  /// Inserts the watch root, its configuration binding, and
+  /// PHONE_AUTHORITY_LOCKED in one transaction.
+  ///
+  /// [observeConfiguration] runs inside that transaction. A hash that differs
+  /// from the current observation is a stale lock and writes nothing.
   Future<GenerationOneRootCommitResult> lockPreparedWatchAuthority({
     required String matchId,
     required String contentHash,
@@ -786,6 +851,45 @@ final class SqliteDurableMatchStore
         principalId: principalId,
       ),
     );
+  }
+
+  /// Runs [apply] only while the proposed configuration matches the authority
+  /// and provision rows. The immediate transaction is the concurrency boundary.
+  Future<ConfigurationChangeResult> commitConfigurationChange({
+    required String matchId,
+    required Future<WatchConfigurationObservation> Function(
+      WatchProvisionPhoneStage? stage,
+    ) propose,
+    required Future<void> Function() apply,
+  }) {
+    return _serialized(() async {
+      _db.execute('BEGIN IMMEDIATE');
+      try {
+        final stage = _readWatchProvisionStageLocked(matchId);
+        final proposed = await propose(stage);
+        final refusal = _configurationRefusal(
+          matchId: matchId,
+          stage: stage,
+          proposed: proposed,
+        );
+        if (refusal != null) {
+          _db.execute('ROLLBACK');
+          return ConfigurationChangeRefused(refusal);
+        }
+        await apply();
+        _commitTransaction();
+        return const ConfigurationChangeApplied();
+      } catch (error) {
+        _rollbackIfNeeded();
+        return ConfigurationChangeRefused('configuration-aborted: $error');
+      }
+    });
+  }
+
+  Future<WatchConfigurationBinding?> readWatchConfigurationBinding(
+    String matchId,
+  ) {
+    return _serialized(() async => _readConfigurationBindingLocked(matchId));
   }
 
   /// Committed records for [matchId], including quarantined row ids when present.
@@ -1628,12 +1732,12 @@ final class SqliteDurableMatchStore
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  GenerationOneRootCommitResult _lockPreparedWatchAuthority({
+  Future<GenerationOneRootCommitResult> _lockPreparedWatchAuthority({
     required String matchId,
     required String contentHash,
     required String writerDeviceId,
     required String principalId,
-  }) {
+  }) async {
     _db.execute('BEGIN IMMEDIATE');
     try {
       final stage = _readWatchProvisionStageLocked(matchId);
@@ -1644,6 +1748,21 @@ final class SqliteDurableMatchStore
         _db.execute('ROLLBACK');
         return const GenerationOneRootCommitFailure(
           reason: 'prepared watch provision does not match the lock',
+        );
+      }
+      final observer = observeConfiguration;
+      if (observer == null) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'configuration-unobserved',
+        );
+      }
+      final observed = await observer(matchId, stage);
+      if (observed.contentHash != contentHash ||
+          observed.rulesFingerprint.isEmpty) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'stale-configuration',
         );
       }
       final root = _readGenerationOneAuthorityRootLocked(matchId);
@@ -1662,7 +1781,22 @@ final class SqliteDurableMatchStore
           reason: 'existing phone-authoritative history',
         );
       }
-      if (root == null) {
+      final binding = _readConfigurationBindingLocked(matchId);
+      if (root != null) {
+        if (binding == null ||
+            binding.contentHash != contentHash ||
+            binding.rulesFingerprint != observed.rulesFingerprint) {
+          _db.execute('ROLLBACK');
+          return const GenerationOneRootCommitFailure(
+            reason: 'freeze-unproven',
+          );
+        }
+      } else if (binding != null) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'freeze-unproven',
+        );
+      } else {
         _db.execute(
           '''
           INSERT INTO generation_one_authority_roots (
@@ -1670,6 +1804,14 @@ final class SqliteDurableMatchStore
           ) VALUES (?, ?, ?, 1)
           ''',
           [matchId, principalId, writerDeviceId],
+        );
+        _db.execute(
+          '''
+          INSERT INTO watch_configuration_bindings (
+            match_id, content_hash, rules_fingerprint
+          ) VALUES (?, ?, ?)
+          ''',
+          [matchId, contentHash, observed.rulesFingerprint],
         );
       }
       _db.execute(
@@ -1680,6 +1822,8 @@ final class SqliteDurableMatchStore
         ''',
         ['PHONE_AUTHORITY_LOCKED', matchId],
       );
+      final abort = abortWatchAuthorityCommitForTest;
+      if (abort != null) abort();
       _commitTransaction();
       return const GenerationOneRootCommitSuccess(
         diagnostics: 'phone authority locked for the watch writer',
@@ -1690,6 +1834,46 @@ final class SqliteDurableMatchStore
         reason: 'phone authority lock aborted: $error',
       );
     }
+  }
+
+  String? _configurationRefusal({
+    required String matchId,
+    required WatchProvisionPhoneStage? stage,
+    required WatchConfigurationObservation proposed,
+  }) {
+    final root = _readGenerationOneAuthorityRootLocked(matchId);
+    final binding = _readConfigurationBindingLocked(matchId);
+    if (root != null) {
+      if (binding == null ||
+          proposed.contentHash != binding.contentHash ||
+          proposed.rulesFingerprint != binding.rulesFingerprint) {
+        return binding == null ? 'freeze-unproven' : 'authority-frozen';
+      }
+      return null;
+    }
+    if (binding != null) return 'freeze-unproven';
+    if (stage != null && proposed.contentHash != stage.contentHash) {
+      return 'provision-mismatch';
+    }
+    return null;
+  }
+
+  WatchConfigurationBinding? _readConfigurationBindingLocked(String matchId) {
+    final rows = _db.select(
+      '''
+      SELECT content_hash, rules_fingerprint
+      FROM watch_configuration_bindings
+      WHERE match_id = ?
+      ''',
+      [matchId],
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return WatchConfigurationBinding(
+      matchId: matchId,
+      contentHash: row.columnAt(0) as String,
+      rulesFingerprint: row.columnAt(1) as String,
+    );
   }
 
   GenerationOneRootCommitResult _commitGenerationOneAuthorityRoot(
