@@ -77,6 +77,20 @@ class WatchTransferRegistry {
     return null;
   }
 
+  /// One validated snapshot. [matchId] must occur once. Identical duplicates
+  /// are ambiguous. This does not rewrite or deduplicate the file.
+  WatchTransferResolution resolveUnique(String matchId) {
+    final matches = read();
+    if (matches == null) return const WatchTransferUnreadable();
+    final found = [
+      for (final entry in matches)
+        if (entry.matchId == matchId) entry,
+    ];
+    if (found.isEmpty) return const WatchTransferAbsent();
+    if (found.length != 1) return const WatchTransferAmbiguous();
+    return WatchTransferUnique(found.single);
+  }
+
   /// Writes [entry] and reads it back. An equal record is not written again.
   /// A different hash or installation is refused and the file stays.
   bool upsert(WatchTransferEntry entry) {
@@ -123,6 +137,29 @@ class WatchTransferRegistry {
       return false;
     }
   }
+}
+
+/// Result of resolving one match id from a single registry snapshot.
+sealed class WatchTransferResolution {
+  const WatchTransferResolution();
+}
+
+final class WatchTransferUnreadable extends WatchTransferResolution {
+  const WatchTransferUnreadable();
+}
+
+final class WatchTransferAbsent extends WatchTransferResolution {
+  const WatchTransferAbsent();
+}
+
+final class WatchTransferAmbiguous extends WatchTransferResolution {
+  const WatchTransferAmbiguous();
+}
+
+final class WatchTransferUnique extends WatchTransferResolution {
+  const WatchTransferUnique(this.entry);
+
+  final WatchTransferEntry entry;
 }
 
 bool _phase(String phase) {

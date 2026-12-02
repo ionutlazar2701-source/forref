@@ -177,6 +177,14 @@ void main() {
       ).read()!.map((entry) => entry.matchId);
       expect(
           ids, containsAll([matchA.matchId, matchB.matchId, matchC.matchId]));
+      final resolved = WatchTransferRegistry(
+        File('${temp.path}/${WatchTransferRegistry.fileName}'),
+      ).resolveUnique(matchB.matchId);
+      expect(resolved, isA<WatchTransferUnique>());
+      expect(
+        (resolved as WatchTransferUnique).entry.contentHash,
+        documentB.contentHash,
+      );
       final request = lockRequest(matchB, documentB, requestB);
       final locked = await lockSelectedMatchAuthority(
         storageRoot: temp,
@@ -556,6 +564,231 @@ void main() {
         watchInstallation,
       );
     });
+
+    test('a stored root does not override an integrity refusal', () async {
+      final store = composition.boundary.durableStore;
+      final request = lockRequest(matchB, documentB, requestB);
+      final locked = await lockSelectedMatchAuthority(
+        storageRoot: temp,
+        database: database,
+        boundary: composition.boundary,
+        request: request,
+      );
+      expect(locked.locked, isTrue);
+      final rulesFile =
+          File('${temp.path}/${MatchCompetitionRulesStore.fileName}');
+      final rulesBytes = rulesFile.readAsStringSync();
+      final stage = (await readStage(matchB.matchId))!;
+      final binding =
+          (await store.readWatchConfigurationBinding(matchB.matchId))!;
+
+      Future<void> expectRefusal(String reason) async {
+        final result = await lockSelectedMatchAuthority(
+          storageRoot: temp,
+          database: database,
+          boundary: composition.boundary,
+          request: request,
+        );
+        expect(result.locked, isFalse);
+        expect(result.receipt, isNull);
+        expect(result.reason, reason);
+        expect(
+          (await store.readGenerationOneAuthorityRoot(matchB.matchId))
+              ?.deviceId,
+          watchInstallation,
+        );
+        expect(
+          (await store.readWatchConfigurationBinding(matchB.matchId))
+              ?.contentHash,
+          binding.contentHash,
+        );
+        expect(
+          (await store.readWatchConfigurationBinding(matchB.matchId))
+              ?.rulesFingerprint,
+          binding.rulesFingerprint,
+        );
+        await expectPrepared(matchA.matchId, documentA.contentHash);
+        await expectPrepared(matchC.matchId, documentC.contentHash);
+        expect(
+          await store.readGenerationOneAuthorityRoot(matchA.matchId),
+          isNull,
+        );
+        expect(
+          await store.readGenerationOneAuthorityRoot(matchC.matchId),
+          isNull,
+        );
+      }
+
+      final rules = jsonDecode(rulesBytes) as Map<String, Object?>;
+      rules.remove(matchB.matchId);
+      rulesFile.writeAsStringSync(jsonEncode(rules));
+      await expectRefusal('rules-uncertain');
+      rulesFile.writeAsStringSync(rulesBytes);
+
+      rulesFile.writeAsStringSync('{"match":');
+      await expectRefusal('rules-uncertain');
+      rulesFile.writeAsStringSync(rulesBytes);
+
+      final changed = jsonDecode(rulesBytes) as Map<String, Object?>;
+      final entry = Map<String, Object?>.from(
+        changed[matchB.matchId]! as Map,
+      );
+      entry['rulesetId'] = 'cup';
+      changed[matchB.matchId] = entry;
+      rulesFile.writeAsStringSync(jsonEncode(changed));
+      await expectRefusal('freeze-unproven');
+      rulesFile.writeAsStringSync(rulesBytes);
+
+      _memorySql(
+        temp,
+        'mismatch',
+        matchB.matchId,
+      );
+      await expectRefusal('canonical');
+      _memorySql(temp, 'restore', matchB.matchId, stage.canonical);
+
+      _memorySql(temp, 'invalidate', matchB.matchId);
+      await expectRefusal('canonical');
+      _memorySql(temp, 'restore', matchB.matchId, stage.canonical);
+
+      _memorySql(temp, 'history', matchB.matchId);
+      await expectRefusal('existing phone-authoritative history');
+      _memorySql(temp, 'clear-history', matchB.matchId);
+
+      final lostHook = store.failAfterWatchAuthorityCommitForTest;
+      var lost = false;
+      store.failAfterWatchAuthorityCommitForTest = () {
+        if (lost) return;
+        lost = true;
+        throw StateError('response-lost');
+      };
+      final recovered = await lockSelectedMatchAuthority(
+        storageRoot: temp,
+        database: database,
+        boundary: composition.boundary,
+        request: request,
+      );
+      store.failAfterWatchAuthorityCommitForTest = lostHook;
+      expect(recovered.locked, isTrue);
+      expect(recovered.reason, 'replay');
+      expect(recovered.receipt!.contentHash, locked.receipt!.contentHash);
+      expect(recovered.receipt!.writerDeviceId, locked.receipt!.writerDeviceId);
+      expect(recovered.receipt!.generation, locked.receipt!.generation);
+      expect(recovered.receipt!.durable, isTrue);
+      expect(
+        (await store.readGenerationOneAuthorityRoot(matchB.matchId))?.deviceId,
+        watchInstallation,
+      );
+
+      store.abortWatchAuthorityCommitForTest = () {
+        throw StateError('before-commit');
+      };
+      final aborted = await lockSelectedMatchAuthority(
+        storageRoot: temp,
+        database: database,
+        boundary: composition.boundary,
+        request: request,
+      );
+      store.abortWatchAuthorityCommitForTest = null;
+      expect(aborted.locked, isFalse);
+      expect(aborted.receipt, isNull);
+      expect(aborted.reason, contains('aborted'));
+      expect(aborted.reason, contains('before-commit'));
+      expect(
+        (await store.readGenerationOneAuthorityRoot(matchB.matchId))?.deviceId,
+        watchInstallation,
+      );
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+    });
+
+    test('ambiguous transfer evidence does not start a lock transaction',
+        () async {
+      final file = File('${temp.path}/${WatchTransferRegistry.fileName}');
+      final original = file.readAsStringSync();
+      final store = composition.boundary.durableStore;
+      var started = false;
+      store.abortWatchAuthorityCommitForTest = () {
+        started = true;
+        throw StateError('transaction-started');
+      };
+
+      Future<void> expectAmbiguous(
+        void Function(List<Map<String, Object?>> matches) plant,
+      ) async {
+        final decoded = jsonDecode(original) as Map<String, Object?>;
+        final matches = [
+          for (final item in decoded['matches']! as List)
+            Map<String, Object?>.from(item as Map),
+        ];
+        plant(matches);
+        decoded['matches'] = matches;
+        file.writeAsStringSync(jsonEncode(decoded));
+        started = false;
+        final result = await lockSelectedMatchAuthority(
+          storageRoot: temp,
+          database: database,
+          boundary: composition.boundary,
+          request: lockRequest(matchB, documentB, requestB),
+        );
+        expect(result.reason, 'transfer-ambiguous');
+        expect(result.locked, isFalse);
+        expect(result.receipt, isNull);
+        expect(started, isFalse);
+        expect((await readStage(matchB.matchId))?.stage, 'CONFIG_PREPARED');
+        expect(
+          await store.readGenerationOneAuthorityRoot(matchB.matchId),
+          isNull,
+        );
+        await expectPrepared(matchA.matchId, documentA.contentHash);
+        await expectPrepared(matchC.matchId, documentC.contentHash);
+      }
+
+      Map<String, Object?> copyOfB(List<Map<String, Object?>> matches) {
+        return Map<String, Object?>.from(
+          matches.singleWhere((item) => item['matchId'] == matchB.matchId),
+        );
+      }
+
+      await expectAmbiguous((matches) => matches.add(copyOfB(matches)));
+      await expectAmbiguous((matches) {
+        final copy = copyOfB(matches);
+        copy['contentHash'] = 'c' * 64;
+        matches.add(copy);
+      });
+      await expectAmbiguous((matches) {
+        final copy = copyOfB(matches);
+        copy['installationId'] = otherInstallation;
+        matches.add(copy);
+      });
+      await expectAmbiguous((matches) {
+        final copy = copyOfB(matches);
+        copy['requestId'] = requestA;
+        matches.add(copy);
+      });
+
+      file.writeAsStringSync('{');
+      started = false;
+      final unreadable = await lockSelectedMatchAuthority(
+        storageRoot: temp,
+        database: database,
+        boundary: composition.boundary,
+        request: lockRequest(matchB, documentB, requestB),
+      );
+      expect(unreadable.reason, 'registry-unreadable');
+      expect(started, isFalse);
+      expect(
+        await store.readGenerationOneAuthorityRoot(matchB.matchId),
+        isNull,
+      );
+      file.writeAsStringSync(original);
+      final unique = WatchTransferRegistry(file).resolveUnique(matchB.matchId);
+      expect(
+        (unique as WatchTransferUnique).entry.contentHash,
+        documentB.contentHash,
+      );
+      store.abortWatchAuthorityCommitForTest = null;
+    });
   });
 }
 
@@ -578,6 +811,68 @@ extension on SelectedMatchLockRequest {
       generation: generation ?? this.generation,
       requestId: requestId ?? this.requestId,
     );
+  }
+}
+
+void _memorySql(
+  Directory temp,
+  String mode,
+  String matchId, [
+  String? canonical,
+]) {
+  final result = Process.runSync('python3', [
+    '-c',
+    r'''
+import json, sqlite3, sys
+path, mode, match_id = sys.argv[1], sys.argv[2], sys.argv[3]
+canonical = sys.argv[4] if len(sys.argv) > 4 else None
+con = sqlite3.connect(path, timeout=5)
+if mode == 'mismatch':
+    row = con.execute(
+        'SELECT canonical FROM watch_provision_stages WHERE match_id = ?',
+        (match_id,),
+    ).fetchone()
+    doc = json.loads(row[0])
+    doc['clock']['halfDurationMs'] = 20 * 60 * 1000
+    con.execute(
+        'UPDATE watch_provision_stages SET canonical = ? WHERE match_id = ?',
+        (json.dumps(doc, separators=(',', ':')), match_id),
+    )
+elif mode == 'invalidate':
+    con.execute(
+        'UPDATE watch_provision_stages SET canonical = ? WHERE match_id = ?',
+        ('{}', match_id),
+    )
+elif mode == 'restore':
+    con.execute(
+        'UPDATE watch_provision_stages SET canonical = ? WHERE match_id = ?',
+        (canonical, match_id),
+    )
+elif mode == 'history':
+    con.execute(
+        """
+        INSERT INTO committed_match_records (
+          record_id, match_id, origin_device_id, origin_sequence, record_json
+        ) VALUES (?, ?, 'phone', 1, '{}')
+        """,
+        ('record-ar11-' + match_id, match_id),
+    )
+elif mode == 'clear-history':
+    con.execute(
+        'DELETE FROM committed_match_records WHERE match_id = ?',
+        (match_id,),
+    )
+else:
+    raise SystemExit('unknown mode')
+con.commit()
+''',
+    '${temp.path}/forref_match_memory/match_memory.sqlite',
+    mode,
+    matchId,
+    if (canonical != null) canonical,
+  ]);
+  if (result.exitCode != 0) {
+    throw StateError('${result.stdout}${result.stderr}');
   }
 }
 

@@ -265,6 +265,282 @@ void main() {
     );
     await store.close();
   });
+
+  test('an unconfirmed commit is not an abort and replays one root', () async {
+    final file = File('${temp.path}/unconfirmed.sqlite');
+    final store = SqliteDurableMatchStore.open(file);
+    final document = _document();
+    await store.saveWatchProvisionPrepared(_stage(document));
+    store.observeConfiguration = (matchId, stage) async {
+      return WatchConfigurationObservation(
+        contentHash: document.contentHash,
+        rulesFingerprint: 'rules-b',
+        rulesExplicit: true,
+      );
+    };
+    store.failAfterWatchAuthorityCommitForTest = () {
+      throw StateError('response-lost');
+    };
+    final lost = await store.lockSelectedMatchAuthority(
+      matchId: document.matchId,
+      contentHash: document.contentHash,
+      writerDeviceId: document.writerDeviceId,
+      principalId: document.principalId,
+    );
+    expect(
+      (lost as GenerationOneRootCommitFailure).reason,
+      contains('unconfirmed'),
+    );
+    expect(lost.reason, isNot(contains('aborted')));
+    expect(
+      (await store.readWatchProvisionStage(document.matchId))?.stage,
+      'PHONE_AUTHORITY_LOCKED',
+    );
+    expect(
+      (await store.readGenerationOneAuthorityRoot(document.matchId))?.deviceId,
+      document.writerDeviceId,
+    );
+    store.failAfterWatchAuthorityCommitForTest = null;
+    final replay = await store.lockSelectedMatchAuthority(
+      matchId: document.matchId,
+      contentHash: document.contentHash,
+      writerDeviceId: document.writerDeviceId,
+      principalId: document.principalId,
+    );
+    expect(
+      (replay as GenerationOneRootCommitSuccess).diagnostics,
+      'selected-lock-replay',
+    );
+    store.abortWatchAuthorityCommitForTest = () {
+      throw StateError('before-commit');
+    };
+    final aborted = await store.lockSelectedMatchAuthority(
+      matchId: document.matchId,
+      contentHash: document.contentHash,
+      writerDeviceId: document.writerDeviceId,
+      principalId: document.principalId,
+    );
+    expect(
+      (aborted as GenerationOneRootCommitFailure).reason,
+      contains('aborted'),
+    );
+    expect(aborted.reason, isNot(contains('unconfirmed')));
+    expect(
+      (await store.readGenerationOneAuthorityRoot(document.matchId))?.deviceId,
+      document.writerDeviceId,
+    );
+    expect(
+      (await store.readWatchProvisionStage(document.matchId))?.stage,
+      'PHONE_AUTHORITY_LOCKED',
+    );
+    await store.close();
+    final sql = sqlite3.open(file.path);
+    final count = sql.select(
+      'SELECT COUNT(*) FROM generation_one_authority_roots WHERE match_id = ?',
+      [document.matchId],
+    );
+    expect(count.first.columnAt(0), 1);
+    sql.close();
+  });
+
+  test('every incompatible authority shape stays unchanged', () async {
+    const cases = <({String stage, bool root, bool binding, String reason})>[
+      (
+        stage: 'CONFIG_PREPARED',
+        root: true,
+        binding: true,
+        reason: 'authority-inconsistent',
+      ),
+      (
+        stage: 'CONFIG_PREPARED',
+        root: true,
+        binding: false,
+        reason: 'authority-inconsistent',
+      ),
+      (
+        stage: 'CONFIG_PREPARED',
+        root: false,
+        binding: true,
+        reason: 'authority-inconsistent',
+      ),
+      (
+        stage: 'PHONE_AUTHORITY_LOCKED',
+        root: false,
+        binding: false,
+        reason: 'authority-inconsistent',
+      ),
+      (
+        stage: 'PHONE_AUTHORITY_LOCKED',
+        root: true,
+        binding: false,
+        reason: 'authority-inconsistent',
+      ),
+      (
+        stage: 'PHONE_AUTHORITY_LOCKED',
+        root: false,
+        binding: true,
+        reason: 'authority-inconsistent',
+      ),
+      (
+        stage: 'WATCH_ACTIVATED',
+        root: false,
+        binding: false,
+        reason: 'stage',
+      ),
+      (
+        stage: 'WATCH_ACTIVATED',
+        root: true,
+        binding: false,
+        reason: 'stage',
+      ),
+      (
+        stage: 'WATCH_ACTIVATED',
+        root: false,
+        binding: true,
+        reason: 'stage',
+      ),
+      (
+        stage: 'WATCH_ACTIVATED',
+        root: true,
+        binding: true,
+        reason: 'stage',
+      ),
+    ];
+    final document = _document();
+    for (final item in cases) {
+      final label = '${item.stage}-root-${item.root}-binding-${item.binding}';
+      final file = File('${temp.path}/$label.sqlite');
+      final prepared = SqliteDurableMatchStore.open(file);
+      await prepared.saveWatchProvisionPrepared(_stage(document));
+      await prepared.close();
+      final sql = sqlite3.open(file.path);
+      sql.execute(
+        'UPDATE watch_provision_stages SET stage = ? WHERE match_id = ?',
+        [item.stage, document.matchId],
+      );
+      if (item.root) {
+        sql.execute(
+          '''
+          INSERT INTO generation_one_authority_roots (
+            match_id, principal_id, device_id, generation
+          ) VALUES (?, ?, ?, 1)
+          ''',
+          [document.matchId, document.principalId, document.writerDeviceId],
+        );
+      }
+      if (item.binding) {
+        sql.execute(
+          '''
+          INSERT INTO watch_configuration_bindings (
+            match_id, content_hash, rules_fingerprint, rules_explicit
+          ) VALUES (?, ?, 'rules-b', 1)
+          ''',
+          [document.matchId, document.contentHash],
+        );
+      }
+      sql.close();
+      final store = SqliteDurableMatchStore.open(file);
+      store.observeConfiguration = (matchId, stage) async {
+        return WatchConfigurationObservation(
+          contentHash: document.contentHash,
+          rulesFingerprint: 'rules-b',
+          rulesExplicit: true,
+        );
+      };
+      final beforeStage =
+          (await store.readWatchProvisionStage(document.matchId))!;
+      final beforeRoot =
+          await store.readGenerationOneAuthorityRoot(document.matchId);
+      final beforeBinding =
+          await store.readWatchConfigurationBinding(document.matchId);
+      final outcome = await store.lockSelectedMatchAuthority(
+        matchId: document.matchId,
+        contentHash: document.contentHash,
+        writerDeviceId: document.writerDeviceId,
+        principalId: document.principalId,
+      );
+      expect(
+        (outcome as GenerationOneRootCommitFailure).reason,
+        item.reason,
+        reason: label,
+      );
+      final afterStage = await store.readWatchProvisionStage(document.matchId);
+      final afterRoot =
+          await store.readGenerationOneAuthorityRoot(document.matchId);
+      final afterBinding =
+          await store.readWatchConfigurationBinding(document.matchId);
+      expect(afterStage?.stage, beforeStage.stage, reason: label);
+      expect(afterStage?.canonical, beforeStage.canonical, reason: label);
+      expect(afterRoot?.deviceId, beforeRoot?.deviceId, reason: label);
+      expect(afterRoot?.principalId, beforeRoot?.principalId, reason: label);
+      expect(afterBinding?.contentHash, beforeBinding?.contentHash,
+          reason: label);
+      expect(afterBinding?.rulesFingerprint, beforeBinding?.rulesFingerprint,
+          reason: label);
+      expect(afterBinding?.rulesExplicit, beforeBinding?.rulesExplicit,
+          reason: label);
+      await store.close();
+    }
+  });
+
+  test('a valid locked shape replays without inserting another root', () async {
+    final file = File('${temp.path}/replay-shape.sqlite');
+    final prepared = SqliteDurableMatchStore.open(file);
+    final document = _document();
+    await prepared.saveWatchProvisionPrepared(_stage(document));
+    await prepared.close();
+    final sql = sqlite3.open(file.path);
+    sql.execute(
+      "UPDATE watch_provision_stages SET stage = 'PHONE_AUTHORITY_LOCKED' WHERE match_id = ?",
+      [document.matchId],
+    );
+    sql.execute(
+      '''
+      INSERT INTO generation_one_authority_roots (
+        match_id, principal_id, device_id, generation
+      ) VALUES (?, ?, ?, 1)
+      ''',
+      [document.matchId, document.principalId, document.writerDeviceId],
+    );
+    sql.execute(
+      '''
+      INSERT INTO watch_configuration_bindings (
+        match_id, content_hash, rules_fingerprint, rules_explicit
+      ) VALUES (?, ?, 'rules-b', 1)
+      ''',
+      [document.matchId, document.contentHash],
+    );
+    sql.close();
+    final store = SqliteDurableMatchStore.open(file);
+    store.observeConfiguration = (matchId, stage) async {
+      return WatchConfigurationObservation(
+        contentHash: document.contentHash,
+        rulesFingerprint: 'rules-b',
+        rulesExplicit: true,
+      );
+    };
+    final replay = await store.lockSelectedMatchAuthority(
+      matchId: document.matchId,
+      contentHash: document.contentHash,
+      writerDeviceId: document.writerDeviceId,
+      principalId: document.principalId,
+    );
+    expect(
+      (replay as GenerationOneRootCommitSuccess).diagnostics,
+      'selected-lock-replay',
+    );
+    await store.close();
+    final checked = sqlite3.open(file.path);
+    final roots = checked.select(
+      'SELECT COUNT(*) FROM generation_one_authority_roots',
+    );
+    final bindings = checked.select(
+      'SELECT COUNT(*) FROM watch_configuration_bindings',
+    );
+    expect(roots.first.columnAt(0), 1);
+    expect(bindings.first.columnAt(0), 1);
+    checked.close();
+  });
 }
 
 WatchProvisionDocument _document() {

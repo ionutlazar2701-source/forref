@@ -13,6 +13,8 @@ final RegExp _uuid = RegExp(
 
 final RegExp _hash = RegExp(r'^[0-9a-f]{64}$');
 
+const _unconfirmedPrefix = 'phone authority lock unconfirmed:';
+
 /// Controlled phone-side lock request. The watch protocol does not call this.
 ///
 /// [requestId] is correlation. It is not the sporting authority identity.
@@ -58,8 +60,18 @@ class SelectedMatchLockResult {
       disposition == 'locked' && receipt != null && receipt!.usable;
 }
 
-/// Resolves [request.matchId] from durable stage, verified transfer, and
-/// pairing evidence. The active transfer listener is not an input.
+/// Resolves [request.matchId] from one registry snapshot, the paired
+/// installation, and the selected-match transaction.
+///
+/// Durable authority, current admission, and recovery are separate. A stored
+/// root does not override an integrity refusal. Only an unconfirmed commit
+/// enters recovery, and recovery is the same transaction run again. The
+/// active transfer listener is not an input.
+///
+/// The operational watch transport is not wired here. Before that transport
+/// may call this function, pairing must still be [readPairedWatch], the
+/// registry snapshot must contain exactly one record for the requested match,
+/// and the historical debug lock handler must not be used as a fallback.
 Future<SelectedMatchLockResult> lockSelectedMatchAuthority({
   required Directory storageRoot,
   required LocalMatchDatabase database,
@@ -77,14 +89,19 @@ Future<SelectedMatchLockResult> lockSelectedMatchAuthority({
   if (paired.installationId != request.writerDeviceId) {
     return _refuse(request, 'pairing-mismatch');
   }
-  final registry = WatchTransferRegistry(
+  final resolution = WatchTransferRegistry(
     File('${storageRoot.path}/${WatchTransferRegistry.fileName}'),
-  );
-  if (registry.file.existsSync() && registry.read() == null) {
+  ).resolveUnique(request.matchId);
+  if (resolution is WatchTransferUnreadable) {
     return _refuse(request, 'registry-unreadable');
   }
-  final entry = registry.find(request.matchId);
-  if (entry == null) return _refuse(request, 'unknown-match');
+  if (resolution is WatchTransferAmbiguous) {
+    return _refuse(request, 'transfer-ambiguous');
+  }
+  if (resolution is! WatchTransferUnique) {
+    return _refuse(request, 'unknown-match');
+  }
+  final entry = resolution.entry;
   if (entry.phase != 'verified') return _refuse(request, 'transfer-unverified');
   if (entry.generation != request.generation) {
     return _refuse(request, 'generation');
@@ -98,32 +115,53 @@ Future<SelectedMatchLockResult> lockSelectedMatchAuthority({
   if (entry.requestId != request.requestId) {
     return _refuse(request, 'request-correlation');
   }
-  final outcome = await boundary.durableStore.lockSelectedMatchAuthority(
+  final outcome = await _admit(boundary, request);
+  if (outcome is GenerationOneRootCommitFailure &&
+      outcome.reason.startsWith(_unconfirmedPrefix)) {
+    final recovered = await _admit(boundary, request);
+    if (recovered is GenerationOneRootCommitFailure &&
+        recovered.reason.startsWith(_unconfirmedPrefix)) {
+      return _refuse(request, 'lock-unproven');
+    }
+    return _classified(request, recovered);
+  }
+  return _classified(request, outcome);
+}
+
+Future<GenerationOneRootCommitResult> _admit(
+  MatchApplicationBoundary boundary,
+  SelectedMatchLockRequest request,
+) {
+  return boundary.durableStore.lockSelectedMatchAuthority(
     matchId: request.matchId,
     contentHash: request.contentHash,
     writerDeviceId: request.writerDeviceId,
     principalId: request.principalId,
   );
-  final durable = await _readDurableLock(
-    boundary: boundary,
-    request: request,
-  );
-  if (durable != null) {
-    final replay = outcome is GenerationOneRootCommitSuccess &&
-        outcome.diagnostics == 'selected-lock-replay';
+}
+
+SelectedMatchLockResult _classified(
+  SelectedMatchLockRequest request,
+  GenerationOneRootCommitResult outcome,
+) {
+  if (outcome is GenerationOneRootCommitSuccess) {
+    final replay = outcome.diagnostics == 'selected-lock-replay';
     return SelectedMatchLockResult(
       disposition: 'locked',
       reason: replay ? 'replay' : 'lock',
       matchId: request.matchId,
       requestId: request.requestId,
       stage: 'PHONE_AUTHORITY_LOCKED',
-      receipt: durable,
+      receipt: PhoneAuthorityLockReceipt(
+        contentHash: request.contentHash,
+        writerDeviceId: request.writerDeviceId,
+        generation: request.generation,
+        durable: true,
+      ),
     );
   }
-  final reason = outcome is GenerationOneRootCommitFailure
-      ? outcome.reason
-      : 'lock-unproven';
-  return _refuse(request, reason);
+  final failure = outcome as GenerationOneRootCommitFailure;
+  return _refuse(request, failure.reason);
 }
 
 String? _requestRefusal(SelectedMatchLockRequest request) {
@@ -138,39 +176,6 @@ String? _requestRefusal(SelectedMatchLockRequest request) {
   if (request.generation != 1) return 'generation';
   if (!_uuid.hasMatch(request.requestId)) return 'request-correlation';
   return null;
-}
-
-Future<PhoneAuthorityLockReceipt?> _readDurableLock({
-  required MatchApplicationBoundary boundary,
-  required SelectedMatchLockRequest request,
-}) async {
-  final store = boundary.durableStore;
-  final stage = await store.readWatchProvisionStage(request.matchId);
-  final root = await store.readGenerationOneAuthorityRoot(request.matchId);
-  final binding = await store.readWatchConfigurationBinding(request.matchId);
-  if (stage == null || root == null || binding == null) return null;
-  if (stage.stage != 'PHONE_AUTHORITY_LOCKED') return null;
-  if (stage.contentHash != request.contentHash ||
-      stage.writerDeviceId != request.writerDeviceId ||
-      stage.principalId != request.principalId) {
-    return null;
-  }
-  if (root.deviceId != request.writerDeviceId ||
-      root.principalId != request.principalId ||
-      root.generation != 1) {
-    return null;
-  }
-  if (!binding.rulesExplicit ||
-      binding.contentHash != request.contentHash ||
-      binding.rulesFingerprint.isEmpty) {
-    return null;
-  }
-  return PhoneAuthorityLockReceipt(
-    contentHash: binding.contentHash,
-    writerDeviceId: root.deviceId,
-    generation: root.generation,
-    durable: true,
-  );
 }
 
 SelectedMatchLockResult _refuse(

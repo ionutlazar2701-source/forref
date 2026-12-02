@@ -1,6 +1,6 @@
 # MCT-003.0 — Road to Live Match
 
-**Status:** discovery accepted. MCT-003.1 and MCT-003.2A are software closed. MCT-003.2B is implemented and awaits Founder Architecture Review. MCT-003.2C is not authorized. Official match start stays blocked.
+**Status:** discovery accepted. MCT-003.1 and MCT-003.2A are software closed. MCT-003.2B is conditionally accepted; AR-11, AR-12, and AR-13 are the corrective closure on that slice. MCT-003.2C is not authorized. Official match start stays blocked.
 **Pinned baseline:** PR #91, `cursor/mct-002-multi-match-4ae8`, `fe40ed571a6739c2f247c8951b600792599277f3`.
 **Discovery commit:** `fe8dfff67be849811db85361825c1d98fb9f31d5` (PR #96).
 **Governing plan:** [FORREF — MCT-003 | Road to Live Match — Research & Cursor Execution Plan](https://docs.google.com/document/d/1RPUpMI25nM6O3nfbqMs3r2mzRYOPtrujeWBva9GjyZY/edit), Revision 1, 2 December 2026. This report follows that plan and records where the pinned source contradicts it.
@@ -60,6 +60,12 @@ Unresolved, and blocking that future slice: who may start a revision, whether th
 - The rules file keeps the same JSON object. The temporary file is not authority. A restart does not promote it. The bindings table is additive. No historical Match Record is rewritten.
 
 An unbound database in this build throws `boundary-unavailable` and writes nothing. That is the enforceable condition. It is not a promise about an older binary.
+
+**AR-11 — Recovery admission bypass. Closed in MCT-003.2B-R.** Durable authority, current admission, and recovery of an uncertain commit are separate. A generation-1 root that is already stored does not turn a later integrity refusal into a lock receipt. The phone admission classifies the transaction result as a first commit, an idempotent replay, a definitive refusal, or an unconfirmed commit. Only an unconfirmed commit, raised after `COMMIT` has returned, enters recovery. Recovery runs the same selected-match transaction again. It does not read the stage, the root, and the binding as three later operations and decide from their existence. A definitive refusal, including an exception before `COMMIT`, stays a refusal and carries no usable receipt. The stored root is not deleted.
+
+**AR-12 — Inconsistent authority state. Closed in MCT-003.2B-R.** Inside the selected-match transaction, `CONFIG_PREPARED` with no root and no binding is the only shape that may insert authority. `PHONE_AUTHORITY_LOCKED` with both the root and the binding present is the only replay. Every other combination of those two stages is `authority-inconsistent` and is not repaired. A later stage, including `WATCH_ACTIVATED`, is refused as `stage` and is not moved backward. Replay validates writer, principal, canonical hash, and rules evidence. It does not insert a root or a binding.
+
+**AR-13 — Ambiguous transfer evidence. Closed in MCT-003.2B-R.** Selected-match admission reads one registry snapshot and requires exactly one row for the requested match id. A duplicate row is `transfer-ambiguous`, including two identical rows and rows that disagree on hash, installation, or request id. The snapshot is not deduplicated or rewritten. An unreadable registry is `registry-unreadable`. Neither result starts the authority transaction. `find` remains the first-match read used by transfer bookkeeping. Admission does not call it.
 
 ## 1. Executive technical assessment
 
@@ -227,7 +233,7 @@ These names describe evidence. They are not new semantic types. Persisted eviden
 
 ## 5. Implementation plan for MCT-003.1 through MCT-003.8
 
-**AR-06 order.** MCT-003.1, then MCT-003.2A, MCT-003.2B, MCT-003.2C, MCT-003.3, MCT-003.4, MCT-003.5, MCT-003.8, MCT-003.6, and MCT-003.7. The headings below keep their identifiers. Official Live Match entry is MCT-003.6 and requires MCT-003.8. MCT-003.1 and MCT-003.2A are software closed. MCT-003.2B is implemented and under Founder Architecture Review. Later slices are not. Stack only on an accepted ancestor. Do not merge PR #91, #90, #92, #88, or #83 as part of a slice. Default the new entry points closed.
+**AR-06 order.** MCT-003.1, then MCT-003.2A, MCT-003.2B, MCT-003.2C, MCT-003.3, MCT-003.4, MCT-003.5, MCT-003.8, MCT-003.6, and MCT-003.7. The headings below keep their identifiers. Official Live Match entry is MCT-003.6 and requires MCT-003.8. MCT-003.1 and MCT-003.2A are software closed. MCT-003.2B is conditionally accepted, with AR-11, AR-12, and AR-13 closed in the corrective commit on that slice. Later slices are not. Stack only on an accepted ancestor. Do not merge PR #91, #90, #92, #88, or #83 as part of a slice. Default the new entry points closed.
 
 ### MCT-003.1 — Canonical selected-match resolver
 
@@ -241,31 +247,39 @@ Read-only. Explicit match id to registry row to per-match root and admission to 
 
 ### MCT-003.2B — Selected-match authority lock
 
-**Status.** Implemented on baseline `2e14685a12971698259ea4bc51676fa7b49a2080`. Awaits Founder Architecture Review. The controlled entry is `lockSelectedMatchAuthority`. It does not read the transfer listener's match id. The watch methods `SUBMIT_WATCH_LOCK_V1` and `REPORT_WATCH_ACTIVATED_V1` stay refused by `blockedDuringPrepare`. Activation, the hub, the clock, and MATCH READY stay closed.
+**Status.** Conditionally accepted at `0b80d1981bcd3604713816cd11f61c3882cd8c80`. AR-11, AR-12, and AR-13 close the admission and recovery gaps on that baseline. The controlled entry is `lockSelectedMatchAuthority`. It does not read the transfer listener's match id. The watch methods `SUBMIT_WATCH_LOCK_V1` and `REPORT_WATCH_ACTIVATED_V1` stay refused by `blockedDuringPrepare`. Activation, the hub, the clock, and MATCH READY stay closed.
 
-The request names operation `lock`, match id, content hash, writer device, principal, generation 1, and a request id. The request id is correlation. The sporting receipt is the existing `PhoneAuthorityLockReceipt`: hash, writer, generation, and durable. Pairing evidence is `readPairedWatch`. The writer must be that installation. The transfer registry must contain a verified row for that match id, with the same hash, installation, generation, and request id. A missing row is `unknown-match`. The newest registry row and the active correlation file are not substitutes.
+The request names operation `lock`, match id, content hash, writer device, principal, generation 1, and a request id. The request id is correlation. The sporting receipt is the existing `PhoneAuthorityLockReceipt`: hash, writer, generation, and durable. It is returned only for a first commit or a valid replay. Pairing evidence is `readPairedWatch`. The writer must be that installation. Admission calls `resolveUnique` on one registry snapshot. The requested match id must have exactly one row, and that row must be verified with the same hash, installation, generation, and request id. A missing row is `unknown-match`. Two rows are `transfer-ambiguous`. An unreadable file is `registry-unreadable`. The newest registry row and the active correlation file are not substitutes.
 
-`lockSelectedMatchAuthority` on the Match Memory store runs inside the existing immediate transaction. A new lock requires `CONFIG_PREPARED`, a canonical document that matches the request, a live configuration hash, and competition-rules evidence whose fingerprint was read from a stored entry. An inferred `unresolvedDefault` is `rules-not-explicit`. A binding stored with `rules_explicit = 0` is not admitted and is not upgraded. Uncertain rules stay `rules-uncertain`. An identical `PHONE_AUTHORITY_LOCKED` row replays: the same root and binding stay, and the stage is not rewritten. Any other stage, including a later `WATCH_ACTIVATED` marker planted in the stage column, is refused and left in place. Sporting history still refuses a new root. An exception before `COMMIT` rolls the transaction back. The caller re-reads. A committed row becomes the same receipt. A rolled-back attempt leaves no root.
+`lockSelectedMatchAuthority` on the Match Memory store runs inside the existing immediate transaction. A new lock requires `CONFIG_PREPARED`, no root, no binding, a canonical document that matches the request, a live configuration hash, and competition-rules evidence whose fingerprint was read from a stored entry. An inferred `unresolvedDefault` is `rules-not-explicit`. A binding stored with `rules_explicit = 0` is not admitted and is not upgraded. Uncertain rules stay `rules-uncertain`. `PHONE_AUTHORITY_LOCKED` with the same root and binding replays after those checks: the stage is not rewritten and nothing is inserted. Any other combination of `CONFIG_PREPARED` or `PHONE_AUTHORITY_LOCKED` with a root or binding is `authority-inconsistent` and is left as stored. A later stage is refused as `stage`. Sporting history still refuses the admission. The existing root stays.
+
+A successful transaction result is the admission. A definitive failure is the refusal, including when a root from an earlier commit is still present. An exception before `COMMIT` rolls back and is `phone authority lock aborted`. It is not recovered into a receipt. An exception after `COMMIT` is `phone authority lock unconfirmed`. Recovery submits the same request to the same transaction once. If that second admission replays, the receipt is the same logical receipt and no second root is created. If that second admission refuses, the refusal stands. The stage, the root, and the binding are not read back as a separate admission decision.
 
 Explicit stored rules are evidence for this phone lock. They do not mean FWatch can execute that format. Additional playing time, a penalty shoot-out, and a non-IFAB ruleset remain future readiness gates. This slice does not change the canonical transfer schema.
 
 | Prior durable state | Identical selected-match request | Result |
 | --- | --- | --- |
 | `CONFIG_PREPARED`, explicit rules, matching identity | First lock | `PHONE_AUTHORITY_LOCKED`, one generation-1 root, one binding, lock receipt |
-| `PHONE_AUTHORITY_LOCKED` for the same identity | Replay, including after a lost response or a process restart | Same logical receipt. Stage, root, and binding stay |
-| Any other stage, including a later `WATCH_ACTIVATED` marker | Replay | Refused as `stage`. The stored stage stays |
+| `PHONE_AUTHORITY_LOCKED`, root present, binding present, checks still pass | Replay, including a lost response or a process restart | Same logical receipt. No insert |
+| `CONFIG_PREPARED` with a root, a binding, or both | Lock | `authority-inconsistent`. No repair |
+| `PHONE_AUTHORITY_LOCKED` missing the root, the binding, or both | Lock | `authority-inconsistent`. No insert |
+| Any later stage, including `WATCH_ACTIVATED` | Lock | Refused as `stage`. The stored stage stays |
+| Integrity failure after a committed root | Lock | The transaction reason stands. No usable receipt. The root stays |
 | No prepared stage | Lock | `stage-missing`. No root |
 | Hash, writer, principal, or generation differs | Lock | Mismatch. No write |
 | Rules inferred or a binding with `rules_explicit = 0` | Lock | `rules-not-explicit`. The flag is not upgraded |
 | Rules file uncertain | Lock | `rules-uncertain`. The file is not rewritten |
 | Existing sporting history | Lock | `existing phone-authoritative history`. No new root |
-| Exception before `COMMIT` | Lock | Rollback. Re-read shows no root. A later identical request may commit once |
+| Exception before `COMMIT` | Lock | `phone authority lock aborted`. No receipt. A previously committed root stays. A later identical request may commit only when no root was committed |
+| Exception after `COMMIT` | Lock | `phone authority lock unconfirmed`, then one recovery admission. A passing replay returns the same receipt. A failing admission stays a refusal |
 
 **Rollback.** Before any selected lock, removing the phone entry point leaves the prepared rows. After a root exists, do not delete it and do not ship a writer that ignores the binding. The watch caller is still blocked, so stopping the phone entry point stops new locks. An ambiguous attempt is re-read and not undone.
 
 ### MCT-003.2C — Watch activation and recovery
 
 Not authorized. Reuse `applyActivation` only after 003.2B. **AR-05** requires the same canonical comparisons to remain usable after `WATCH_ACTIVATED`. Configuration integrity and authority-state admission stay separate. The slice reuses `resolveSelectedMatch`'s identity checks and does not fork a second resolver. The watch reads the activation marker back from the per-match admission. A lost report is recovered by that read-back. CONFIG VERIFIED does not mean WATCH ACTIVATED or MATCH READY. No clock start.
+
+When this slice is authorized, the operational transport must call `lockSelectedMatchAuthority`. The historical debug `_lock` path follows the listener match and must not become a second route around selected-match identity, configuration integrity, or explicit rules evidence. Before that call is exposed, these stability conditions have to hold: `readPairedWatch` is still the installation evidence, `resolveUnique` still refuses a snapshot with two rows for the requested match, and the registry writer does not silently repair that snapshot. `blockedDuringPrepare` stays until that slice removes it on purpose. This corrective slice does not wire the transport.
 
 ### MCT-003.3 — Bind the foreground clock to the match
 
@@ -299,7 +313,7 @@ Depends on MCT-003.8. One build records the commit, watch version, phone version
 | --- | --- | --- |
 | 003.1 | `utils/selected_match.js` and `test/selected_match.test.js`. The architecture note records AR-01 through AR-06. The select page stays unchanged. | Matches A, B, and C resolve to their own hash, teams, and duration: A 45 minutes, B 35 minutes, C 30 minutes. A tampered root, a reloaded store, and a later transfer of another match do not change the resolved identity. A throwing or malformed installation read returns `installation-unreadable` and a null context. No lock call. No clock file write. No installation mint. |
 | 003.2A | `sqlite_durable_match_store.dart`, `match_configuration_boundary.dart`, `local_match_database.dart`, `match_session.dart`, `match_competition_rules_store.dart`, and `main.dart`. | **AR-01.** Match B at 35 minutes can be edited before a stage exists. After the stage, a 30-minute edit is refused and a stale hash does not acquire a root. After the root, B stays at 35 minutes across both queue orders, a throw before `COMMIT`, and a process restart. A score-only write is allowed. A and C stay editable. The watch lock request stays blocked. |
-| 003.2B | `selected_match_authority_lock.dart`, `sqlite_durable_match_store.dart`, and their tests. The transfer registry is read and not rewritten. Not the watch lock caller. | The selected match's prepared stage is the only lock target. A replay returns the same receipt and does not rewrite a later stage. An ambiguous lock is re-read and not undone. `blockedDuringPrepare` stays. |
+| 003.2B | `selected_match_authority_lock.dart`, `sqlite_durable_match_store.dart`, `watch_transfer_registry.dart`, and their tests. The registry is read and not rewritten. Not the watch lock caller. | The selected match's prepared stage is the only lock target. A replay returns the same receipt and does not insert a root. An integrity refusal stays a refusal. Duplicate registry rows do not start the transaction. `blockedDuringPrepare` stays. |
 | 003.2C | `provision_bridge.js`, `watch_provision.js`, and the provision page. | **AR-05.** Activate B after C was transferred. Restart either side. Drop the response at activation and report. B's receipt is the same. A and C are untouched. The same canonical checks still resolve B after activation. The clock files are byte-identical. CONFIG VERIFIED is not WATCH ACTIVATED. |
 | 003.3 | `live_session.js`, `clock_segment.js`, `clock_store_paths.js`, `clock_device.js`, foreground bind, telemetry only where it would otherwise record the prototype as the selected match. Not `app-service/clock_service.js` in the first cut. | **AR-03.** A is 45 minutes, B is 35, C is 30, taken from the canonical documents. Selecting C does not rewrite B's segment. A legacy `forref_clock004` file is not adopted. A corrupt segment for a started match stays unrecovered as a new session. Existing clock tests that use `positiveLimit` still pass because the prototype path is unchanged. |
 | 003.4 | `select`, `hub`, `ready`, `warmup`, `incident` pages, and the resolver. No new route. | Select B, prepare, stop the phone, open the hub, and see B's names and 35 minutes. A and C stay verified and unstarted. A direct Live push without a selector is refused. Warm-up does not move the clock phase. |
@@ -318,7 +332,7 @@ Depends on MCT-003.8. One build records the commit, watch version, phone version
 | Root missing, unreadable, or hash differs from the registry | Refusal. The other matches stay. |
 | `halfDurationMs` missing or not the canonical value | Refusal. `positiveLimit` is not used to fill 45 minutes. |
 | Lock response lost before the SQL commit | Stage stays `CONFIG_PREPARED`. Retry uses the same identity. |
-| Lock response lost after the SQL commit | Re-read shows `PHONE_AUTHORITY_LOCKED` and the same root. No second root. |
+| Lock response lost after the SQL commit | One recovery admission. A still-valid lock replays the same receipt and the same root. An integrity failure stays a refusal. |
 | Activation write fails | Admission stays `WATCH_CONFIG_VERIFIED`. |
 | Activation read-back fails | Not ready. The previous marker is kept. |
 | Report lost after a durable activation | Read the admission. Do not activate again as a new generation. |
@@ -386,7 +400,7 @@ These are unresolved. This file does not choose them.
 
 ## 10. Recommendation for the first slice
 
-**Proposal.** MCT-003.2B is the slice under Founder Architecture Review. MCT-003.1 and MCT-003.2A stay software closed. The operational watch lock, activation, the hub, and Live stay closed. AR-05 waits for MCT-003.2C. AR-02 waits for MCT-003.8. MCT-003.2C is not authorized.
+**Proposal.** MCT-003.2B, including the AR-11, AR-12, and AR-13 closure, is ready for final Architecture Review. MCT-003.1 and MCT-003.2A stay software closed. The operational watch lock, activation, the hub, and Live stay closed. AR-05 waits for MCT-003.2C. AR-02 waits for MCT-003.8. MCT-003.2C is not authorized.
 
 The controlled lock can be reviewed without the blocked MatchStarted port, without closing H3 for a running clock, and without weakening `blockedDuringPrepare`. It locks one selected match. It does not activate the watch.
 
