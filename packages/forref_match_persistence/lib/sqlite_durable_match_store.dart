@@ -87,6 +87,7 @@ final class WatchConfigurationObservation {
     required this.contentHash,
     required this.rulesFingerprint,
     this.rulesEvidenceAvailable = true,
+    this.rulesExplicit = false,
   });
 
   final String? contentHash;
@@ -96,6 +97,12 @@ final class WatchConfigurationObservation {
   ///
   /// A fingerprint is not evidence in that case.
   final bool rulesEvidenceAvailable;
+
+  /// True when [rulesFingerprint] was read from a stored rules entry.
+  ///
+  /// False when the fingerprint is the unresolved default inferred because
+  /// the file is valid and this match has no entry.
+  final bool rulesExplicit;
 }
 
 /// Hash pair committed in the same transaction as a watch authority root.
@@ -104,11 +111,15 @@ final class WatchConfigurationBinding {
     required this.matchId,
     required this.contentHash,
     required this.rulesFingerprint,
+    this.rulesExplicit = false,
   });
 
   final String matchId;
   final String contentHash;
   final String rulesFingerprint;
+
+  /// The fingerprint was taken from a stored rules entry, not from absence.
+  final bool rulesExplicit;
 }
 
 sealed class ConfigurationChangeResult {
@@ -393,9 +404,11 @@ final class SqliteDurableMatchStore
       CREATE TABLE IF NOT EXISTS watch_configuration_bindings (
         match_id TEXT PRIMARY KEY,
         content_hash TEXT NOT NULL,
-        rules_fingerprint TEXT NOT NULL
+        rules_fingerprint TEXT NOT NULL,
+        rules_explicit INTEGER NOT NULL DEFAULT 0
       )
     ''');
+    _ensureRulesExplicitColumn();
     _db.execute('''
       CREATE TABLE IF NOT EXISTS watch_identity_events (
         event_sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1772,6 +1785,15 @@ final class SqliteDurableMatchStore
           reason: 'rules-uncertain',
         );
       }
+      final existingBinding = _readConfigurationBindingLocked(matchId);
+      if (existingBinding != null &&
+          existingBinding.rulesExplicit &&
+          !observed.rulesExplicit) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'rules-uncertain',
+        );
+      }
       if (observed.contentHash != contentHash ||
           observed.rulesFingerprint.isEmpty) {
         _db.execute('ROLLBACK');
@@ -1795,7 +1817,7 @@ final class SqliteDurableMatchStore
           reason: 'existing phone-authoritative history',
         );
       }
-      final binding = _readConfigurationBindingLocked(matchId);
+      final binding = existingBinding;
       if (root != null) {
         if (binding == null ||
             binding.contentHash != contentHash ||
@@ -1822,10 +1844,15 @@ final class SqliteDurableMatchStore
         _db.execute(
           '''
           INSERT INTO watch_configuration_bindings (
-            match_id, content_hash, rules_fingerprint
-          ) VALUES (?, ?, ?)
+            match_id, content_hash, rules_fingerprint, rules_explicit
+          ) VALUES (?, ?, ?, ?)
           ''',
-          [matchId, contentHash, observed.rulesFingerprint],
+          [
+            matchId,
+            contentHash,
+            observed.rulesFingerprint,
+            if (observed.rulesExplicit) 1 else 0,
+          ],
         );
       }
       _db.execute(
@@ -1859,10 +1886,13 @@ final class SqliteDurableMatchStore
     final root = _readGenerationOneAuthorityRootLocked(matchId);
     final binding = _readConfigurationBindingLocked(matchId);
     if (root != null) {
-      if (binding == null ||
-          proposed.contentHash != binding.contentHash ||
+      if (binding == null) return 'freeze-unproven';
+      if (binding.rulesExplicit && !proposed.rulesExplicit) {
+        return 'rules-uncertain';
+      }
+      if (proposed.contentHash != binding.contentHash ||
           proposed.rulesFingerprint != binding.rulesFingerprint) {
-        return binding == null ? 'freeze-unproven' : 'authority-frozen';
+        return 'authority-frozen';
       }
       return null;
     }
@@ -1876,7 +1906,7 @@ final class SqliteDurableMatchStore
   WatchConfigurationBinding? _readConfigurationBindingLocked(String matchId) {
     final rows = _db.select(
       '''
-      SELECT content_hash, rules_fingerprint
+      SELECT content_hash, rules_fingerprint, rules_explicit
       FROM watch_configuration_bindings
       WHERE match_id = ?
       ''',
@@ -1888,6 +1918,46 @@ final class SqliteDurableMatchStore
       matchId: matchId,
       contentHash: row.columnAt(0) as String,
       rulesFingerprint: row.columnAt(1) as String,
+      rulesExplicit: row.columnAt(2) == 1,
+    );
+  }
+
+  /// Stored rules entries that a later file rewrite must still contain.
+  ///
+  /// Propose callbacks run inside the open configuration transaction and call
+  /// this directly. It does not enter the store queue.
+  List<WatchConfigurationBinding> explicitConfigurationBindings() {
+    final rows = _db.select(
+      '''
+      SELECT match_id, content_hash, rules_fingerprint
+      FROM watch_configuration_bindings
+      WHERE rules_explicit = 1
+      ''',
+    );
+    return [
+      for (final row in rows)
+        WatchConfigurationBinding(
+          matchId: row.columnAt(0) as String,
+          contentHash: row.columnAt(1) as String,
+          rulesFingerprint: row.columnAt(2) as String,
+          rulesExplicit: true,
+        ),
+    ];
+  }
+
+  void _ensureRulesExplicitColumn() {
+    final columns = _db.select(
+      'PRAGMA table_info(watch_configuration_bindings)',
+    );
+    final names = <String>[
+      for (final row in columns) row.columnAt(1).toString(),
+    ];
+    if (names.contains('rules_explicit')) return;
+    _db.execute(
+      '''
+      ALTER TABLE watch_configuration_bindings
+      ADD COLUMN rules_explicit INTEGER NOT NULL DEFAULT 0
+      ''',
     );
   }
 

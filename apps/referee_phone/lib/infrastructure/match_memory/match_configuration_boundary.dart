@@ -49,15 +49,23 @@ final class MatchConfigurationBoundary {
     final result = await store.commitConfigurationChange(
       matchId: matchId,
       propose: (stage) async {
+        final match = await database.getMatch(matchId);
+        final snapshot = await rulesStore.readFileSnapshot();
+        if (snapshot is RulesFileUncertain) return _uncertain(match, stage);
+        if (_protectedRulesMissing(snapshot)) return _uncertain(match, stage);
         final evidence = await rulesStore.readEvidence(matchId);
         if (evidence is CompetitionRulesUncertain) {
-          return _uncertain(await database.getMatch(matchId), stage);
+          return _uncertain(match, stage);
         }
         final stored =
             evidence is CompetitionRulesFound ? evidence.rules : null;
         final next = ensureOnly ? (stored ?? rules) : rules;
-        final match = await database.getMatch(matchId);
-        return _observation(match, stage, next);
+        return _observation(
+          match,
+          stage,
+          next,
+          rulesExplicit: evidence is CompetitionRulesFound,
+        );
       },
       apply: persist,
     );
@@ -73,10 +81,28 @@ final class MatchConfigurationBoundary {
     final match = await database.getMatch(matchId);
     final evidence = await rulesStore.readEvidence(matchId);
     if (evidence is CompetitionRulesUncertain) return _uncertain(match, stage);
-    final rules = evidence is CompetitionRulesFound
-        ? evidence.rules
-        : MatchCompetitionRulesStore.unresolvedDefault;
-    return _observation(match, stage, rules);
+    if (evidence is CompetitionRulesFound) {
+      return _observation(match, stage, evidence.rules, rulesExplicit: true);
+    }
+    return _observation(
+      match,
+      stage,
+      MatchCompetitionRulesStore.unresolvedDefault,
+    );
+  }
+
+  bool _protectedRulesMissing(RulesFileSnapshot snapshot) {
+    final protected = store.explicitConfigurationBindings();
+    if (protected.isEmpty) return false;
+    if (snapshot is! RulesFileReady) return true;
+    for (final binding in protected) {
+      final stored = snapshot.rules[binding.matchId];
+      if (stored == null) return true;
+      if (rulesStore.fingerprintFor(stored) != binding.rulesFingerprint) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<WatchConfigurationObservation> _propose(
@@ -86,9 +112,11 @@ final class MatchConfigurationBoundary {
   }) async {
     final evidence = await rulesStore.readEvidence(match.matchId);
     if (evidence is CompetitionRulesUncertain) return _uncertain(match, stage);
-    final stored = evidence is CompetitionRulesFound ? evidence.rules : null;
-    final rules =
-        rulesOverride ?? stored ?? MatchCompetitionRulesStore.unresolvedDefault;
+    if (evidence is CompetitionRulesFound) {
+      final rules = rulesOverride ?? evidence.rules;
+      return _observation(match, stage, rules, rulesExplicit: true);
+    }
+    final rules = rulesOverride ?? MatchCompetitionRulesStore.unresolvedDefault;
     return _observation(match, stage, rules);
   }
 
@@ -115,11 +143,13 @@ final class MatchConfigurationBoundary {
   WatchConfigurationObservation _observation(
     Match? match,
     WatchProvisionPhoneStage? stage,
-    CompetitionRulesContext rules,
-  ) {
+    CompetitionRulesContext rules, {
+    bool rulesExplicit = false,
+  }) {
     return WatchConfigurationObservation(
       contentHash: _contentHash(match, stage),
       rulesFingerprint: rulesStore.fingerprintFor(rules),
+      rulesExplicit: rulesExplicit,
     );
   }
 }

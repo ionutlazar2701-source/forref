@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -433,6 +434,189 @@ void main() {
     );
     await bare.close();
   });
+
+  test('a rules file that disappears after authority stays uncertain',
+      () async {
+    final matchB = _match('East', 'West', 35);
+    await database.upsertMatch(matchB);
+    await rulesStore.ensureForMatch(matchB.matchId);
+    await _lockMatch(composition, identity, matchB);
+    final binding = await composition.boundary.durableStore
+        .readWatchConfigurationBinding(matchB.matchId);
+    expect(binding?.rulesExplicit, isTrue);
+    final file = _rulesFile(temp);
+    file.deleteSync();
+    final again = await _lockExisting(composition, identity, matchB);
+    expect((again as GenerationOneRootCommitFailure).reason, 'rules-uncertain');
+    await expectLater(
+      database.upsertMatch(matchB),
+      throwsA(
+        isA<ConfigurationFrozen>().having(
+          (error) => error.reason,
+          'reason',
+          'rules-uncertain',
+        ),
+      ),
+    );
+    expect(file.existsSync(), isFalse);
+    expect(
+      (await composition.boundary.durableStore
+              .readGenerationOneAuthorityRoot(matchB.matchId))
+          ?.deviceId,
+      watchInstallation,
+    );
+    expect(
+      (await composition.boundary.durableStore
+              .readWatchConfigurationBinding(matchB.matchId))
+          ?.rulesFingerprint,
+      binding?.rulesFingerprint,
+    );
+  });
+
+  test('another match cannot recreate a missing protected rules entry',
+      () async {
+    final matchA = _match('North', 'South', 45);
+    final matchB = _match('East', 'West', 35);
+    await database.upsertMatch(matchA);
+    await database.upsertMatch(matchB);
+    await rulesStore.saveForMatch(
+      matchA.matchId,
+      const CompetitionRulesContext(rulesetId: 'ifab'),
+    );
+    await rulesStore.saveForMatch(
+      matchB.matchId,
+      const CompetitionRulesContext(
+        rulesetId: 'cup',
+        penaltyShootOutAfterMatchEnd: true,
+      ),
+    );
+    await _lockMatch(composition, identity, matchB);
+    final file = _rulesFile(temp);
+    final decoded = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    decoded.remove(matchB.matchId);
+    final remaining = jsonEncode(decoded);
+    file.writeAsStringSync(remaining);
+    await expectLater(
+      rulesStore.saveForMatch(
+        matchA.matchId,
+        const CompetitionRulesContext(rulesetId: 'other'),
+      ),
+      throwsA(
+        isA<ConfigurationFrozen>().having(
+          (error) => error.reason,
+          'reason',
+          'rules-uncertain',
+        ),
+      ),
+    );
+    expect(file.readAsStringSync(), remaining);
+    expect(file.readAsStringSync(), isNot(contains(matchB.matchId)));
+    expect(
+      (await composition.boundary.durableStore
+              .readGenerationOneAuthorityRoot(matchB.matchId))
+          ?.deviceId,
+      watchInstallation,
+    );
+  });
+
+  test('a missing explicit default is not inferred as the unresolved default',
+      () async {
+    final matchB = _match('East', 'West', 35);
+    final matchC = _match('City', 'Town', 30);
+    await database.upsertMatch(matchB);
+    await database.upsertMatch(matchC);
+    await rulesStore.ensureForMatch(matchB.matchId);
+    await _lockMatch(composition, identity, matchB);
+    final binding = await composition.boundary.durableStore
+        .readWatchConfigurationBinding(matchB.matchId);
+    expect(
+      binding?.rulesFingerprint,
+      rulesStore.fingerprintFor(MatchCompetitionRulesStore.unresolvedDefault),
+    );
+    final file = _rulesFile(temp);
+    file.writeAsStringSync('{}');
+    final again = await _lockExisting(composition, identity, matchB);
+    expect((again as GenerationOneRootCommitFailure).reason, 'rules-uncertain');
+    await expectLater(
+      rulesStore.saveForMatch(
+        matchC.matchId,
+        const CompetitionRulesContext(rulesetId: 'cup'),
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    expect(file.readAsStringSync(), '{}');
+    expect(await rulesStore.loadForMatch(matchB.matchId),
+        MatchCompetitionRulesStore.unresolvedDefault);
+    expect(
+      (await composition.boundary.durableStore
+              .readWatchConfigurationBinding(matchB.matchId))
+          ?.rulesFingerprint,
+      binding?.rulesFingerprint,
+    );
+  });
+
+  test('a failed primary read-back is not a successful rules write', () async {
+    final matchA = _match('North', 'South', 45);
+    await database.upsertMatch(matchA);
+    rulesStore.failPrimaryReadBackForTest = true;
+    await expectLater(
+      rulesStore.saveForMatch(
+        matchA.matchId,
+        const CompetitionRulesContext(rulesetId: 'other'),
+      ),
+      throwsA(
+        isA<ConfigurationFrozen>().having(
+          (error) => error.reason,
+          'reason',
+          contains('primary-read-back'),
+        ),
+      ),
+    );
+    expect(
+      await composition.boundary.durableStore
+          .readGenerationOneAuthorityRoot(matchA.matchId),
+      isNull,
+    );
+    File('${_rulesFile(temp).path}.tmp').writeAsStringSync('{"planted":1}');
+    final reopened = MatchCompetitionRulesStore(temp);
+    expect(
+      (await reopened.readEvidence(matchA.matchId) as CompetitionRulesFound)
+          .rules
+          .rulesetId,
+      'other',
+    );
+    expect(
+      File('${_rulesFile(temp).path}.tmp').readAsStringSync(),
+      '{"planted":1}',
+    );
+  });
+
+  test('a repeated authority request stays uncertain without rules evidence',
+      () async {
+    final matchB = _match('East', 'West', 35);
+    await database.upsertMatch(matchB);
+    await rulesStore.saveForMatch(
+      matchB.matchId,
+      const CompetitionRulesContext(rulesetId: 'cup'),
+    );
+    await _lockMatch(composition, identity, matchB);
+    _rulesFile(temp).deleteSync();
+    final first = await _lockExisting(composition, identity, matchB);
+    final second = await _lockExisting(composition, identity, matchB);
+    expect((first as GenerationOneRootCommitFailure).reason, 'rules-uncertain');
+    expect(
+        (second as GenerationOneRootCommitFailure).reason, 'rules-uncertain');
+    expect(
+      (await composition.boundary.durableStore
+              .readGenerationOneAuthorityRoot(matchB.matchId))
+          ?.deviceId,
+      watchInstallation,
+    );
+  });
+}
+
+File _rulesFile(Directory temp) {
+  return File('${temp.path}/${MatchCompetitionRulesStore.fileName}');
 }
 
 Match _match(String home, String away, int minutes) {

@@ -203,6 +203,67 @@ void main() {
     );
     await reopened.close();
   });
+
+  test('missing explicit rules evidence keeps the committed root', () async {
+    final file = File('${temp.path}/explicit.sqlite');
+    final store = SqliteDurableMatchStore.open(file);
+    await store.saveWatchProvisionPrepared(_stage());
+    store.observeConfiguration = (matchId, stage) async {
+      return WatchConfigurationObservation(
+        contentHash: stage.contentHash,
+        rulesFingerprint: 'rules-b',
+        rulesExplicit: true,
+      );
+    };
+    final locked = await store.lockPreparedWatchAuthority(
+      matchId: 'match-b',
+      contentHash: 'hash-b',
+      writerDeviceId: 'watch-1',
+      principalId: 'ref-1',
+    );
+    expect(locked, isA<GenerationOneRootCommitSuccess>());
+    expect(
+      (await store.readWatchConfigurationBinding('match-b'))?.rulesExplicit,
+      isTrue,
+    );
+    store.observeConfiguration = (matchId, stage) async {
+      return WatchConfigurationObservation(
+        contentHash: stage.contentHash,
+        rulesFingerprint: 'rules-b',
+      );
+    };
+    final again = await store.lockPreparedWatchAuthority(
+      matchId: 'match-b',
+      contentHash: 'hash-b',
+      writerDeviceId: 'watch-1',
+      principalId: 'ref-1',
+    );
+    expect((again as GenerationOneRootCommitFailure).reason, 'rules-uncertain');
+    final admitted = await store.commitConfigurationChange(
+      matchId: 'match-b',
+      propose: (stage) async => const WatchConfigurationObservation(
+        contentHash: 'hash-b',
+        rulesFingerprint: 'rules-b',
+      ),
+      apply: () async => fail('missing rules evidence must not write'),
+    );
+    expect((admitted as ConfigurationChangeRefused).reason, 'rules-uncertain');
+    expect(
+      (await store.readGenerationOneAuthorityRoot('match-b'))?.deviceId,
+      'watch-1',
+    );
+    expect(
+      (await store.readWatchConfigurationBinding('match-b'))?.rulesFingerprint,
+      'rules-b',
+    );
+    await store.close();
+    final reopened = SqliteDurableMatchStore.open(file);
+    expect(
+      (await reopened.readWatchConfigurationBinding('match-b'))?.rulesExplicit,
+      isTrue,
+    );
+    await reopened.close();
+  });
 }
 
 WatchProvisionPhoneStage _stage({

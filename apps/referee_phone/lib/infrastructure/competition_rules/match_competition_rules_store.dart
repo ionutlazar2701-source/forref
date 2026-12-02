@@ -60,6 +60,9 @@ final class MatchCompetitionRulesStore {
   /// Corrupts the temporary file after it is written and before read-back.
   bool corruptRulesReadBackForTest = false;
 
+  /// The temporary file was renamed. The primary read-back then fails.
+  bool failPrimaryReadBackForTest = false;
+
   /// Replaces the file read. A throw is an unreadable store.
   Future<String> Function()? readRulesTextForTest;
 
@@ -96,16 +99,24 @@ final class MatchCompetitionRulesStore {
 
   /// Missing, found, or uncertain. A fingerprint may be taken only from found
   /// rules, or from [unresolvedDefault] when the file is valid and the match
-  /// is absent.
+  /// is absent. A missing entry is not itself a stored default.
   Future<CompetitionRulesEvidence> readEvidence(String matchId) async {
-    final file = await _readFile();
-    if (file is _RulesFileUncertain) {
+    final file = await readFileSnapshot();
+    if (file is RulesFileUncertain) {
       return CompetitionRulesUncertain(file.reason);
     }
-    if (file is _RulesFileMissing) return const CompetitionRulesMissing();
-    final rules = (file as _RulesFileReady).rules[matchId];
+    if (file is RulesFileMissing) return const CompetitionRulesMissing();
+    final rules = (file as RulesFileReady).rules[matchId];
     if (rules == null) return const CompetitionRulesMissing();
     return CompetitionRulesFound(rules);
+  }
+
+  /// The whole rules file. Callers that rewrite it must keep every entry.
+  Future<RulesFileSnapshot> readFileSnapshot() async {
+    final file = await _readFile();
+    if (file is _RulesFileUncertain) return RulesFileUncertain(file.reason);
+    if (file is _RulesFileMissing) return const RulesFileMissing();
+    return RulesFileReady((file as _RulesFileReady).rules);
   }
 
   Future<void> saveForMatch(
@@ -234,6 +245,19 @@ final class MatchCompetitionRulesStore {
       _deleteQuietly(temp);
       throw CompetitionRulesUnreadable('replace: $error');
     }
+    if (failPrimaryReadBackForTest) {
+      throw CompetitionRulesUnreadable('primary-read-back');
+    }
+    final String primaryText;
+    try {
+      primaryText = _file.readAsStringSync();
+    } on FileSystemException {
+      throw CompetitionRulesUnreadable('primary-read-back');
+    }
+    final primary = primaryText == payload ? _parse(primaryText) : null;
+    if (primary is! _RulesFileReady || !_same(primary.rules, all)) {
+      throw CompetitionRulesUnreadable('primary-read-back');
+    }
   }
 
   void _deleteQuietly(File file) {
@@ -257,20 +281,35 @@ final class MatchCompetitionRulesStore {
 
   CompetitionRulesContext _decode(Map<dynamic, dynamic> json) {
     final rulesetId = json['rulesetId'];
-    if (rulesetId is! String || rulesetId.isEmpty) {
+    if (rulesetId is! String || !_rulesetId.hasMatch(rulesetId)) {
       throw FormatException('Stored rulesetId is invalid');
     }
     return CompetitionRulesContext(
       rulesetId: rulesetId,
-      additionalPlayingPhase:
-          _decodeDisposition(json['additionalPlayingPhase']),
-      penaltyShootOutAfterMatchEnd:
-          json['penaltyShootOutAfterMatchEnd'] == true,
+      additionalPlayingPhase: _decodeDisposition(
+        json.containsKey('additionalPlayingPhase'),
+        json['additionalPlayingPhase'],
+      ),
+      penaltyShootOutAfterMatchEnd: _decodePenalty(
+        json.containsKey('penaltyShootOutAfterMatchEnd'),
+        json['penaltyShootOutAfterMatchEnd'],
+      ),
     );
   }
 
-  AdditionalPlayingPhaseDisposition _decodeDisposition(Object? value) {
-    if (value == null) {
+  static final RegExp _rulesetId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]*$');
+
+  bool _decodePenalty(bool present, Object? value) {
+    if (!present) return false;
+    if (value is bool) return value;
+    throw FormatException('Stored penaltyShootOutAfterMatchEnd is invalid');
+  }
+
+  AdditionalPlayingPhaseDisposition _decodeDisposition(
+    bool present,
+    Object? value,
+  ) {
+    if (!present) {
       return AdditionalPlayingPhaseDisposition.unresolved;
     }
     if (value is! String) {
@@ -311,6 +350,27 @@ final class _RulesFileUncertain extends _RulesFile {
 
 final class _RulesFileReady extends _RulesFile {
   const _RulesFileReady(this.rules);
+
+  final Map<String, CompetitionRulesContext> rules;
+}
+
+/// Whole-file rules read. One invalid entry makes the file uncertain.
+sealed class RulesFileSnapshot {
+  const RulesFileSnapshot();
+}
+
+final class RulesFileMissing extends RulesFileSnapshot {
+  const RulesFileMissing();
+}
+
+final class RulesFileUncertain extends RulesFileSnapshot {
+  const RulesFileUncertain(this.reason);
+
+  final String reason;
+}
+
+final class RulesFileReady extends RulesFileSnapshot {
+  const RulesFileReady(this.rules);
 
   final Map<String, CompetitionRulesContext> rules;
 }

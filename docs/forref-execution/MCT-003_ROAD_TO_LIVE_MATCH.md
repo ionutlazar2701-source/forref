@@ -1,6 +1,6 @@
 # MCT-003.0 — Road to Live Match
 
-**Status:** discovery accepted. MCT-003.1 is software closed. MCT-003.2A-R is implemented and awaits final architecture review. MCT-003.2B and MCT-003.2C are not authorized. Official match start stays blocked.
+**Status:** discovery accepted. MCT-003.1 is software closed. MCT-003.2A-R2 is implemented and awaits final architecture review. MCT-003.2B and MCT-003.2C are not authorized. Official match start stays blocked.
 **Pinned baseline:** PR #91, `cursor/mct-002-multi-match-4ae8`, `fe40ed571a6739c2f247c8951b600792599277f3`.
 **Discovery commit:** `fe8dfff67be849811db85361825c1d98fb9f31d5` (PR #96).
 **Governing plan:** [FORREF — MCT-003 | Road to Live Match — Research & Cursor Execution Plan](https://docs.google.com/document/d/1RPUpMI25nM6O3nfbqMs3r2mzRYOPtrujeWBva9GjyZY/edit), Revision 1, 2 December 2026. This report follows that plan and records where the pinned source contradicts it.
@@ -38,7 +38,13 @@ Identifiers stay as assigned. MCT-003.8 is a mandatory dependency of official Li
 
 **AR-07 — Configuration permit leakage. Closed in MCT-003.2A-R.** A match write and a rules write each receive a one-shot persist closure for that call's value. The closure expires when it is used, when it fails, and when the gate returns. Another match's write does not receive it. An unbound database or rules store refuses the write. There is no instance-wide permit counter. The Match Memory queue is a list of the caller's own closures. It does not wake the next caller through a future created in another zone.
 
-**AR-08 — Competition rules durability. Closed in MCT-003.2A-R.** The rules file is replaced by writing a temporary file, reading it back, and renaming it over the durable file. An interrupted replacement leaves the previous file. A missing file is not the same as an empty, truncated, or unreadable file. Those reads are uncertain. The store does not substitute the unresolved rules context for an uncertain file, and it does not overwrite that file. A lock or configuration admission refuses `rules-uncertain` and writes no root.
+**AR-08 — Competition rules evidence. Implemented in MCT-003.2A-R2, pending architecture review.** AR-07 and AR-10 stay as closed. AR-09 stays a documented future capability.
+
+**AR-08.1.** A stored rules entry accepts an omitted optional field and a legacy document that contains only `rulesetId`. A present `penaltyShootOutAfterMatchEnd` must be a boolean. A present `additionalPlayingPhase` must be a supported wire value. `rulesetId` must be a non-empty identifier token. A string, a number, a null, an unknown disposition, or a malformed identifier makes the whole file uncertain. The store does not rewrite that file into a default.
+
+**AR-08.2.** `watch_configuration_bindings.rules_explicit` is an additive column, `INTEGER NOT NULL DEFAULT 0`. Existing rows stay 0 and keep the previous inferred-absence behavior. A new lock sets 1 only when the fingerprint was read from a stored entry. A later observation that is not explicit, while that flag is 1, returns `rules-uncertain`. The root and the binding stay. A rules rewrite is refused when any explicit binding's entry is missing or its fingerprint differs, including when the stored value was the unresolved default. A confirmed absence before any explicit binding still resolves to that default for a display read. `loadForMatch` remains that display read. Authority uses `readEvidence` together with the flag.
+
+**Durability, as established.** Atomic replacement is a flushed temporary file in the same directory followed by `rename`. A process interruption before `rename` leaves the previous primary file. A leftover temporary file is not adopted. After `rename`, the primary file is read back and compared. A failed primary read-back returns `primary-read-back` and the configuration change is refused. The primary file is not rolled back by that refusal, and a later process reads the primary file. Power-loss durability is not claimed: the temporary file is flushed, and the parent directory is not fsynced.
 
 **AR-09 — Pre-authority configuration revision. Recorded, not implemented.** After `CONFIG_PREPARED` and before a generation-1 root, a different teams or half-length write stays refused. The product still needs a controlled revision before authority assignment. That protocol is a separate decision. It is not built here, and the current refusal stays in force.
 
@@ -231,7 +237,7 @@ Read-only. Explicit match id to registry row to per-match root and admission to 
 
 ### MCT-003.2A — Configuration integrity and concurrency
 
-**Status.** Reliability closure implemented, awaiting final architecture review. The shared permit counter is gone. Each authorized write gets a one-shot persist closure. The rules file is replaced only after a validated temporary file, and that replacement does not wait on a file future. AR-09 is recorded and not implemented. The boundary and `lockPreparedWatchAuthority` still share one `BEGIN IMMEDIATE` transaction. A later write for that match is refused when the proposed content hash or rules fingerprint differs, or when the rules file is uncertain. Another match is not included in the binding. `blockedDuringPrepare` stays. The watch lock request, activation, the hub, the clock, and MATCH READY stay closed. Production code does not start calling the lock. AR-09's pre-authority revision is not authorized.
+**Status.** MCT-003.2A-R2 is implemented and awaits final architecture review. AR-07 and AR-10 stay closed. AR-08.1 rejects a malformed rules field instead of treating it as false or unresolved. AR-08.2 records whether a bound fingerprint came from a stored entry. A missing explicit entry fails closed and is not rebuilt from the unresolved default, including by a write for another match. The primary rules file is read back after replacement. A failed or uncertain persistence outcome is not reported as a successful write. AR-09 is recorded and not implemented. `blockedDuringPrepare` stays. The watch lock request, activation, the hub, the clock, and MATCH READY stay closed. Production code does not start calling the lock.
 
 ### MCT-003.2B — Selected-match authority lock
 
