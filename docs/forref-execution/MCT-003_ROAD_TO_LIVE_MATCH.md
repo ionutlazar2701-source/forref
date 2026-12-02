@@ -1,0 +1,300 @@
+# MCT-003.0 — Road to Live Match
+
+**Status:** discovery only. No implementation is authorized by this file.
+**Pinned baseline:** PR #91, `cursor/mct-002-multi-match-4ae8`, `fe40ed571a6739c2f247c8951b600792599277f3`.
+**Governing plan:** [FORREF — MCT-003 | Road to Live Match — Research & Cursor Execution Plan](https://docs.google.com/document/d/1RPUpMI25nM6O3nfbqMs3r2mzRYOPtrujeWBva9GjyZY/edit), Revision 1, 2 December 2026. This report follows that plan and records where the pinned source contradicts it.
+**Target:** Amazfit Bip 6. Watch-first. Offline-first after readiness.
+**Classification of statements:** **Fact** is what the pinned tree does. **Proposal** is an engineering recommendation, not a frozen Domain decision. **Assumption** is unresolved and blocks the slice that names it.
+
+This file does not certify a Bip 6, a D1 commit on the watch, or an official match start.
+
+## 1. Executive technical assessment
+
+**Fact.** A saved phone match can be transferred to the watch, read back, and listed in Officiate as CONFIG VERIFIED. Selecting a row paints teams and half length on that page and stops. The pre-match hub is not opened. The watch clock is one global session with no match id. A missing half limit becomes 45 minutes. Lock and activation code exists and is refused by the side service before any fetch. Official `MATCH_STARTED` exists only as a phone Match Memory commit. The watch has no port to it, and watch storage is labeled D1-uncertified.
+
+**Proposal.** The path to an autonomous live match is seven later slices, MCT-003.1 through MCT-003.7, each a separate pull request from an accepted ancestor. The first slice that can be certified on its own is MCT-003.1: a read-only resolver from an explicit match id to that match's canonical document. It does not lock, activate, start a clock, or open Live.
+
+**Fact.** Official START GAME on the watch is blocked. The phone contract commits `MATCH_STARTED` and then `PERIOD_STARTED` as two durable records in `SqliteDurableMatchStore`. Watch checkpoints are explicitly not that contract. Until a watch-local D1 port of that contract exists and is admitted, a later start may exist only as a labeled instrument preview. A clock checkpoint is not Match Memory.
+
+**SOFTWARE PASS** for this document means the source inventory below matches `fe40ed5`. It is not a pass for activation or live entry. **HARDWARE PASS: none.** **HUMAN GATE PENDING** for the decisions in section 9, and still pending for the open 1.0.36 multi-match checklist on PR #91.
+
+## 2. Current implementation inventory
+
+Line numbers are from `fe40ed571a6739c2f247c8951b600792599277f3`.
+
+### 2.1 Registry and canonical configuration
+
+**Fact.** `apps/forref_watch_zepp/utils/match_registry.js` stores an index in `forref_watch_match_registry_v1.txt`. `entryFrom` (lines 7–40) requires a match id, distinct team ids, both names, a positive integer `halfDurationMs`, a 64-hex content hash, a writer, `generation === 1`, and `status === "verified"`. A bad entry fails the whole file closed. `commitVerified` refuses a different hash or writer for the same match id and does not rewrite an equal row. `transferRootName` / `transferAdmissionName` (end of the file) name `forref_watch_transfer_v1.<matchId>.root` and `.admission` when the id matches `^[A-Za-z0-9-]{8,80}$`.
+
+**Fact.** The canonical bytes are the per-match root, written by `createWatchProvisionAdmission.receive` in `apps/forref_watch_zepp/utils/watch_provision.js` (lines 221–289). The admission marker for that receive is `WATCH_CONFIG_VERIFIED`. The registry is not the document and not permission.
+
+**Fact.** `apps/forref_watch_zepp/page/gt/select/index.page.js` (lines 22–66) reads the registry. `openMatch` sets page-local `_matchId` and repaints home name, away name, rounded minutes, and `configVerified`. It does not store a selection, pass a route parameter, or push the hub.
+
+**Reuse.** `readMatchRegistry`, `parseWatchProvisionV1`, `transferRootName`, `transferAdmissionName`, `loadDurable`.
+**Adapt.** A new resolver must compare the root's canonical hash, writer, generation, principal, team ids, names, and `halfDurationMs` with the registry row. The select page may call it later. MCT-003.1 does not need to navigate.
+**Missing.** Any durable selected-match record. Any check that the admission marker and the canonical hash describe the same match the referee tapped.
+
+### 2.2 Authority lock, activation, recovery
+
+**Fact.** `apps/forref_watch_zepp/utils/provision_bridge.js` lines 35–38: `blockedDuringPrepare` refuses `SUBMIT_WATCH_LOCK_V1` and `REPORT_WATCH_ACTIVATED_V1` before fetch. `runTransfer` (lines 656–725) stops after `ACK_WATCH_CONFIG_VERIFIED_V1` and `commitVerified`. It returns `config-verified`. `runHandshakeBody` (lines 873–949) still calls lock, then `applyActivation`, then the activation report. The provision page calls `receiveMatch` and `confirmPairing`, not `runHandshake`.
+
+**Fact.** `createWatchProvisionAdmission.activate` (`watch_provision.js` lines 290–336) moves `WATCH_CONFIG_VERIFIED` to `WATCH_ACTIVATED` only when the lock receipt is durable, generation 1, and the hash and writer match. A conflicting activation is `AUTHORITY_CONFLICT` and does not roll the marker backward. A failed admission write leaves `WATCH_CONFIG_VERIFIED`. Line 133 sets `authorityActivated` only for `WATCH_ACTIVATED`. Lines 6–7 label both lock and activation displays `D1 UNCERTIFIED`.
+
+**Fact.** Phone `lockWatchAuthority` (`apps/referee_phone/lib/match_application/match_application_boundary.dart` lines 789–822) calls `decidePhoneAuthorityLock`, then `SqliteDurableMatchStore.lockPreparedWatchAuthority`. The SQL (`sqlite_durable_match_store.dart` lines 1631–1693) is one `BEGIN IMMEDIATE` transaction. It refuses a stage whose hash, writer, or principal differs, a different generation-1 root, and any committed Match Memory rows. It then inserts the root if absent and sets `watch_provision_stages.stage` to `PHONE_AUTHORITY_LOCKED`. It does not require the current stage value to be `CONFIG_PREPARED`. It does not read or write the Drift match row.
+
+**Fact.** The debug bridge dispatches `operation == 'lock'` to `_lock` (lines 612–616 and 908–947) and `operation == 'activation'` to `_rememberActivation` (lines 618–622 and 950–980). `_rememberActivation` records only when the phone stage is already `PHONE_AUTHORITY_LOCKED`. The listener's `_matchId` is the active transfer. `releaseForNextMatch` archives the previous match into the phone transfer registry and deletes the active correlation file. It does not delete the SQLite stage. After Match C is sent, the in-memory listener is C. A lock request on that listener would target C, not a match the referee tapped in Officiate.
+
+**Fact.** `packages/forref_match_core/lib/provision/watch_provision_v1.dart` line 92: `d1Certified` is constantly false. A successful phone root insert is a durable SQLite transaction on the phone. It is not a watch D1 certificate and not sporting-event Saved.
+
+**Reuse.** `decidePhoneAuthorityLock`, `lockPreparedWatchAuthority`, `acceptLock`, `applyActivation`, per-match admission files, the phone registry as an index of verified hashes.
+**Adapt.** MCT-003.2 must resolve the stage by the selected match id, not by the listener's current `_matchId`. The SQL transaction must also require `stage == CONFIG_PREPARED` or an already identical lock. The side-service block stays until that lookup exists. Report-before-readiness is not defined by the current transfer path, because the report is never sent.
+**Missing.** A watch-side recovery that re-reads the per-match admission after a lost report and does not start a clock. A phone write guard that refuses Drift edits after the root exists (section 2.8).
+
+### 2.3 Clock ownership, persistence, and half duration
+
+**Fact.** `apps/forref_watch_zepp/utils/match_clock.js` line 5: `REGULATION_HALF_MS = 45 * 60 * 1000`. `freshSession` (line 47) has phase, trust, and period fields and no match id. `regulation` (lines 646–648) uses `halfLimitMs` when it is a positive number and otherwise `REGULATION_HALF_MS`. `commitSession` is covered as `READBACK_ONLY_NOT_D1` (`test/match_clock.test.js`).
+
+**Fact.** `utils/clock_segment.js` `openUtcSession(epoch, halfLimitMs)` (lines 18–26) stores `positiveLimit(halfLimitMs)`. `positiveLimit` substitutes `REGULATION_HALF_MS` when the value is missing or not a positive finite number. The v2 segment body includes `halfLimitMs` (line 49). `decodeSegment` (line 99) runs `positiveLimit` again, so a missing field on reload becomes 45 minutes. `loadLiveClock` (line 221) calls `openUtcSession(epoch)` with no duration when there is no prior segment.
+
+**Fact.** `utils/clock_store_paths.js` names one set of files: `forref_clock001c_state.json`, its mirror, LocalStorage key `forref_clock001c_state`, `forref_clock001c_witness.json`, `forref_clock004_a.json`, `forref_clock004_b.json`, and `forref_clock004_engine.txt`. None includes a match id.
+
+**Fact.** Foreground ownership is `utils/live_session.js`. `bootLive` caches `globalData.clockLive` by `clockEpoch` only. `performIntent` calls `applyIntent`, then `commitSegment` for a utc segment. `armClockService` (line 106) returns immediately when `session.engine === "utc_segment"`, so the background service is not started for the current foreground clock.
+
+**Fact.** Background ownership is `app-service/clock_service.js`. Its header states that `createSysTimer` is a scheduler, `Time.getTime()` is UTC, a callback is not match time, and `reload` stays false so a reboot does not resume the sampler across the gap. `utils/clock_service_store.js` lines 1–7 and 56–60 read and write `CLOCK_FILE` and `CLOCK_MIRROR`, not the segment pair. The service and the utc segment do not share a file.
+
+**Fact.** `utils/state.js` keeps one `globalData` bag: display, team, event, player, toss, capture flags, `clockEpoch`, and `clockLive`. `page/gt/live/index.page.js` line 132 calls `openLocalGoal(goalFs(), "")`.
+
+**Reuse.** `openUtcSession` when the caller passes the canonical positive `halfDurationMs`. The elapsed formula, UTC trust labels, and the dual-slot read-back. The decision to keep the sampler from resuming across reboot.
+**Adapt.** The operational loader must refuse a missing, non-positive, or non-canonical limit before `positiveLimit` runs. Segment identity must gain match id and content hash, or the operational path must use new files and leave the current files for the prototype. `bootLive` must key its cache by that identity, not by epoch alone.
+**Missing.** A match-scoped segment. A rule that a corrupt or absent checkpoint for a known started match stays `RECOVERY REQUIRED` instead of `openUtcSession(epoch)`. Binding of the background service to that scope. That binding is not required to prove the foreground segment, and doing it in the same change risks the CLOCK-007 sampler.
+
+### 2.4 Navigation: hub, toss, live
+
+**Fact.** `app.json` lists 25 device pages, not 23. Home (`page/gt/home/index.page.js` line 24) pushes `page/gt/select/index.page`. Nothing pushes `page/gt/hub/index.page`. The hub offers coin, warmup, incident, and prepare. Prepare pushes Ready. Ready's primary button pushes Live (`page/gt/ready/index.page.js` line 13). That is the only production navigation into Live.
+
+**Fact.** `page/gt/toss/index.page.js` uses a module-level `step` and `state().tossWinner` / `tossChoice`. `onInit` clears both and sets `step` to 1. Step 1 asks HOME or AWAY as generic labels. Step 2 asks kick or attack. Step 3 shows the allocation and `notRecorded`. The kick button sets `tossChoice = "KICK"`. It does not call `performIntent`.
+
+**Fact.** Live and Controls map the label kick-off to the clock intent `KICK_OFF` (`match_clock.js` lines 312, 390, and 549). That intent changes the singleton session phase. It does not write `MATCH_STARTED`.
+
+**Fact.** Warm-up and incident pages are placeholders. The incident page writes no record. The event page stores team and event in `globalData` and shows `notRecorded`.
+
+**Reuse.** The existing routes and geometry. Warm-up may stay an independent screen with no clock effect.
+**Adapt.** After readiness, select must open the hub for the resolved match, and every operational route must refuse a direct open that has no bound match. The hub control that leads to the toss must not call the existing `KICK_OFF` intent.
+**Missing.** A single-question toss that stores a team id. A START GAME action distinct from that intent. Removal of the operational `KICK_OFF` control from Live, which is MCT-003.5 and not earlier.
+
+### 2.5 MatchStarted and D1
+
+**Fact.** `V1SemanticTypeCode.matchStarted` maps to `MATCH_STARTED` in `packages/forref_match_core/lib/semantics/match_record_semantic_type.dart`. `MatchApplicationBoundary.commitKickOff` (`match_application_boundary.dart` lines 37–120) writes `MATCH_STARTED`, then `PERIOD_STARTED`, each as its own durable commit. `KickOffMatchStartedIncomplete` (`kick_off_authority.dart` lines 20–28) means the first record is durable and the period record is not. The guard for a second `MATCH_STARTED` runs inside the commit transaction (comment at line 201).
+
+**Fact.** That port is phone SQLite. No watch page imports it. `utils/goal_journal.js` line 6 exports `LOCAL RECORD VERIFIED — D1 UNCERTIFIED`. `admitLocalGoal` returns `authoritativeCaptureAdmitted: false` even when `authorityActivated` is true, and it reads the historical files `forref_watch_provision_v1.root` and `.admission`, not the per-match transfer root.
+
+**Proposal.** Official watch START GAME stays blocked. An instrument start, if a later slice is authorized, must set an explicit official-record flag to false and must not call `commitKickOff` or `performIntent("KICK_OFF")` under an official label.
+**Assumption.** A future watch D1 port will be specified outside this discovery. This file does not design that port.
+
+### 2.6 Mobile configuration after lock
+
+**Fact.** Match Setup `_persistSetup` (`match_setup_page.dart` lines 96–127) writes the Drift aggregate through `session.replace`. Line 99 uses `int.tryParse(_half.text.trim()) ?? 45`, so an unparseable half field becomes 45 minutes. The method does not read `generation_one_authority_roots` or `watch_provision_stages`. `_goLive` (lines 147–160) persists that row, moves `setup` to ready, and pushes `/live`. `apps/referee_phone/lib/routing/app_router.dart` still constructs `LiveMatchPage` for `/live` on this commit.
+
+**Fact.** PR #92 (`4c5ccc7`, branch `cursor/mobile-live-entry-hold-0e7d`) is not an ancestor. Its merge-base with this commit is `main` at `919c906`. It removes production entry into `LiveMatchPage` and re-reads setup status before an upsert. It does not consult the watch authority root. Cherry-picking it is not authorized.
+
+**Reuse.** The existing root row as the signal that a writer has been committed.
+**Adapt.** Before any operational lock, a phone write of teams, half duration, or competition rules for that match id must refuse when the generation-1 root exists. The refusal belongs in the persistence authorization used by Setup, not only in navigation. The `?? 45` fallback must not be copied onto the watch.
+**Missing.** That refusal. Setup and the durable store are different databases today, so a lock does not freeze the editable match.
+
+### 2.7 Branch ancestry
+
+| PR | Head | In `fe40ed5`? | What this discovery uses it for |
+| --- | --- | --- | --- |
+| #83 | `cursor/evrec-bip6-001-4ae8` at `70d4e15`, draft, base `cursor/evrec-night-001-4ae8` | Yes | Experimental lock, activation, and goal admission. Hardware sequence in that commit is unrun. |
+| #88 | `cursor/mct-001-config-transfer-4ae8` at `f14dd1e`, open, base `cursor/watch-pair-001-4ae8` | Yes | Single-match verified transfer. Ancestor of #91. |
+| #91 | `cursor/mct-002-multi-match-4ae8` at `fe40ed5`, open, base #88 | This commit | Multi-match registry, per-match roots, app-owned pairing. |
+| #90 | `cursor/mobile-match-preparation-negotiation-0e7d` at `5b798f2`, draft, base `main` | No. Merge-base `919c906`. | Negotiation only. H3–H8 remain open in section 14 of `MOBILE_MATCH_PREPARATION.md`. |
+| #92 | `cursor/mobile-live-entry-hold-0e7d` at `4c5ccc7`, open, base `main` | No. Merge-base `919c906`. | Phone live-entry hold. Not inherited. |
+
+**Fact.** `docs/open-decisions.md` on this commit still leaves visual design, pause confirmation, and Firebase project identity open. This discovery does not decide them. No screen is redrawn.
+
+**Fact.** PR #90 section 10, stage G4, says a missing watch file keeps generic labels and the default limit. That sentence contradicts this mission. The operational path must refuse a missing canonical document. It must not adopt G4's fallback.
+
+## 3. Architecture and dependency map
+
+```text
+FMobile Drift match
+  -> documentForSavedMatch
+  -> debug listener (127.0.0.1:47221, one active transfer correlation)
+  -> watch runTransfer
+       -> per-match root + WATCH_CONFIG_VERIFIED admission
+       -> registry index
+  -> Officiate select (page-local summary)
+
+Phone lock (present, not reachable from RECEIVE)
+  -> generation_one_authority_roots + PHONE_AUTHORITY_LOCKED
+  -> does not update Drift
+  -> does not start a clock
+
+Watch activate (present, blocked before fetch)
+  -> per-match admission WATCH_ACTIVATED
+  -> authorityActivated true
+  -> goal admission still reads the historical root and still refuses official capture
+
+Foreground utc clock (unrelated files)
+  -> forref_clock004_a/b.json
+  -> halfLimitMs or 45:00
+  -> no match id
+
+Background sampler (different files, not armed for utc_segment)
+  -> forref_clock001c_state.json
+
+Phone Match Memory
+  -> MATCH_STARTED then PERIOD_STARTED
+  -> not called by any watch page
+```
+
+**Fact.** CONFIG VERIFIED, `PHONE_AUTHORITY_LOCKED`, and `WATCH_ACTIVATED` are already different markers. Clock phase `READY` means a stopped prototype session. It does not mean MATCH READY. Nothing in the tree derives MATCH READY.
+
+**Proposal.** One operational match is an explicit selector: match id, content hash, writer, generation. Several CONFIG VERIFIED rows may remain. The selector is the only session the foreground clock may open, and only after a later readiness slice. The prototype clock files stay in place and are not relabeled as that match.
+
+## 4. Proposed state-transition contract
+
+These names describe evidence. They are not new semantic types. Persisted evidence wins over the route, the page, and `globalData`.
+
+| Evidence | Required durable inputs | Official time |
+| --- | --- | --- |
+| CONFIG VERIFIED | Per-match root and admission agree with the registry hash | No |
+| LOCK PENDING | A lock request is in flight for that match id and hash | No |
+| PHONE LOCKED | Phone transaction committed the generation-1 root and the stage | No |
+| WATCH ACTIVATED | Per-match admission read back as `WATCH_ACTIVATED` for that hash and writer | No |
+| MATCH READY | Activated admission, canonical half duration, no conflicting selector, required rules present | No |
+| START PENDING | One start intent id accepted and not yet read back | No |
+| LIVE | Official: admitted `MATCH_STARTED` plus period anchor. Instrument: labeled preview checkpoint only | Official: yes. Instrument: not official |
+| RECOVERY REQUIRED | Known identity whose checkpoint or record is missing, corrupt, or unproven | No new anchor |
+
+**Proposal.** A lost acknowledgement is unknown. The same match id, hash, writer, generation, and request id are re-read. They are not submitted as a new start. A verified match is never labeled ready. Activation does not call `performIntent`. There is no automatic unlock and no replay that mints a second anchor.
+
+**Fact.** The current phone kick-off can stop between `MATCH_STARTED` and `PERIOD_STARTED`. Copying that sequence onto the watch without a reconciliation rule would violate the governing plan's single-outcome start. That is one reason official LIVE stays blocked.
+
+## 5. Implementation plan for MCT-003.1 through MCT-003.7
+
+Each slice is a later pull request. This discovery does not implement any of them. Stack only on an accepted ancestor. Do not merge PR #91, #90, #92, #88, or #83 as part of the slice. Default the new entry points closed.
+
+### MCT-003.1 — Canonical selected-match resolver
+
+Read-only. Explicit match id to registry row to per-match root and admission to `parseWatchProvisionV1`. Compare hash, writer installation, generation, principal, both team ids, both names, and `halfDurationMs`. Refuse a missing root, a corrupt root, a bad id, a hash conflict, or an unreadable file. Do not repair from the pairing fixture or the latest transfer. Do not call the clock or the lock.
+
+### MCT-003.2 — Per-match lock and activation recovery
+
+Reuse the phone transaction and `applyActivation`. Look up the selected match's stage and archived registry row. Bind every request to operation, match id, hash, writer, generation, and request id. Require `CONFIG_PREPARED` or an identical existing lock inside the SQL transaction. Refuse Drift edits of that match after the root exists, including the setup `?? 45` path. Replaying a committed lock returns the same receipt. The watch reads the activation marker back from the per-match admission. A lost report is recovered by that read-back. Do not roll back an ambiguous durable lock. Do not remove `blockedDuringPrepare` until the tests in section 6 pass and the write guard is in the same slice. No clock start.
+
+### MCT-003.3 — Bind the foreground clock to the match
+
+Keep `openUtcSession` and the elapsed formula. Pass only the canonical positive `halfDurationMs`. Refuse before `positiveLimit` when the limit is absent or differs from the canonical document. Add match id and content hash to the operational segment, in new files or a proven per-match namespace. Do not import `forref_clock004_*.json` or `forref_clock001c_*.json` as the selected match. Quarantine them. A missing checkpoint for a match that was already started is `RECOVERY REQUIRED`, not a fresh session. Leave `app-service/clock_service.js` on `CLOCK_FILE` in this slice so the sampler's reboot behavior stays as CLOCK-007 left it. A follow-up may attach the service only after a Bip 6 check shows it can read the new files without resuming across reboot.
+
+### MCT-003.4 — Readiness and the hub
+
+Derive readiness from the resolver, the activated admission, a valid bound clock store, and a single selector. Do not write a second sporting state. PREPARE MATCH runs while the debug channel is up. OPEN MATCH works with the phone absent once readiness is stored. Use the real names and duration. Direct routes, back, and resume each re-check the selector. Warm-up does not create official time. The incident action stays visibly unavailable. Clock phase `READY` is not readiness.
+
+### MCT-003.5 — Coin toss and one start
+
+Replace the three-step toss with one question that shows the canonical team names and stores the chosen team id. No start without that choice. START GAME re-checks readiness and uses one intent id per match and authority generation. Official start calls the admitted MatchStarted port if, and only if, that port exists on the watch and the D1 gate is open. Otherwise the slice may add a separately labeled instrument start with the official-record flag false, and only after the founder gate in section 9. Navigation to Live follows a durable read-back. A second tap reloads that result. The Live `KICK_OFF` control is not the start action.
+
+### MCT-003.6 — Live cutover and recovery
+
+Live boots only with a validated selector and a started or explicitly recoverable session. It shows proven time or uncertainty under the existing temporal policy. Half limits of 35 and 45 minutes are tested, including the boundary and added time, without changing the wall clock to force a pass. Event capture and the test score stay off the real-match path. `goal_admission.js` keeps reading the historical root until a separate mission. Recovery keeps the same match id and does not mint an anchor.
+
+### MCT-003.7 — Evidence and the device gate
+
+One build records the commit, watch version, phone version, and test counts. Run `npm test` in `apps/forref_watch_zepp`, `flutter analyze` and `flutter test` in `apps/referee_phone`, and `./tool/verify_cloud.sh`. Then the physical protocol in section 8. Report software, hardware, and official-record status as separate lines. Tests do not authorize a merge.
+
+**Proposal.** MCT-003.2 and MCT-003.3 may grow unit tests before either has an operational button. Neither button is enabled until both slices pass and section 9 is signed for that step.
+
+## 6. File-level scope and acceptance
+
+| Slice | Files expected to change | Acceptance |
+| --- | --- | --- |
+| 003.1 | New resolver beside `utils/match_registry.js` and `utils/watch_provision.js`. Tests. Select page only if it displays a refusal. | Matches A, B, and C resolve to their own hash, teams, and duration. A tampered root, a restart, and a later transfer of another match do not change the resolved identity. No lock call. No clock file write. |
+| 003.2 | `provision_bridge.js`, `watch_provision.js`, provision page, `watch_provision_debug_bridge.dart`, `watch_match_transfer.dart`, the transfer registry, `sqlite_durable_match_store.dart`, and the setup write path that can change teams or duration. | Activate B after C was transferred. Restart either side. Drop the response at lock, activation, and report. B's receipt is the same. A and C are untouched. A wrong writer, hash, or request is refused. Setup cannot change B after the root commit. The clock files are byte-identical. |
+| 003.3 | `live_session.js`, `clock_segment.js`, `clock_store_paths.js`, `clock_device.js`, foreground bind, telemetry only where it would otherwise record the prototype as the selected match. Not `app-service/clock_service.js` in the first cut. | A is 35 minutes, B is 45, C is 30, taken from the canonical documents. Selecting C does not rewrite B's segment. A legacy `forref_clock004` file is not adopted. A corrupt segment for a started match stays unrecovered as a new 45-minute session. Existing clock tests that use `positiveLimit` still pass because the prototype path is unchanged. |
+| 003.4 | `select`, `hub`, `ready`, `warmup`, `incident` pages, and the resolver. No new route. | Select B, prepare, stop the phone, open the hub, and see B's names and 35 minutes. A and C stay verified and unstarted. A direct Live push without a selector is refused. Warm-up does not move the clock phase. |
+| 003.5 | `toss` page, the start action, Live only to remove the operational `KICK_OFF` button. Official record files only if the D1 gate is open. | No team choice, no start. Two taps, one intent. A crash after commit reloads that intent. Offline start of B does not contact the phone. If the official port is closed, the screen says the start is an instrument preview. |
+| 003.6 | `live` page boot, recovery page, score publish. | B is in the first half at the verified limit, with no network. A and C gain no clock writes. Sleep, reopen, and reboot show the same anchor or an explicit uncertainty. Unsupported capture stays hidden. |
+| 003.7 | Evidence notes under `docs/forref-execution/evidence/`. No production flag. | The three status lines in section 8 are filled from commands that were actually run and from a founder device pass. |
+
+**Proposal.** Rollback of a slice disables the new entry or reverts the slice. It does not delete a registry, a per-match root, an authority root, a segment, or a committed record.
+
+## 7. Failure scenarios and recovery
+
+| Case | Required outcome |
+| --- | --- |
+| Registry corrupt, or one row fails `entryFrom` | No selection. Existing file kept. No repair from the last transfer. |
+| Root missing, unreadable, or hash differs from the registry | Refusal. The other matches stay. |
+| `halfDurationMs` missing or not the canonical value | Refusal. `positiveLimit` is not used to fill 45 minutes. |
+| Lock response lost before the SQL commit | Stage stays `CONFIG_PREPARED`. Retry uses the same identity. |
+| Lock response lost after the SQL commit | Re-read shows `PHONE_AUTHORITY_LOCKED` and the same root. No second root. |
+| Activation write fails | Admission stays `WATCH_CONFIG_VERIFIED`. |
+| Activation read-back fails | Not ready. The previous marker is kept. |
+| Report lost after a durable activation | Read the admission. Do not activate again as a new generation. |
+| Phone edit after lock | Drift write refused. Watch canonical bytes unchanged. |
+| Setup half field unparseable | Must not become 45 minutes on a match that already has a verified document. |
+| Stale listener bound to match C while the referee chose B | Lock and activation target B or refuse. They do not lock C. |
+| Two matches, one global `clockLive` | The unbound session is not treated as the selected match. |
+| Legacy segment present | Quarantine. Do not adopt it as B. |
+| Corrupt segment after a real start | `RECOVERY REQUIRED`. No fresh `openUtcSession`. |
+| Background sampler tick | Still writes only `CLOCK_FILE` until a later service slice. It does not move the operational segment. |
+| Direct Live route, back, or resume | Re-check the selector. Refuse when it is absent. |
+| No toss choice, or a second START GAME | No new anchor. |
+| Crash before commit | No start evidence. |
+| Crash after commit and before navigation | Reload the same result. |
+| Extra-time stores disagree | Readiness refused. The watch does not guess. H6 is open. |
+| Pairing fixture or enroll fixture selected | Refusal. Those team ids stay ineligible. |
+
+## 8. Validation protocols
+
+### Automated
+
+The pinned tree already reported, in the governing plan and in PR #91, watch `npm test` 296 passed, phone suite 155 passed, and `./tool/verify_cloud.sh` passed. This discovery did not re-run them. Later slices add the cases in section 7 to the existing watch and phone suites and run:
+
+- `npm test` in `apps/forref_watch_zepp`
+- `flutter analyze` and `flutter test` in `apps/referee_phone`
+- `./tool/verify_cloud.sh` from the repository root
+
+A green run is a software result for that slice. It is not a hardware pass and not an official-record pass.
+
+### Physical device
+
+UI only, on the Amazfit Bip 6, after the software suite for the slice that claims the behavior. Do not uninstall. Do not type a UUID. Do not inspect Zeus, Flutter, or SQLite.
+
+1. Transfer matches A (45), B (35), and C (30). Restart the watch. All three remain listed.
+2. Select B after C was the last transfer. Prepare B while the debug phone is connected. The clock is not running.
+3. Stop FMobile and turn Bluetooth off. Open B into the hub. Warm-up and return. Official time has not started.
+4. Choose the away team by its real name. Start once, then tap again. One start is stored.
+5. Live shows B's identity and B's limit. Sleep, reopen, and reboot show the same anchor, or an explicit uncertainty.
+6. A and C are still verified and unstarted. B is not replaced by a new transfer.
+
+**Status lines, filled only after the corresponding evidence exists:**
+
+- SOFTWARE PASS or FAIL for the slice under test.
+- HARDWARE PASS, FAIL, or BLOCKED for the Bip 6.
+- OFFICIAL RECORD: blocked, or admitted. D1 on the watch is uncertified until a watch port says otherwise.
+
+The current lines for activation and live entry are: **SOFTWARE PASS not claimed. HARDWARE PASS: none. OFFICIAL RECORD: blocked. HUMAN GATE PENDING.**
+
+## 9. Human decisions required
+
+These are unresolved. This file does not choose them.
+
+1. **One operational match.** The governing plan asks the founder to approve a single operational match while many verified matches coexist. The current clock is already one global session by accident. The policy still needs an explicit yes.
+2. **H3 from PR #90.** Names and half length may be shown from a CONFIG VERIFIED document because that document already required them. Applying a later file to a running session, and changing that session's limit, stays open. MCT-003.3 waits for this before a running clock accepts a replacement.
+3. **H4.** Whether both team names are required before a phone row is eligible to send. Transfer already refuses empty names. The phone list rule is still open.
+4. **H6.** Extra time lives in two phone stores that can disagree. Readiness should omit extra time until H6 is signed. That omission is a proposal.
+5. **H5, H7, H8.** Unchanged from PR #90 section 14. They are not closed by transfer or by this discovery.
+6. **Write authorization.** Before MCT-003.2 enables lock: confirm that a generation-1 root freezes Drift edits of that match, and that an ambiguous lock is re-read rather than undone.
+7. **Official start.** Before any start is called official: confirm a watch-local MatchStarted and D1 contract, including the gap between `MATCH_STARTED` and `PERIOD_STARTED`. Until that confirmation, only an instrument preview may be built, and only in MCT-003.5.
+8. **Debug transport.** PREPARE uses the debug loopback listener. It is not a production Bluetooth session. Production permissions stay a later release gate.
+9. **Visual design** remains open in `docs/open-decisions.md`. Slices reuse current geometry and copy. They do not draw a new screen.
+
+## 10. Recommendation for the first slice
+
+**Proposal.** Authorize MCT-003.1 only, as a read-only resolver and tests, branched from `fe40ed571a6739c2f247c8951b600792599277f3` or a later accepted successor of PR #91. Do not enable PREPARE, lock, the hub, or Live in that pull request.
+
+That slice is the first one that can be certified without the blocked MatchStarted port, without closing H3 for a running clock, and without weakening `blockedDuringPrepare`. It makes the later lock target a named document instead of whichever transfer the listener happens to hold.
+
+**Fact.** Opening Live today starts neither the transferred match nor official time. It boots the global prototype clock, which will show 45:00 when no limit was stored. The mission is complete only when the disconnected watch runs the verified match that was selected, or reports uncertainty, and leaves the other verified matches untouched. That end state is MCT-003.6 plus the device gate, and it is not this discovery.
