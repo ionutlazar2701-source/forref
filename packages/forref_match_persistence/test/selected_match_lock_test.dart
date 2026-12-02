@@ -59,6 +59,15 @@ void main() {
       (await store.readGenerationOneAuthorityRoot(document.matchId))?.deviceId,
       document.writerDeviceId,
     );
+    final snapshot =
+        await store.readSelectedAuthoritySnapshot(document.matchId);
+    expect(snapshot.stage?.stage, 'PHONE_AUTHORITY_LOCKED');
+    expect(snapshot.stage?.contentHash, document.contentHash);
+    expect(snapshot.root?.deviceId, document.writerDeviceId);
+    expect(snapshot.root?.principalId, document.principalId);
+    expect(snapshot.binding?.contentHash, document.contentHash);
+    expect(snapshot.binding?.rulesExplicit, isTrue);
+    expect(snapshot.sportingRecords, isFalse);
     await store.close();
   });
 

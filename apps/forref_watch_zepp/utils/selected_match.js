@@ -46,7 +46,6 @@ function parseRefusal(reason) {
 
 function admissionRefusal(loaded) {
   if (!loaded) return "admission-invalid";
-  if (loaded.state === "WATCH_ACTIVATED") return "admission-state";
   if (loaded.state === "AUTHORITY_CONFLICT") {
     return loaded.reason === "installation-identity" ? "installation-identity" : "writer";
   }
@@ -113,6 +112,8 @@ function ambiguous(matches) {
  *
  * The registry row has no principal. The principal is taken from the canonical
  * document. Pair and enroll team ids are refused so a fixture cannot resolve.
+ * WATCH_CONFIG_VERIFIED and WATCH_ACTIVATED use the same identity comparisons.
+ * The admission state is reported. It is not a second match identity.
  */
 export function resolveSelectedMatch(deps) {
   const matchId = deps && typeof deps.matchId === "string" ? deps.matchId : "";
@@ -177,7 +178,9 @@ export function resolveSelectedMatch(deps) {
   } catch (err) {
     return refuse("admission-unreadable");
   }
-  if (!loaded || loaded.state !== "WATCH_CONFIG_VERIFIED") return refuse(admissionRefusal(loaded));
+  if (!loaded || (loaded.state !== "WATCH_CONFIG_VERIFIED" && loaded.state !== "WATCH_ACTIVATED")) {
+    return refuse(admissionRefusal(loaded));
+  }
   if (loaded.contentHash !== document.contentHash || loaded.canonical !== document.canonical) {
     return refuse("hash");
   }
@@ -205,7 +208,7 @@ export function resolveSelectedMatch(deps) {
       awayTeamId: document.awayTeamId,
       awayName: document.awayName,
       halfDurationMs: document.halfDurationMs,
-      admissionState: "WATCH_CONFIG_VERIFIED",
+      admissionState: loaded.state,
       rootName: rootName,
       admissionName: admissionName,
     }),

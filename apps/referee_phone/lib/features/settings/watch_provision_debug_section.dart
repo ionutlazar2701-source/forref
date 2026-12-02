@@ -7,6 +7,7 @@ import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
+import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
@@ -137,6 +138,11 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
             onTap: _cancelPrepared,
           ),
           ListTile(
+            title: Text(l10n.watchActivationGate),
+            subtitle: Text(_activationGateSubtitle(l10n, storage)),
+            onTap: _openActivationGate,
+          ),
+          ListTile(
             title: Text(l10n.watchProvisionEnroll),
             onTap: _enroll,
           ),
@@ -154,6 +160,24 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
         ],
       ],
     );
+  }
+
+  String _activationGateSubtitle(AppLocalizations l10n, Directory storage) {
+    final path = '${storage.path}/$controlledActivationGateName';
+    if (controlledActivationGate(storage)) {
+      return '${l10n.watchActivationGateOpen}\n$path';
+    }
+    final file = File(path);
+    if (file.existsSync()) {
+      return '${l10n.watchActivationGateUnverified}\n$path';
+    }
+    return '${l10n.watchActivationGateClosed}\n$path';
+  }
+
+  Future<void> _openActivationGate() async {
+    await _sync?.openControlledActivation();
+    if (!mounted) return;
+    setState(() {});
   }
 
   Future<void> _chooseMatch() async {

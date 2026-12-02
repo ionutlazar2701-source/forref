@@ -12,6 +12,7 @@ import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dar
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/match/new_match.dart';
+import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/selected_match_authority_lock.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
@@ -700,6 +701,647 @@ void main() {
       );
       expect(
           (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+    });
+
+    test('the controlled transport locks and reports B while C is the listener',
+        () async {
+      final closed = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 1,
+        storageRoot: temp,
+        database: database,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(closed.stop);
+      expect(
+        await closed.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      expect(closed.matchId, matchC.matchId);
+      final historical = await _post(closed, {
+        'operation': 'lock',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestB,
+        'generation': 1,
+        'matchId': matchB.matchId,
+        'contentHash': documentB.contentHash,
+        'principalId': identity.authorityPrincipalId,
+        'readBack': true,
+      });
+      expect(historical['disposition'], 'refused');
+      expect(historical['reason'], 'match');
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchB.matchId),
+        isNull,
+      );
+      final blocked = await _post(closed, {
+        'operation': 'selected-lock',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestB,
+        'generation': 1,
+        'matchId': matchB.matchId,
+        'contentHash': documentB.contentHash,
+        'principalId': identity.authorityPrincipalId,
+      });
+      expect(blocked['reason'], 'prepare-only');
+      await closed.stop();
+
+      final bridge = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 1,
+        storageRoot: temp,
+        database: database,
+        controlledSelectedActivation: true,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(bridge.stop);
+      expect(
+        await bridge.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      expect(bridge.matchId, matchC.matchId);
+      final body = <String, Object?>{
+        'operation': 'selected-lock',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestB,
+        'generation': 1,
+        'matchId': matchB.matchId,
+        'contentHash': documentB.contentHash,
+        'principalId': identity.authorityPrincipalId,
+        'readBack': true,
+      };
+      final locked = await _post(bridge, body);
+      expect(locked['disposition'], 'locked');
+      expect(locked['durable'], isTrue);
+      expect(locked['authority'], 'admitted');
+      expect(locked['matchId'], matchB.matchId);
+      expect(locked['contentHash'], documentB.contentHash);
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+      await expectPrepared(matchA.matchId, documentA.contentHash);
+      await expectPrepared(matchC.matchId, documentC.contentHash);
+      final replay = await _post(bridge, body);
+      expect(replay['disposition'], 'locked');
+      expect(replay['reason'], 'replay');
+      expect(
+        (await composition.boundary.durableStore
+                .readGenerationOneAuthorityRoot(matchB.matchId))
+            ?.deviceId,
+        watchInstallation,
+      );
+
+      final report = Map<String, Object?>.from(body);
+      report['operation'] = 'selected-activation';
+      report['type'] = 'WATCH_ACTIVATED_V1';
+      report['readBack'] = true;
+      final recorded = await _post(bridge, report);
+      expect(recorded['disposition'], 'recorded');
+      expect(recorded['matchId'], matchB.matchId);
+      final duplicate = await _post(bridge, report);
+      expect(duplicate['disposition'], 'recorded');
+      final reports = WatchActivationReportStore(
+        File('${temp.path}/${WatchActivationReportStore.fileName}'),
+      );
+      expect(reports.read()!.length, 1);
+      expect(reports.find(matchB.matchId)!.contentHash, documentB.contentHash);
+      expect(reports.find(matchB.matchId)!.requestId, requestB);
+      final otherRequest = Map<String, Object?>.from(report);
+      otherRequest['requestId'] = requestA;
+      final conflicted = await _post(bridge, otherRequest);
+      expect(conflicted['reason'], 'conflicting-activation');
+      expect(reports.find(matchB.matchId)!.requestId, requestB);
+      final wrongHash = Map<String, Object?>.from(report);
+      wrongHash['contentHash'] = 'c' * 64;
+      final refused = await _post(bridge, wrongHash);
+      expect(refused['reason'], 'conflicting-activation');
+      final wrongPrincipal = Map<String, Object?>.from(report);
+      wrongPrincipal['principalId'] = 'other-principal';
+      expect(
+        (await _post(bridge, wrongPrincipal))['reason'],
+        'conflicting-activation',
+      );
+      final missing = Map<String, Object?>.from(report);
+      missing['matchId'] = matchA.matchId;
+      missing['contentHash'] = documentA.contentHash;
+      missing['requestId'] = requestA;
+      expect((await _post(bridge, missing))['reason'], 'missing-authority');
+      expect(reports.find(matchB.matchId)!.contentHash, documentB.contentHash);
+      expect((await readStage(matchA.matchId))?.stage, 'CONFIG_PREPARED');
+      expect((await readStage(matchC.matchId))?.stage, 'CONFIG_PREPARED');
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchA.matchId),
+        isNull,
+      );
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchC.matchId),
+        isNull,
+      );
+      await bridge.stop();
+
+      final restarted = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 1,
+        storageRoot: temp,
+        database: database,
+        controlledSelectedActivation: true,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(restarted.stop);
+      expect(
+        await restarted.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      expect(restarted.matchId, matchC.matchId);
+      final replayed = await _post(restarted, report);
+      expect(replayed['disposition'], 'recorded');
+      expect(
+        WatchActivationReportStore(
+          File('${temp.path}/${WatchActivationReportStore.fileName}'),
+        ).read()!.length,
+        1,
+      );
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+      final file = File('${temp.path}/${WatchActivationReportStore.fileName}');
+      final saved = file.readAsStringSync();
+      file.writeAsStringSync('{', flush: true);
+      final broken = await _post(restarted, report);
+      expect(broken['reason'], 'report-unreadable');
+      expect(file.readAsStringSync(), '{');
+      file.writeAsStringSync(saved, flush: true);
+      expect(reports.find(matchB.matchId)!.contentHash, documentB.contentHash);
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+    });
+
+    test('historical lock and activation cannot admit a transferred match',
+        () async {
+      final bridge = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 3,
+        storageRoot: temp,
+        database: database,
+        controlledSelectedActivation: true,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(bridge.stop);
+      expect(
+        await bridge.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      Future<Map<String, Object?>> historicalLock(String matchId, String hash) {
+        return _post(bridge, {
+          'operation': 'lock',
+          'installationId': watchInstallation,
+          'writerDeviceId': watchInstallation,
+          'requestId': requestC,
+          'generation': 1,
+          'matchId': matchId,
+          'contentHash': hash,
+          'principalId': identity.authorityPrincipalId,
+          'readBack': true,
+        });
+      }
+
+      final listener =
+          await historicalLock(matchC.matchId, documentC.contentHash);
+      expect(listener['reason'], 'historical-authority');
+      final other = await historicalLock(matchB.matchId, documentB.contentHash);
+      expect(other['reason'], 'match');
+      final rules = File('${temp.path}/forref_match_competition_rules.json');
+      final rulesText = rules.readAsStringSync();
+      rules.writeAsStringSync('{', flush: true);
+      final missingRules =
+          await historicalLock(matchC.matchId, documentC.contentHash);
+      expect(missingRules['reason'], 'historical-authority');
+      rules.writeAsStringSync(rulesText, flush: true);
+      final registry = File('${temp.path}/${WatchTransferRegistry.fileName}');
+      final registryText = registry.readAsStringSync();
+      final decoded = jsonDecode(registryText) as Map<String, Object?>;
+      final matches = [
+        for (final item in decoded['matches']! as List)
+          Map<String, Object?>.from(item as Map),
+      ];
+      decoded['matches'] = [...matches, ...matches];
+      registry.writeAsStringSync(jsonEncode(decoded), flush: true);
+      final ambiguous =
+          await historicalLock(matchC.matchId, documentC.contentHash);
+      expect(ambiguous['reason'], 'transfer-ambiguous');
+      registry.writeAsStringSync(registryText, flush: true);
+      final selected = await _post(bridge, {
+        'operation': 'selected-lock',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestB,
+        'generation': 1,
+        'matchId': matchB.matchId,
+        'contentHash': 'ab' * 32,
+        'principalId': identity.authorityPrincipalId,
+      });
+      expect(selected['disposition'], 'refused');
+      expect(selected['reason'], 'content-hash');
+      final fallback =
+          await historicalLock(matchC.matchId, documentC.contentHash);
+      expect(fallback['reason'], 'historical-authority');
+      final activation = await _post(bridge, {
+        'operation': 'activation',
+        'type': 'WATCH_ACTIVATED_V1',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestC,
+        'generation': 1,
+        'matchId': matchC.matchId,
+        'contentHash': documentC.contentHash,
+        'principalId': identity.authorityPrincipalId,
+        'readBack': true,
+      });
+      expect(activation['reason'], 'historical-authority');
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchB.matchId),
+        isNull,
+      );
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchC.matchId),
+        isNull,
+      );
+      expect(
+        File('${temp.path}/${WatchActivationReportStore.fileName}')
+            .existsSync(),
+        isFalse,
+      );
+      expect((await readStage(matchA.matchId))?.stage, 'CONFIG_PREPARED');
+      expect((await readStage(matchB.matchId))?.stage, 'CONFIG_PREPARED');
+      expect((await readStage(matchC.matchId))?.stage, 'CONFIG_PREPARED');
+    });
+
+    test('the first activation report requires the persistent identity',
+        () async {
+      final bridge = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 4,
+        storageRoot: temp,
+        database: database,
+        controlledSelectedActivation: true,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(bridge.stop);
+      expect(
+        await bridge.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      final lockBody = <String, Object?>{
+        'operation': 'selected-lock',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestB,
+        'generation': 1,
+        'matchId': matchB.matchId,
+        'contentHash': documentB.contentHash,
+        'principalId': identity.authorityPrincipalId,
+        'readBack': true,
+      };
+      expect((await _post(bridge, lockBody))['disposition'], 'locked');
+      final report = Map<String, Object?>.from(lockBody);
+      report['operation'] = 'selected-activation';
+      report['type'] = 'WATCH_ACTIVATED_V1';
+      report['readBack'] = true;
+      final wrongRequest = Map<String, Object?>.from(report);
+      wrongRequest['requestId'] = requestA;
+      expect(
+          (await _post(bridge, wrongRequest))['reason'], 'request-correlation');
+      final wrongWatch = Map<String, Object?>.from(report);
+      wrongWatch['installationId'] = otherInstallation;
+      wrongWatch['writerDeviceId'] = otherInstallation;
+      expect((await _post(bridge, wrongWatch))['reason'], 'pairing-mismatch');
+      final generation = await admitSelectedActivationReport(
+        storageRoot: temp,
+        database: database,
+        boundary: composition.boundary,
+        body: report,
+        installationId: watchInstallation,
+        requestId: requestB,
+        generation: 2,
+      );
+      expect(generation['reason'], 'generation');
+      final registry = File('${temp.path}/${WatchTransferRegistry.fileName}');
+      final registryText = registry.readAsStringSync();
+      final unstable = await admitSelectedActivationReport(
+        storageRoot: temp,
+        database: database,
+        boundary: composition.boundary,
+        body: report,
+        installationId: watchInstallation,
+        requestId: requestB,
+        generation: 1,
+        beforeRecheck: () {
+          final decoded = jsonDecode(registryText) as Map<String, Object?>;
+          final matches = [
+            for (final item in decoded['matches']! as List)
+              Map<String, Object?>.from(item as Map),
+          ];
+          for (final item in matches) {
+            if (item['matchId'] == matchB.matchId) item['requestId'] = requestA;
+          }
+          decoded['matches'] = matches;
+          registry.writeAsStringSync(jsonEncode(decoded), flush: true);
+        },
+      );
+      expect(unstable['reason'], 'evidence-unstable');
+      registry.writeAsStringSync(registryText, flush: true);
+      final pair = File('${temp.path}/$pairWatchCorrelationName');
+      final pairText = pair.readAsStringSync();
+      final pairing = await admitSelectedActivationReport(
+        storageRoot: temp,
+        database: database,
+        boundary: composition.boundary,
+        body: report,
+        installationId: watchInstallation,
+        requestId: requestB,
+        generation: 1,
+        beforeRecheck: () {
+          pair.writeAsStringSync(
+            jsonEncode({
+              'v': 1,
+              'generation': 1,
+              'phase': 'verified',
+              'requestId': requestA,
+              'installationId': watchInstallation,
+              'matchId': matchA.matchId,
+              'contentHash': documentA.contentHash,
+            }),
+            flush: true,
+          );
+        },
+      );
+      expect(pairing['reason'], 'evidence-unstable');
+      pair.writeAsStringSync(pairText, flush: true);
+      expect(
+        File('${temp.path}/${WatchActivationReportStore.fileName}')
+            .existsSync(),
+        isFalse,
+      );
+      final recorded = await _post(bridge, report);
+      expect(recorded['disposition'], 'recorded');
+      expect(recorded['requestId'], requestB);
+      expect(recorded['principalId'], identity.authorityPrincipalId);
+      final duplicate = await _post(bridge, report);
+      expect(duplicate['disposition'], 'recorded');
+      final reports = WatchActivationReportStore(
+        File('${temp.path}/${WatchActivationReportStore.fileName}'),
+      );
+      expect(reports.read()!.length, 1);
+      reports.failBeforeReplaceForTest = true;
+      expect(
+        reports.record(
+          WatchActivationAcknowledgement(
+            matchId: matchA.matchId,
+            contentHash: documentA.contentHash,
+            installationId: watchInstallation,
+            requestId: requestA,
+            principalId: identity.authorityPrincipalId,
+            generation: 1,
+          ),
+        ),
+        'report-unconfirmed',
+      );
+      expect(reports.read()!.length, 1);
+      expect(reports.find(matchB.matchId)!.requestId, requestB);
+      expect(
+        File('${temp.path}/${WatchActivationReportStore.fileName}.tmp')
+            .existsSync(),
+        isFalse,
+      );
+      reports.failBeforeReplaceForTest = false;
+      reports.failPrimaryReadBackForTest = true;
+      expect(
+        reports.record(
+          WatchActivationAcknowledgement(
+            matchId: matchA.matchId,
+            contentHash: documentA.contentHash,
+            installationId: watchInstallation,
+            requestId: requestA,
+            principalId: identity.authorityPrincipalId,
+            generation: 1,
+          ),
+        ),
+        'report-unconfirmed',
+      );
+      reports.failPrimaryReadBackForTest = false;
+      expect(
+        reports.record(
+          WatchActivationAcknowledgement(
+            matchId: matchA.matchId,
+            contentHash: documentA.contentHash,
+            installationId: watchInstallation,
+            requestId: requestA,
+            principalId: identity.authorityPrincipalId,
+            generation: 1,
+          ),
+        ),
+        'recorded',
+      );
+      expect(reports.find(matchB.matchId)!.contentHash, documentB.contentHash);
+      expect(reports.find(matchA.matchId)!.requestId, requestA);
+      final saved = File('${temp.path}/${WatchActivationReportStore.fileName}')
+          .readAsStringSync();
+      final restarted = WatchActivationReportStore(
+        File('${temp.path}/${WatchActivationReportStore.fileName}'),
+      );
+      expect(restarted.read()!.length, 2);
+      restarted.failBeforeReplaceForTest = false;
+      File('${temp.path}/${WatchActivationReportStore.fileName}')
+          .writeAsStringSync('{', flush: true);
+      expect(
+        restarted.record(
+          WatchActivationAcknowledgement(
+            matchId: matchC.matchId,
+            contentHash: documentC.contentHash,
+            installationId: watchInstallation,
+            requestId: requestC,
+            principalId: identity.authorityPrincipalId,
+            generation: 1,
+          ),
+        ),
+        'report-unreadable',
+      );
+      expect(
+        File('${temp.path}/${WatchActivationReportStore.fileName}')
+            .readAsStringSync(),
+        '{',
+      );
+      File('${temp.path}/${WatchActivationReportStore.fileName}')
+          .writeAsStringSync(saved, flush: true);
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+      expect((await readStage(matchA.matchId))?.stage, 'CONFIG_PREPARED');
+      expect((await readStage(matchC.matchId))?.stage, 'CONFIG_PREPARED');
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchA.matchId),
+        isNull,
+      );
+    });
+
+    test('the watch activation function exchanges messages with the phone',
+        () async {
+      final watch = Directory('${temp.path}/watch')..createSync();
+      File('${watch.path}/installation.txt')
+          .writeAsStringSync(watchInstallation);
+      for (final item in [documentA, documentB, documentC]) {
+        File('${watch.path}/forref_watch_transfer_v1.${item.matchId}.root')
+            .writeAsStringSync(item.canonical);
+        File('${watch.path}/forref_watch_transfer_v1.${item.matchId}.admission')
+            .writeAsStringSync(
+          'v=1\nhash=${item.contentHash}\nstate=WATCH_CONFIG_VERIFIED\n',
+        );
+      }
+      File('${watch.path}/forref_watch_transfer_correlation_v1.txt')
+          .writeAsStringSync(
+        '{"installationId":"$watchInstallation","requestId":"$requestC","matchId":"${matchC.matchId}","contentHash":"${documentC.contentHash}","generation":1,"phase":"verified"}',
+      );
+      final requests = {
+        matchA.matchId: requestA,
+        matchB.matchId: requestB,
+        matchC.matchId: requestC,
+      };
+      final manifest = File('${watch.path}/manifest.json');
+      manifest.writeAsStringSync(jsonEncode({
+        'bridge': 'http://127.0.0.1:${port + 5}$forrefWatchProvisionPath',
+        'select': matchB.matchId,
+        'latest': matchC.matchId,
+        'matches': [
+          for (final item in [documentA, documentB, documentC])
+            {
+              'matchId': item.matchId,
+              'homeTeamId': item.homeTeamId,
+              'homeName': item.homeName,
+              'awayTeamId': item.awayTeamId,
+              'awayName': item.awayName,
+              'halfDurationMs': item.halfDurationMs,
+              'contentHash': item.contentHash,
+              'writerDeviceId': item.writerDeviceId,
+              'requestId': requests[item.matchId],
+            },
+        ],
+      }));
+      final bridge = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 5,
+        storageRoot: temp,
+        database: database,
+        controlledSelectedActivation: true,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(bridge.stop);
+      expect(
+        await bridge.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      Future<Map<String, Object?>> runFlow({required bool offline}) async {
+        final env = Map<String, String>.from(Platform.environment);
+        env['FORREF_WATCH_DIR'] = watch.path;
+        env['FORREF_ACTIVATION_MANIFEST'] = manifest.path;
+        if (offline) {
+          env['FORREF_ACTIVATION_OFFLINE'] = '1';
+        } else {
+          env.remove('FORREF_ACTIVATION_OFFLINE');
+        }
+        final result = await Process.run(
+          'node',
+          ['test/selected_activation_flow.mjs'],
+          workingDirectory: '../forref_watch_zepp',
+          environment: env,
+        );
+        expect(result.exitCode, 0,
+            reason: '${result.stdout}\n${result.stderr}');
+        final lines = (result.stdout as String)
+            .trim()
+            .split('\n')
+            .where((line) => line.startsWith('{'))
+            .toList();
+        return (jsonDecode(lines.last) as Map).cast<String, Object?>();
+      }
+
+      final activated = await runFlow(offline: false);
+      expect(activated['ok'], isTrue);
+      expect(activated['activated'], isTrue);
+      expect(activated['reported'], isTrue);
+      expect(activated['matchId'], matchB.matchId);
+      expect(activated['requestId'], requestB);
+      expect(activated['contentHash'], documentB.contentHash);
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+      expect((await readStage(matchA.matchId))?.stage, 'CONFIG_PREPARED');
+      expect((await readStage(matchC.matchId))?.stage, 'CONFIG_PREPARED');
+      expect(
+        (await composition.boundary.durableStore
+                .readGenerationOneAuthorityRoot(matchB.matchId))
+            ?.deviceId,
+        watchInstallation,
+      );
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchA.matchId),
+        isNull,
+      );
+      final reports = WatchActivationReportStore(
+        File('${temp.path}/${WatchActivationReportStore.fileName}'),
+      );
+      expect(reports.read()!.length, 1);
+      expect(reports.find(matchB.matchId)!.requestId, requestB);
+      final marker = File(
+        '${watch.path}/forref_watch_transfer_v1.${matchB.matchId}.admission',
+      ).readAsStringSync();
+      expect(marker.contains('WATCH_ACTIVATED'), isTrue);
+      expect(
+        File('${watch.path}/forref_watch_transfer_v1.${matchA.matchId}.admission')
+            .readAsStringSync()
+            .contains('WATCH_ACTIVATED'),
+        isFalse,
+      );
+      expect(
+        File('${watch.path}/forref_watch_transfer_v1.${matchC.matchId}.admission')
+            .readAsStringSync()
+            .contains('WATCH_ACTIVATED'),
+        isFalse,
+      );
+      await bridge.stop();
+      final offline = await runFlow(offline: true);
+      expect(offline['activated'], isTrue);
+      expect(offline['reported'], isFalse);
+      expect(offline['matchId'], matchB.matchId);
+      expect(
+        File('${watch.path}/forref_watch_transfer_correlation_v1.txt')
+            .readAsStringSync()
+            .contains(requestC),
+        isTrue,
+      );
+      expect(
+        await bridge.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      final replayed = await runFlow(offline: false);
+      expect(replayed['reported'], isTrue);
+      expect(replayed['requestId'], requestB);
+      expect(reports.read()!.length, 1);
+      final phoneCorrelation = jsonDecode(
+        File('${temp.path}/$transferWatchCorrelationName').readAsStringSync(),
+      ) as Map<String, Object?>;
+      expect(phoneCorrelation['matchId'], matchC.matchId);
     });
 
     test('ambiguous transfer evidence does not start a lock transaction',

@@ -9,6 +9,7 @@ import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dar
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/match/new_match.dart';
+import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
@@ -411,6 +412,102 @@ void main() {
     });
     expect(still['disposition'], 'prepared');
     await sync.close();
+  });
+
+  test('verified matches keep the activation listener after restart', () async {
+    await _pair(temp, database, composition, identity);
+    final match = _officiating();
+    await database.upsertMatch(match);
+    final opened = await _send(temp, database, composition, identity, match);
+    final document = documentForSavedMatch(
+      match: match,
+      principalId: identity.authorityPrincipalId,
+      installationId: watchInstallation,
+    )!;
+    expect(
+      (await _post(opened.bridge, {
+        'operation': 'pending',
+        'installationId': watchInstallation,
+        'requestId': watchRequest,
+        'generation': 1,
+        'witness': _witness(),
+      }))['disposition'],
+      'prepared',
+    );
+    expect(
+      (await _post(opened.bridge, {
+        'operation': 'verified',
+        'type': 'WATCH_PROVISION_VERIFIED_V1',
+        'readBack': true,
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': watchRequest,
+        'matchId': match.matchId,
+        'contentHash': document.contentHash,
+        'generation': 1,
+      }))['disposition'],
+      'verified',
+    );
+    await opened.bridge.stop();
+
+    final sync = WatchSyncCoordinator();
+    addTearDown(sync.close);
+    sync.provisionPort = 47331;
+    sync.bind(
+      storageRoot: temp,
+      boundary: composition.boundary,
+      database: database,
+      phoneOriginDeviceId: identity.originDeviceId,
+      principalId: identity.authorityPrincipalId,
+    );
+    final pairFile = File('${temp.path}/$pairWatchCorrelationName');
+    expect(pairFile.existsSync(), isTrue);
+    await sync.restore();
+    expect(sync.link, 'ready');
+    expect(sync.transferBridge, isNull);
+    expect(
+      sync.pairBridge?.disposition,
+      WatchProvisionBridgeDisposition.listening,
+    );
+    expect(
+      (await _post(sync.pairBridge!, {
+        'operation': 'selected-lock',
+        'installationId': watchInstallation,
+        'requestId': watchRequest,
+        'generation': 1,
+        'matchId': match.matchId,
+      }))['reason'],
+      'prepare-only',
+    );
+
+    expect(await sync.openControlledActivation(), 'controlled');
+    expect(sync.transferBridge?.disposition,
+        WatchProvisionBridgeDisposition.listening);
+    expect(
+        sync.pairBridge?.disposition, WatchProvisionBridgeDisposition.stopped);
+    final answer = await _post(sync.transferBridge!, {
+      'operation': 'selected-lock',
+      'installationId': watchInstallation,
+      'requestId': watchRequest,
+      'generation': 1,
+      'matchId': match.matchId,
+    });
+    expect(answer['reason'], isNot('prepare-only'));
+    final registry = WatchTransferRegistry(
+      File('${temp.path}/${WatchTransferRegistry.fileName}'),
+    ).read();
+    expect(registry, isNotNull);
+    expect(
+      registry!.singleWhere((entry) => entry.matchId == match.matchId).phase,
+      'verified',
+    );
+    expect(pairFile.readAsStringSync(), isNotEmpty);
+    expect(
+      File('${temp.path}/$controlledActivationGateName')
+          .readAsStringSync()
+          .trim(),
+      'controlled',
+    );
   });
 }
 

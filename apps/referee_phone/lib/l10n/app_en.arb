@@ -134,6 +134,10 @@
       "away": {"type": "String"}
     }
   },
+  "watchActivationGate": "Activation test",
+  "watchActivationGateClosed": "Closed. Tap to write the debug gate.",
+  "watchActivationGateOpen": "Controlled. The debug gate read back.",
+  "watchActivationGateUnverified": "The debug gate did not read back.",
   "watchProvisionTitle": "Watch provision",
   "watchProvisionInstallation": "Watch installation UUID",
   "watchProvisionPrepare": "Prepare and listen",

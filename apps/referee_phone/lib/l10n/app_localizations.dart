@@ -764,6 +764,30 @@ abstract class AppLocalizations {
   /// **'{home} {homeScore} — {awayScore} {away}'**
   String scoreLine(String home, int homeScore, int awayScore, String away);
 
+  /// No description provided for @watchActivationGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Activation test'**
+  String get watchActivationGate;
+
+  /// No description provided for @watchActivationGateClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed. Tap to write the debug gate.'**
+  String get watchActivationGateClosed;
+
+  /// No description provided for @watchActivationGateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Controlled. The debug gate read back.'**
+  String get watchActivationGateOpen;
+
+  /// No description provided for @watchActivationGateUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'The debug gate did not read back.'**
+  String get watchActivationGateUnverified;
+
   /// No description provided for @watchProvisionTitle.
   ///
   /// In en, this message translates to:

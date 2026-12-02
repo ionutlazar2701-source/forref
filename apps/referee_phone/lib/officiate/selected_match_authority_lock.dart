@@ -68,10 +68,10 @@ class SelectedMatchLockResult {
 /// enters recovery, and recovery is the same transaction run again. The
 /// active transfer listener is not an input.
 ///
-/// The operational watch transport is not wired here. Before that transport
-/// may call this function, pairing must still be [readPairedWatch], the
-/// registry snapshot must contain exactly one record for the requested match,
-/// and the historical debug lock handler must not be used as a fallback.
+/// The controlled activation protocol may call this function. Pairing is
+/// still [readPairedWatch], the registry snapshot must contain exactly one
+/// record for the requested match, and the historical debug lock handler
+/// does not call this function.
 Future<SelectedMatchLockResult> lockSelectedMatchAuthority({
   required Directory storageRoot,
   required LocalMatchDatabase database,

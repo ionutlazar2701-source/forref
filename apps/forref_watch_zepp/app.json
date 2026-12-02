@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 36,
-      "name": "1.0.36"
+      "code": 37,
+      "name": "1.0.37"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF WATCH SYNC 036"
+    "description": "FORREF ACTIVATION 037"
   },
   "permissions": [
     "data:os.device.info",

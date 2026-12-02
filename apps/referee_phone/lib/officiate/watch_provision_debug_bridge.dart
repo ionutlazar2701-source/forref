@@ -7,7 +7,9 @@ import 'package:forref_match_core/forref_match_core.dart';
 import 'package:forref_match_persistence/sqlite_durable_match_store.dart';
 import 'package:forref_match_persistence/watch_identity.dart';
 import 'package:match_core/match_core.dart';
+import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
+import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
 /// Debug loopback for the watch provision handshake.
@@ -78,6 +80,9 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     required this.phoneOriginDeviceId,
     this.port = forrefWatchProvisionPort,
     this.correlationFile,
+    this.storageRoot,
+    this.database,
+    this.controlledSelectedActivation = false,
     bool Function()? debugPermitted,
   }) : _debugPermitted = debugPermitted ?? (() => true) {
     _loadCorrelation();
@@ -87,6 +92,24 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
   final String phoneOriginDeviceId;
   final int port;
   final File? correlationFile;
+  final Directory? storageRoot;
+  final LocalMatchDatabase? database;
+
+  /// Development-only selected-match activation. General lock and activation
+  /// requests stay on the historical handler and the watch side service.
+  ///
+  /// A true value opens the path for tests. A debug build also opens it when
+  /// the storage root currently contains the controlled-activation file, so a
+  /// gate written after this bridge was constructed is visible.
+  final bool controlledSelectedActivation;
+
+  bool get _selectedActivationOpen {
+    if (controlledSelectedActivation) return true;
+    final root = storageRoot;
+    if (root == null) return false;
+    return controlledActivationGate(root);
+  }
+
   final bool Function() _debugPermitted;
 
   HttpServer? _server;
@@ -404,6 +427,18 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
         generation != 1) {
       return _refused('message');
     }
+    if (operation == 'selected-lock' || operation == 'selected-activation') {
+      if (!_selectedActivationOpen) return _refused('prepare-only');
+      return answerSelectedWatchAdmission(
+        operation: operation,
+        body: body,
+        installationId: installationId,
+        requestId: requestId,
+        storageRoot: storageRoot,
+        database: database,
+        boundary: boundary,
+      );
+    }
     final matchId = _matchId;
     if (matchId == null) return _refused('missing');
     final hintedMatch = body['matchId'];
@@ -609,6 +644,12 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     if (body['canonical'] != null && body['canonical'] != stage.canonical) {
       return traced(_refused('canonical'), observe: false);
     }
+    if (operation == 'lock' || operation == 'activation') {
+      final historical = _historicalAuthorityRefusal(matchId);
+      if (historical != null) {
+        return traced(_refused(historical), observe: false);
+      }
+    }
     if (operation == 'lock') {
       return traced(
         await _lock(stage, body, installationId, requestId),
@@ -622,6 +663,23 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       );
     }
     return traced(_refused('operation'), observe: false);
+  }
+
+  /// Transferred matches use the selected-match admission. The historical
+  /// lock and activation handlers stay available for a diagnostic session
+  /// that is not in the transfer registry.
+  String? _historicalAuthorityRefusal(String matchId) {
+    final root = storageRoot;
+    if (root != null) {
+      final resolution = WatchTransferRegistry(
+        File('${root.path}/${WatchTransferRegistry.fileName}'),
+      ).resolveUnique(matchId);
+      if (resolution is WatchTransferUnreadable) return 'registry-unreadable';
+      if (resolution is WatchTransferAmbiguous) return 'transfer-ambiguous';
+      if (resolution is WatchTransferUnique) return 'historical-authority';
+    }
+    if (correlationNamespace == 'transfer') return 'historical-authority';
+    return null;
   }
 
   String get correlationNamespace {
