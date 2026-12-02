@@ -277,7 +277,7 @@ Explicit stored rules are evidence for this phone lock. They do not mean FWatch 
 
 ### MCT-003.2C — Watch activation and recovery
 
-**Status.** Implemented and awaiting Founder Architecture Review. The controlled watch function is `activateSelectedMatch`. It runs only when the caller sets `controlled` true. The side service, the select page, the provision page, the hub, and Live do not call it. `blockedDuringPrepare` still refuses `SUBMIT_WATCH_LOCK_V1` and `REPORT_WATCH_ACTIVATED_V1`. The historical debug operation `lock` still follows the listener match and does not call `lockSelectedMatchAuthority`.
+**Status.** Implemented at `8236f27bcbee5286affb3122e15042b1c2a7f3da` and awaiting Founder Architecture Review. The controlled watch function is `activateSelectedMatch`. It runs only when the caller sets `controlled` true. The side service, the select page, the provision page, the hub, and Live do not call it. `blockedDuringPrepare` still refuses `SUBMIT_WATCH_LOCK_V1` and `REPORT_WATCH_ACTIVATED_V1`. The historical debug operation `lock` still follows the listener match and does not call `lockSelectedMatchAuthority`.
 
 The states stay distinct: `WATCH_CONFIG_VERIFIED`, then `PHONE_AUTHORITY_LOCKED` on the phone, then `WATCH_ACTIVATED` on the watch admission marker, then a phone acknowledgement in `forref_watch_activation_reports_v1.json`. `WATCH_ACTIVATED` is not MATCH READY and does not start a clock or a sporting record. The phone stage stays `PHONE_AUTHORITY_LOCKED`. The listener correlation file is not rewritten with the selected match.
 
