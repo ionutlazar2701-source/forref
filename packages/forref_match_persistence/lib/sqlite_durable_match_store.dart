@@ -41,6 +41,8 @@ final class CommittedRecordQuarantineException implements Exception {
       'decodedRecordCount=$decodedRecordCount)';
 }
 
+enum _SelectedLockShape { first, replay, inconsistent }
+
 /// Outcome of persisting a generation-1 authority root.
 sealed class GenerationOneRootCommitResult {
   const GenerationOneRootCommitResult();
@@ -285,6 +287,10 @@ final class SqliteDurableMatchStore
   /// `COMMIT`. A throw rolls those rows back and does not delete a root that
   /// an earlier transaction already committed.
   void Function()? abortWatchAuthorityCommitForTest;
+
+  /// Test-only failure after `COMMIT` has returned. The rows stay. The result
+  /// is unconfirmed, not a successful admission.
+  void Function()? failAfterWatchAuthorityCommitForTest;
 
   final Random _identityRandom = Random.secure();
 
@@ -870,6 +876,27 @@ final class SqliteDurableMatchStore
         contentHash: contentHash,
         writerDeviceId: writerDeviceId,
         principalId: principalId,
+      ),
+    );
+  }
+
+  /// Selected-match admission. A new lock requires CONFIG_PREPARED, no root,
+  /// no binding, and explicit rules evidence. PHONE_AUTHORITY_LOCKED replays
+  /// only when that same root and binding are already present and still valid.
+  /// Any other combination is refused and is not repaired.
+  Future<GenerationOneRootCommitResult> lockSelectedMatchAuthority({
+    required String matchId,
+    required String contentHash,
+    required String writerDeviceId,
+    required String principalId,
+  }) {
+    return _serialized(
+      () async => _lockPreparedWatchAuthority(
+        matchId: matchId,
+        contentHash: contentHash,
+        writerDeviceId: writerDeviceId,
+        principalId: principalId,
+        selectedMatchAdmission: true,
       ),
     );
   }
@@ -1758,18 +1785,62 @@ final class SqliteDurableMatchStore
     required String contentHash,
     required String writerDeviceId,
     required String principalId,
+    bool selectedMatchAdmission = false,
   }) async {
+    var committed = false;
+    var selectedReplay = false;
     _db.execute('BEGIN IMMEDIATE');
     try {
       final stage = _readWatchProvisionStageLocked(matchId);
-      if (stage == null ||
-          stage.contentHash != contentHash ||
+      if (stage == null) {
+        _db.execute('ROLLBACK');
+        return GenerationOneRootCommitFailure(
+          reason: selectedMatchAdmission
+              ? 'stage-missing'
+              : 'prepared watch provision does not match the lock',
+        );
+      }
+      if (stage.contentHash != contentHash ||
           stage.writerDeviceId != writerDeviceId ||
           stage.principalId != principalId) {
         _db.execute('ROLLBACK');
         return const GenerationOneRootCommitFailure(
           reason: 'prepared watch provision does not match the lock',
         );
+      }
+      if (selectedMatchAdmission &&
+          stage.stage != 'CONFIG_PREPARED' &&
+          stage.stage != 'PHONE_AUTHORITY_LOCKED') {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(reason: 'stage');
+      }
+      final existingBinding = _readConfigurationBindingLocked(matchId);
+      GenerationOneAuthorityRoot? selectedRoot;
+      if (selectedMatchAdmission) {
+        selectedRoot = _readGenerationOneAuthorityRootLocked(matchId);
+        final shape = _selectedLockShape(
+          stage: stage.stage,
+          rootPresent: selectedRoot != null,
+          bindingPresent: existingBinding != null,
+        );
+        if (shape == _SelectedLockShape.inconsistent) {
+          _db.execute('ROLLBACK');
+          return const GenerationOneRootCommitFailure(
+            reason: 'authority-inconsistent',
+          );
+        }
+        selectedReplay = shape == _SelectedLockShape.replay;
+      }
+      if (selectedMatchAdmission &&
+          !_canonicalMatchesLock(
+            stage: stage,
+            matchId: matchId,
+            contentHash: contentHash,
+            writerDeviceId: writerDeviceId,
+            principalId: principalId,
+          )) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(reason: 'canonical');
       }
       final observer = observeConfiguration;
       if (observer == null) {
@@ -1785,13 +1856,26 @@ final class SqliteDurableMatchStore
           reason: 'rules-uncertain',
         );
       }
-      final existingBinding = _readConfigurationBindingLocked(matchId);
       if (existingBinding != null &&
           existingBinding.rulesExplicit &&
           !observed.rulesExplicit) {
         _db.execute('ROLLBACK');
         return const GenerationOneRootCommitFailure(
           reason: 'rules-uncertain',
+        );
+      }
+      if (selectedMatchAdmission && !observed.rulesExplicit) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'rules-not-explicit',
+        );
+      }
+      if (selectedMatchAdmission &&
+          existingBinding != null &&
+          !existingBinding.rulesExplicit) {
+        _db.execute('ROLLBACK');
+        return const GenerationOneRootCommitFailure(
+          reason: 'rules-not-explicit',
         );
       }
       if (observed.contentHash != contentHash ||
@@ -1801,80 +1885,181 @@ final class SqliteDurableMatchStore
           reason: 'stale-configuration',
         );
       }
-      final root = _readGenerationOneAuthorityRootLocked(matchId);
-      if (root != null &&
-          (root.deviceId != writerDeviceId ||
-              root.principalId != principalId)) {
-        _db.execute('ROLLBACK');
-        return const GenerationOneRootCommitFailure(
-          reason:
-              'generation-1 root conflict: match already has a different root',
-        );
-      }
-      if (_matchHasCommittedRecordsLocked(matchId)) {
-        _db.execute('ROLLBACK');
-        return const GenerationOneRootCommitFailure(
-          reason: 'existing phone-authoritative history',
-        );
-      }
-      final binding = existingBinding;
-      if (root != null) {
-        if (binding == null ||
-            binding.contentHash != contentHash ||
-            binding.rulesFingerprint != observed.rulesFingerprint) {
+      if (selectedMatchAdmission) {
+        if (_matchHasCommittedRecordsLocked(matchId)) {
+          _db.execute('ROLLBACK');
+          return const GenerationOneRootCommitFailure(
+            reason: 'existing phone-authoritative history',
+          );
+        }
+        if (selectedReplay) {
+          final root = selectedRoot!;
+          final binding = existingBinding!;
+          if (root.deviceId != writerDeviceId ||
+              root.principalId != principalId) {
+            _db.execute('ROLLBACK');
+            return const GenerationOneRootCommitFailure(
+              reason:
+                  'generation-1 root conflict: match already has a different root',
+            );
+          }
+          if (binding.contentHash != contentHash ||
+              binding.rulesFingerprint != observed.rulesFingerprint) {
+            _db.execute('ROLLBACK');
+            return const GenerationOneRootCommitFailure(
+              reason: 'freeze-unproven',
+            );
+          }
+        } else {
+          _insertAuthorityRootAndBinding(
+            matchId: matchId,
+            contentHash: contentHash,
+            writerDeviceId: writerDeviceId,
+            principalId: principalId,
+            rulesFingerprint: observed.rulesFingerprint,
+            rulesExplicit: observed.rulesExplicit,
+          );
+          _db.execute(
+            '''
+            UPDATE watch_provision_stages
+            SET stage = ?
+            WHERE match_id = ?
+            ''',
+            ['PHONE_AUTHORITY_LOCKED', matchId],
+          );
+        }
+      } else {
+        final root = _readGenerationOneAuthorityRootLocked(matchId);
+        if (root != null &&
+            (root.deviceId != writerDeviceId ||
+                root.principalId != principalId)) {
+          _db.execute('ROLLBACK');
+          return const GenerationOneRootCommitFailure(
+            reason:
+                'generation-1 root conflict: match already has a different root',
+          );
+        }
+        if (_matchHasCommittedRecordsLocked(matchId)) {
+          _db.execute('ROLLBACK');
+          return const GenerationOneRootCommitFailure(
+            reason: 'existing phone-authoritative history',
+          );
+        }
+        final binding = existingBinding;
+        if (root != null) {
+          if (binding == null ||
+              binding.contentHash != contentHash ||
+              binding.rulesFingerprint != observed.rulesFingerprint) {
+            _db.execute('ROLLBACK');
+            return const GenerationOneRootCommitFailure(
+              reason: 'freeze-unproven',
+            );
+          }
+        } else if (binding != null) {
           _db.execute('ROLLBACK');
           return const GenerationOneRootCommitFailure(
             reason: 'freeze-unproven',
           );
+        } else {
+          _insertAuthorityRootAndBinding(
+            matchId: matchId,
+            contentHash: contentHash,
+            writerDeviceId: writerDeviceId,
+            principalId: principalId,
+            rulesFingerprint: observed.rulesFingerprint,
+            rulesExplicit: observed.rulesExplicit,
+          );
         }
-      } else if (binding != null) {
-        _db.execute('ROLLBACK');
-        return const GenerationOneRootCommitFailure(
-          reason: 'freeze-unproven',
-        );
-      } else {
         _db.execute(
           '''
-          INSERT INTO generation_one_authority_roots (
-            match_id, principal_id, device_id, generation
-          ) VALUES (?, ?, ?, 1)
+          UPDATE watch_provision_stages
+          SET stage = ?
+          WHERE match_id = ?
           ''',
-          [matchId, principalId, writerDeviceId],
-        );
-        _db.execute(
-          '''
-          INSERT INTO watch_configuration_bindings (
-            match_id, content_hash, rules_fingerprint, rules_explicit
-          ) VALUES (?, ?, ?, ?)
-          ''',
-          [
-            matchId,
-            contentHash,
-            observed.rulesFingerprint,
-            if (observed.rulesExplicit) 1 else 0,
-          ],
+          ['PHONE_AUTHORITY_LOCKED', matchId],
         );
       }
-      _db.execute(
-        '''
-        UPDATE watch_provision_stages
-        SET stage = ?
-        WHERE match_id = ?
-        ''',
-        ['PHONE_AUTHORITY_LOCKED', matchId],
-      );
       final abort = abortWatchAuthorityCommitForTest;
       if (abort != null) abort();
       _commitTransaction();
-      return const GenerationOneRootCommitSuccess(
-        diagnostics: 'phone authority locked for the watch writer',
+      committed = true;
+      final lost = failAfterWatchAuthorityCommitForTest;
+      if (lost != null) lost();
+      return GenerationOneRootCommitSuccess(
+        diagnostics: selectedReplay
+            ? 'selected-lock-replay'
+            : 'phone authority locked for the watch writer',
       );
     } catch (error) {
-      _rollbackIfNeeded();
+      if (!committed) _rollbackIfNeeded();
       return GenerationOneRootCommitFailure(
-        reason: 'phone authority lock aborted: $error',
+        reason: committed
+            ? 'phone authority lock unconfirmed: $error'
+            : 'phone authority lock aborted: $error',
       );
     }
+  }
+
+  void _insertAuthorityRootAndBinding({
+    required String matchId,
+    required String contentHash,
+    required String writerDeviceId,
+    required String principalId,
+    required String rulesFingerprint,
+    required bool rulesExplicit,
+  }) {
+    _db.execute(
+      '''
+      INSERT INTO generation_one_authority_roots (
+        match_id, principal_id, device_id, generation
+      ) VALUES (?, ?, ?, 1)
+      ''',
+      [matchId, principalId, writerDeviceId],
+    );
+    _db.execute(
+      '''
+      INSERT INTO watch_configuration_bindings (
+        match_id, content_hash, rules_fingerprint, rules_explicit
+      ) VALUES (?, ?, ?, ?)
+      ''',
+      [
+        matchId,
+        contentHash,
+        rulesFingerprint,
+        if (rulesExplicit) 1 else 0,
+      ],
+    );
+  }
+
+  _SelectedLockShape _selectedLockShape({
+    required String stage,
+    required bool rootPresent,
+    required bool bindingPresent,
+  }) {
+    if (stage == 'CONFIG_PREPARED' && !rootPresent && !bindingPresent) {
+      return _SelectedLockShape.first;
+    }
+    if (stage == 'PHONE_AUTHORITY_LOCKED' && rootPresent && bindingPresent) {
+      return _SelectedLockShape.replay;
+    }
+    return _SelectedLockShape.inconsistent;
+  }
+
+  bool _canonicalMatchesLock({
+    required WatchProvisionPhoneStage stage,
+    required String matchId,
+    required String contentHash,
+    required String writerDeviceId,
+    required String principalId,
+  }) {
+    final document = parseWatchProvisionV1(stage.canonical).document;
+    return document != null &&
+        document.matchId == matchId &&
+        document.contentHash == contentHash &&
+        document.contentHash == stage.contentHash &&
+        document.writerDeviceId == writerDeviceId &&
+        document.principalId == principalId &&
+        document.provisionVersion == 1;
   }
 
   String? _configurationRefusal({
