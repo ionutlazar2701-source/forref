@@ -428,7 +428,7 @@ Component checks may run on the slice that owns the behavior. Steps 4 through 6 
 
 This protocol is prepared and not executed. **HARDWARE PASS: none. LOCAL GATE REQUIRED. PACKAGING BLOCKER.** The cloud environment has no Zepp login, so it cannot build a signed Amazfit Bip 6 preview or a QR. A software pass does not certify the watch. The build is not production-ready.
 
-**Package identity that stays in source.** App id `29566`. Version `1.0.36`, code `36`. `BUILD_NAME` `watch-sync-036`. `BUILD_REV` `85a15f4997531554f4e89dc854857efb937841fd`. This slice does not bump that stamp and does not publish a new QR. The implementation to build is the MCT-003.2C-R commit on `cursor/mct-003-2c-watch-activation-4ae8`. The stamp's `BUILD_REV` is the last packaged revision, not that commit.
+**Package identity that stays in source.** App id `29566`. Version `1.0.36`, code `36`. `BUILD_NAME` `watch-sync-036`. `BUILD_REV` `85a15f4997531554f4e89dc854857efb937841fd`. This slice does not bump that stamp and does not publish a new QR. The implementation to build is `ebbf942bb8d99768230fa3fe73bd34107d4aeefb` on `cursor/mct-003-2c-watch-activation-4ae8`. The stamp's `BUILD_REV` is the last packaged revision, not that commit.
 
 **Local package, on a machine that is logged in to Zepp.** From `apps/forref_watch_zepp`, run `npx --yes @zeppos/zeus-cli@1.10.3 preview -t "Amazfit Bip 6"`. Record the package path, its sha256, the QR, and the printed expiration. Do not commit the `.zab`. For the phone, from `apps/referee_phone`, run `flutter build apk --debug` and install that debug APK. Do not uninstall the existing watch app or the existing phone app. Do not delete the watch data files or the phone Match Memory database.
 
