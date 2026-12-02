@@ -12,6 +12,7 @@ import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dar
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/match/new_match.dart';
+import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/selected_match_authority_lock.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
@@ -698,6 +699,183 @@ void main() {
         (await store.readGenerationOneAuthorityRoot(matchB.matchId))?.deviceId,
         watchInstallation,
       );
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+    });
+
+    test('the controlled transport locks and reports B while C is the listener',
+        () async {
+      final closed = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 1,
+        storageRoot: temp,
+        database: database,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(closed.stop);
+      expect(
+        await closed.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      expect(closed.matchId, matchC.matchId);
+      final historical = await _post(closed, {
+        'operation': 'lock',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestB,
+        'generation': 1,
+        'matchId': matchB.matchId,
+        'contentHash': documentB.contentHash,
+        'principalId': identity.authorityPrincipalId,
+        'readBack': true,
+      });
+      expect(historical['disposition'], 'refused');
+      expect(historical['reason'], 'match');
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchB.matchId),
+        isNull,
+      );
+      final blocked = await _post(closed, {
+        'operation': 'selected-lock',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestB,
+        'generation': 1,
+        'matchId': matchB.matchId,
+        'contentHash': documentB.contentHash,
+        'principalId': identity.authorityPrincipalId,
+      });
+      expect(blocked['reason'], 'prepare-only');
+      await closed.stop();
+
+      final bridge = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 1,
+        storageRoot: temp,
+        database: database,
+        controlledSelectedActivation: true,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(bridge.stop);
+      expect(
+        await bridge.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      expect(bridge.matchId, matchC.matchId);
+      final body = <String, Object?>{
+        'operation': 'selected-lock',
+        'installationId': watchInstallation,
+        'writerDeviceId': watchInstallation,
+        'requestId': requestB,
+        'generation': 1,
+        'matchId': matchB.matchId,
+        'contentHash': documentB.contentHash,
+        'principalId': identity.authorityPrincipalId,
+        'readBack': true,
+      };
+      final locked = await _post(bridge, body);
+      expect(locked['disposition'], 'locked');
+      expect(locked['durable'], isTrue);
+      expect(locked['authority'], 'admitted');
+      expect(locked['matchId'], matchB.matchId);
+      expect(locked['contentHash'], documentB.contentHash);
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+      await expectPrepared(matchA.matchId, documentA.contentHash);
+      await expectPrepared(matchC.matchId, documentC.contentHash);
+      final replay = await _post(bridge, body);
+      expect(replay['disposition'], 'locked');
+      expect(replay['reason'], 'replay');
+      expect(
+        (await composition.boundary.durableStore
+                .readGenerationOneAuthorityRoot(matchB.matchId))
+            ?.deviceId,
+        watchInstallation,
+      );
+
+      final report = Map<String, Object?>.from(body);
+      report['operation'] = 'selected-activation';
+      report['type'] = 'WATCH_ACTIVATED_V1';
+      report['readBack'] = true;
+      final recorded = await _post(bridge, report);
+      expect(recorded['disposition'], 'recorded');
+      expect(recorded['matchId'], matchB.matchId);
+      final duplicate = await _post(bridge, report);
+      expect(duplicate['disposition'], 'recorded');
+      final reports = WatchActivationReportStore(
+        File('${temp.path}/${WatchActivationReportStore.fileName}'),
+      );
+      expect(reports.read()!.length, 1);
+      expect(reports.find(matchB.matchId)!.contentHash, documentB.contentHash);
+      expect(reports.find(matchB.matchId)!.requestId, requestB);
+      final otherRequest = Map<String, Object?>.from(report);
+      otherRequest['requestId'] = requestA;
+      final conflicted = await _post(bridge, otherRequest);
+      expect(conflicted['reason'], 'conflicting-activation');
+      expect(reports.find(matchB.matchId)!.requestId, requestB);
+      final wrongHash = Map<String, Object?>.from(report);
+      wrongHash['contentHash'] = 'c' * 64;
+      final refused = await _post(bridge, wrongHash);
+      expect(refused['reason'], 'authority');
+      final wrongPrincipal = Map<String, Object?>.from(report);
+      wrongPrincipal['principalId'] = 'other-principal';
+      expect((await _post(bridge, wrongPrincipal))['reason'], 'authority');
+      final missing = Map<String, Object?>.from(report);
+      missing['matchId'] = matchA.matchId;
+      missing['contentHash'] = documentA.contentHash;
+      missing['requestId'] = requestA;
+      expect((await _post(bridge, missing))['reason'], 'missing-authority');
+      expect(reports.find(matchB.matchId)!.contentHash, documentB.contentHash);
+      expect((await readStage(matchA.matchId))?.stage, 'CONFIG_PREPARED');
+      expect((await readStage(matchC.matchId))?.stage, 'CONFIG_PREPARED');
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchA.matchId),
+        isNull,
+      );
+      expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(matchC.matchId),
+        isNull,
+      );
+      await bridge.stop();
+
+      final restarted = WatchProvisionDebugBridge(
+        boundary: composition.boundary,
+        phoneOriginDeviceId: identity.originDeviceId,
+        port: port + 1,
+        storageRoot: temp,
+        database: database,
+        controlledSelectedActivation: true,
+        correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+      );
+      addTearDown(restarted.stop);
+      expect(
+        await restarted.start(matchC.matchId),
+        WatchProvisionBridgeDisposition.listening,
+      );
+      expect(restarted.matchId, matchC.matchId);
+      final replayed = await _post(restarted, report);
+      expect(replayed['disposition'], 'recorded');
+      expect(
+        WatchActivationReportStore(
+          File('${temp.path}/${WatchActivationReportStore.fileName}'),
+        ).read()!.length,
+        1,
+      );
+      expect(
+          (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
+      final file = File('${temp.path}/${WatchActivationReportStore.fileName}');
+      final saved = file.readAsStringSync();
+      file.writeAsStringSync('{', flush: true);
+      final broken = await _post(restarted, report);
+      expect(broken['reason'], 'report-unreadable');
+      expect(file.readAsStringSync(), '{');
+      file.writeAsStringSync(saved, flush: true);
+      expect(reports.find(matchB.matchId)!.contentHash, documentB.contentHash);
       expect(
           (await readStage(matchB.matchId))?.stage, 'PHONE_AUTHORITY_LOCKED');
     });

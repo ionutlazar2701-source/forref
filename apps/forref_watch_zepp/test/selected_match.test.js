@@ -267,8 +267,19 @@ test("invalid admission evidence is refused", () => {
 
   store.admission = stageMarker(hashOf(matchA), "WATCH_ACTIVATED");
   const activated = box.resolve(matchA.matchId);
-  assert.equal(activated.reason, "admission-state");
-  assert.equal(activated.context, null);
+  assert.equal(activated.ok, true);
+  assert.equal(activated.context.admissionState, "WATCH_ACTIVATED");
+  assert.equal(activated.context.matchId, matchA.matchId);
+  assert.equal(activated.context.contentHash, hashOf(matchA));
+  assert.equal(activated.context.writerDeviceId, installation);
+  assert.equal(activated.context.principalId, "principal-a");
+  assert.equal(activated.context.generation, 1);
+  assert.equal(activated.context.halfDurationMs, 45 * MINUTE_MS);
+
+  store.admission = stageMarker("ab".repeat(32), "WATCH_ACTIVATED");
+  const markerOnly = box.resolve(matchA.matchId);
+  assert.equal(markerOnly.ok, false);
+  assert.equal(markerOnly.context, null);
 
   store.unverifiedRootRead = false;
   store.readAdmission = () => ({ status: "unverified" });

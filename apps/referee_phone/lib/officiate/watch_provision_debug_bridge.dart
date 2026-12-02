@@ -7,7 +7,9 @@ import 'package:forref_match_core/forref_match_core.dart';
 import 'package:forref_match_persistence/sqlite_durable_match_store.dart';
 import 'package:forref_match_persistence/watch_identity.dart';
 import 'package:match_core/match_core.dart';
+import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
+import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
 /// Debug loopback for the watch provision handshake.
@@ -78,6 +80,9 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     required this.phoneOriginDeviceId,
     this.port = forrefWatchProvisionPort,
     this.correlationFile,
+    this.storageRoot,
+    this.database,
+    this.controlledSelectedActivation = false,
     bool Function()? debugPermitted,
   }) : _debugPermitted = debugPermitted ?? (() => true) {
     _loadCorrelation();
@@ -87,6 +92,12 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
   final String phoneOriginDeviceId;
   final int port;
   final File? correlationFile;
+  final Directory? storageRoot;
+  final LocalMatchDatabase? database;
+
+  /// Development-only selected-match activation. General lock and activation
+  /// requests stay on the historical handler and the watch side service.
+  final bool controlledSelectedActivation;
   final bool Function() _debugPermitted;
 
   HttpServer? _server;
@@ -403,6 +414,18 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
         !_uuid.hasMatch(requestId) ||
         generation != 1) {
       return _refused('message');
+    }
+    if (operation == 'selected-lock' || operation == 'selected-activation') {
+      if (!controlledSelectedActivation) return _refused('prepare-only');
+      return answerSelectedWatchAdmission(
+        operation: operation,
+        body: body,
+        installationId: installationId,
+        requestId: requestId,
+        storageRoot: storageRoot,
+        database: database,
+        boundary: boundary,
+      );
     }
     final matchId = _matchId;
     if (matchId == null) return _refused('missing');
