@@ -1,3 +1,4 @@
+import { readPersistentRequestEvidence } from "./match_registry.js";
 import { acceptLock, applyActivation } from "./provision_bridge.js";
 import { resolveSelectedMatch } from "./selected_match.js";
 import { createWatchProvisionAdmission } from "./watch_provision.js";
@@ -24,17 +25,25 @@ function result(fields) {
 }
 
 function evidenceFor(deps, context) {
-  if (!deps || typeof deps.readRequestEvidence !== "function") {
-    return { ok: false, reason: "request-correlation" };
-  }
   let row;
   try {
-    row = deps.readRequestEvidence(context.matchId);
+    if (deps && typeof deps.readRequestEvidence === "function") {
+      row = deps.readRequestEvidence(context.matchId);
+    } else if (deps && deps.registry) {
+      row = readPersistentRequestEvidence(deps.registry, context.matchId);
+    } else {
+      return { ok: false, reason: "request-correlation" };
+    }
   } catch (err) {
     return { ok: false, reason: "request-correlation" };
   }
   if (!row) return { ok: false, reason: "request-correlation" };
-  if (row.ambiguous === true) return { ok: false, reason: "transfer-ambiguous" };
+  if (row.ambiguous === true) {
+    return { ok: false, reason: row.reason || "transfer-ambiguous" };
+  }
+  if (row.ok === false) {
+    return { ok: false, reason: row.reason || "request-correlation" };
+  }
   if (!UUID.test(row.requestId || "")) return { ok: false, reason: "request-correlation" };
   if (row.contentHash !== context.contentHash) return { ok: false, reason: "content-hash" };
   if (row.installationId !== context.writerDeviceId) return { ok: false, reason: "writer" };
@@ -250,11 +259,13 @@ export async function activateSelectedMatch(deps) {
   } catch (err) {
     return result(Object.assign({ ok: true, stage: "report", reason: "report", reported: false }, base));
   }
-  if (!reported || reported.disposition !== "recorded" || reported.matchId !== proven.context.matchId || reported.contentHash !== proven.context.contentHash) {
+  if (!reported || reported.disposition !== "recorded" || reported.matchId !== proven.context.matchId || reported.contentHash !== proven.context.contentHash || reported.installationId !== proven.context.writerDeviceId || reported.requestId !== evidence.requestId || reported.generation !== 1 || reported.principalId !== proven.context.principalId) {
+    const cross = reported && reported.matchId && reported.matchId !== proven.context.matchId;
+    const correlation = reported && reported.disposition === "recorded" && reported.matchId === proven.context.matchId && reported.contentHash === proven.context.contentHash;
     return result(Object.assign({
       ok: true,
       stage: "report",
-      reason: reported && reported.matchId && reported.matchId !== proven.context.matchId ? "cross-match" : ((reported && reported.reason) || "report"),
+      reason: cross ? "cross-match" : (correlation ? "request-correlation" : ((reported && reported.reason) || "report")),
       reported: false,
     }, base));
   }

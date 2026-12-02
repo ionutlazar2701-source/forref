@@ -107,6 +107,22 @@ final class WatchConfigurationObservation {
   final bool rulesExplicit;
 }
 
+/// One read of the authority rows for a match. The four fields were observed
+/// before the queue ran another operation.
+final class SelectedAuthoritySnapshot {
+  const SelectedAuthoritySnapshot({
+    required this.stage,
+    required this.root,
+    required this.binding,
+    required this.sportingRecords,
+  });
+
+  final WatchProvisionPhoneStage? stage;
+  final GenerationOneAuthorityRoot? root;
+  final WatchConfigurationBinding? binding;
+  final bool sportingRecords;
+}
+
 /// Hash pair committed in the same transaction as a watch authority root.
 final class WatchConfigurationBinding {
   const WatchConfigurationBinding({
@@ -938,6 +954,23 @@ final class SqliteDurableMatchStore
     String matchId,
   ) {
     return _serialized(() async => _readConfigurationBindingLocked(matchId));
+  }
+
+  /// One serialized observation of the stage, the generation-1 root, the
+  /// configuration binding, and whether sporting records exist.
+  ///
+  /// Callers use this instead of reading those rows as separate queue items.
+  Future<SelectedAuthoritySnapshot> readSelectedAuthoritySnapshot(
+    String matchId,
+  ) {
+    return _serialized(() async {
+      return SelectedAuthoritySnapshot(
+        stage: _readWatchProvisionStageLocked(matchId),
+        root: _readGenerationOneAuthorityRootLocked(matchId),
+        binding: _readConfigurationBindingLocked(matchId),
+        sportingRecords: _matchHasCommittedRecordsLocked(matchId),
+      );
+    });
   }
 
   /// Committed records for [matchId], including quarantined row ids when present.

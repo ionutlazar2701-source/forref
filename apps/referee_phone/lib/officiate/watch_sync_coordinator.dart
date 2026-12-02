@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
+import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
@@ -56,6 +57,9 @@ class WatchSyncCoordinator extends ChangeNotifier {
     return _transfer ??= WatchProvisionDebugBridge(
       boundary: boundary,
       phoneOriginDeviceId: _origin,
+      storageRoot: root,
+      database: _database,
+      controlledSelectedActivation: controlledActivationGate(root),
       correlationFile: File('${root.path}/$transferWatchCorrelationName'),
     );
   }

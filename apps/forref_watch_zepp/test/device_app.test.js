@@ -45,15 +45,20 @@ test("the watch device bundle does not load ZML and registers App directly", () 
   for (const entry of entries) walkFile(entry, seen, files);
   const link = join(root, "page/gt/link/index.page.js");
   const provision = join(root, "page/gt/provision/index.page.js");
+  const select = join(root, "page/gt/select/index.page.js");
   const specs = files
-    .filter((file) => file !== link && file !== provision)
+    .filter((file) => file !== link && file !== provision && file !== select)
     .flatMap((file) => importSpecifiers(readFileSync(file, "utf8")));
   const offenders = specs.filter((spec) => spec.includes("@zeppos/zml") || spec.includes("device_messaging") || spec.includes("device_app"));
   assert.deepEqual(offenders, []);
-  for (const source of [readFileSync(link, "utf8"), readFileSync(provision, "utf8")]) {
+  for (const source of [readFileSync(link, "utf8"), readFileSync(provision, "utf8"), readFileSync(select, "utf8")]) {
     assert.equal(source.includes('from "@zeppos/zml/3.0/module/messaging/plugin/app"'), true);
     assert.equal(source.includes("base-app"), false);
   }
+  const selectSource = readFileSync(select, "utf8");
+  assert.equal(selectSource.includes("activateSelectedMatch"), false);
+  assert.equal(selectSource.includes("SUBMIT_WATCH_LOCK_V1"), false);
+  assert.equal(selectSource.includes("startControlledActivation"), true);
   const bootFiles = files.filter((file) => file.endsWith("/app.js") || file.includes("/app-service/") || file.endsWith("/home/index.page.js"));
   const bootText = bootFiles.map((file) => readFileSync(file, "utf8")).join("\n");
   assert.equal(bootText.includes("@zeppos/zml"), false);

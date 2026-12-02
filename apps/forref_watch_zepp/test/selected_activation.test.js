@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { activateSelectedMatch } from "../utils/selected_activation.js";
-import { commitVerified, transferRootName } from "../utils/match_registry.js";
+import { commitVerified, readPersistentRequestEvidence, transferRootName } from "../utils/match_registry.js";
+import { readControlledActivation } from "../utils/selected_gate.js";
+import { createSelectedTransport } from "../utils/selected_transport.js";
+import { blockedDuringPrepare, dispatchSideRequest, SELECTED_MATCH_PROTOCOL_V1 } from "../utils/provision_bridge.js";
 import { resolveSelectedMatch } from "../utils/selected_match.js";
-import { blockedDuringPrepare } from "../utils/provision_bridge.js";
 import { createMemoryTextStore } from "../utils/provision_transport.js";
 import {
   canonicalWatchProvisionV1,
@@ -117,6 +119,7 @@ function world() {
         contentHash: body.contentHash,
         installationId: body.installationId,
         requestId: body.requestId,
+        principalId: body.principalId,
         generation: 1,
       };
     },
@@ -143,7 +146,7 @@ function world() {
     if (patch) patch(value, provisions, evidence, phone);
     return value;
   }
-  return { provisions: provisions, evidence: evidence, phone: phone, deps: deps, registry: registry };
+  return { provisions: provisions, evidence: evidence, phone: phone, deps: deps, registry: registry, installation: installationStore };
 }
 
 function marker(doc) {
@@ -370,6 +373,24 @@ test("bad identity, ambiguous evidence, and a bad marker do not activate", async
   assert.equal(rules.provisions[transferRootName(matchA.matchId)].admission.includes("WATCH_ACTIVATED"), false);
   assert.equal(rules.provisions[transferRootName(matchC.matchId)].admission.includes("WATCH_ACTIVATED"), false);
 
+  const late = world();
+  late.phone.reportReply = (body) => ({
+    disposition: "recorded",
+    reason: "",
+    matchId: body.matchId,
+    contentHash: body.contentHash,
+    installationId: otherInstallation,
+    requestId: requestA,
+    principalId: body.principalId,
+    generation: 2,
+  });
+  const delayed = await activateSelectedMatch(late.deps(matchB));
+  assert.equal(delayed.activated, true);
+  assert.equal(delayed.reported, false);
+  assert.equal(delayed.reason, "request-correlation");
+  assert.equal(late.provisions[transferRootName(matchB.matchId)].admission, marker(matchB));
+  assert.equal(late.provisions[transferRootName(matchA.matchId)].admission.includes("WATCH_ACTIVATED"), false);
+
   const planted = world();
   const store = planted.provisions[transferRootName(matchB.matchId)];
   store.admission = marker(matchB);
@@ -382,4 +403,86 @@ test("bad identity, ambiguous evidence, and a bad marker do not activate", async
   assert.equal(conflicted.reason, "conflicting-activation");
   assert.equal(store.admission, marker(matchB));
   assert.equal(planted.provisions[transferRootName(matchA.matchId)].admission.includes("WATCH_ACTIVATED"), false);
+});
+
+test("request evidence comes from the per-match registry", async () => {
+  const box = world();
+  const registry = box.registry;
+  const saved = commitVerified(registry, {
+    matchId: matchB.matchId,
+    homeTeamId: matchB.homeTeamId,
+    homeName: matchB.homeName,
+    awayTeamId: matchB.awayTeamId,
+    awayName: matchB.awayName,
+    halfDurationMs: matchB.halfDurationMs,
+    contentHash: hashOf(matchB),
+    writerDeviceId: installation,
+    requestId: requestB,
+    generation: 1,
+    status: "verified",
+  });
+  assert.equal(saved.reason, "request-evidence");
+  assert.equal(saved.wrote, false);
+  const evidence = readPersistentRequestEvidence(registry, matchB.matchId);
+  assert.equal(evidence.ok, false);
+  assert.equal(evidence.reason, "request-correlation");
+  const fresh = createMemoryTextStore();
+  assert.equal(commitVerified(fresh, {
+    matchId: matchB.matchId,
+    homeTeamId: matchB.homeTeamId,
+    homeName: matchB.homeName,
+    awayTeamId: matchB.awayTeamId,
+    awayName: matchB.awayName,
+    halfDurationMs: matchB.halfDurationMs,
+    contentHash: hashOf(matchB),
+    writerDeviceId: installation,
+    requestId: requestB,
+    generation: 1,
+    status: "verified",
+  }).ok, true);
+  const migrated = commitVerified(fresh, {
+    matchId: matchB.matchId,
+    homeTeamId: matchB.homeTeamId,
+    homeName: matchB.homeName,
+    awayTeamId: matchB.awayTeamId,
+    awayName: matchB.awayName,
+    halfDurationMs: matchB.halfDurationMs,
+    contentHash: hashOf(matchB),
+    writerDeviceId: installation,
+    requestId: requestA,
+    generation: 1,
+    status: "verified",
+  });
+  assert.equal(migrated.reason, "conflict");
+  assert.equal(readPersistentRequestEvidence(fresh, matchB.matchId).requestId, requestB);
+  const activated = await activateSelectedMatch({
+    controlled: true,
+    matchId: matchB.matchId,
+    latestMatchId: matchC.matchId,
+    registry: fresh,
+    installation: box.installation,
+    transportEnabled: true,
+    openProvision: box.deps(matchB).openProvision,
+    request: box.deps(matchB).request,
+  });
+  assert.equal(activated.stage, "reported");
+  assert.equal(activated.requestId, requestB);
+  assert.equal(box.phone.locks[0].requestId, requestB);
+  assert.equal(blockedDuringPrepare("SELECTED_MATCH_PROTOCOL_V1"), false);
+  assert.equal(blockedDuringPrepare("SUBMIT_WATCH_LOCK_V1"), true);
+  assert.equal(blockedDuringPrepare("REPORT_WATCH_ACTIVATED_V1"), true);
+  assert.equal(readControlledActivation(() => ({ status: "ok", text: "controlled\n" })), true);
+  assert.equal(readControlledActivation(() => ({ status: "ok", text: "open" })), false);
+  await assert.rejects(() => createSelectedTransport({ controlled: false, post() {} })({ operation: "selected-lock" }));
+  await assert.rejects(() => createSelectedTransport({ controlled: true, post() {} })({ operation: "lock" }));
+  let fetched = false;
+  const blocked = await dispatchSideRequest({
+    method: SELECTED_MATCH_PROTOCOL_V1,
+    params: { operation: "selected-lock" },
+  }, () => {
+    fetched = true;
+    return Promise.resolve({ status: 200, text: "{}" });
+  });
+  assert.equal(blocked.reason, "prepare-only");
+  assert.equal(fetched, false);
 });

@@ -632,6 +632,12 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     if (body['canonical'] != null && body['canonical'] != stage.canonical) {
       return traced(_refused('canonical'), observe: false);
     }
+    if (operation == 'lock' || operation == 'activation') {
+      final historical = _historicalAuthorityRefusal(matchId);
+      if (historical != null) {
+        return traced(_refused(historical), observe: false);
+      }
+    }
     if (operation == 'lock') {
       return traced(
         await _lock(stage, body, installationId, requestId),
@@ -645,6 +651,23 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       );
     }
     return traced(_refused('operation'), observe: false);
+  }
+
+  /// Transferred matches use the selected-match admission. The historical
+  /// lock and activation handlers stay available for a diagnostic session
+  /// that is not in the transfer registry.
+  String? _historicalAuthorityRefusal(String matchId) {
+    final root = storageRoot;
+    if (root != null) {
+      final resolution = WatchTransferRegistry(
+        File('${root.path}/${WatchTransferRegistry.fileName}'),
+      ).resolveUnique(matchId);
+      if (resolution is WatchTransferUnreadable) return 'registry-unreadable';
+      if (resolution is WatchTransferAmbiguous) return 'transfer-ambiguous';
+      if (resolution is WatchTransferUnique) return 'historical-authority';
+    }
+    if (correlationNamespace == 'transfer') return 'historical-authority';
+    return null;
   }
 
   String get correlationNamespace {

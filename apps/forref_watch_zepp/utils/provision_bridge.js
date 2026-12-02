@@ -19,6 +19,7 @@ export const GET_WATCH_PROVISION_V1 = "GET_WATCH_PROVISION_V1";
 export const ACK_WATCH_CONFIG_VERIFIED_V1 = "ACK_WATCH_CONFIG_VERIFIED_V1";
 export const SUBMIT_WATCH_LOCK_V1 = "SUBMIT_WATCH_LOCK_V1";
 export const REPORT_WATCH_ACTIVATED_V1 = "REPORT_WATCH_ACTIVATED_V1";
+export const SELECTED_MATCH_PROTOCOL_V1 = "SELECTED_MATCH_PROTOCOL_V1";
 export const GET_SIDE_BUILD_V1 = "GET_SIDE_BUILD_V1";
 export const PROBE_BRIDGE_V1 = "PROBE_BRIDGE_V1";
 export const PROBE_BODY = "{\"operation\":\"probe\"}";
@@ -687,6 +688,7 @@ async function runTransfer(deps) {
         halfDurationMs: prepared.halfDurationMs,
         contentHash: prepared.contentHash,
         writerDeviceId: prepared.installationId,
+        requestId: prepared.requestId,
         generation: 1,
         status: "verified",
       });
@@ -1013,16 +1015,48 @@ function sideFailure(classified, detail) {
   };
 }
 
+function selectedProtocolBody(source) {
+  if (!source || source.controlled !== true) return null;
+  if (source.operation !== "selected-lock" && source.operation !== "selected-activation") return null;
+  if (!UUID.test(source.installationId || "") || !UUID.test(source.requestId || "") || source.generation !== 1) return null;
+  if (typeof source.matchId !== "string" || source.matchId === "" || typeof source.contentHash !== "string" || source.contentHash === "") return null;
+  if (typeof source.principalId !== "string" || source.principalId === "") return null;
+  const body = {
+    operation: source.operation,
+    installationId: source.installationId,
+    requestId: source.requestId,
+    generation: 1,
+    matchId: source.matchId,
+    contentHash: source.contentHash,
+    writerDeviceId: source.writerDeviceId || source.installationId,
+    principalId: source.principalId,
+    readBack: source.readBack === true,
+  };
+  if (source.operation === "selected-activation") {
+    body.type = "WATCH_ACTIVATED_V1";
+    body.readBack = true;
+  }
+  return body;
+}
+
 export function dispatchSideRequest(req, fetchImpl, url) {
   const endpoint = url || PROVISION_BRIDGE_URL;
   const method = req && req.method ? req.method : "";
   const params = (req && req.params) || {};
   const requestId = params.requestId || "";
-  if (!isProvisionMethod(method)) {
+  if (method === SELECTED_MATCH_PROTOCOL_V1 && params.controlled !== true) {
+    provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "prepare-only" });
+    return Promise.resolve({ disposition: "refused", reason: "prepare-only", hop: "side", category: "prepare-only", durable: false });
+  }
+  let body = null;
+  if (method === SELECTED_MATCH_PROTOCOL_V1) {
+    body = selectedProtocolBody(params);
+  } else if (!isProvisionMethod(method)) {
     provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "method" });
     return Promise.resolve({ disposition: "refused", reason: "method", hop: "side", category: "transport", durable: false });
+  } else {
+    body = sideFetchBody(method, params);
   }
-  const body = sideFetchBody(method, params);
   if (!body) {
     provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "message" });
     return Promise.resolve({ disposition: "refused", reason: "message", hop: "side", category: "malformed", durable: false });

@@ -1,5 +1,7 @@
 export const MATCH_REGISTRY_FILE = "forref_watch_match_registry_v1.txt";
 
+const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 function clean(value) {
   return typeof value === "string" ? value : "";
 }
@@ -14,6 +16,8 @@ function entryFrom(raw) {
   const homeTeamId = clean(raw.homeTeamId);
   const awayTeamId = clean(raw.awayTeamId);
   const halfDurationMs = raw.halfDurationMs;
+  const requestId = clean(raw.requestId);
+  if (requestId && !REQUEST_ID.test(requestId)) return null;
   if (!matchId || !/^[0-9a-f]{64}$/.test(contentHash) || !writerDeviceId) return null;
   if (!homeName || !awayName || !homeTeamId || !awayTeamId) return null;
   if (homeTeamId === awayTeamId) return null;
@@ -28,6 +32,7 @@ function entryFrom(raw) {
     halfDurationMs: halfDurationMs,
     contentHash: contentHash,
     writerDeviceId: writerDeviceId,
+    requestId: requestId,
     generation: 1,
     status: "verified",
   };
@@ -64,6 +69,7 @@ function same(left, right) {
     left.halfDurationMs === right.halfDurationMs &&
     left.contentHash === right.contentHash &&
     left.writerDeviceId === right.writerDeviceId &&
+    left.requestId === right.requestId &&
     left.generation === 1 &&
     left.status === "verified";
 }
@@ -78,6 +84,12 @@ export function commitVerified(store, entry) {
   if (index >= 0) {
     if (matches[index].contentHash !== record.contentHash || matches[index].writerDeviceId !== record.writerDeviceId) {
       return { ok: false, reason: "conflict", matches: current.matches, wrote: false };
+    }
+    if (matches[index].requestId && record.requestId && matches[index].requestId !== record.requestId) {
+      return { ok: false, reason: "conflict", matches: current.matches, wrote: false };
+    }
+    if (!matches[index].requestId && record.requestId) {
+      return { ok: false, reason: "request-evidence", matches: current.matches, wrote: false };
     }
     if (same(matches[index], record)) {
       return { ok: true, reason: "replay", matches: matches, wrote: false };
@@ -94,6 +106,32 @@ export function commitVerified(store, entry) {
     return { ok: false, reason: "registry-write", matches: current.matches, wrote: false };
   }
   return { ok: true, reason: "verified", matches: matches, wrote: true };
+}
+
+/// Per-match request evidence from the registry snapshot. A row stored
+/// before request ids existed is not given one.
+export function readPersistentRequestEvidence(store, matchId) {
+  let registry;
+  try {
+    registry = readMatchRegistry(store);
+  } catch (err) {
+    return { ok: false, reason: "registry-unreadable" };
+  }
+  if (!registry || !registry.ok) {
+    return { ok: false, reason: registry && registry.reason ? registry.reason : "registry-unreadable" };
+  }
+  const found = registry.matches.filter((item) => item.matchId === matchId);
+  if (found.length === 0) return { ok: false, reason: "request-correlation" };
+  if (found.length !== 1) return { ok: false, reason: "transfer-ambiguous", ambiguous: true };
+  const row = found[0];
+  if (!row.requestId) return { ok: false, reason: "request-correlation" };
+  return {
+    ok: true,
+    requestId: row.requestId,
+    contentHash: row.contentHash,
+    installationId: row.writerDeviceId,
+    generation: row.generation,
+  };
 }
 
 export function transferRootName(matchId) {

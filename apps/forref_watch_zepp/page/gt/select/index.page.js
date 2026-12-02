@@ -1,8 +1,14 @@
-import { readFileSync } from "@zos/fs";
+import { readFileSync, writeFileSync } from "@zos/fs";
 import { back } from "@zos/router";
+import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
-import { readDurableText } from "../../../utils/installation_continuity";
-import { MATCH_REGISTRY_FILE, readMatchRegistry } from "../../../utils/match_registry";
+import { attachDeviceMessaging } from "../../../utils/device_messaging";
+import { durablePath, readDurableText } from "../../../utils/installation_continuity";
+import { INSTALLATION_FILE } from "../../../utils/installation_id";
+import { MATCH_REGISTRY_FILE, readMatchRegistry, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
+import { createFileProvisionStore } from "../../../utils/provision_transport";
+import { CONTROLLED_ACTIVATION_FILE, readControlledActivation } from "../../../utils/selected_gate";
+import { startControlledActivation } from "../../../utils/selected_entry";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
 
@@ -14,6 +20,23 @@ function registryStore() {
   };
 }
 
+function installationStore() {
+  return {
+    read() {
+      return readDurableText({ readFileSync: readFileSync }, INSTALLATION_FILE);
+    },
+  };
+}
+
+function gateOpen() {
+  return readControlledActivation(() => readDurableText({ readFileSync: readFileSync }, CONTROLLED_ACTIVATION_FILE));
+}
+
+function runningApp() {
+  const lookup = globalThis.getApp;
+  return typeof lookup === "function" ? lookup() : null;
+}
+
 function minutesOf(entry) {
   return Math.round((entry.halfDurationMs || 0) / 60000);
 }
@@ -21,6 +44,8 @@ function minutesOf(entry) {
 Page({
   onInit() {
     this._matchId = "";
+    this._activation = "";
+    this._busy = false;
   },
   build() {
     this._metrics = logDevice("select");
@@ -36,12 +61,21 @@ Page({
       : null;
     if (selected) {
       const minutes = minutesOf(selected);
-      stack(this._metrics, selected.homeName, [
+      const rows = [
         { label: selected.awayName },
         { label: minutes + " + " + minutes },
         { label: t("configVerified"), color: TEXT_WARNING },
-        { label: t("matchList"), action: () => this.showList() },
-      ]);
+      ];
+      if (this._activation) rows.push({ label: this._activation, color: TEXT_WARNING });
+      if (gateOpen()) {
+        rows.push({
+          label: t("controlledActivate"),
+          name: "controlled-activate",
+          action: () => this.activate(selected.matchId),
+        });
+      }
+      rows.push({ label: t("matchList"), action: () => this.showList() });
+      stack(this._metrics, selected.homeName, rows);
       return;
     }
     const rows = [{ label: t("configVerified"), color: TEXT_WARNING }];
@@ -64,6 +98,43 @@ Page({
   },
   showList() {
     this._matchId = "";
+    this._activation = "";
     this.paint();
+  },
+  activate(matchId) {
+    if (this._busy || !gateOpen()) return;
+    this._busy = true;
+    const app = runningApp();
+    const plugin = typeof appPlugin === "function" ? appPlugin : null;
+    let messaging = null;
+    try {
+      messaging = app ? attachDeviceMessaging(app, plugin, 1) : null;
+    } catch (err) {
+      messaging = null;
+    }
+    const request = messaging && typeof messaging.request === "function"
+      ? (message) => messaging.request(message, { timeout: 8000 })
+      : null;
+    startControlledActivation({
+      controlled: true,
+      matchId: matchId,
+      registry: registryStore(),
+      installation: installationStore(),
+      openProvision: (rootName, admissionName) => {
+        if (rootName !== transferRootName(matchId) || admissionName !== transferAdmissionName(matchId)) return null;
+        return createFileProvisionStore({ readFileSync: readFileSync, writeFileSync: writeFileSync }, durablePath(rootName), durablePath(admissionName));
+      },
+      sideRequest: request,
+    }).then((result) => {
+      this._busy = false;
+      if (result && result.reported) this._activation = t("activationReported");
+      else if (result && result.activated) this._activation = t("activationLocal");
+      else this._activation = t("activationUncertain");
+      this.paint();
+    }).catch(() => {
+      this._busy = false;
+      this._activation = t("activationUncertain");
+      this.paint();
+    });
   },
 });
