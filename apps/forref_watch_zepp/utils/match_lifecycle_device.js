@@ -1,5 +1,7 @@
+import { Time } from "@zos/sensor";
 import { closeSync, O_APPEND, O_CREAT, O_WRONLY, openSync, readFileSync, statSync, writeFileSync, writeSync } from "@zos/fs";
 import { deviceNow } from "./clock_device.js";
+import { probeTimeSources, startSampleFromProbe } from "./device_time_probe.js";
 import {
   beginControlledGoal,
   confirmControlledGoal,
@@ -163,7 +165,19 @@ function deviceGoalRecordedAt() {
 }
 
 export function deviceStartSample() {
-  return { available: false, blocker: "zepp-monotonic-absent" };
+  let target = null;
+  try {
+    target = new Time();
+  } catch (err) {
+    target = null;
+  }
+  const sample = startSampleFromProbe(probeTimeSources(target));
+  console.log(
+    "FORREF_TIME_PROBE utc=" + (sample.utcPresent ? "present" : "absent") +
+      " monotonic=" + (sample.monotonicPresent ? "present" : "absent") +
+      " adopted=false blocker=" + sample.blocker
+  );
+  return sample;
 }
 
 function controlledContext(matchId) {

@@ -383,70 +383,97 @@ function freshGoalAdmitted(ctx, ticket) {
   const selected = selectedNow(ctx);
   if (!selected.ok || selected.context.admissionState !== "WATCH_ACTIVATED") return fail(selected.ok ? "activation-required" : selected.reason);
   const designated = readControlledDesignation(ctx.lifecycleFs);
+  if (designated === false) return fail("lifecycle-uncertain", true);
   if (!designated || designated.matchId !== ctx.matchId || designated.contentHash !== selected.context.contentHash) return fail("stale-callback");
   if (ticket.matchId !== ctx.matchId) return fail("stale-callback");
-  return { ok: true, phase: inspected.record.clock.phase, selected: selected.context };
+  if (ticket.phase !== inspected.record.clock.phase || ticket.seq !== inspected.record.clock.seq) return fail("stale-callback");
+  return { ok: true, phase: inspected.record.clock.phase, selected: selected.context, seq: inspected.record.clock.seq };
+}
+
+function readDraft(ctx) {
+  const read = readJson(ctx.lifecycleFs, draftName(ctx.matchId));
+  if (read.status === "absent") return { status: "absent" };
+  if (read.status !== "ok" || !read.value || !read.value.captureIntentId) return { status: "unreadable" };
+  return { status: "ok", value: read.value };
+}
+
+function draftBody(value) {
+  return {
+    matchId: value.matchId,
+    contentHash: value.contentHash,
+    captureIntentId: value.captureIntentId,
+    command: value.command,
+  };
+}
+
+function storeDraft(ctx, draft, admission) {
+  const stored = Object.assign({}, draftBody(draft), { admission: admission });
+  if (!writeJson(ctx.lifecycleFs, draftName(ctx.matchId), stored)) return null;
+  const back = readDraft(ctx);
+  if (back.status !== "ok" || back.value.captureIntentId !== draft.captureIntentId || back.value.admission !== admission) return null;
+  return back.value;
 }
 
 export function beginControlledGoal(ctx, ticket, teamId) {
   const gate = freshGoalAdmitted(ctx, ticket);
   if (!gate.ok) return gate;
   if (teamId !== gate.selected.homeTeamId && teamId !== gate.selected.awayTeamId) return fail("stale-callback");
+  const retained = readDraft(ctx);
+  if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
   const port = ensurePort(ctx);
   if (!port) return fail("writer-held");
   const snapshot = port.read();
   if (snapshot.pendingEvent) {
-    return Object.assign(fail("pending-event", true), { pendingEvent: snapshot.pendingEvent, draft: readDraft(ctx), score: scoreLine(snapshot) });
+    const pendingDraft = retained.status === "ok" ? draftBody(retained.value) : null;
+    return Object.assign(fail("pending-event", true), { pendingEvent: snapshot.pendingEvent, draft: pendingDraft, score: scoreLine(snapshot) });
+  }
+  if (retained.status === "ok" && retained.value.admission !== "settled") {
+    return Object.assign(fail("draft-unresolved", true), { draft: draftBody(retained.value), score: scoreLine(snapshot) });
   }
   if (!GOAL_PHASES[gate.phase]) return fail("goal-phase");
   const draft = port.createGoalDraft(teamId);
   if (!draft || draft.status) return fail(draft && draft.reason ? draft.reason : "invalid-draft");
   if (draft.matchId !== ctx.matchId || !draft.command || draft.command.teamId !== teamId || draft.command.type !== "GOAL") return fail("invalid-draft");
-  if (!writeJson(ctx.lifecycleFs, draftName(ctx.matchId), draft)) return fail("lifecycle-uncertain", true);
-  const back = readDraft(ctx);
-  if (!back || back.captureIntentId !== draft.captureIntentId) return fail("lifecycle-uncertain", true);
-  return { ok: true, reason: "", draft: back, temporalProven: false, officialMatchStarted: false };
-}
-
-function readDraft(ctx) {
-  const read = readJson(ctx.lifecycleFs, draftName(ctx.matchId));
-  if (read.status !== "ok") return null;
-  return read.value;
+  const back = storeDraft(ctx, draft, "open");
+  if (!back) return fail("lifecycle-uncertain", true);
+  return { ok: true, reason: "", draft: draftBody(back), temporalProven: false, officialMatchStarted: false };
 }
 
 export function confirmControlledGoal(ctx, ticket, draft) {
   const gate = freshGoalAdmitted(ctx, ticket);
   if (!gate.ok) return gate;
-  if (!draft || draft.matchId !== ctx.matchId || !draft.command) return fail("stale-callback");
+  if (!draft || draft.matchId !== ctx.matchId || !draft.command || !draft.captureIntentId) return fail("stale-callback");
   if (draft.command.teamId !== gate.selected.homeTeamId && draft.command.teamId !== gate.selected.awayTeamId) return fail("stale-callback");
   const retained = readDraft(ctx);
-  if (retained && retained.captureIntentId === draft.captureIntentId && retained.command.teamId !== draft.command.teamId) return fail("declaration-conflict");
+  if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
+  if (retained.status === "ok" && retained.value.captureIntentId !== draft.captureIntentId) return fail("draft-unresolved", true);
+  if (retained.status === "ok" && retained.value.command && retained.value.command.teamId !== draft.command.teamId) return fail("draft-unresolved", true);
   const port = ensurePort(ctx);
   if (!port) return fail("writer-held");
   const before = port.read();
   const pendingId = before.pendingEvent && before.pendingEvent.captureIntentId;
   const recovering = pendingId && pendingId === draft.captureIntentId;
   if (!recovering && !GOAL_PHASES[gate.phase]) return fail("goal-phase");
-  if (!writeJson(ctx.lifecycleFs, draftName(ctx.matchId), draft)) return fail("lifecycle-uncertain", true);
-  const back = readDraft(ctx);
-  if (!back || back.captureIntentId !== draft.captureIntentId) return fail("lifecycle-uncertain", true);
-  const submitted = port.submitGoal(back);
+  const marked = storeDraft(ctx, draft, "submitted");
+  if (!marked) return fail("lifecycle-uncertain", true);
+  const submitted = port.submitGoal(draftBody(marked));
   const snapshot = port.read();
   const score = scoreLine(snapshot);
   if (!submitted || (submitted.status !== "Confirmed" && submitted.status !== "ValidReplay")) {
     return Object.assign(fail(submitted && submitted.reason ? submitted.reason : "lifecycle-uncertain", true), {
       status: submitted && submitted.status,
-      draft: back,
+      draft: draftBody(marked),
       score: score,
       pendingEvent: snapshot.pendingEvent,
     });
   }
+  storeDraft(ctx, marked, "settled");
   return {
     ok: true,
     reason: "",
     status: submitted.status,
     replay: submitted.status === "ValidReplay",
-    draft: back,
+    draft: draftBody(marked),
     score: score,
     pendingEvent: snapshot.pendingEvent,
     temporalProven: false,
@@ -459,29 +486,41 @@ export function confirmControlledGoal(ctx, ticket, draft) {
 export function recoverControlledEvent(ctx, ticket) {
   const gate = freshGoalAdmitted(ctx, ticket);
   if (!gate.ok) return gate;
+  const retained = readDraft(ctx);
+  if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
   const port = ensurePort(ctx);
   if (!port) return fail("writer-held");
   const before = port.read();
-  if (!before.pendingEvent) return fail("no-pending-submission");
-  const recovered = port.recoverEvent();
-  const snapshot = port.read();
-  if (!recovered || (recovered.status !== "Confirmed" && recovered.status !== "ValidReplay")) {
-    return Object.assign(fail(recovered && recovered.reason ? recovered.reason : "lifecycle-uncertain", true), {
-      status: recovered && recovered.status,
-      pendingEvent: snapshot.pendingEvent,
+  if (before.pendingEvent) {
+    const recovered = port.recoverEvent();
+    const snapshot = port.read();
+    if (!recovered || (recovered.status !== "Confirmed" && recovered.status !== "ValidReplay")) {
+      return Object.assign(fail(recovered && recovered.reason ? recovered.reason : "lifecycle-uncertain", true), {
+        status: recovered && recovered.status,
+        pendingEvent: snapshot.pendingEvent,
+        draft: retained.status === "ok" ? draftBody(retained.value) : null,
+        score: scoreLine(snapshot),
+      });
+    }
+    if (retained.status === "ok" && retained.value.captureIntentId === before.pendingEvent.captureIntentId) {
+      storeDraft(ctx, retained.value, "settled");
+    }
+    return {
+      ok: true,
+      reason: "",
+      status: recovered.status,
+      replay: true,
+      captureIntentId: before.pendingEvent.captureIntentId,
       score: scoreLine(snapshot),
-    });
+      pendingEvent: snapshot.pendingEvent,
+      temporalProven: false,
+      officialMatchStarted: false,
+    };
   }
-  return {
-    ok: true,
-    reason: "",
-    status: recovered.status,
-    replay: true,
-    score: scoreLine(snapshot),
-    pendingEvent: snapshot.pendingEvent,
-    temporalProven: false,
-    officialMatchStarted: false,
-  };
+  if (retained.status === "ok" && retained.value.admission !== "settled") {
+    return confirmControlledGoal(ctx, ticket, draftBody(retained.value));
+  }
+  return fail("no-pending-submission");
 }
 
 export function recoverControlledStart(ctx, ticket) {
@@ -512,12 +551,23 @@ export function controlledLifecycleCommand(input) {
         return fail("lifecycle-uncertain", true);
       }
       if (!snapshot.start || snapshot.start.status === "OutcomeUnknown") return fail("lifecycle-uncertain", true);
+      const retained = readDraft(input);
+      if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
+      if (retained.status === "ok" && retained.value.admission === "submitted") {
+        const opened = openActivatedLifecycle(lifecycleInput(input));
+        return Object.assign(fail("event-unresolved", true), {
+          pendingEvent: snapshot.pendingEvent,
+          draft: draftBody(retained.value),
+          view: opened.ok ? opened.view : null,
+          ticket: input.ticket,
+        });
+      }
       if (snapshot.pendingEvent) {
         const opened = openActivatedLifecycle(lifecycleInput(input));
         return Object.assign(fail("event-unresolved", true), {
           pendingEvent: snapshot.pendingEvent,
           view: opened.ok ? opened.view : null,
-          ticket: opened.ok ? opened.ticket : input.ticket,
+          ticket: input.ticket,
         });
       }
     }

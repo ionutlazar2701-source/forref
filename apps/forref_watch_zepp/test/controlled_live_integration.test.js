@@ -8,6 +8,7 @@ import { sha256Hex } from "../utils/sha256_hex.js";
 import { stageMarker } from "../utils/watch_provision.js";
 import { matchA, matchB, matchC, options } from "./fixtures/controlled_memory_fixture.js";
 import { startFixture } from "./fixtures/controlled_start_fixture.js";
+import { probeTimeSources, startSampleFromProbe } from "../utils/device_time_probe.js";
 import {
   beginControlledGoal,
   confirmControlledGoal,
@@ -15,6 +16,7 @@ import {
   designateControlledMatch,
   readControlledScore,
   recoverControlledEvent,
+  recoverControlledStart,
   resetControlledMatchHost,
   startControlledMatch,
 } from "../utils/controlled_match_host.js";
@@ -234,6 +236,14 @@ test("an interrupted start does not attach the clock and an interrupted goal doe
   });
   assert.equal(closed.reason, "event-unresolved");
   assert.equal(reopen(box).view.phase, "FIRST_HALF_RUNNING");
+  const replay = startControlledMatch(box.ctx, started.ticket, null);
+  assert.equal(replay.status, "ValidReplay");
+  const held = readControlledScore(box.ctx);
+  const retained = JSON.parse(box.fs.readFileSync({ path: "data://forref_watch_controlled_goal_draft_v1." + box.ctx.matchId + ".txt" }));
+  assert.equal(retained.captureIntentId, draft.draft.captureIntentId);
+  assert.equal(retained.admission, "submitted");
+  if (held.pendingEvent) assert.equal(held.pendingEvent.captureIntentId, draft.draft.captureIntentId);
+  assert.notEqual(held.score.kind === "KnownScore" && held.score.home === 1, true);
   failJournal = false;
   const recovered = recoverControlledEvent(box.ctx, started.ticket);
   assert.equal(recovered.status, "Confirmed");
@@ -271,18 +281,48 @@ test("a stale callback and a goal after closure are refused", () => {
   command("PAUSE", utc + 1000, false);
   const paused = beginControlledGoal(box.ctx, ticket, matchA.homeTeamId);
   assert.equal(paused.ok, true, paused.reason);
+  const again = beginControlledGoal(box.ctx, ticket, matchA.awayTeamId);
+  assert.equal(again.reason, "draft-unresolved");
+  assert.equal(again.draft.captureIntentId, paused.draft.captureIntentId);
   command("RESUME", utc + 2000, false);
   command("SUSPEND_GAME", utc + 3000, true);
-  assert.equal(beginControlledGoal(box.ctx, ticket, matchA.homeTeamId).reason, "goal-phase");
+  const suspended = beginControlledGoal(box.ctx, ticket, matchA.homeTeamId);
+  assert.equal(suspended.reason, "draft-unresolved");
+  assert.equal(suspended.draft.captureIntentId, paused.draft.captureIntentId);
   command("RESUME_GAME", utc + 4000, false);
   command("END_FIRST_HALF", utc + 5000, true);
-  assert.equal(beginControlledGoal(box.ctx, ticket, matchA.homeTeamId).reason, "goal-phase");
   command("START_SECOND_HALF", utc + 6000, false);
   command("FULL_TIME", utc + 7000, true);
-  assert.equal(beginControlledGoal(box.ctx, ticket, matchA.awayTeamId).reason, "goal-phase");
+  const closed = beginControlledGoal(box.ctx, ticket, matchA.awayTeamId);
+  assert.equal(closed.reason, "draft-unresolved");
+  assert.equal(closed.draft.captureIntentId, paused.draft.captureIntentId);
   const score = readControlledScore(box.ctx);
   assert.equal(score.score.home, 0);
   assert.equal(score.score.away, 0);
+});
+
+test("terminal closure refuses a new goal when no draft is waiting", () => {
+  const box = world();
+  const opened = kickoff(box);
+  const started = startControlledMatch(box.ctx, opened.ticket, {
+    available: true,
+    intentId: box.sample.intentId,
+    capturedAt: box.sample.anchor.capturedAt,
+    continuityDomainId: box.sample.anchor.continuityDomainId,
+    monotonicElapsedMs: box.sample.anchor.monotonicElapsedMs,
+  });
+  let ticket = started.ticket;
+  const utc = started.view.openStartUtc;
+  const command = (intent, at, confirmed) => {
+    const result = controlledLifecycleCommand({ ...box.ctx, intent: intent, utc: at, ticket: ticket, confirmed: confirmed });
+    assert.equal(result.ok, true, result.reason + " " + intent);
+    ticket = result.ticket;
+  };
+  command("END_FIRST_HALF", utc + 1000, true);
+  assert.equal(beginControlledGoal(box.ctx, ticket, matchA.homeTeamId).reason, "goal-phase");
+  command("START_SECOND_HALF", utc + 2000, false);
+  command("FULL_TIME", utc + 3000, true);
+  assert.equal(beginControlledGoal(box.ctx, ticket, matchA.homeTeamId).reason, "goal-phase");
 });
 
 test("a running preview is not promoted and the page callbacks use the unified host", () => {
@@ -314,5 +354,67 @@ test("a running preview is not promoted and the page callbacks use the unified h
   assert.equal(goal.includes("openLocalGoal"), false);
   assert.equal(controls.includes("event-unresolved"), true);
   assert.equal(device.includes("controlledLifecycleCommand"), true);
-  assert.equal(device.includes("zepp-monotonic-absent"), true);
+  assert.equal(device.includes("startSampleFromProbe"), true);
+  const probe = nodeRead(new URL("../utils/device_time_probe.js", import.meta.url), "utf8");
+  assert.equal(probe.includes("zepp-monotonic-absent"), true);
+  assert.equal(probe.includes("available: false"), true);
+});
+
+test("unreadable evidence is not replaced and the intent serial survives restart", () => {
+  const absent = startSampleFromProbe(probeTimeSources(null));
+  assert.equal(absent.available, false);
+  assert.equal(absent.blocker, "zepp-monotonic-absent");
+  assert.equal(Object.hasOwn(absent, "monotonicElapsedMs"), false);
+  const present = startSampleFromProbe(probeTimeSources({ getTime() {}, getUptime() {} }));
+  assert.equal(present.available, false);
+  assert.equal(present.blocker, "monotonic-present-unadopted");
+  assert.equal(present.adopted, false);
+
+  const box = world();
+  const opened = kickoff(box);
+  const started = startControlledMatch(box.ctx, opened.ticket, {
+    available: true,
+    intentId: box.sample.intentId,
+    capturedAt: box.sample.anchor.capturedAt,
+    continuityDomainId: box.sample.anchor.continuityDomainId,
+    monotonicElapsedMs: box.sample.anchor.monotonicElapsedMs,
+  });
+  const declarationName = "data://forref_watch_controlled_declaration_v1." + box.ctx.matchId + ".txt";
+  const kept = box.fs.readFileSync({ path: declarationName });
+  box.fs.writeFileSync({ path: declarationName, data: "{broken" });
+  const blocked = recoverControlledStart(box.ctx, started.ticket);
+  assert.equal(blocked.reason, "lifecycle-uncertain");
+  assert.equal(box.fs.readFileSync({ path: declarationName }), "{broken");
+  box.fs.writeFileSync({ path: declarationName, data: kept });
+  const home = beginControlledGoal(box.ctx, started.ticket, matchA.homeTeamId);
+  const away = beginControlledGoal(box.ctx, started.ticket, matchA.awayTeamId);
+  assert.equal(away.draft.captureIntentId, home.draft.captureIntentId);
+  box.fs.writeFileSync({ path: "data://forref_watch_controlled_goal_draft_v1." + box.ctx.matchId + ".txt", data: "{broken" });
+  const unreadable = beginControlledGoal(box.ctx, started.ticket, matchA.homeTeamId);
+  assert.equal(unreadable.reason, "lifecycle-uncertain");
+  assert.equal(box.fs.readFileSync({ path: "data://forref_watch_controlled_goal_draft_v1." + box.ctx.matchId + ".txt" }), "{broken");
+});
+
+test("the intent serial continues after the runtime is reopened", () => {
+  const box = world();
+  const opened = kickoff(box);
+  const started = startControlledMatch(box.ctx, opened.ticket, {
+    available: true,
+    intentId: box.sample.intentId,
+    capturedAt: box.sample.anchor.capturedAt,
+    continuityDomainId: box.sample.anchor.continuityDomainId,
+    monotonicElapsedMs: box.sample.anchor.monotonicElapsedMs,
+  });
+  const first = beginControlledGoal(box.ctx, started.ticket, matchA.homeTeamId);
+  const saved = confirmControlledGoal(box.ctx, started.ticket, first.draft);
+  assert.equal(saved.status, "Confirmed");
+  const before = JSON.parse(box.fs.readFileSync({ path: "data://forref_watch_controlled_designation_v1.txt" })).intentSerial;
+  resetControlledMatchHost();
+  resetMatchLifecycleForTests();
+  const resumed = bindLifecyclePage(openActivatedLifecycle({ ...box.ctx, fs: box.fs }).ticket);
+  const second = beginControlledGoal(box.ctx, resumed, matchA.awayTeamId);
+  assert.equal(second.ok, true, second.reason);
+  assert.notEqual(second.draft.captureIntentId, first.draft.captureIntentId);
+  const after = JSON.parse(box.fs.readFileSync({ path: "data://forref_watch_controlled_designation_v1.txt" })).intentSerial;
+  assert.equal(after, before + 1);
 });

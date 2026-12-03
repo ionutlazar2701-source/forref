@@ -1,0 +1,65 @@
+const files = new Map();
+const fds = new Map();
+let nextFd = 1;
+let failJournal = false;
+
+export function resetPlatformFiles() {
+  files.clear();
+  fds.clear();
+  nextFd = 1;
+  failJournal = false;
+}
+
+export function setFailJournal(value) {
+  failJournal = !!value;
+}
+
+export function platformFile(path) {
+  return files.has(path) ? files.get(path) : null;
+}
+
+export function platformPaths() {
+  return [...files.keys()];
+}
+
+export function readFileSync(request) {
+  const path = request && request.path;
+  if (!files.has(path)) {
+    throw new Error("ENOENT: " + path);
+  }
+  return files.get(path);
+}
+
+export function writeFileSync(request) {
+  files.set(request.path, String(request.data));
+}
+
+export function statSync(request) {
+  if (!files.has(request.path)) throw new Error("ENOENT: " + request.path);
+  return { size: files.get(request.path).length };
+}
+
+export function openSync(request) {
+  if (failJournal && String(request.path).endsWith(".journal")) throw new Error("interrupted");
+  const fd = nextFd;
+  nextFd += 1;
+  if (!files.has(request.path)) files.set(request.path, "");
+  fds.set(fd, request.path);
+  return fd;
+}
+
+export function writeSync(request) {
+  const path = fds.get(request.fd);
+  if (!path) throw new Error("EBADF");
+  const text = new TextDecoder().decode(request.buffer);
+  files.set(path, files.get(path) + text);
+  return request.buffer.byteLength;
+}
+
+export function closeSync() {
+  return 0;
+}
+
+export const O_WRONLY = 1;
+export const O_CREAT = 2;
+export const O_APPEND = 4;

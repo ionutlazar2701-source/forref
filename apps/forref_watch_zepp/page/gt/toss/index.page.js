@@ -48,30 +48,31 @@ function choose(opened, teamId) {
 }
 
 function start(opened) {
-  const current = resumeDeviceLifecycle();
-  if (!current.ok) {
-    show(logDevice("toss"), current);
+  if (!opened || !opened.ok || !opened.ticket || !opened.view) {
+    show(logDevice("toss"), opened || { ok: false });
     return;
   }
   const designated = deviceControlledDesignation();
   if (designated === false) {
-    show(logDevice("toss"), current, t("lifecycleUncertain"));
+    show(logDevice("toss"), opened, t("lifecycleUncertain"));
     return;
   }
-  if (designated && designated.matchId === current.view.matchId) {
-    const started = beginDeviceControlledStart(current.ticket, deviceStartSample());
+  if (designated && designated.matchId === opened.view.matchId) {
+    const started = beginDeviceControlledStart(opened.ticket, deviceStartSample());
     if (!started.ok) {
-      const notice = started.blocker === "zepp-monotonic-absent" ? t("timeUnassessed") : t("lifecycleUncertain");
-      show(logDevice("toss"), current, notice);
+      const notice = started.blocker ? t("timeUnassessed") : t("lifecycleUncertain");
+      console.log("FORREF_CONTROLLED start reason=" + started.reason + " blocker=" + (started.blocker || ""));
+      show(logDevice("toss"), opened, notice);
       return;
     }
     push({ url: "page/gt/match-live/index.page" });
     return;
   }
-  if (current.view.phase === "READY") {
-    const started = startDevicePreview(current.view.matchId, deviceNow(), current.ticket);
+  if (opened.view.phase === "READY") {
+    const started = startDevicePreview(opened.view.matchId, deviceNow(), opened.ticket);
     if (!started.ok) {
-      show(logDevice("toss"), current);
+      console.log("FORREF_CONTROLLED preview reason=" + started.reason);
+      show(logDevice("toss"), opened, t("lifecycleUncertain"));
       return;
     }
   }

@@ -46,8 +46,12 @@ function scoreLabel(line) {
   return t("scoreUnavailable");
 }
 
-function openGoal(teamId) {
-  push({ url: "page/gt/goal/index.page", params: JSON.stringify({ teamId: teamId }) });
+function openGoal(ticket, teamId) {
+  if (!ticket || ticket.matchId == null || !teamId) return;
+  push({
+    url: "page/gt/goal/index.page",
+    params: JSON.stringify({ teamId: teamId, ticket: ticket }),
+  });
 }
 
 function showUncertain() {
@@ -86,10 +90,11 @@ function paint(view, line, designated) {
   const timeColor = view.unverified ? TEXT_WARNING : ACCENT;
   textAt(12, lay.phaseY, metrics.width - 24, 28, phaseLabel(view), 20, timeColor);
   digitNode = textAt(12, lay.timeY, metrics.width - 24, 48, face, 40, view.unverified ? TEXT_WARNING : TEXT_PRIMARY, true);
-  if (designated) {
+  const ticket = opened && opened.ticket;
+  if (designated && ticket && ticket.matchId === view.matchId) {
     textAt(12, lay.timeY + 48, metrics.width - 24, 28, scoreText, 22, line && line.kind === "KnownScore" ? TEXT_PRIMARY : TEXT_WARNING, true);
-    button(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, () => openGoal(view.homeTeamId), "navigation", "match-live-home", metrics);
-    button(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, () => openGoal(view.awayTeamId), "navigation", "match-live-away", metrics);
+    button(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, () => openGoal(ticket, view.homeTeamId), "navigation", "match-live-home", metrics);
+    button(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, () => openGoal(ticket, view.awayTeamId), "navigation", "match-live-away", metrics);
   } else {
     textAt(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, 18, TEXT_PRIMARY);
     textAt(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, 18, TEXT_PRIMARY);
@@ -122,10 +127,11 @@ function show() {
   const line = designated ? readDeviceControlledScore(resumed.view.matchId).score : null;
   paint(resumed.view, line, designated);
   stopTimer();
+  const ticket = resumed.ticket;
   timer = setInterval(() => {
-    if (!opened || !opened.ticket) return;
+    if (!opened || !ticket) return;
     const before = lifecycleStorageWrites();
-    const sampled = sampleDeviceClock(opened.ticket.matchId, deviceNow(), opened.ticket);
+    const sampled = sampleDeviceClock(ticket.matchId, deviceNow(), ticket);
     if (!sampled.ok || sampled.reason === "stale-callback" || sampled.reason === "stale-page" || sampled.reason === "stale-phase" || sampled.reason === "stale-command") {
       return;
     }
@@ -133,7 +139,7 @@ function show() {
       showUncertain();
       return;
     }
-    opened = sampled;
+    opened = Object.assign({}, sampled, { ticket: ticket });
     paint(sampled.view, line, designated);
     if (sampled.displayOnly && lifecycleStorageWrites() !== before) {
       console.log("FORREF_LIFECYCLE display-write=unexpected");

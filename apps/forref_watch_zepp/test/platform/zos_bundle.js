@@ -1,0 +1,109 @@
+import {
+  closeSync,
+  O_APPEND,
+  O_CREAT,
+  O_WRONLY,
+  openSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+} from "./fs_backend.js";
+
+const live = [];
+
+export function resetWidgets() {
+  live.splice(0, live.length);
+}
+
+export function liveWidgets() {
+  return live.slice();
+}
+
+export function createWidget(type, props) {
+  const node = {
+    type: type,
+    props: props,
+    setProperty() {
+      return true;
+    },
+  };
+  live.push(node);
+  return node;
+}
+
+export function deleteWidget(node) {
+  const index = live.indexOf(node);
+  if (index >= 0) live.splice(index, 1);
+}
+
+export const widget = {
+  FILL_RECT: "fill",
+  TEXT: "text",
+  BUTTON: "button",
+  STROKE_RECT: "stroke",
+  ARC: "arc",
+};
+
+export const align = { CENTER_H: "center-h", CENTER_V: "center-v" };
+export const text_style = { WRAP: "wrap" };
+export const prop = { TEXT: "text" };
+
+export const SCREEN_SHAPE_ROUND = 1;
+export const KEY_BACK = 1;
+export const KEY_EVENT_CLICK = 1;
+
+export function getDeviceInfo() {
+  return {
+    width: 390,
+    height: 450,
+    screenShape: 0,
+    deviceName: "Amazfit Bip 6",
+    keyNumber: 1,
+    keyType: 1,
+    deviceSource: 9765120,
+  };
+}
+
+export function getLanguage() {
+  return 2;
+}
+
+export function getSettings() {
+  return { screen: { status: 1 } };
+}
+
+export class Time {
+  getTime() {
+    return 1700000000;
+  }
+}
+
+export class LocalStorage {
+  setItem() {}
+  getItem() {
+    return "";
+  }
+}
+
+export function onKey() {}
+
+export const pushes = [];
+
+export function push(url) {
+  pushes.push(url);
+}
+
+export function back() {}
+
+export {
+  closeSync,
+  O_APPEND,
+  O_CREAT,
+  O_WRONLY,
+  openSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  writeSync,
+};
