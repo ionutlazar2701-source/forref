@@ -1,6 +1,6 @@
 import { push, back } from "@zos/router";
 import { logDevice, bindBack, stack } from "../../../utils/chrome";
-import { resumeDeviceLifecycle } from "../../../utils/match_lifecycle_device";
+import { inspectDeviceLifecycle, resumeDeviceLifecycle } from "../../../utils/match_lifecycle_device";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
 
@@ -14,9 +14,12 @@ Page({
     bindBack(false);
     const opened = resumeDeviceLifecycle();
     if (!opened.ok || !opened.view) {
+      const evidence = inspectDeviceLifecycle(opened.matchId || "");
       const label = opened.uncertain ? t("lifecycleUncertain") : opened.reason === "lifecycle-held" ? t("lifecycleHeld") : t("noOpenMatch");
+      const code = (opened.diagnostic || opened.reason || "hub-reopen") + " owner=" + evidence.owner + " record=" + evidence.record;
       stack(metrics, t("hub"), [
         { label: label, color: TEXT_WARNING },
+        { label: code, color: TEXT_WARNING },
         { label: t("back"), action: () => back() },
       ]);
       return;

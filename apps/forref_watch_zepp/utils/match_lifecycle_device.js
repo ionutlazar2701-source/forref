@@ -21,6 +21,7 @@ import {
   bindLifecyclePage,
   chooseKickoffTeam,
   endWarmup,
+  inspectLifecycleEvidence,
   lifecycleOwnerMatch,
   openActivatedLifecycle,
   sampleControlledClock,
@@ -30,7 +31,7 @@ import {
 import { createFileProvisionStore } from "./provision_transport.js";
 
 export function deviceLifecycleFs() {
-  return { readFileSync: readFileSync, writeFileSync: writeFileSync };
+  return { readFileSync: readFileSync, writeFileSync: writeFileSync, statSync: statSync };
 }
 
 export function deviceLifecycleRegistry() {
@@ -70,11 +71,29 @@ export function openDeviceLifecycle(matchId) {
   });
 }
 
+export function inspectDeviceLifecycle(matchId) {
+  return inspectLifecycleEvidence(deviceLifecycleFs(), matchId);
+}
+
 export function resumeDeviceLifecycle() {
   const owner = lifecycleOwnerMatch(deviceLifecycleFs());
-  if (!owner.ok) return owner;
-  if (!owner.matchId) return { ok: false, reason: "no-match", officialMatchStarted: false, officialPeriodStarted: false, officialMatchEnded: false };
-  return openDeviceLifecycle(owner.matchId);
+  if (!owner.ok) {
+    console.log("FORREF_LIFECYCLE hub-reopen refuse=" + (owner.diagnostic || owner.reason));
+    return owner;
+  }
+  if (!owner.matchId) {
+    return {
+      ok: false,
+      reason: "no-match",
+      diagnostic: "hub-no-owner",
+      officialMatchStarted: false,
+      officialPeriodStarted: false,
+      officialMatchEnded: false,
+    };
+  }
+  const opened = openDeviceLifecycle(owner.matchId);
+  if (!opened.ok) console.log("FORREF_LIFECYCLE hub-reopen refuse=" + (opened.diagnostic || opened.reason));
+  return opened;
 }
 
 function admissionFor(matchId) {

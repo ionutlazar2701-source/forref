@@ -1,4 +1,4 @@
-import { inspectLifecycleTicket, openActivatedLifecycle, performLifecycleCommand } from "./match_lifecycle.js";
+import { classifyStoredFile, inspectLifecycleTicket, openActivatedLifecycle, performLifecycleCommand } from "./match_lifecycle.js";
 import { CONTROLLED_MATCH_NAMESPACE } from "./controlled_match_memory.js";
 import { UTC_DECLARATION_KIND, validUtcDeclaration } from "./controlled_start_declaration.js";
 import { CONTROLLED_UTC_SCORE_VERSION, openControlledUtcScoreMatch } from "./controlled_watch_capture.js";
@@ -14,10 +14,11 @@ export function resetControlledMatchHost() {
   runtime = { matchId: "", port: null };
 }
 
-function fail(reason, uncertain) {
+function fail(reason, uncertain, diagnostic) {
   return {
     ok: false,
     reason: reason,
+    diagnostic: diagnostic || reason,
     uncertain: !!uncertain,
     temporalProven: false,
     elapsedTime: { status: "unavailable" },
@@ -37,16 +38,10 @@ function absentError(err) {
 }
 
 function readEvidence(fs, name) {
-  let text;
+  const read = classifyStoredFile(fs, pathFor(name));
+  if (read.status !== "ok") return { status: read.status };
   try {
-    text = fs.readFileSync({ path: pathFor(name), options: { encoding: "utf8" } });
-  } catch (err) {
-    return { status: absentError(err) ? "absent" : "unreadable" };
-  }
-  if (text == null) return { status: "unreadable" };
-  if (text === "") return { status: "empty" };
-  try {
-    const value = JSON.parse(text);
+    const value = JSON.parse(read.text);
     if (!value || typeof value !== "object" || Array.isArray(value)) return { status: "corrupt" };
     return { status: "ok", value: value };
   } catch (err) {

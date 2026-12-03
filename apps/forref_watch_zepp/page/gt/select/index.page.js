@@ -8,7 +8,7 @@ import { INSTALLATION_FILE } from "../../../utils/installation_id";
 import { MATCH_REGISTRY_FILE, readMatchRegistry, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { CONTROLLED_ACTIVATION_FILE, readControlledActivation } from "../../../utils/selected_gate";
-import { designateDeviceMatch, openDeviceLifecycle } from "../../../utils/match_lifecycle_device";
+import { designateDeviceMatch, inspectDeviceLifecycle, openDeviceLifecycle } from "../../../utils/match_lifecycle_device";
 import { resolveSelectedMatch } from "../../../utils/selected_match";
 import { startControlledActivation } from "../../../utils/selected_entry";
 import { t } from "../../../utils/text";
@@ -76,6 +76,7 @@ Page({
     this._matchId = "";
     this._busy = false;
     this._notice = "";
+    this._code = "";
   },
   build() {
     this._metrics = logDevice("select");
@@ -117,6 +118,7 @@ Page({
         });
       }
       if (this._notice) rows.push({ label: this._notice, color: TEXT_WARNING });
+      if (this._code) rows.push({ label: this._code, color: TEXT_WARNING });
       rows.push({ label: t("matchList"), action: () => this.showList() });
       stack(this._metrics, selected.homeName, rows);
       return;
@@ -138,18 +140,29 @@ Page({
   openMatch(matchId) {
     this._matchId = matchId;
     this._notice = "";
+    this._code = "";
     this.paint();
   },
   showList() {
     this._matchId = "";
     this._notice = "";
+    this._code = "";
+    this.paint();
+  },
+  showRefusal(result) {
+    const evidence = inspectDeviceLifecycle(this._matchId);
+    const code = (result && (result.diagnostic || result.reason)) || "";
+    this._code = code + " owner=" + evidence.owner + " record=" + evidence.record;
+    if (result && result.reason === "lifecycle-held") this._notice = t("lifecycleHeld");
+    else if (result && (result.uncertain || result.reason === "preview-not-promoted")) this._notice = t("lifecycleUncertain");
+    else this._notice = t("admissionUnread");
+    console.log("FORREF_LIFECYCLE screen=" + this._code);
     this.paint();
   },
   control(matchId) {
     const marked = designateDeviceMatch(matchId);
     if (!marked.ok) {
-      this._notice = marked.reason === "preview-not-promoted" ? t("lifecycleUncertain") : marked.uncertain ? t("lifecycleUncertain") : t("admissionUnread");
-      this.paint();
+      this.showRefusal(marked);
       return;
     }
     this.enter(matchId);
@@ -157,11 +170,11 @@ Page({
   enter(matchId) {
     const opened = openDeviceLifecycle(matchId);
     if (!opened.ok) {
-      this._notice = opened.uncertain ? t("lifecycleUncertain") : opened.reason === "lifecycle-held" ? t("lifecycleHeld") : t("admissionUnread");
-      this.paint();
+      this.showRefusal(opened);
       return;
     }
     this._notice = "";
+    this._code = "";
     push({ url: "page/gt/hub/index.page" });
   },
   activate(matchId) {

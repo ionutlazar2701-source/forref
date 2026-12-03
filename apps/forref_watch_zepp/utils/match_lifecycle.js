@@ -3,7 +3,6 @@
 // and it does not admit an official match, period, or terminal record.
 // Display samples do not rewrite a UTC-segment session. Commands do, after read-back.
 // The legacy diagnostic clock files and the singleton live session stay untouched.
-import { readStoredText } from "./goal_journal.js";
 import { durablePath } from "./installation_continuity.js";
 import {
   Phase,
@@ -76,8 +75,87 @@ export function lifecycleFileName(matchId) {
   return "forref_watch_lifecycle_v1." + matchId + ".txt";
 }
 
+function absentError(err) {
+  const name = String(err && err.message ? err.message : err);
+  return name.indexOf("ENOENT") >= 0 || name.indexOf("No such") >= 0 || name.indexOf("not found") >= 0;
+}
+
+function decodeUtf8(bytes) {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    const b0 = bytes[i];
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if (b0 < 0xe0 && i + 1 < bytes.length) {
+      out += String.fromCharCode(((b0 & 0x1f) << 6) | (bytes[i + 1] & 0x3f));
+      i += 1;
+    } else if (b0 < 0xf0 && i + 2 < bytes.length) {
+      out += String.fromCharCode(((b0 & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f));
+      i += 2;
+    } else if (i + 3 < bytes.length) {
+      const point = ((b0 & 0x07) << 18) | ((bytes[i + 1] & 0x3f) << 12) | ((bytes[i + 2] & 0x3f) << 6) | (bytes[i + 3] & 0x3f);
+      const shifted = point - 0x10000;
+      out += String.fromCharCode(0xd800 + (shifted >> 10), 0xdc00 + (shifted & 0x3ff));
+      i += 3;
+    } else {
+      return null;
+    }
+  }
+  return out;
+}
+
+function payloadBytes(value) {
+  if (typeof ArrayBuffer !== "undefined" && value instanceof ArrayBuffer) return new Uint8Array(value);
+  if (typeof Uint8Array !== "undefined" && value instanceof Uint8Array) return value;
+  if (typeof DataView !== "undefined" && value instanceof DataView) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  }
+  return null;
+}
+
+function decodePayload(value) {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && typeof value.data === "string") return value.data;
+  const bytes = payloadBytes(value);
+  if (!bytes) return null;
+  let end = bytes.length;
+  while (end > 0 && bytes[end - 1] === 0) end -= 1;
+  const text = decodeUtf8(end === bytes.length ? bytes : bytes.subarray(0, end));
+  return text == null ? null : text;
+}
+
+export function classifyStoredFile(fs, path) {
+  let presence = "unknown";
+  if (fs && typeof fs.statSync === "function") {
+    try {
+      const stat = fs.statSync({ path: path });
+      if (stat == null) presence = "absent";
+      else if (typeof stat.size !== "number" || stat.size < 0) presence = "unreadable";
+      else if (stat.size === 0) presence = "empty";
+      else presence = "present";
+    } catch (err) {
+      presence = absentError(err) ? "absent" : "unreadable";
+    }
+  }
+  if (presence === "absent" || presence === "empty" || presence === "unreadable") {
+    return { status: presence, text: "" };
+  }
+  let raw;
+  try {
+    raw = fs.readFileSync({ path: path, options: { encoding: "utf8" } });
+  } catch (err) {
+    if (absentError(err) && presence === "unknown") return { status: "absent", text: "" };
+    return { status: "unreadable", text: "" };
+  }
+  if (raw == null || raw === undefined) return { status: "unreadable", text: "" };
+  const text = decodePayload(raw);
+  if (text == null) return { status: "unreadable", text: "" };
+  if (text === "") return { status: "empty", text: "" };
+  return { status: "ok", text: text };
+}
+
 function readText(fs, name) {
-  return readStoredText(fs, durablePath(name));
+  return classifyStoredFile(fs, durablePath(name));
 }
 
 function writeText(fs, name, text) {
@@ -88,19 +166,18 @@ function writeText(fs, name, text) {
   } catch (err) {
     return false;
   }
-  const back = readStoredText(fs, path);
+  const back = classifyStoredFile(fs, path);
   return back.status === "ok" && back.text === text;
 }
 
 function readOwner(fs) {
   const read = readText(fs, LIFECYCLE_OWNER_FILE);
-  if (read.status === "absent") return { ok: true, matchId: "" };
-  if (read.status !== "ok") return { ok: false, reason: "lifecycle-uncertain", uncertain: true };
+  if (read.status === "absent") return { ok: true, matchId: "", diagnostic: "owner-absent" };
+  if (read.status === "empty") return closed("owner-empty", true);
+  if (read.status !== "ok") return closed("owner-" + read.status, true);
   const matchId = String(read.text).trim();
-  if (matchId && !lifecycleFileName(matchId)) {
-    return { ok: false, reason: "lifecycle-uncertain", uncertain: true };
-  }
-  return { ok: true, matchId: matchId };
+  if (matchId && !lifecycleFileName(matchId)) return closed("owner-invalid", true);
+  return { ok: true, matchId: matchId, diagnostic: matchId ? "owner-present" : "owner-absent" };
 }
 
 export function lifecycleOwnerMatch(fs) {
@@ -109,16 +186,15 @@ export function lifecycleOwnerMatch(fs) {
 
 function readRecord(fs, matchId) {
   const name = lifecycleFileName(matchId);
-  if (!name) return { status: "uncertain" };
+  if (!name) return { status: "unreadable" };
   const read = readText(fs, name);
-  if (read.status === "absent") return { status: "absent" };
-  if (read.status !== "ok") return { status: "unreadable" };
+  if (read.status !== "ok") return { status: read.status };
   try {
     const value = JSON.parse(read.text);
-    if (!value || value.v !== 1 || typeof value !== "object" || Array.isArray(value)) return { status: "uncertain" };
+    if (!value || value.v !== 1 || typeof value !== "object" || Array.isArray(value)) return { status: "corrupt" };
     return { status: "ok", value: value };
   } catch (err) {
-    return { status: "uncertain" };
+    return { status: "corrupt" };
   }
 }
 
@@ -128,17 +204,22 @@ function writeRecord(fs, record) {
   return writeText(fs, name, JSON.stringify(record));
 }
 
+function identityField(record, context) {
+  if (record.matchId !== context.matchId) return "matchId";
+  if (record.contentHash !== context.contentHash) return "contentHash";
+  if (record.principalId !== context.principalId) return "principalId";
+  if (record.writerDeviceId !== context.writerDeviceId) return "writerDeviceId";
+  if (record.generation !== context.generation) return "generation";
+  if (record.homeTeamId !== context.homeTeamId) return "homeTeamId";
+  if (record.homeName !== context.homeName) return "homeName";
+  if (record.awayTeamId !== context.awayTeamId) return "awayTeamId";
+  if (record.awayName !== context.awayName) return "awayName";
+  if (record.halfDurationMs !== context.halfDurationMs) return "halfDurationMs";
+  return "";
+}
+
 function sameIdentity(record, context) {
-  return record.matchId === context.matchId &&
-    record.contentHash === context.contentHash &&
-    record.principalId === context.principalId &&
-    record.writerDeviceId === context.writerDeviceId &&
-    record.generation === context.generation &&
-    record.homeTeamId === context.homeTeamId &&
-    record.homeName === context.homeName &&
-    record.awayTeamId === context.awayTeamId &&
-    record.awayName === context.awayName &&
-    record.halfDurationMs === context.halfDurationMs;
+  return identityField(record, context) === "";
 }
 
 function finiteMs(value) {
@@ -261,10 +342,12 @@ function blank(context) {
   };
 }
 
-function closed(reason, uncertain) {
+function closed(reason, uncertain, diagnostic) {
+  const code = diagnostic || reason;
   return {
     ok: false,
     reason: reason,
+    diagnostic: code,
     uncertain: !!uncertain,
     officialMatchStarted: false,
     officialPeriodStarted: false,
@@ -360,9 +443,13 @@ function heldOther(fs, matchId) {
   if (!owner.ok) return owner;
   if (!owner.matchId || owner.matchId === matchId) return { ok: true };
   const other = readRecord(fs, owner.matchId);
-  if (other.status !== "ok") return closed("lifecycle-uncertain", true);
-  if (auditRecord(other.value)) return closed("lifecycle-uncertain", true);
-  if (unfinished(other.value)) return closed("lifecycle-held", false);
+  if (other.status === "absent") return closed("other-record-absent", true);
+  if (other.status === "empty") return closed("other-record-empty", true);
+  if (other.status === "corrupt") return closed("other-record-corrupt", true);
+  if (other.status !== "ok") return closed("other-record-unreadable", true);
+  const problem = auditRecord(other.value);
+  if (problem) return closed("other-audit-" + problem, true);
+  if (unfinished(other.value)) return closed("lifecycle-held", false, "lifecycle-held");
   return { ok: true };
 }
 
@@ -377,12 +464,14 @@ function commit(fs, record, utc) {
   record.officialMatchStarted = false;
   record.officialPeriodStarted = false;
   record.officialMatchEnded = false;
-  if (!writeRecord(fs, record)) return closed("lifecycle-uncertain", true);
+  if (!writeRecord(fs, record)) return closed("record-write-failed", true);
   const back = readRecord(fs, record.matchId);
-  if (back.status !== "ok" || auditRecord(back.value)) return closed("lifecycle-uncertain", true);
-  if (terminal(back.value) && !releaseOwner(fs, record.matchId)) return closed("lifecycle-uncertain", true);
+  if (back.status !== "ok") return closed("record-readback-" + back.status, true);
+  const problem = auditRecord(back.value);
+  if (problem) return closed("record-readback-audit-" + problem, true);
+  if (terminal(back.value) && !releaseOwner(fs, record.matchId)) return closed("owner-release-failed", true);
   const saved = readRecord(fs, record.matchId);
-  if (saved.status !== "ok") return closed("lifecycle-uncertain", true);
+  if (saved.status !== "ok") return closed("record-readback-" + saved.status, true);
   return accepted(saved.value, null, utc);
 }
 
@@ -393,34 +482,111 @@ export function openActivatedLifecycle(input) {
     installation: input.installation,
     openProvision: input.openProvision,
   });
-  if (!selected.ok) return closed(selected.reason, false);
+  if (!selected.ok) return closed(selected.reason, false, "selected-" + selected.reason);
   const context = selected.context;
-  if (context.admissionState !== "WATCH_ACTIVATED") return closed("not-activated", false);
+  if (context.admissionState !== "WATCH_ACTIVATED") return closed("not-activated", false, "selected-not-activated");
   const held = heldOther(input.fs, context.matchId);
-  if (!held.ok) return held;
+  if (!held.ok) {
+    console.log("FORREF_LIFECYCLE refuse=" + held.diagnostic + " match=" + context.matchId);
+    return held;
+  }
   const loaded = readRecord(input.fs, context.matchId);
-  if (loaded.status === "uncertain" || loaded.status === "unreadable") return closed("lifecycle-uncertain", true);
   if (loaded.status === "ok") {
     const record = loaded.value;
-    if (!sameIdentity(record, context) || auditRecord(record)) return closed("lifecycle-uncertain", true);
+    const field = identityField(record, context);
+    if (field) {
+      const refused = closed("identity-" + field, true);
+      console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+      return refused;
+    }
+    const problem = auditRecord(record);
+    if (problem) {
+      const refused = closed("audit-" + problem, true);
+      console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+      return refused;
+    }
     const owner = readOwner(input.fs);
-    if (!owner.ok) return owner;
+    if (!owner.ok) {
+      console.log("FORREF_LIFECYCLE refuse=" + owner.diagnostic + " match=" + context.matchId);
+      return owner;
+    }
     if (owner.matchId !== record.matchId) {
-      if (!writeText(input.fs, LIFECYCLE_OWNER_FILE, record.matchId)) return closed("lifecycle-uncertain", true);
+      if (!writeText(input.fs, LIFECYCLE_OWNER_FILE, record.matchId)) {
+        const refused = closed("owner-write-failed", true);
+        console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+        return refused;
+      }
+      const restored = readOwner(input.fs);
+      if (!restored.ok || restored.matchId !== record.matchId) {
+        const refused = closed("owner-readback-failed", true);
+        console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+        return refused;
+      }
       console.log("FORREF_LIFECYCLE owner-restored match=" + record.matchId);
     }
     runtime.ownerMatchId = record.matchId;
     return accepted(record);
   }
+  if (loaded.status !== "absent") {
+    const refused = closed("record-" + loaded.status, true);
+    console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+    return refused;
+  }
   const owner = readOwner(input.fs);
-  if (!owner.ok) return owner;
-  if (owner.matchId === context.matchId) return closed("lifecycle-uncertain", true);
+  if (!owner.ok) {
+    console.log("FORREF_LIFECYCLE refuse=" + owner.diagnostic + " match=" + context.matchId);
+    return owner;
+  }
+  if (owner.matchId === context.matchId) {
+    const refused = closed("owner-without-record", true);
+    console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+    return refused;
+  }
   const created = blank(context);
-  if (auditRecord(created)) return closed("lifecycle-uncertain", true);
-  if (!writeRecord(input.fs, created)) return closed("lifecycle-uncertain", true);
-  if (!writeText(input.fs, LIFECYCLE_OWNER_FILE, created.matchId)) return closed("lifecycle-uncertain", true);
+  const createdProblem = auditRecord(created);
+  if (createdProblem) {
+    const refused = closed("create-audit-" + createdProblem, true);
+    console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+    return refused;
+  }
+  if (!writeRecord(input.fs, created)) {
+    const refused = closed("record-write-failed", true);
+    console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+    return refused;
+  }
+  const back = readRecord(input.fs, created.matchId);
+  if (back.status !== "ok" || auditRecord(back.value) || identityField(back.value, context)) {
+    const detail = back.status !== "ok" ? back.status : (identityField(back.value, context) || auditRecord(back.value));
+    const refused = closed("record-readback-" + detail, true);
+    console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+    return refused;
+  }
+  if (!writeText(input.fs, LIFECYCLE_OWNER_FILE, created.matchId)) {
+    const refused = closed("owner-write-failed", true);
+    console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+    return refused;
+  }
+  const savedOwner = readOwner(input.fs);
+  if (!savedOwner.ok || savedOwner.matchId !== created.matchId) {
+    const refused = closed("owner-readback-failed", true);
+    console.log("FORREF_LIFECYCLE refuse=" + refused.diagnostic + " match=" + context.matchId);
+    return refused;
+  }
   runtime.ownerMatchId = created.matchId;
   return accepted(created);
+}
+
+export function inspectLifecycleEvidence(fs, matchId) {
+  const owner = readOwner(fs);
+  const id = matchId || (owner.ok ? owner.matchId : "");
+  const record = id ? readRecord(fs, id) : { status: "absent" };
+  return {
+    ok: true,
+    written: false,
+    owner: owner.ok ? (owner.matchId ? "present" : "absent") : owner.diagnostic,
+    record: record.status,
+    ownerMatchId: owner.ok ? owner.matchId : "",
+  };
 }
 
 export function inspectLifecycleTicket(fs, matchId, ticket) {
@@ -433,9 +599,9 @@ function requireTicket(fs, matchId, ticket) {
   }
   if (ticket.page != null && ticket.page !== runtime.page) return closed("stale-page", false);
   const loaded = readRecord(fs, matchId);
-  if (loaded.status !== "ok") return closed("lifecycle-uncertain", true);
+  if (loaded.status !== "ok") return closed("record-" + loaded.status, true);
   const problem = auditRecord(loaded.value);
-  if (problem) return closed("lifecycle-uncertain", true);
+  if (problem) return closed("audit-" + problem, true);
   if (ticket.phase != null && ticket.phase !== loaded.value.clock.phase) return closed("stale-phase", false);
   if (ticket.seq != null && ticket.seq !== loaded.value.clock.seq) return closed("stale-command", false);
   return { ok: true, record: loaded.value };
@@ -453,7 +619,8 @@ function revalidate(record, admission) {
   });
   if (!selected.ok) return closed(selected.reason, false);
   if (selected.context.admissionState !== "WATCH_ACTIVATED") return closed("not-activated", false);
-  if (!sameIdentity(record, selected.context)) return closed("lifecycle-uncertain", true);
+  const field = identityField(record, selected.context);
+  if (field) return closed("identity-" + field, true);
   return { ok: true };
 }
 

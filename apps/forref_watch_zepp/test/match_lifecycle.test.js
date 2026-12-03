@@ -280,6 +280,7 @@ test("damaged lifecycle persistence stays uncertain and is not replaced", () => 
   resetMatchLifecycleForTests();
   const damaged = openActivatedLifecycle(box.input(matchB));
   assert.equal(damaged.ok, false);
+  assert.equal(damaged.diagnostic, "record-corrupt");
   assert.equal(damaged.uncertain, true);
   assert.equal(damaged.officialMatchStarted, false);
   assert.equal(box.fs.files[fileOf(matchB)], "not-json");
@@ -299,6 +300,7 @@ test("damaged lifecycle persistence stays uncertain and is not replaced", () => 
     clock: { halfLimitMs: 45 * MINUTE_MS, phase: "READY" },
   });
   const mismatched = openActivatedLifecycle(box.input(matchB));
+  assert.equal(mismatched.diagnostic, "identity-halfDurationMs");
   assert.equal(mismatched.uncertain, true);
   assert.equal(JSON.parse(box.fs.files[fileOf(matchB)]).halfDurationMs, 45 * MINUTE_MS);
 });
