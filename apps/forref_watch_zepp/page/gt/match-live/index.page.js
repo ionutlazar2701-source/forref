@@ -1,15 +1,17 @@
-import { back } from "@zos/router";
-import { logDevice, bindBack, button, clear, paintBase, textAt } from "../../../utils/chrome";
+import { push, back } from "@zos/router";
+import { logDevice, bindBack, button, clear, paintBase, setWidgetText, textAt } from "../../../utils/chrome";
 import { layoutLive } from "../../../utils/geometry";
-import { resumeDeviceLifecycle, deviceLifecycleFs } from "../../../utils/match_lifecycle_device";
-import { sampleControlledClock } from "../../../utils/match_lifecycle";
+import { bindDevicePage, resumeDeviceLifecycle, sampleDeviceClock } from "../../../utils/match_lifecycle_device";
+import { lifecycleStorageWrites } from "../../../utils/match_lifecycle";
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
 import { ACCENT, TEXT_PRIMARY, TEXT_WARNING } from "../../../utils/theme";
 
 let timer = null;
 let metrics = null;
-let ticket = null;
+let opened = null;
+let shellKey = "";
+let digitNode = null;
 
 function stopTimer() {
   if (timer) {
@@ -23,48 +25,114 @@ function phaseLabel(view) {
   if (view.phase === "READY") return t("clockReady");
   if (view.phase === "HALF_TIME") return t("halfTime");
   if (view.phase === "FULL_TIME") return t("fullTimeState");
+  if (view.phase === "ABANDONED") return t("abandoned");
+  if (view.phase.indexOf("SUSPENDED") >= 0) return t("matchSuspended");
   const period = view.phase.indexOf("SECOND") === 0 ? t("period2") : t("period1");
   if (view.phase.indexOf("PAUSED") >= 0) return period + " · " + t("clockPaused");
   return period + " · " + t("running");
 }
 
+function faceOf(view) {
+  return view.face || t("timeUnverified");
+}
+
+function shellOf(view) {
+  return view.phase + "|" + view.unverified + "|" + view.added + "|" + view.mark + "|" + view.homeName + "|" + view.awayName;
+}
+
+function showUncertain() {
+  stopTimer();
+  clear();
+  paintBase(metrics);
+  shellKey = "";
+  digitNode = null;
+  textAt(12, 80, metrics.width - 24, 32, t("lifecycleUncertain"), 18, TEXT_WARNING);
+  button(
+    12,
+    metrics.height - 124,
+    metrics.width - 24,
+    44,
+    t("matchControls"),
+    () => push({ url: "page/gt/match-controls/index.page" }),
+    "navigation",
+    "match-live-controls",
+    metrics
+  );
+  button(12, metrics.height - 70, metrics.width - 24, 44, t("back"), () => back(), "navigation", "match-live-back", metrics);
+}
+
 function paint(view) {
+  const key = shellOf(view);
+  const face = faceOf(view);
+  if (digitNode && shellKey === key) {
+    setWidgetText(digitNode, face);
+    return;
+  }
   clear();
   paintBase(metrics);
   const lay = layoutLive(metrics, "A");
   const timeColor = view.unverified ? TEXT_WARNING : ACCENT;
   textAt(12, lay.phaseY, metrics.width - 24, 28, phaseLabel(view), 20, timeColor);
-  textAt(12, lay.timeY, metrics.width - 24, 48, view.digits || t("timeUnverified"), 40, view.unverified ? TEXT_WARNING : TEXT_PRIMARY);
+  digitNode = textAt(12, lay.timeY, metrics.width - 24, 48, face, 40, view.unverified ? TEXT_WARNING : TEXT_PRIMARY, true);
   textAt(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, 18, TEXT_PRIMARY);
   textAt(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, 18, TEXT_PRIMARY);
   textAt(12, lay.home.y + 44, metrics.width - 24, 28, t("notOfficial"), 16, TEXT_WARNING);
+  button(
+    lay.display.x,
+    lay.display.y,
+    lay.display.w,
+    lay.display.h,
+    t("matchControls"),
+    () => push({ url: "page/gt/match-controls/index.page" }),
+    "navigation",
+    "match-live-controls",
+    metrics
+  );
   button(lay.back.x, lay.back.y, lay.back.w, lay.back.h, t("back"), () => back(), "navigation", "match-live-back", metrics);
+  shellKey = key;
+}
+
+function show() {
+  const resumed = bindDevicePage(resumeDeviceLifecycle());
+  if (!resumed || !resumed.ok || !resumed.view) {
+    showUncertain();
+    return;
+  }
+  opened = resumed;
+  paint(resumed.view);
+  stopTimer();
+  timer = setInterval(() => {
+    if (!opened || !opened.ticket) return;
+    const before = lifecycleStorageWrites();
+    const sampled = sampleDeviceClock(opened.ticket.matchId, deviceNow(), opened.ticket);
+    if (!sampled.ok || sampled.reason === "stale-callback" || sampled.reason === "stale-page" || sampled.reason === "stale-phase" || sampled.reason === "stale-command") {
+      return;
+    }
+    if (sampled.uncertain || sampled.view.unverified) {
+      showUncertain();
+      return;
+    }
+    opened = sampled;
+    paint(sampled.view);
+    if (sampled.displayOnly && lifecycleStorageWrites() !== before) {
+      console.log("FORREF_LIFECYCLE display-write=unexpected");
+    }
+  }, 1000);
 }
 
 Page({
   build() {
     metrics = logDevice("match-live");
     bindBack(false);
-    const opened = resumeDeviceLifecycle();
-    if (!opened.ok || !opened.view) {
-      clear();
-      paintBase(metrics);
-      textAt(12, 80, metrics.width - 24, 32, t("lifecycleUncertain"), 18, TEXT_WARNING);
-      button(12, metrics.height - 70, metrics.width - 24, 44, t("back"), () => back(), "navigation", "match-live-back", metrics);
-      return;
-    }
-    ticket = opened.ticket;
-    paint(opened.view);
-    stopTimer();
-    timer = setInterval(() => {
-      if (!ticket) return;
-      const sampled = sampleControlledClock(deviceLifecycleFs(), ticket.matchId, deviceNow(), ticket);
-      if (!sampled.ok || sampled.reason === "stale-callback") return;
-      paint(sampled.view);
-    }, 1000);
+    show();
+  },
+  onShow() {
+    if (metrics) show();
   },
   onDestroy() {
     stopTimer();
-    ticket = null;
+    opened = null;
+    digitNode = null;
+    shellKey = "";
   },
 });

@@ -1,7 +1,6 @@
 import { back } from "@zos/router";
 import { logDevice, bindBack, clear, stack } from "../../../utils/chrome";
-import { resumeDeviceLifecycle, deviceLifecycleFs } from "../../../utils/match_lifecycle_device";
-import { beginWarmup, endWarmup, sampleWarmup } from "../../../utils/match_lifecycle";
+import { beginDeviceWarmup, endDeviceWarmup, resumeDeviceLifecycle, sampleDeviceWarmup } from "../../../utils/match_lifecycle_device";
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
@@ -39,11 +38,10 @@ function show(metrics, opened) {
 }
 
 function toggle(opened) {
-  const fs = deviceLifecycleFs();
   const now = deviceNow();
   const next = opened.view.warmupRunning
-    ? endWarmup(fs, opened.view.matchId, now, opened.ticket)
-    : beginWarmup(fs, opened.view.matchId, now, opened.ticket);
+    ? endDeviceWarmup(opened.view.matchId, now, opened.ticket)
+    : beginDeviceWarmup(opened.view.matchId, now, opened.ticket);
   if (next.ok && next.view.warmupRunning) arm(next);
   else stopTimer();
   show(logDevice("warmup"), next.ok ? next : opened);
@@ -52,7 +50,7 @@ function toggle(opened) {
 function arm(opened) {
   stopTimer();
   timer = setInterval(() => {
-    const sampled = sampleWarmup(deviceLifecycleFs(), opened.view.matchId, deviceNow(), opened.ticket);
+    const sampled = sampleDeviceWarmup(opened.view.matchId, deviceNow(), opened.ticket);
     if (!sampled.ok) {
       stopTimer();
       return;
@@ -64,7 +62,7 @@ function arm(opened) {
 function leave(opened) {
   stopTimer();
   if (opened && opened.ok && opened.view && opened.view.warmupRunning) {
-    endWarmup(deviceLifecycleFs(), opened.view.matchId, deviceNow(), opened.ticket);
+    endDeviceWarmup(opened.view.matchId, deviceNow(), opened.ticket);
   }
   back();
 }
