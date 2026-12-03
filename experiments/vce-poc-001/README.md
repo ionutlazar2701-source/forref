@@ -32,4 +32,4 @@ node tools/inspect-audio.js path/to/exported-file
 
 Installation and the physical test matrix are in [VALIDATION.md](VALIDATION.md) and [HARDWARE_TEST_MATRIX.md](HARDWARE_TEST_MATRIX.md). The evidence register is [CAPABILITY_REPORT.md](CAPABILITY_REPORT.md).
 
-Package 0.1.2 recorded and replayed on the Bip 6. Package 0.2.0 parsed the official OPUS frame layout on the watch. Package 0.2.1 added packet-header features. Package 0.2.2 separates Analyze, Export, and Bench and records the timing recommendation in [PERFORMANCE.md](PERFORMANCE.md). PCM is still not decoded on the watch.
+Package 0.1.2 recorded and replayed on the Bip 6. Package 0.2.0 parsed the official OPUS frame layout on the watch. Package 0.2.1 added packet-header features. Package 0.2.2 separates Analyze, Export, and Bench. The 3 December 2026 bench did not reproduce a 500 ms callback delay. Zepp-specific decoder development is suspended until a candidate can run with wasm and eval absent. The record is [PERFORMANCE.md](PERFORMANCE.md). PCM is still not decoded on the watch.

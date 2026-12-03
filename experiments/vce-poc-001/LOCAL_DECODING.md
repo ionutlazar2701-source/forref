@@ -1,6 +1,6 @@
 # VCE-POC-002B local decoding feasibility
 
-Status: **HUMAN GATE PENDING**. Package 0.2.2 keeps this frame walk and splits the 0.2.1 timing. The performance recommendation is in [PERFORMANCE.md](PERFORMANCE.md).
+Status: **HUMAN GATE PENDING**. Package 0.2.2 kept this frame walk. The 3 December 2026 bench ran the four `Function` bodies and did not reproduce a 500 ms callback delay. Zepp-specific decoder development is suspended until a candidate can run with wasm and eval absent. Packet-header features remain the local path. The record is [PERFORMANCE.md](PERFORMANCE.md).
 
 Verdict: **ALTERNATIVE LOCAL PROCESSING FEASIBLE**
 

@@ -42,11 +42,11 @@ Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALID
 | B04 | Same analysis. | Read Probe. | `wasm`, `eval`, and `fn` as `yes` or `no`, exactly as printed. | Reported 3 December 2026, package 0.2.1. wasm no, eval no, Function yes. | PASS |
 | B05 | Same analysis. | Read Parse, REF, SIM, Export, and mem. | Parse ms, `REF +N`, `SIM frozen` or `SIM moved`, export note, checksum, length, and mem. | Reported 3 December 2026, package 0.2.1. Analysis 31,267 ms. REF +1. SIM frozen. Export written, checksum `6a2960`. Memory 2,266,884 / 3,145,728. | PASS |
 | B06 | After B05, if a copy of `vce-export.txt` is available without adding a new phone service. | Run `node tools/decode-reference.js` on that file. | The command's `decoded` field and `reason`. If the file was not copied, write `not copied`. | The checksum was copied. The file bytes were not. | PENDING |
-| C01 | Package 0.2.2. After `SAVED`. | Press Analyze. Do not press Export. | `read`, `parse`, `feat`, PCM, probe trials, `maxd`, and the mem snapshots. | | PENDING |
-| C02 | Same saved take. | Press Bench and wait until it finishes. | `sync` ms, `empty` avg/max, `yield` ms, yield avg/max, and `same`. | | PENDING |
-| C03 | After Bench. | Press Export. | Checksum, `append` and `join` sample times, `write` ms, `log` ms, and part count. | | PENDING |
+| C01 | Package 0.2.2. After `SAVED`. | Press Analyze. Do not press Export. | `read`, `parse`, `feat`, PCM, probe trials, `maxd`, and the mem snapshots. | Reported 3 December 2026, package 0.2.2. File 17,634 bytes, 332 packets, nominal 6,640 ms. Read 44 ms, compare 1 ms, parse 299 ms, features 1 ms. PCM blocked. wasm no, eval no, trials `1=1` `2=2` `add=2` `this=object`, `body ran`. Memory 2,250,876 before and 2,275,444 after features, total 3,145,728. `maxd` was not copied. | functional PASS |
+| C02 | Same saved take. | Press Bench and wait until it finishes. | `sync` ms, `empty` avg/max, `yield` ms, yield avg/max, and `same`. | Reported 3 December 2026, package 0.2.2. Sync 42 ms. Yield 151 ms. Empty callback avg/max 5/28 ms. Yield callback avg/max 3/26 ms. Same byte count yes. | functional PASS |
+| C03 | After Bench. | Press Export. | Checksum, `append` and `join` sample times, `write` ms, `log` ms, and part count. | Reported 3 December 2026, package 0.2.2. Full join 2,037 ms, write 19 ms, log 85 ms, 552 parts. Checksum and the 2,048-byte sample times were not copied. | functional PASS |
 | C04 | During Analyze or Bench. | Press Record. | The page says `file held`. The attempt and path do not change. Phase stays `SAVED`. | | PENDING |
-| C05 | After Export, when a developer log is available. | Run `node tools/assemble-export-log.js` on that log, then `node tools/decode-reference.js` on the assembled file. | Assembler checksum and the decoder `decoded` field. If the log was not collected, write `not copied`. | | PENDING |
+| C05 | After Export, when a developer log is available. | Run `node tools/assemble-export-log.js` on that log, then `node tools/decode-reference.js` on the assembled file. | Assembler checksum and the decoder `decoded` field. If the log was not collected, write `not copied`. | The part count was copied. The log text was not, so the desktop decoder has not seen this file. | PENDING |
 
 ## Result vocabulary
 
@@ -55,4 +55,4 @@ Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALID
 - `BLOCKED` means the watch, the installer, or the account stopped the row before the action.
 - `PENDING` means this row has not been run.
 
-H03, H15, A01–A04, and B01, B03, B04, and B05 contain founder readings from this Bip 6. B02, B06, and C01–C05 remain `PENDING`. The other rows remain `PENDING`.
+H03, H15, A01–A04, B01, B03, B04, B05, and C01–C03 contain founder readings from this Bip 6. B02, B06, C04, and C05 remain `PENDING`. The other rows remain `PENDING`.
