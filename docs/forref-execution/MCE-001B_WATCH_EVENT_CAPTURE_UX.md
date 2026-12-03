@@ -67,7 +67,7 @@ Legal only on a yellow card whose subject is a participant.
 | `P_DELAY_RESTART` | Delaying the restart | Întârzierea reluării | Delaying the restart of play |
 | `P_DISSENT` | Dissent | Contestație | Dissent by word or action |
 | `P_LEAVE_OR_ENTER` | Field without permission | Teren fără permisiune | Entering, re-entering, or deliberately leaving the field of play without the referee’s permission |
-| `P_DISTANCE` | Not keeping the distance | Distanța nerespectată | Failing to respect the required distance at a corner, free kick, or throw-in |
+| `P_DISTANCE` | Not keeping the distance | Distanța nerespectată | Failing to respect the required distance at a dropped ball, corner kick, free kick, or throw-in |
 | `P_PERSISTENT` | Persistent offences | Abateri repetate | Persistent offences |
 | `P_UNSPORTING` | Unsporting behaviour | Comportament nesportiv | Unsporting behaviour, including a penalty-area offence that Law 12 punishes with a caution rather than a send-off |
 | `P_ENTER_RRA` | Entering the review area | Intrare în zona de review | Entering the referee review area |
