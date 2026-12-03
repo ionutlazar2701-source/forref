@@ -1,7 +1,6 @@
 import { push, back } from "@zos/router";
 import { logDevice, bindBack, clear, stack } from "../../../utils/chrome";
-import { deviceLifecycleFs, resumeDeviceLifecycle } from "../../../utils/match_lifecycle_device";
-import { chooseKickoffTeam, startControlledPreview } from "../../../utils/match_lifecycle";
+import { chooseDeviceKickoff, resumeDeviceLifecycle, startDevicePreview } from "../../../utils/match_lifecycle_device";
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
@@ -43,7 +42,7 @@ function show(metrics, opened) {
 }
 
 function choose(opened, teamId) {
-  const saved = chooseKickoffTeam(deviceLifecycleFs(), opened.view.matchId, teamId, opened.ticket);
+  const saved = chooseDeviceKickoff(opened.view.matchId, teamId, opened.ticket);
   show(logDevice("toss"), saved.ok ? saved : opened);
 }
 
@@ -54,7 +53,7 @@ function start(opened) {
     return;
   }
   if (current.view.phase === "READY") {
-    const started = startControlledPreview(deviceLifecycleFs(), current.view.matchId, deviceNow(), current.ticket);
+    const started = startDevicePreview(current.view.matchId, deviceNow(), current.ticket);
     if (!started.ok) {
       show(logDevice("toss"), current);
       return;
