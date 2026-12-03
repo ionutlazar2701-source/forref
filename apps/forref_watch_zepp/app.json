@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 37,
-      "name": "1.0.37"
+      "code": 38,
+      "name": "1.0.38"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF ACTIVATION 037"
+    "description": "FORREF CAPTURE 038"
   },
   "permissions": [
     "data:os.device.info",
@@ -46,6 +46,7 @@
             "page/gt/player/index.page",
             "page/gt/review/index.page",
             "page/gt/settings/index.page",
+            "page/gt/capture-test/index.page",
             "page/gt/provision/index.page",
             "page/gt/link/index.page",
             "page/gt/cautions/index.page",
