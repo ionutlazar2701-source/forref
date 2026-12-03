@@ -122,4 +122,50 @@ Future<void> main() async {
     expect(result.sendOffs[1].subject, isA<TeamOfficialDisciplinarySubject>());
     expect(records.last.payload, isA<SubstitutionPayload>());
   });
+
+  test(
+    'Dart caution awareness agrees before and after explicit confirmation',
+    () {
+      CautionAwareness assess(DisciplinarySubjectRef subject, int count) =>
+          assessDisciplinaryAwareness(
+            matchId: matchId,
+            subject: subject,
+            accountingScope: DisciplinaryAccountingScope.match,
+            records: records.take(count).toList(),
+            proof: proof,
+            authorityConflict: false,
+            correctionConflict: false,
+            missingDependency: false,
+            unsupportedSemanticRecordIds: const [],
+            missingDependencyTargets: const [],
+          );
+
+      final participant = ParticipantDisciplinarySubject(
+        MatchParticipantId('participant-a'),
+      );
+      final official = TeamOfficialDisciplinarySubject(
+        MatchTeamOfficialId('official-a'),
+      );
+      final pending = assess(participant, 6) as KnownStandingCaution;
+      expect(pending.standingYellowRecordIds, ['record-5', 'record-6']);
+      expect(pending.secondCautionSituation, isTrue);
+      expect(pending.activeCautionSurface, isTrue);
+      final before = resolveEffectiveSendOffs(
+        recordsById: {
+          for (final record in records.take(6)) record.recordId: record,
+        },
+      ) as EffectiveSendOffSet;
+      expect(before.sendOffs, isEmpty);
+
+      final completed = assess(participant, 7) as KnownStandingCaution;
+      expect(
+        completed.standingYellowRecordIds,
+        pending.standingYellowRecordIds,
+      );
+      expect(completed.activeCautionSurface, isFalse);
+      final direct = assess(official, 9) as KnownStandingCaution;
+      expect(direct.standingYellowRecordIds, ['record-8']);
+      expect(direct.activeCautionSurface, isFalse);
+    },
+  );
 }

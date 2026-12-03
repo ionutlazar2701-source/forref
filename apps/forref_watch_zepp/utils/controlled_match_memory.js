@@ -6,23 +6,24 @@ import { resolveSelectedMatch } from "./selected_match.js";
 import { sha256Hex } from "./sha256_hex.js";
 
 const NAMESPACE = "forref_watch_controlled_match_v1.";
-const MAX_RECORDS = 256;
-const MAX_FRAME_SIZE = 4096;
+export const CONTROLLED_CAPTURE_NAMESPACE = "forref_watch_controlled_capture_v1.";
+export const CONTROLLED_RECORD_CAPACITY = 256;
+export const CONTROLLED_RECORD_FRAME_BYTES = 4096;
 const UNAVAILABLE = Object.freeze({ kind: "ScoreUnavailable" });
 const CONFLICTED = Object.freeze({ kind: "ScoreConflicted" });
 
-function canonical(entry) {
+export function controlledCanonical(entry) {
   // Byte-for-byte read-back on the watch uses ASCII even for Unicode IDs.
   return stableStringify(entry).replace(/[^\x00-\x7f]/g, (char) =>
     "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
-function filesFor(fs, matchId) {
-  const name = NAMESPACE + matchId;
-  return { journal: file(fs, name + ".journal"), witness: file(fs, name + ".witness") };
+function filesFor(fs, matchId, namespace) {
+  const name = namespace + matchId;
+  return { journal: controlledFile(fs, name + ".journal"), witness: controlledFile(fs, name + ".witness") };
 }
 
-function file(fs, path) {
+export function controlledFile(fs, path) {
   const appender = createFileGoalStore(fs, path);
   return {
     append: appender.appendFrame,
@@ -61,11 +62,11 @@ function conflictReason(reason) {
 
 function readHistory(files, context, bindings, scopeHash) {
   try {
-    const journal = files.journal.read(MAX_RECORDS * MAX_FRAME_SIZE);
-    const witness = files.witness.read(MAX_RECORDS * 65);
+    const journal = files.journal.read(CONTROLLED_RECORD_CAPACITY * CONTROLLED_RECORD_FRAME_BYTES);
+    const witness = files.witness.read(CONTROLLED_RECORD_CAPACITY * 65);
     const frames = journal.split("\n");
-    if (frames.pop() !== "" || frames.length > MAX_RECORDS ||
-        frames.some((frame) => !frame || frame.length >= MAX_FRAME_SIZE)) {
+    if (frames.pop() !== "" || frames.length > CONTROLLED_RECORD_CAPACITY ||
+        frames.some((frame) => !frame || frame.length >= CONTROLLED_RECORD_FRAME_BYTES)) {
       return failed("invalid-journal");
     }
     if (frames.map((frame) => witnessLine(scopeHash, frame)).join("") !== witness) {
@@ -77,7 +78,7 @@ function readHistory(files, context, bindings, scopeHash) {
     const intents = new Set();
     for (const frame of frames) {
       const entry = JSON.parse(frame);
-      if (canonical(entry) !== frame) return failed("invalid-journal");
+      if (controlledCanonical(entry) !== frame) return failed("invalid-journal");
       if (entry?.record && (records.has(entry.record.recordId) || intents.has(entry.captureIntentId))) {
         return failed("identity-conflict", CONFLICTED);
       }
@@ -112,6 +113,7 @@ function scoreOf(context, entries) {
  */
 export function openControlledWatchMatchMemory(options) {
   const matchId = options?.matchId;
+  const namespace = options?.applicationCapture === true ? CONTROLLED_CAPTURE_NAMESPACE : NAMESPACE;
   function outcome(status, reason, score, entries) {
     return { matchId, status, reason, score, entries, captureStorageCertified: false, authoritativeCaptureAdmitted: false };
   }
@@ -127,17 +129,20 @@ export function openControlledWatchMatchMemory(options) {
     : null;
   function load() {
     if (options?.controlled !== true) return failed("controlled-only");
+    if (namespace === CONTROLLED_CAPTURE_NAMESPACE && options.exclusiveWriter !== true) {
+      return failed("exclusive-writer-required");
+    }
     const selected = resolveSelectedMatch({ ...options, matchId });
     if (!selected.ok) return failed(selected.reason);
     if (!bindings || bindings.some((binding) =>
       ![binding.subjectKind, binding.subjectId, binding.teamId].every(validId))) return failed("invalid-bindings");
     if (!options.fs) return failed("storage-unavailable");
     const context = selected.context;
-    const bindingEvidence = [...new Set(bindings.map(canonical))].sort();
-    const scopeHash = sha256Hex(canonical([NAMESPACE, context.contentHash, bindingEvidence]));
-    const files = filesFor(options.fs, matchId);
+    const bindingEvidence = [...new Set(bindings.map(controlledCanonical))].sort();
+    const scopeHash = sha256Hex(controlledCanonical([namespace, context.contentHash, bindingEvidence]));
+    const files = filesFor(options.fs, matchId, namespace);
     const history = readHistory(files, context, bindings, scopeHash);
-    return history.ok ? { ...history, context, files, scopeHash } : history;
+    return { ...history, context, files, scopeHash };
   }
 
   return {
@@ -147,14 +152,51 @@ export function openControlledWatchMatchMemory(options) {
       return outcome("read", "", scoreOf(history.context, history.entries), history.entries);
     },
 
+    // Only the application boundary supplies the persisted submission and
+    // independently receipted prefix. Any other damaged tail stays untouched.
+    recoverWitness(input, confirmedEntries) {
+      const current = load();
+      if (options?.applicationCapture !== true || options?.exclusiveWriter !== true ||
+          current.reason !== "history-witness-mismatch" || !current.files) {
+        return outcome("refused", "recovery-unverified", UNAVAILABLE, []);
+      }
+      try {
+        const { files, scopeHash, context } = current;
+        const prior = confirmedEntries.map(controlledCanonical);
+        const frame = controlledCanonical(input);
+        const expected = [...prior, frame];
+        const journal = files.journal.read(CONTROLLED_RECORD_CAPACITY * CONTROLLED_RECORD_FRAME_BYTES);
+        const witness = files.witness.read(CONTROLLED_RECORD_CAPACITY * 65);
+        if (journal !== expected.join("\n") + "\n" ||
+            witness !== prior.map((row) => witnessLine(scopeHash, row)).join("")) {
+          return outcome("refused", "recovery-unverified", UNAVAILABLE, []);
+        }
+        const line = witnessLine(scopeHash, frame);
+        const checked = readHistory({
+          journal: { read: () => journal },
+          witness: { read: () => witness + line },
+        }, context, bindings, scopeHash);
+        if (!checked.ok || files.witness.append(line).status !== "ok") {
+          return outcome("refused", "unverified-write", UNAVAILABLE, []);
+        }
+        const back = load();
+        if (!back.ok || back.journal !== journal || back.witness !== witness + line) {
+          return outcome("refused", "unverified-read-back", UNAVAILABLE, []);
+        }
+        return outcome("local-record-verified", "", scoreOf(back.context, back.entries), back.entries);
+      } catch (error) {
+        return outcome("refused", "recovery-unverified", UNAVAILABLE, []);
+      }
+    },
+
     append(input) {
       const history = load();
       if (!history.ok) return outcome("refused", history.reason, history.score, []);
       let frame;
       let entry;
       try {
-        frame = canonical(input);
-        if (frame.length >= MAX_FRAME_SIZE) return outcome("refused", "record-size", UNAVAILABLE, []);
+        frame = controlledCanonical(input);
+        if (frame.length >= CONTROLLED_RECORD_FRAME_BYTES) return outcome("refused", "record-size", UNAVAILABLE, []);
         entry = JSON.parse(frame);
       } catch (error) {
         return outcome("refused", "invalid-record", UNAVAILABLE, []);
@@ -172,7 +214,7 @@ export function openControlledWatchMatchMemory(options) {
       }
       const problem = recordProblem(entry, context, bindings, records);
       if (problem) return outcome("refused", problem, conflictReason(problem) ? CONFLICTED : UNAVAILABLE, []);
-      if (entries.length >= MAX_RECORDS) return outcome("refused", "history-capacity", UNAVAILABLE, []);
+      if (entries.length >= CONTROLLED_RECORD_CAPACITY) return outcome("refused", "history-capacity", UNAVAILABLE, []);
 
       const line = witnessLine(scopeHash, frame);
       try {
