@@ -128,6 +128,47 @@ Future<void> main() async {
     );
   });
 
+  test(
+    'unified kickoff and goal bytes prove one deterministic score history',
+    () {
+      final fixtureRows = jsonDecode(
+        File.fromUri(
+          package.resolve(
+            '../../../apps/forref_watch_zepp/test/fixtures/controlled_unified_records.json',
+          ),
+        ).readAsStringSync(),
+      ) as List;
+      final unified = [
+        for (final row in fixtureRows)
+          decodeMatchRecordFromStorage(jsonEncode(row['record'])),
+      ];
+      for (var index = 0; index < unified.length; index++) {
+        expect(
+          encodeMatchRecordForStorage(unified[index]),
+          fixtureRows[index]['record'],
+        );
+      }
+      expect(unified.map((record) => record.originSequence), [1, 2, 3, 4]);
+      expect(
+        project(unified.take(2), evidence: proof),
+        KnownScore({home: 0, away: 0}),
+      );
+      expect(
+        project(unified.take(3), evidence: proof),
+        KnownScore({home: 1, away: 0}),
+      );
+      expect(
+        project(unified.reversed, evidence: proof),
+        KnownScore({home: 1, away: 1}),
+      );
+      expect(project(unified), const ScoreUnavailable());
+      expect(
+        project([unified.first, unified.last], evidence: proof),
+        const ScoreUnavailable(),
+      );
+    },
+  );
+
   test('watch records round-trip through the Dart storage codec', () {
     for (var index = 0; index < records.length; index++) {
       expect(
