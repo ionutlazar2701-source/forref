@@ -98,7 +98,7 @@ function validSportingPayload(payload, links, history, context, bindings) {
   }
 }
 
-export function recordProblem(entry, context, bindings, records, anchoredStart = false) {
+export function recordProblem(entry, context, bindings, records, startMode = null) {
   if (!exactFields(entry, ["captureIntentId", "record"]) || !validId(entry.captureIntentId)) return "invalid-intent";
   const record = entry.record;
   if (!exactFields(record, [
@@ -123,8 +123,8 @@ export function recordProblem(entry, context, bindings, records, anchoredStart =
       !payload || typeof payload !== "object" || Array.isArray(payload) ||
       !Array.isArray(record.relationships)) return "invalid-record";
   const temporal = record.temporalContext;
-  if (anchoredStart && records.size >= 2) return "start-only";
-  if (anchoredStart && records.size === 1) {
+  if (startMode === "anchored-start-only" && records.size >= 2) return "start-only";
+  if (startMode && records.size === 1) {
     if (!exactFields(temporal, ["evidenceIds", "domainClockPolicyVersion"]) ||
         temporal.domainClockPolicyVersion !== "domain-clock-v1" ||
         !Array.isArray(temporal.evidenceIds) || temporal.evidenceIds.length !== 1 ||

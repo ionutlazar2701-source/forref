@@ -55,11 +55,11 @@ export function openCaptureLedger(fs, matchId, scope, namespace = CONTROLLED_CAP
   };
 }
 
-export function indexCaptureLedger(rows) {
+export function indexCaptureLedger(rows, prefix = []) {
   const submissions = new Map();
   const observations = new Map();
   const annotations = new Map();
-  const confirmed = [];
+  const confirmed = [...prefix];
   let pending = null;
   for (const row of rows) {
     if (pending && row.kind !== "receipt") throw new Error("ledger-pending-order");
@@ -101,4 +101,19 @@ export function indexCaptureLedger(rows) {
     }
   }
   return { submissions, observations, annotations, confirmed, pending };
+}
+
+// Both kickoff transitions and sporting events use the same one-record path.
+export function commitReceiptedRecord(memory, state, entry) {
+  const committed = state.sport.status === "read"
+    ? memory.append(entry)
+    : memory.recoverWitness(entry, state.confirmed);
+  if (committed.status !== "local-record-verified" && committed.status !== "replay") {
+    return { reason: committed.reason };
+  }
+  if (controlledCanonical(committed.entries) !== controlledCanonical([...state.confirmed, entry])) {
+    return { reason: "history-frontier-mismatch" };
+  }
+  const reason = state.ledger.append(state.stored, { kind: "receipt", recordId: entry.record.recordId });
+  return { reason, replay: committed.status === "replay", recordsVerified: committed.entries.length };
 }
