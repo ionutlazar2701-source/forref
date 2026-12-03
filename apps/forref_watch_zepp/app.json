@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 39,
-      "name": "1.0.39"
+      "code": 40,
+      "name": "1.0.40"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF LIFECYCLE 039"
+    "description": "FORREF LIFECYCLE 040"
   },
   "permissions": [
     "data:os.device.info",
