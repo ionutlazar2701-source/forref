@@ -1,0 +1,104 @@
+{
+  "entries": [
+    {
+      "captureIntentId": "watch-intent-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-1",
+      "record": {
+        "authorityContext": {
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1,
+          "principalId": "principal-a",
+          "scope": "MAIN_REFEREE"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "watch-start-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-1"
+          ]
+        },
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 1,
+        "payload": {
+          "semanticType": "MATCH_STARTED",
+          "type": "v1-temporal-transition"
+        },
+        "recordId": "watch-start-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-1",
+        "recordKind": "temporalFact",
+        "recordedAt": "2026-10-02T12:00:00.000Z",
+        "relationships": [],
+        "schemaVersion": 1,
+        "storageEncoding": "adapter-local-v1",
+        "temporalContext": null
+      }
+    },
+    {
+      "captureIntentId": "watch-intent-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-2",
+      "record": {
+        "authorityContext": {
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1,
+          "principalId": "principal-a",
+          "scope": "MAIN_REFEREE"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "watch-start-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-2"
+          ]
+        },
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 2,
+        "payload": {
+          "periodIndex": 1,
+          "semanticType": "PERIOD_STARTED",
+          "type": "v1-temporal-transition"
+        },
+        "recordId": "watch-start-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-2",
+        "recordKind": "temporalFact",
+        "recordedAt": "2026-10-02T12:00:00.000Z",
+        "relationships": [
+          {
+            "kind": "CAUSAL",
+            "targetRecordId": "watch-start-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-1"
+          }
+        ],
+        "schemaVersion": 1,
+        "storageEncoding": "adapter-local-v1",
+        "temporalContext": {
+          "domainClockPolicyVersion": "domain-clock-v1",
+          "evidenceIds": [
+            "declaration-158879c4de441dba562e6c7c6bd065d0c9950f161af84185c1a423ac7a9f22d6"
+          ]
+        }
+      }
+    }
+  ],
+  "attachment": {
+    "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "contentHash": "0686540264a78d06a139d6c3efffb5e3c670d319ef04f0686d12de27b1252d3e",
+    "principalId": "principal-a",
+    "writerDeviceId": "22222222-2222-4222-8222-222222222222",
+    "generation": 1,
+    "matchStartedRecordId": "watch-start-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-1",
+    "periodStartedRecordId": "watch-start-d14a0b781b4e283bb42936de316ce8db5edf6c13790b34bdfeab9559c1853ed2-2",
+    "periodIndex": 1,
+    "halfDurationMs": 2700000,
+    "anchor": {
+      "capturedAt": "2026-10-02T12:00:00.000Z",
+      "continuityDomainId": "fixture-boot-1",
+      "evidenceId": "declaration-158879c4de441dba562e6c7c6bd065d0c9950f161af84185c1a423ac7a9f22d6",
+      "kind": "START_GAME_DECLARATION",
+      "monotonicElapsedMs": 42321
+    },
+    "temporalTrust": "controlled-declaration-verified",
+    "continuity": "unassessed",
+    "domainClockPolicyVersion": "domain-clock-v1",
+    "recovery": "verified"
+  },
+  "score": {
+    "kind": "KnownScore",
+    "goalsByTeam": {
+      "team-a-home": 0,
+      "team-a-away": 0
+    }
+  }
+}

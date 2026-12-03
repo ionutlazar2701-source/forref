@@ -6,6 +6,7 @@ import { resolveSelectedMatch } from "./selected_match.js";
 import { sha256Hex } from "./sha256_hex.js";
 
 const NAMESPACE = "forref_watch_controlled_match_v1.";
+export const CONTROLLED_START_NAMESPACE = "forref_watch_controlled_start_v1.";
 export const CONTROLLED_CAPTURE_NAMESPACE = "forref_watch_controlled_capture_v1.";
 export const CONTROLLED_RECORD_CAPACITY = 256;
 export const CONTROLLED_RECORD_FRAME_BYTES = 4096;
@@ -21,6 +22,12 @@ export function controlledCanonical(entry) {
 function filesFor(fs, matchId, namespace) {
   const name = namespace + matchId;
   return { journal: controlledFile(fs, name + ".journal"), witness: controlledFile(fs, name + ".witness") };
+}
+
+export function hasControlledFilePort(fs) {
+  return fs && ["statSync", "readFileSync", "openSync", "writeSync", "closeSync"].every((key) => typeof fs[key] === "function") &&
+    ["O_WRONLY", "O_CREAT", "O_APPEND"].every((key) => Number.isSafeInteger(fs[key]) && fs[key] > 0) &&
+    new Set([fs.O_WRONLY, fs.O_CREAT, fs.O_APPEND]).size === 3;
 }
 
 export function controlledFile(fs, path) {
@@ -61,7 +68,7 @@ function conflictReason(reason) {
   return reason === "authority-conflict" || reason === "identity-conflict" || reason === "sequence-conflict";
 }
 
-function readHistory(files, context, bindings, scopeHash) {
+function readHistory(files, context, bindings, scopeHash, anchoredStart) {
   try {
     const journal = files.journal.read(CONTROLLED_RECORD_CAPACITY * CONTROLLED_RECORD_FRAME_BYTES);
     const witness = files.witness.read(CONTROLLED_RECORD_CAPACITY * 65);
@@ -83,7 +90,7 @@ function readHistory(files, context, bindings, scopeHash) {
       if (entry?.record && (records.has(entry.record.recordId) || intents.has(entry.captureIntentId))) {
         return failed("identity-conflict", CONFLICTED);
       }
-      const problem = recordProblem(entry, context, bindings, records);
+      const problem = recordProblem(entry, context, bindings, records, anchoredStart);
       if (problem) return failed(problem, conflictReason(problem) ? CONFLICTED : UNAVAILABLE);
       records.set(entry.record.recordId, entry.record);
       intents.add(entry.captureIntentId);
@@ -114,7 +121,9 @@ function scoreOf(context, entries) {
  */
 export function openControlledWatchMatchMemory(options) {
   const matchId = options?.matchId;
-  const namespace = options?.applicationCapture === true ? CONTROLLED_CAPTURE_NAMESPACE : NAMESPACE;
+  const anchoredStart = options?.startFixture === true;
+  const namespace = anchoredStart ? CONTROLLED_START_NAMESPACE :
+    options?.applicationCapture === true ? CONTROLLED_CAPTURE_NAMESPACE : NAMESPACE;
   function outcome(status, reason, score, entries) {
     return { matchId, status, reason, score, entries, captureStorageCertified: false, authoritativeCaptureAdmitted: false };
   }
@@ -130,11 +139,12 @@ export function openControlledWatchMatchMemory(options) {
     : null;
   function load() {
     if (options?.controlled !== true) return failed("controlled-only");
-    if (namespace === CONTROLLED_CAPTURE_NAMESPACE && options.exclusiveWriter !== true) {
+    if (namespace !== NAMESPACE && options.exclusiveWriter !== true) {
       return failed("exclusive-writer-required");
     }
     const selected = resolveSelectedMatch({ ...options, matchId });
     if (!selected.ok) return failed(selected.reason);
+    if (anchoredStart && selected.context.admissionState !== "WATCH_ACTIVATED") return failed("activation-required");
     if (!bindings || bindings.some((binding) =>
       ![binding.subjectKind, binding.subjectId, binding.teamId].every(validId))) return failed("invalid-bindings");
     if (!options.fs) return failed("storage-unavailable");
@@ -142,7 +152,7 @@ export function openControlledWatchMatchMemory(options) {
     const bindingEvidence = [...new Set(bindings.map(controlledCanonical))].sort();
     const scopeHash = sha256Hex(controlledCanonical([namespace, context.contentHash, bindingEvidence]));
     const files = filesFor(options.fs, matchId, namespace);
-    const history = readHistory(files, context, bindings, scopeHash);
+    const history = readHistory(files, context, bindings, scopeHash, anchoredStart);
     return { ...history, context, files, scopeHash };
   }
 
@@ -157,7 +167,7 @@ export function openControlledWatchMatchMemory(options) {
     // independently receipted prefix. Any other damaged tail stays untouched.
     recoverWitness(input, confirmedEntries) {
       const current = load();
-      if (options?.applicationCapture !== true || options?.exclusiveWriter !== true ||
+      if (namespace === NAMESPACE || options?.exclusiveWriter !== true ||
           current.reason !== "history-witness-mismatch" || !current.files) {
         return outcome("refused", "recovery-unverified", UNAVAILABLE, []);
       }
@@ -176,7 +186,7 @@ export function openControlledWatchMatchMemory(options) {
         const checked = readHistory({
           journal: { read: () => journal },
           witness: { read: () => witness + line },
-        }, context, bindings, scopeHash);
+        }, context, bindings, scopeHash, anchoredStart);
         if (!checked.ok || files.witness.append(line).status !== "ok") {
           return outcome("refused", "unverified-write", UNAVAILABLE, []);
         }
@@ -213,7 +223,7 @@ export function openControlledWatchMatchMemory(options) {
         if (frames[existing] !== frame) return outcome("refused", "identity-conflict", CONFLICTED, []);
         return outcome("replay", "", scoreOf(context, entries), entries);
       }
-      const problem = recordProblem(entry, context, bindings, records);
+      const problem = recordProblem(entry, context, bindings, records, anchoredStart);
       if (problem) return outcome("refused", problem, conflictReason(problem) ? CONFLICTED : UNAVAILABLE, []);
       if (entries.length >= CONTROLLED_RECORD_CAPACITY) return outcome("refused", "history-capacity", UNAVAILABLE, []);
 

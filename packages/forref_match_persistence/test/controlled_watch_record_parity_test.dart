@@ -55,6 +55,79 @@ Future<void> main() async {
         .scoreProjection;
   }
 
+  test('anchored watch kickoff round-trips and proves score and time independently', () {
+    final startFixture = jsonDecode(
+      File.fromUri(
+        package.resolve(
+          '../../../apps/forref_watch_zepp/test/fixtures/controlled_start_pair.json',
+        ),
+      ).readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final rows = (startFixture['entries'] as List).cast<Map<String, dynamic>>();
+    final pair = [
+      for (final row in rows)
+        decodeMatchRecordFromStorage(jsonEncode(row['record'])),
+    ];
+    for (var index = 0; index < pair.length; index++) {
+      expect(encodeMatchRecordForStorage(pair[index]), rows[index]['record']);
+    }
+    expect(project(pair, evidence: proof), KnownScore({home: 0, away: 0}));
+    expect(project(pair), const ScoreUnavailable());
+    expect(project([pair.last], evidence: proof), const ScoreUnavailable());
+
+    final attachment = startFixture['attachment'] as Map<String, dynamic>;
+    final sample = attachment['anchor'] as Map<String, dynamic>;
+    final anchor = TemporalEvidence(
+      evidenceId: sample['evidenceId'] as String,
+      capturedAt: DateTime.parse(sample['capturedAt'] as String),
+      continuityDomainId: sample['continuityDomainId'] as String,
+      monotonicElapsed: Duration(
+        milliseconds: sample['monotonicElapsedMs'] as int,
+      ),
+    );
+    expect(pair.last.temporalContext!.evidenceIds, [anchor.evidenceId]);
+    expect(
+      pair.last.temporalContext!.domainClockPolicyVersion,
+      'domain-clock-v1',
+    );
+    final projection =
+        DeterministicMatchProjector(ProductionSemanticsResolver())
+            .projectRecords(
+              matchId: matchId,
+              records: pair,
+              context: const ProjectionContext(evaluatedAuthorityGeneration: 1),
+            );
+    final temporal = TemporalMatchProjection.derive(
+      projection: projection,
+      records: pair,
+    );
+    expect(temporal.activePeriod, const PeriodIdentity(index: 1));
+    ActivePeriodElapsedProjection elapsed(
+      TemporalEvidence? origin,
+      String? domain,
+    ) => deriveActivePeriodElapsed(
+      temporal: temporal,
+      projection: projection,
+      records: pair,
+      anchor: origin,
+      current: TemporalEvidence(
+        evidenceId: 'live',
+        capturedAt: anchor.capturedAt,
+        continuityDomainId: domain,
+        monotonicElapsed: anchor.monotonicElapsed! + const Duration(seconds: 3),
+      ),
+    );
+    expect(
+      elapsed(anchor, anchor.continuityDomainId).exactElapsed,
+      const Duration(seconds: 3),
+    );
+    expect(elapsed(anchor, 'other-boot').precisionSafeToShow, isFalse);
+    expect(
+      elapsed(null, anchor.continuityDomainId).precisionSafeToShow,
+      isFalse,
+    );
+  });
+
   test('watch records round-trip through the Dart storage codec', () {
     for (var index = 0; index < records.length; index++) {
       expect(
