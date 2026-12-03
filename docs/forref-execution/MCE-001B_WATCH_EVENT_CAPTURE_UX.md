@@ -1,10 +1,10 @@
-# MCE-001B-R — Watch event capture and Match Memory integration
+# MCE-001B-R2 — Watch event capture contract alignment
 
-**Documentation only.** This revision replaces the MCE-001B draft on the same file. UX baseline `0dc114bcdae4f80e1091da6536755ea03ec3e28e` (PR #102). Codex reference `dc8eb632de9a3707c2e92c29cbefdf5a50ae1567` (PR #103), conditionally accepted. Codex is correcting the application capture and recovery contracts under MCE-001A-R.
+**Documentation only.** UX baseline `a0655f6d14b9bff1de01455ee0a469f898e93628` (PR #102). Codex reference `f5a86dd0599dae5cec9d0095460885b11cf38380` (PR #103). The application interface is `openControlledWatchCapture` in `apps/forref_watch_zepp/utils/controlled_watch_capture.js`, version `forref.controlled-watch-capture.v1`, specified in `docs/forref-development/watch-app/MCE-001A-R_CAPTURE_CONTRACT.md`.
 
-This file is not Match Memory authority. It does not change watch navigation, pages, the clock, or any writer. It does not modify the PR #103 port, fixtures, or architecture review. Pages do not call `openControlledWatchMatchMemory`. Codex owns canonical record construction, identity allocation, sequence, commit, and recovery. This specification does not add a score variable or a second score model.
+This file is not Match Memory authority. It does not change watch navigation, the clock, or any writer, and it does not modify PR #103. Pages call the application methods in section 8. They do not call `openControlledWatchMatchMemory`, and they do not read the sporting journal, witness, ledger, or frontier. The low-level `local-record-verified` result is not an application status. Codex still owns record construction, identity allocation, sequence, commit, and recovery.
 
-No MATCH READY. No official START GAME. No D1 bypass. MCE-001C stays blocked until this PR and the corrected MCE-001A-R PR both pass Joint Architecture Review.
+No operational clock change. No official capture. No START GAME. No MATCH READY. No D1 bypass. No merge. Section 16 is the implementation plan for MCE-001C. This revision does not execute that plan.
 
 ## 1. Approved founder decisions
 
@@ -26,7 +26,7 @@ Those four routes stay as they are. This revision does not register pages in `ap
 
 ## 3. Visual priority
 
-Phase and time keep the mode A coordinates and type sizes above. A controlled score, a conflict, an unavailable score, and an unresolved goal all use the team controls or the 16 px detail slot. They do not move the phase line or the time. Event, player, reason, and recovery screens do not draw a second clock. The title carries the sanction and the team display name.
+Phase and time keep the mode A coordinates and type sizes above. The team controls paint the score object returned by `read()`. `KnownScore` shows `goalsByTeam` for that team id. `ScoreUnavailable` and `ScoreConflicted` show the existing words and no digits. A pending submission withholds `KnownScore` for every command, including a yellow, a red, and a substitution, so the glass does not keep the previous numerals. Event, player, reason, and recovery screens do not draw a second clock. The title carries the sanction and the team display name.
 
 ## 4. AR-18 — Tap counts from Live
 
@@ -71,7 +71,7 @@ TEAM → GOAL → CONFIRM. `GoalPayload` is the scoring team id and the capture 
 
 ### 5.4 Yellow
 
-TEAM → YELLOW → player → a Law 12 category or REASON LATER. The first reason page is REASON LATER, Unsporting, Dissent, Delaying restart, MORE, BACK. REASON LATER is row 1. Choosing a category submits that category. MORE reaches persistent offences, required distance, leaving or entering the field, the review area, the review signal, and Unsporting detail.
+TEAM → YELLOW → player → a Law 12 category, a subcategory chosen before submit, or REASON LATER. The first reason page is REASON LATER, Unsporting, Dissent, Delaying restart, MORE, BACK. REASON LATER is row 1 and submits `reason: null`. A category row submits that category code. Unsporting detail, opened before submit, submits the subcategory code instead of `P_UNSPORTING`. MORE reaches persistent offences, required distance, leaving or entering the field, the review area, the review signal, and Unsporting detail.
 
 ### 5.5 Direct red
 
@@ -91,13 +91,15 @@ Vocabulary id: `forref.law12-report.v1`. Governing text: IFAB Laws of the Game 2
 
 The catalogue is provisional until the founder freezes the codes. A frozen code keeps its meaning for this version. A later Laws edition that changes an offence gets a new vocabulary id. A code is not reused for a different meaning. Labels may change. Both languages ship together. English is the fallback.
 
-A **category** is an IFAB offence heading. A **subcategory** is a FORREF reporting detail under one category. The glass can submit the category alone. The detail screen is optional. Subcategory codes are valid only under the parent named here. Player screens offer `P_` codes. Official screens offer `O_` codes.
+A **category** is an IFAB offence heading. A **subcategory** is a FORREF reporting detail under one category. The glass can submit the category alone. The detail screen is optional and is used before submit. Player screens offer `P_` codes. Official screens offer `O_` codes.
+
+The object passed as `catalogue` is flat. `version` is `forref.law12-report.v1`. Each entry is `{ code, sanction, subjectKinds }`. `sanction` is `YELLOW_CARD` or `SEND_OFF`. `subjectKinds` contains `PARTICIPANT`, `TEAM_OFFICIAL`, or both. The parent shown on the glass is not a field of the entry. A subcategory is its own entry. One stored reason is one code plus `catalogueVersion`. The fixture catalogue in PR #103 (`fixture-2026-01`, codes `DISSENT`, `RECKLESS`, `VIOLENT_CONDUCT`) is the contract’s shape witness. The controlled host in MCE-001C supplies this vocabulary instead of that three-code fixture.
 
 `SECOND_CAUTION` is a `SendOffPathway`. It is not a row in these tables. Receiving a second caution is how the offer in section 10 starts. The referee still confirms the send-off.
 
 ### 6.1 Player caution categories
 
-Legal for a yellow whose subject is a participant. Substitutes and substituted players, when the roster says so, are offered `P_DELAY_RESTART`, `P_DISSENT`, `P_ENTER`, `P_UNSPORTING`, `P_ENTER_RRA`, and `P_REVIEW_SIGNAL`. `P_LEAVE`, `P_DISTANCE`, and `P_PERSISTENT` stay on the on-field player list. The PR #103 bindings carry no situation, so this filter waits on roster situation (section 13).
+Legal for a yellow whose subject is a participant. Substitutes and substituted players, when the roster says so, are offered `P_DELAY_RESTART`, `P_DISSENT`, `P_ENTER`, `P_UNSPORTING`, `P_ENTER_RRA`, and `P_REVIEW_SIGNAL`. `P_LEAVE`, `P_DISTANCE`, and `P_PERSISTENT` stay on the on-field player list. The controlled bindings carry no situation, so this filter waits on a roster that can say substitute or substituted. That roster is BLOCKED in section 9.1.
 
 | Code | Glass EN | Glass RO | Law 12 heading |
 | --- | --- | --- | --- |
@@ -180,226 +182,199 @@ Legal for a direct red whose subject is a team official.
 | `O_EQUIPMENT` | Unauthorised equipment | Echipament neautorizat | Unauthorised electronic or communication equipment, or inappropriate behaviour from using it |
 | `O_VIOLENT_CONDUCT` | Violent conduct | Violență | Violent conduct |
 
-### 6.6 Requirements for the Codex annotation contract
+### 6.6 Annotation alignment
 
-When Codex adds reason storage, the contract needs these facts:
+`annotate(recordId, reason)` is the controlled completion of a sanction whose `read().reasons` row is `pending`. The reason object is `{ code, catalogueVersion }` with `catalogueVersion` equal to `forref.law12-report.v1`. The code’s catalogue row must match the sanction type and the subject kind.
 
-- Vocabulary id `forref.law12-report.v1` and the category code.
-- The subcategory code only together with its parent.
-- The sanction record id the annotation completes. Completion targets that record.
-- Player codes on a participant sanction, official codes on an official sanction.
-- No reason field inside `v1-yellow-card`, `v2-yellow-card`, or `v1-send-off`. PR #103 already rejects a yellow payload that carries `reason`.
-- A pending sanction has no annotation row. The UI does not invent a parallel store for one.
-
-## 7. Score integration
-
-Live reads score from the application boundary. It does not read the controlled journal or the witness file. It does not keep a mutable score variable. The boundary’s score uses the PR #103 vocabulary:
-
-| Kind | What Live paints on the team controls |
+| Call | Result |
 | --- | --- |
-| `KnownScore` | The integer in `goalsByTeam` for that provisioned team id, and only in the controlled preview of section 7.1 |
-| `ScoreUnavailable` | The existing no-score words. No digits |
+| First `annotate` of a legal code on a pending sanction | `Confirmed`. The sanction bytes stay as they were. `read().reasons` for that record becomes `recorded`. |
+| The same code and version again | `ValidReplay`. |
+| A code or version the catalogue rejects | `Refused` with `reason-incompatible`. A pending row stays pending. |
+| A different code after one is `recorded` | `Refused` with `reason-conflict`. The recorded code stays. |
+
+A category chosen at submit is already `recorded` after `Confirmed`. A later subcategory is a different code, so `annotate` refuses it. The detail screen is only the pre-submit choice of which single code to store. The completion screen is offered only while the row is `pending`, and it submits one code. There is no editor that replaces a recorded code.
+
+A reason passed to `submit` is stored with that submission and becomes the `recorded` row when the receipt is proven. `REASON LATER` passes `reason: null`. While the submission is still pending, `read().pending.reasonState.status` is `selected` when a code was included and `pending` when it was null.
+
+## 7. AR-29 — Score
+
+`read().score` is the only score the glass paints. The page keeps no score variable and does not read the journal or the witness.
+
+| `read().score.kind` | Team controls |
+| --- | --- |
+| `KnownScore` | The integer in `goalsByTeam` for that canonical team id, with the controlled-test label |
+| `ScoreUnavailable` | The existing no-score words. No digits, including digits from an earlier read |
 | `ScoreConflicted` | The existing conflict words. No digits |
 
-`KnownScore` from the controlled port is a fixture score. Every result from that port carries `captureStorageCertified: false` and `authoritativeCaptureAdmitted: false`. The preview copy says the score is controlled. The official-score word stays off while either flag is false.
+`read()` returns `ScoreUnavailable` while `pending` is set or the history cannot be proved, unless the underlying score is `ScoreConflicted`. That withhold covers a goal, a yellow, a red, and a substitution. A non-goal whose outcome is unknown does not leave the previous `KnownScore` on screen.
 
-Empty history and a match start without the period start are `ScoreUnavailable`. The port paints 0–0 only after both start facts. A goal whose submission is outcome unknown withholds proven digits, including the previous `KnownScore` (section 11).
+Both `captureStorageCertified` and `authoritativeCaptureAdmitted` are false on every application result. The controlled preview is labeled `Controlled` / `Controlat`. The official-score word stays off while either flag is false.
 
-### 7.1 Development-only Live preview
+The controlled 0–0 appears after the fixture host has submitted `MATCH_STARTED` and `PERIOD_STARTED` through this boundary. Those two commands are fixture prerequisites inside the gated host. They are not operational START GAME and not MATCH READY. An empty history stays `ScoreUnavailable`.
 
-This preview is specified for a later slice. It is not built here, and this revision issues no Bip 6 package. The slice may run only while the application boundary reports the controlled port’s read for the selected match. Suggested glass line: `Controlled` / `Controlat`.
-
-The sequence is the one proved by the PR #103 test `A45 / B35 / C30 histories, replay, restart, and sealed score progression` on match A:
-
-| Step | Boundary read | Team controls |
-| --- | --- | --- |
-| Verified start fixture, both start facts, no goals | `KnownScore` 0 and 0 | 0–0, labeled controlled |
-| HOME goal verified on that history | `KnownScore` 1 and 0 | 1–0, labeled controlled |
-| AWAY goal verified on that history | `KnownScore` 1 and 1 | 1–1, labeled controlled |
-| Process restart, same files | The same `KnownScore` | The reconstructed digits, labeled controlled |
-| A goal submission whose outcome is unknown | The boundary withholds proven digits | `Score uncertain` / `Scor incert` |
-
-Replay of an already verified goal keeps the reconstructed score and does not add a goal. Phase stays at y=70 and time at y=108.
-
-## 8. Capture boundary
-
-Pages call the application boundary. They do not call `append` or `read` on `openControlledWatchMatchMemory`. Codex allocates the capture intent id, the record id, and the origin sequence. Reopening a page reuses the intent the boundary already holds.
-
-The boundary result the screens need:
-
-| UI state | Meaning on screen | Official success word |
-| --- | --- | --- |
-| Confirmed, controlled | `Controlled record` / `Înregistrare controlată` after `local-record-verified` | Off. Both flags are false on every current port result |
-| Replay | The same controlled record, shown once | Off |
-| Definitive refusal | The short refusal. The draft is closed | Off |
-| Outcome unknown | `Outcome unknown` / `Rezultat necunoscut`. The same intent stays recoverable | Off |
-| Official confirmation | The official success word | On only when the boundary reports `authoritativeCaptureAdmitted` and `captureStorageCertified` both true |
-
-A controlled test success and an official Match Record confirmation are different lines. The official line is defined so a later certified boundary can use it. PR #103 hard-codes both flags false, including on `local-record-verified`. Until a result arrives with both flags true, the watch keeps the controlled line.
-
-## 9. PD-01 — Reason pending
-
-REASON LATER is row 1 of the first yellow page and of the first direct-red page, for players and for officials. The row submits an otherwise valid sanction. The reason line on the controlled confirmation is `Reason pending` / `Motiv în așteptare`.
-
-Later completion, once the annotation contract exists:
-
-1. Live shows the pending sanction in the recovery line when the 16 px slot fits. Otherwise the sanction remains on the recovery list reached from that same Live session.
-2. The completion screen shows the team, the subject label, the sanction, and `Reason pending`.
-3. The referee picks one legal category, and optionally one subcategory of that category.
-4. Submit asks the boundary to attach the annotation to the original sanction record id.
-5. The reason line changes when the boundary confirms that annotation.
-
-The completion does not create another yellow, red, or substitution. This revision does not implement annotation persistence. The write is blocked in section 13.
-
-## 10. PD-02 — Unresolved participant observation
-
-NUMBER NOT LISTED opens a short shirt entry. The observation holds:
-
-- the provisioned team id
-- the shirt text the referee entered
-- the sanction, or the substitution side (`out` or `in`)
-- any further descriptive text the referee enters on that screen
-- the state `reconciliation-pending`
-
-The glass line is `Reconciliation pending` / `Reconciliere în așteptare`. The observation is not a confirmed sporting record and it is not a controlled Match Record. Shirt text is not sent as `participantId`. PR #103 rejects a yellow whose participant id is the shirt `"10"`.
-
-A substitution with either side unresolved is one observation. The resolved side keeps its provisioned id inside the observation. The boundary does not receive a `v1-substitution` until both ids exist. Codex allocates the observation id when the observation contract is accepted. Until then the watch specifies the screen and does not invent a file for it.
-
-Live keeps unresolved observations on the recovery list. A restart shows them again when the accepted contract retained them. A restart before that contract exists shows no fabricated record and no fabricated identity.
-
-## 11. AR-20 — Second caution
-
-After the trusted disciplinary projection reports two standing cautions for the same subject and the same accounting scope, Live offers `Confirm send-off` / `Confirmă eliminarea`. The offer shows the two record ids in shortened form and the subject label. The referee confirms or backs out. Back leaves both cautions as they are.
-
-The offer is absent unless the projection supplies two different ids, the earlier caution’s origin order is the one the payload requires, and no send-off for that pair has completed. The watch does not count journal entries and does not build the red from the count.
-
-The confirmed send-off is pathway `SECOND_CAUTION` with those two ids and their causal links. Codex builds that record. After a controlled or official completion, the offer is gone. Replay of that send-off does not offer it again.
-
-Restart shows the offer again when the projection still reports the pair and no completed send-off. An outcome-unknown send-off for that pair shows the section 12 recovery for that same intent and does not open a second offer.
-
-## 12. AR-21 — Interrupted capture
-
-An unsubmitted draft has no capture intent. Back discards it. Killing the app discards it. Reopening the event grid starts a new draft only when the referee taps a sanction again.
-
-A submitted intent has an id allocated by the boundary. Reopening Live or the event grid shows that intent’s state and does not allocate another id.
-
-| Submitted state | Navigation |
+| Fixture step | `read().score` |
 | --- | --- |
-| Outcome unknown | The recovery line opens the same intent. The action is retry through the boundary, using that id. |
-| Definitive refusal | The refusal is visible. A new sanction is a new deliberate tap and a new intent. |
-| Controlled confirmation or replay | The recovery line shows the controlled record. No second confirm. |
-| Unresolved observation | The observation stays on the recovery list with `Reconciliation pending`. |
+| Both start facts, no goals | `KnownScore` 0 and 0 |
+| Confirmed HOME goal | `KnownScore` 1 and 0 |
+| Confirmed AWAY goal | `KnownScore` 1 and 1 |
+| Restart, then `read()` | The same `KnownScore` |
+| Any submission still pending, or `OutcomeUnknown` | `ScoreUnavailable`, or `ScoreConflicted` when that is what `read()` returns |
 
-The recovery list also keeps reason-pending sanctions and the second-caution offer. Those rows stay visible together. A goal intent in `Outcome unknown` replaces proven digits with `Score uncertain` on both team controls. The previous 0–0, 1–0, or 1–1 is not shown as the proven score while that goal intent is unresolved. A yellow, red, or substitution intent that is unresolved leaves the last verified controlled score in place, still labeled controlled, because that intent does not claim a goal.
+`ValidReplay` of a goal does not add a goal. Phase stays at y=70 and time at y=108 on the test surface. The test surface uses a fixed fixture phase label and a fixed `00:00` slot. It does not call the match clock.
+
+## 8. Application methods
+
+Import path for the host: `openControlledWatchCapture(options)` from `apps/forref_watch_zepp/utils/controlled_watch_capture.js`. Pages import the host in section 16, which owns `options` and the files.
+
+`createDraft(command)` returns `{ matchId, captureIntentId, command }` or `Refused`. The intent id exists. Nothing is written. Dropping the object leaves nothing for `recover()`. The same draft object is reused for a repeated tap and for `OutcomeUnknown`.
+
+Mutation and lookup statuses are `Confirmed`, `ValidReplay`, `Refused`, and `OutcomeUnknown`. Each carries `matchId`, a reason string, and both admission flags false. `Confirmed` and `ValidReplay` also carry the ids that apply: `recordId`, `observationId`, or `captureIntentId`.
+
+| Status | Meaning on the glass |
+| --- | --- |
+| `Confirmed` | The controlled write and its witnesses were read back. A sporting `submit` shows `Controlled record`. An `observe` shows `Observation retained`. |
+| `ValidReplay` | The same operation was already verified. No additional sporting record and no additional observation. |
+| `Refused` | The operation was rejected. The verified score and discipline stay as the following `read()` reports them. |
+| `OutcomeUnknown` | The bytes do not prove the outcome. The original draft is kept. The glass shows `Outcome unknown`. |
+
+`read()` returns `version`, `matchId`, `score`, `discipline`, `observations`, `pending`, `recovery` (`ready`, `outcome-unknown`, or `closed`), `reason`, `teams`, `confirmedCaptures`, `reasons`, and both flags false. The consumer does not need raw Match Records.
+
+## 9. Screen-to-contract map
+
+| Screen | Calls | Status the glass uses |
+| --- | --- | --- |
+| Test Live | `read()` | Paint `score` exactly. `recovery: outcome-unknown` and a non-null `pending` keep the recovery row. `discipline.status` and `observations` stay visible together. |
+| Open a capture | `createDraft(command)` once | The returned draft. `Refused` leaves the list and writes nothing. |
+| Goal confirm | `submit(draft)` with `{ type: "GOAL", teamId }` | `Confirmed` or `ValidReplay`: controlled record, then `read()`. `Refused`: the refusal. `OutcomeUnknown`: keep that draft. |
+| Yellow or direct red | `resolveSubject({ kind, id })` then `submit(draft)` | `bound` supplies the team. `unresolved` or `ambiguous` does not submit a sporting command. `reason` is `{ code, catalogueVersion }` or `null`. Direct red uses `pathway: "DIRECT"`. |
+| Reason later | `submit` with `reason: null` | After `Confirmed`, `read().reasons` for that `recordId` is `pending`. |
+| Reason completion | `annotate(recordId, reason)` | Only when that reasons row is `pending`. `Confirmed` or `ValidReplay` for the same code. `Refused` / `reason-conflict` leaves the stored value. |
+| Unlisted shirt or unfinished substitution | `createDraft(observation)` then `observe(draft)` | `Confirmed` is observation retained, with `observationId`. It is not a sporting record. `ValidReplay` repeats that observation. |
+| Reconcile | `resolveSubject` for the real id, `createDraft(sporting command)`, `reconcile(observationId, draft)` | `Confirmed` links the observation to `recordId`. The same draft replays. A new draft for that observation is `Refused`. A selected reason that disagrees with the observation reason is `Refused` / `observation-reason-conflict`. |
+| Second-caution offer | `read().discipline.standingCautions` | The offer is shown only for a row with `pendingSendOff: true`. The glass uses that row’s `firstCautionRecordId` and `secondCautionRecordId`. |
+| Second-caution confirm | `createDraft` then `submit` | `pathway: "SECOND_CAUTION"`, those two ids, `reason: null`. No direct-red code. |
+| Substitution | `submit` with `teamId`, `outgoingId`, `incomingId` | Both ids come from `resolveSubject` `bound` on `PARTICIPANT` and the same team. |
+| Restart | `read()`, then `submission(captureIntentId)` or `recover()` | `recover()` resumes the one witnessed pending submission. `submission` returns `ValidReplay` when that intent is already verified, `OutcomeUnknown` while it is unresolved, and `Refused` / `submission-absent` when the verified ledger has no such intent. |
+
+### 9.1 Capability status
+
+| Capability | Status |
+| --- | --- |
+| `createDraft`, `submit`, `read`, `submission`, `recover`, `resolveSubject`, `observe`, `reconcile`, `annotate` | AVAILABLE for the controlled fixture |
+| Statuses `Confirmed`, `ValidReplay`, `Refused`, `OutcomeUnknown` | AVAILABLE |
+| `KnownScore`, `ScoreUnavailable`, `ScoreConflicted`, and score withholding while a submission is pending | AVAILABLE |
+| Disciplinary `pendingSendOff` and the two caution record ids | AVAILABLE on `read().discipline` |
+| Flat catalogue check (`code`, `sanction`, `subjectKinds`) | AVAILABLE. The Law 12 code set in section 6 is PROVISIONAL until the founder freezes it |
+| Production annotation, official reconciliation, roster transfer, Zepp D1, operational capture | BLOCKED, as stated by the capture contract |
+| Page access to the journal, witness, ledger, or frontier | BLOCKED |
+| Official success while either admission flag is false | BLOCKED |
+
+`local-record-verified` remains an internal memory result. `openControlledWatchCapture` maps a verified write to `Confirmed` and an exact replay to `ValidReplay` before the page sees it. The page does not branch on the internal name.
+
+## 10. AR-30 — Observations
+
+An observation command is a closed object:
+
+| Field | Sanction | Substitution |
+| --- | --- | --- |
+| `type` | `YELLOW_CARD` or `SEND_OFF` | `SUBSTITUTION` |
+| `teamId` | Canonical team id | Canonical team id |
+| `subjectKind` | `PARTICIPANT` or `TEAM_OFFICIAL` | `PARTICIPANT` |
+| `labels` | `{ subject }` shirt or description | `{ outgoing, incoming }` |
+| `temporalEvidence` | `{ trust: "unavailable", refs: [] }` on this watch. The boundary has no trusted clock | Same |
+| `reason` | `null` or one catalogue reason | `null` |
+| Extra | `pathway` of `DIRECT`, `SECOND_CAUTION`, or `unresolved` on a send-off | `completion` of `prepared`, `completed`, or `unresolved` |
+
+`resolveSubject({ kind: "PARTICIPANT", id: "10" })` returns `{ status: "unresolved" }`. The shirt stays in `labels`. A bound teammate keeps `{ status: "bound", teamId }` and that id is the one reconciliation may submit. A substitution with one side unresolved is one observation. The bound side’s id is carried in the label text only until both sides resolve. `submit` of `SUBSTITUTION` requires two bound participant ids.
+
+`observe` `Confirmed` and sporting `submit` `Confirmed` use different lines: `Observation retained` / `Observație reținută` and `Controlled record` / `Înregistrare controlată`. While any observation is not `reconciled`, `read().discipline.status` is `unavailable` and `pendingSendOff` is false. The observation rows stay on the recovery list. The standing rows may still be present as partial evidence. The offer in section 11 waits for `pendingSendOff: true`.
+
+Reconciliation submits a sporting command of the same type and team. For a sanction it also matches `subjectKind` and a pathway that the observation already set to `DIRECT` or `SECOND_CAUTION`. Pathway `unresolved` accepts the pathway on the sporting command. The operator supplies the identity through `resolveSubject`. When the observation already has a reason, the sporting command either omits a conflicting reason or repeats that reason. The link states are `unresolved`, `pending`, and `reconciled`.
+
+## 11. AR-31 — Second caution
+
+The offer `Confirm send-off` / `Confirmă eliminarea` is rendered from a `standingCautions` row with `pendingSendOff: true`. The row already carries `standingCount`, `standingCautionRecordIds`, `firstCautionRecordId`, and `secondCautionRecordId`. The confirm command is:
+
+```text
+type: SEND_OFF
+pathway: SECOND_CAUTION
+subject: that row’s subject
+reason: null
+firstCautionRecordId: the row’s first id
+secondCautionRecordId: the row’s second id
+```
+
+One `createDraft` of that command, then `submit`. The boundary builds the send-off. The page does not create a red record, a second intent, or a `DIRECT` command, and it does not attach a direct-red catalogue code. `reason: null` leaves the send-off reason `pending`. Completion of that reason, if the referee asks later, is `annotate` with a `SEND_OFF` code, not a yellow code.
+
+After `Confirmed`, a fresh `read()` has `pendingSendOff: false` for that subject. `submit` of the same draft returns `ValidReplay`. `createDraft` of a new command for the same pair returns `Refused` once the caution surface is closed. The offer is not shown again.
+
+`pendingSendOff` is also false while an observation is unresolved or a submission is pending. The recovery row for that pending intent, and the observation rows, stay visible. Restart shows the offer again when `read()` still reports `pendingSendOff: true`. An unresolved send-off intent is resumed with `recover()` or `submit` of the original draft. `submission(captureIntentId)` is `OutcomeUnknown` until that intent is verified.
+
+## 12. Drafts and recovery
+
+| Moment | What exists | Glass |
+| --- | --- | --- |
+| `createDraft` returned | Intent id in memory only | The capture screen. Back drops the object. |
+| `submit` or `observe` returned `OutcomeUnknown` | The same draft. Treat the write as possible. | `Outcome unknown`. Retry uses that draft, or `recover()` after restart. |
+| `submit` returned `Refused` | No new record from that attempt | The short refusal. A new sanction is a new `createDraft`. |
+| `submit` returned `Confirmed` or `ValidReplay` | The controlled record or the replay of it | `Controlled record` once. |
+| `observe` returned `Confirmed` or `ValidReplay` | The observation | `Observation retained`. |
+| Another command while one submission is pending | The pending intent | `submit` of a different intent returns `OutcomeUnknown` with `pending-submission`. The other draft waits. |
+
+`recover()` with no witnessed submission returns `Refused` / `no-pending-submission`. `read()` does not commit a draft.
 
 ## 13. UI state machine
 
-`Draft` is watch memory. It is not a Match Record and not an observation record.
-
 ```text
-Live
+TestLive
+  read() paints score, recovery, observations, and pendingSendOff
   team control -> Event
 Event
-  GOAL -> GoalConfirm
+  GOAL -> createDraft(GOAL) -> GoalConfirm
   YELLOW, RED, or SUB -> PlayerList
 PlayerList
-  provisioned player -> ReasonPage, OutList, or InList as the sanction requires
+  resolveSubject bound -> ReasonPage or the substitution pick
   TEAM OFFICIALS -> OfficialList
   NUMBER NOT LISTED -> ShirtEntry
-  MORE -> next player page
-OfficialList
-  provisioned official -> ReasonPage for the official catalogue
-  unresolved official entry -> ObservationDraft
-ShirtEntry
-  shirt text confirmed -> ObservationDraft
-GoalConfirm, ReasonPage, InList
-  legal last tap -> Submitted
-ObservationDraft
-  last tap -> ObservationHeld
-Submitted
-  controlled confirmation -> ControlledConfirmed
-  replay -> ControlledConfirmed
-  definitive refusal -> Refused
-  outcome unknown -> Unknown
+ShirtEntry or an unresolved substitution side
+  createDraft(observation) -> observe -> ObservationHeld
+GoalConfirm or ReasonPage
+  submit(same draft) -> Confirmed | ValidReplay | Refused | OutcomeUnknown
 ObservationHeld
-  shows reconciliation pending
-  BACK -> Live, observation kept on the recovery list
-Unknown
-  recovery row -> the same Submitted intent
-ControlledConfirmed
-  BACK -> Live
-  reason still pending -> ReasonCompletion when the referee opens it
+  reconcile when a bound subject exists
+  otherwise the row stays reconciliation pending
+SecondCautionOffer
+  only when pendingSendOff is true
+  createDraft(SECOND_CAUTION) -> submit(same draft)
 ReasonCompletion
-  category chosen -> annotation Submitted for the original sanction id
-Refused or pre-submit Back
-  draft discarded, no intent
+  only when reasons[recordId] is pending
+  annotate once
+OutcomeUnknown
+  keep the draft
+  recover() or submit(same draft) after restart
 ```
 
-RED from Event enters PlayerList for a direct reason. It does not enter a pathway screen. The second-caution offer is a Live row, and its confirm enters Submitted for a send-off intent.
+RED from Event is pathway `DIRECT`. The second-caution offer is a Live row fed by `read()`, not a mode of that RED button.
 
-## 14. Screen-to-contract map
+## 14. Error handling
 
-Statuses use PR #103 at `dc8eb63`:
-
-- **AVAILABLE** — the fact is in that commit and a screen can depend on the fact as stated.
-- **PROVISIONAL** — the fact exists only as the controlled experiment, or as a schema check inside it.
-- **BLOCKED** — the page-facing contract is absent, or the experiment contradicts the UX, and MCE-001A-R or a later Codex contract has to supply it.
-
-| Screen | Contract fact | Status |
+| Condition | Glass | Boundary |
 | --- | --- | --- |
-| Live score kinds | `KnownScore` with `goalsByTeam`, `ScoreUnavailable`, `ScoreConflicted` | AVAILABLE on the controlled port |
-| Live score read | An application read the page may call, without opening the journal or the witness | BLOCKED. MCE-001A-R has not published it. The port’s `read()` is not that boundary |
-| Live controlled preview | 0–0 after both start facts, HOME goal 1–0, AWAY goal 1–1, restart reconstruction | PROVISIONAL. Proved in the controlled test. Both admission flags are false |
-| Live during an unresolved goal | Withhold proven digits while a goal intent is outcome unknown | BLOCKED. `read()` returns the last verified `KnownScore` and does not carry unresolved intents |
-| Goal submit | Codex-built `v1-goal` for the provisioned team id | PROVISIONAL schema inside the port. BLOCKED as an application constructor. The port requires the caller to supply record id, intent id, and sequence |
-| Yellow submit | `v1-yellow-card` for a participant, `v2-yellow-card` for a typed subject | PROVISIONAL schema. BLOCKED constructor. Official subjects need v2 |
-| Yellow or red with REASON LATER | Sanction accepted with no reason field | PROVISIONAL for the sanction schema. BLOCKED for the pending marker, because no annotation record exists |
-| Reason completion | Annotation targeted at the original sanction record id, vocabulary `forref.law12-report.v1` | BLOCKED. A `reason` field on the yellow payload is `invalid-sporting-payload` |
-| Direct red | `v1-send-off`, pathway `DIRECT`, no caution links | PROVISIONAL schema. BLOCKED constructor |
-| Substitution | `v1-substitution`, distinct participants, one trusted team binding each | PROVISIONAL schema. BLOCKED constructor |
-| Unresolved observation | Durable observation with shirt text, team id, sanction, and reconciliation pending | BLOCKED. No observation contract. A shirt used as `participantId` is rejected |
-| Second-caution offer | Trusted projection of two standing yellow record ids for that subject | BLOCKED. The port can validate a caller-supplied pair. It does not list standing cautions |
-| Second-caution confirm | `SECOND_CAUTION` with both role ids and exactly those two causal links | PROVISIONAL schema. BLOCKED constructor |
-| Capture confirmed, controlled | `status: local-record-verified` with both flags false | AVAILABLE on the port. PROVISIONAL as the page-facing result until the application boundary returns it |
-| Replay | `status: replay` with the same bytes | AVAILABLE on the port. PROVISIONAL as a page-facing result |
-| Definitive refusal | `status: refused` for identity, authority, sequence, payload, and cross-match conflicts, with `ScoreConflicted` where the port already does that | AVAILABLE on the port |
-| Outcome unknown | A status that keeps the same intent recoverable and is distinct from definitive refusal | BLOCKED |
-| Official confirmation | Both `authoritativeCaptureAdmitted` and `captureStorageCertified` true | BLOCKED. The port sets both false on every result |
-| Roster | Production match-scoped participant and official bindings | BLOCKED. The port’s `subjectBindings` are fixture rows |
-
-### 14.1 Mismatches for MCE-001A-R
-
-These stay unresolved here. The watch does not paper over them with another writer or another score model.
-
-1. Pages have no application boundary. `append` accepts a finished record and allocates nothing. Calling it from a page would put identity and sequence in the UI.
-2. Outcome unknown is not a port status. A failure before any byte (`unverified-write` in `write refusal before a byte is written can retry with the same identity`) can be retried with the same bytes, and the following `read()` still returns `KnownScore`. A short journal or witness write (`short journal write survives restart as untrusted history` and the witness twin) refuses the history after restart and refuses the same `append`. AR-21 recovery needs a status that is neither of those results.
-3. The failed `append` returns `ScoreUnavailable` even when a later `read()` is `KnownScore`. Live must take score from the application read, and that read must say when a goal intent is unresolved. The current `read()` would keep the old digits during that intent.
-4. Standing cautions are not projected. Section 10 cannot be built by counting `entries`.
-5. Reason completion has nowhere to write. Section 6.6 is the requirement. It is not a schema in this PR.
-6. Unresolved shirt observations have nowhere to write. The controlled record check rejects a shirt used as `participantId`, which is the identity rule PD-02 requires, and the port leaves retention unspecified.
-7. Controlled `KnownScore` is not certified operational score. The preview in section 7.1 is labeled controlled for that reason.
-8. `read()` with empty `subjectBindings` returns `ScoreUnavailable` even for an intact journal. The application read has to use the binding evidence the history was witnessed with. The UI does not invent bindings.
-
-## 15. Error handling
-
-| Condition | Glass | Write |
-| --- | --- | --- |
-| Player absent from the provisioned list | NUMBER NOT LISTED | Observation only, after the contract exists |
-| Official absent | The official unresolved entry | Observation only |
-| Same id chosen out and in | Incoming row omitted | No substitution |
-| Binding missing or ambiguous | That row omitted | No sporting record |
-| Player code on an official screen, or the reverse | Row omitted | No annotation |
-| REASON LATER | Sanction proceeds. Reason line stays pending | Sanction through the boundary. No offence code |
-| Boundary outcome unknown | `Outcome unknown` and the recovery row | Same intent |
-| Boundary definitive refusal | Short refusal | No further automatic intent |
-| Boundary replay | Existing controlled record | No second record |
-| Goal intent unresolved | `Score uncertain` on the team controls | No digit from the previous `KnownScore` |
-| Detail slot too small | Phase and time stay. The extra line is withheld | None |
+| `resolveSubject` unresolved or ambiguous | Number-not-listed flow | `observe`, not `submit` |
+| Same participant out and in | Incoming row omitted | `submit` would be `Refused` |
+| Player code on an official, or a yellow code on a send-off | Row omitted | `Refused` / `reason-incompatible` |
+| `REASON LATER` | Reason line `pending` after `Confirmed` | `reason: null` |
+| Recorded reason, then a different code | Recorded label stays | `annotate` `Refused` / `reason-conflict` |
+| `OutcomeUnknown` | `Outcome unknown`, score from the next `read()` | Same draft |
+| `Refused` | Short refusal | No replacement intent |
+| `ValidReplay` | Existing controlled record or observation | No second record |
+| Pending submission of any type | No numerals | `read().score` is `ScoreUnavailable` unless it is `ScoreConflicted` |
 | Either admission flag false | Controlled line only | Official success word stays off |
 
-## 16. Localization
+## 15. Localization
 
-New keys belong in `apps/forref_watch_zepp/utils/text.js` for `EN` and `RO` in the implementation slice. Catalogue glass labels are the tables in section 6. Further keys:
+Keys for `apps/forref_watch_zepp/utils/text.js`, both `EN` and `RO`, when MCE-001C adds them. Catalogue glass labels stay section 6.
 
 | Key | English | Romanian |
 | --- | --- | --- |
@@ -414,60 +389,71 @@ New keys belong in `apps/forref_watch_zepp/utils/text.js` for `EN` and `RO` in t
 | `goalConfirm` | Confirm goal | Confirmă golul |
 | `confirmSendOff` | Confirm send-off | Confirmă eliminarea |
 | `controlledRecord` | Controlled record | Înregistrare controlată |
+| `observationRetained` | Observation retained | Observație reținută |
 | `scoreUncertain` | Score uncertain | Scor incert |
 | `outcomeUnknown` | Outcome unknown | Rezultat necunoscut |
 | `reconciliationPending` | Reconciliation pending | Reconciliere în așteptare |
-| `controlledPreview` | Controlled | Controlat |
+| `controlledPreview` | Controlled test | Test controlat |
+| `captureTestOff` | Capture test off | Test captură oprit |
+| `captureTestOn` | Capture test on | Test captură pornit |
 
-`controlledRecord` is the controlled confirmation and the replay line. The official success word is a separate key, added only with the certified boundary, and it is painted only when both flags are true.
+`controlledRecord` follows sporting `Confirmed` and `ValidReplay`. `observationRetained` follows `observe` `Confirmed` and `ValidReplay`. The official success word is a separate key and is painted only when both admission flags are true.
 
-## 17. Hardware acceptance scenarios
+## 16. MCE-001C implementation plan
 
-These scenarios are for a later Bip 6 slice after Joint Architecture Review. This revision runs none of them and issues no package. Physical D1 remains **LOCAL GATE REQUIRED**.
+MCE-001C is a development-only Watch Match Memory test. It is not operational Live, not the clock, and not official capture. The order below is the implementation order.
 
-| Scenario | Expected glass | Flags |
-| --- | --- | --- |
-| Verified start fixture | Phase and time unchanged. Controlled 0–0 | Both false |
-| HOME goal, boundary `local-record-verified` | Controlled 1–0 and `Controlled record` | Both false |
-| AWAY goal after that | Controlled 1–1 | Both false |
-| Restart | Reconstructed controlled score. No second confirm | Both false |
-| Goal outcome unknown | `Score uncertain` and `Outcome unknown` for the same intent | Both false |
-| Yellow, REASON LATER, controlled confirmation | `Reason pending` and `Controlled record` | Both false |
-| Shirt not listed | `Reconciliation pending`. No controlled record line | Both false |
-| Projection offers two standing cautions | One send-off confirm. After success the offer is gone | Both false |
-| Reopen during outcome unknown | Same intent. No new id | Both false |
-| Any screen while either flag is false | No official success word | Both false |
+### 16.1 Host and isolation
 
-## 18. Proposed files for a later implementation slice
-
-Not created here.
-
-| File | Role |
+| Item | Value |
 | --- | --- |
-| `apps/forref_watch_zepp/utils/event_reason_catalogue.js` | `forref.law12-report.v1` codes, parents, and text keys |
-| `apps/forref_watch_zepp/page/gt/subject/index.page.js` | Player list, officials entry, unresolved shirt |
-| `apps/forref_watch_zepp/page/gt/reason/index.page.js` | Six-row reason pages, REASON LATER on page 1 |
-| `apps/forref_watch_zepp/utils/text.js` | Section 16 and the catalogue labels |
-| `apps/forref_watch_zepp/app.json` | Register the pages only in that slice |
+| Fixture match id | `forref-controlled-capture-fixture` |
+| Operational registry | `forref_watch_match_registry_v1.txt`, read only to refuse a collision. The host does not write it. |
+| Fixture registry | `forref_watch_controlled_capture_fixture_registry_v1.txt`, read by the host’s resolver dependencies and not by `page/gt/select` |
+| Capture files | `forref_watch_controlled_capture_v1.forref-controlled-capture-fixture.*`, created by the boundary |
+| Bindings | Fixture rows `{ matchId, subjectKind, subjectId, teamId }` using opaque ids. Shirt text is a label, never `subjectId`. |
+| Gate file | `data://forref_controlled_capture_v1.txt` containing `controlled`, written by the settings row on tap and read back. Default closed. |
 
-The slice reads the application boundary. It does not import `controlled_match_memory.js` into a page, does not copy `score_projection.dart`, and does not append a second goal journal for official goals.
+The host module is `apps/forref_watch_zepp/utils/controlled_capture_host.js`. `openControlledCaptureHost(fs)` returns the port only when the gate reads `controlled`, the fixture id is absent from the operational registry, and `exclusiveWriter: true`. It passes `controlled: true`, the fixture match id, the flat catalogue from `apps/forref_watch_zepp/utils/event_reason_catalogue.js`, `allocateIntentId`, `fixtureRecordedAt`, the fixture bindings, and resolver dependencies aimed at the fixture registry. The activated Match B id, and every other id in the operational registry, is never passed as `matchId`.
 
-Leave untouched, in this revision and in PR #103:
+Pages call `createDraft`, `submit`, `read`, `submission`, `recover`, `resolveSubject`, `observe`, `reconcile`, and `annotate` on that host. They do not import `controlled_match_memory.js`, `controlled_capture_ledger.js`, or the journal, witness, ledger, or frontier paths.
 
-- `apps/forref_watch_zepp/utils/controlled_match_memory.js`
-- `apps/forref_watch_zepp/utils/controlled_match_record.js`
-- `apps/forref_watch_zepp/test/controlled_match_memory.test.js`
-- `apps/forref_watch_zepp/test/fixtures/controlled_match_records.json`
-- `docs/forref-development/watch-app/MCE-001A_ARCHITECTURE_REVIEW.md`
-- `packages/forref_match_core/lib/projection/score_projection.dart`
-- `packages/forref_match_core/lib/semantics/v1_semantic_payload.dart`
-- `packages/forref_match_persistence/lib/sqlite_durable_match_store.dart`
-- `apps/forref_watch_zepp/page/gt/live/index.page.js`
-- `apps/forref_watch_zepp/page/gt/event/index.page.js`
-- `apps/forref_watch_zepp/page/gt/player/index.page.js`
-- `apps/forref_watch_zepp/page/gt/review/index.page.js`
-- `apps/forref_watch_zepp/utils/match_clock.js` and the clock services
+### 16.2 Route
 
-## 19. Stop line
+One new route, `page/gt/capture-test/index.page`, registered in `app.json` in C1. Settings gains `settings-capture-test`. The row is `captureTestOff` until the tap writes the gate and the read-back is `controlled`, then it pushes the route. Operational `page/gt/live`, `event`, `player`, and `review` stay on their current routes. The test page holds its own screen state. It does not call `match_clock.js`.
 
-Operational navigation stays as it is. MCE-001C stays blocked until this corrected specification and the corrected MCE-001A-R contracts both pass Joint Architecture Review.
+The preview that contains this row is version name `1.0.38`, version code `38`, `BUILD_NAME` `capture-038`, description `FORREF CAPTURE 038`. `BUILD_REV` is the functional commit of that slice. This documentation revision does not change `app.json` or `build_stamp.js`.
+
+### 16.3 Slices
+
+| Slice | Behavior | Acceptance |
+| --- | --- | --- |
+| C1 | Gate, host, fixture start, controlled 0–0 | Gate closed: the row does not open the port. Gate on: `submit` of `MATCH_STARTED` then `PERIOD_STARTED` returns `Confirmed`, and `read().score` is `KnownScore` 0–0. Operational registry bytes are unchanged. Both flags are false. The glass says `Controlled test`. |
+| C2 | Goal and reconstructed score | HOME then AWAY through `createDraft` and `submit`. `read()` is 1–0, then 1–1. The same draft returns `ValidReplay` and the totals stay. `OutcomeUnknown` keeps the draft and `read().score` has no numerals. A new process `read()` reconstructs the digits. |
+| C3 | Yellow and direct red | A listed participant yellow with a `YELLOW_CARD` code returns `Confirmed` and `reasons` `recorded`. `REASON LATER` returns `reasons` `pending`. A direct red uses `pathway: "DIRECT"` and a `SEND_OFF` code. A yellow code on a send-off, or a player-only code on an official, returns `Refused`. |
+| C4 | Completion and observations | `annotate` on a pending row: `Confirmed`, then `ValidReplay`, then `Refused` / `reason-conflict` for another code. `observe` of shirt `10` returns `Confirmed` with `observationId`, `resolveSubject` is `unresolved`, and `discipline.status` is `unavailable`. `reconcile` with a bound id returns sporting `Confirmed` and `reconciliation.status` `reconciled`. A disagreeing reason returns `Refused`. |
+| C5 | Second caution and substitution | Two confirmed yellows, then a fresh `read()`, show `pendingSendOff: true` and `sendOffs` empty. Confirm uses the row’s two ids, `pathway: "SECOND_CAUTION"`, and `reason: null`. After `Confirmed`, `pendingSendOff` is false. The same draft is `ValidReplay`. A new draft of that pair is `Refused`. A substitution of two bound ids returns `Confirmed` and leaves the score unchanged. One unlisted side uses `observe` and does not `submit`. |
+| C6 | Restart and diagnostics | `recover()` or `submit` of the original draft finishes an `OutcomeUnknown` intent. `submission(id)` is `ValidReplay` afterwards and `Refused` for an id that was only drafted. The diagnostics block on the test page prints, from `read()` and the result objects only: intent id, record id, `confirmedCaptures.length`, score kind and totals, each reason status, each observation reconciliation, `pendingSendOff`, and `recovery`. The host logs `FORREF_CAPTURE elapsedMs=` from the call to the returned status. |
+
+Node tests live in `apps/forref_watch_zepp/test/controlled_capture_host.test.js` and `apps/forref_watch_zepp/test/capture_test_page.test.js`. The page test reads the capture-test source and asserts it does not import the memory, ledger, journal, witness, or frontier modules. Catalogue shape is asserted against section 6: every code is unique, every sanction is `YELLOW_CARD` or `SEND_OFF`, and every subcategory’s parent is documentation only.
+
+### 16.4 Hardware protocol
+
+**LOCAL GATE REQUIRED.** This revision issues no package. The hardware slice installs the `1.0.38` / `capture-038` Bip 6 preview from the Zepp QR. The founder does not edit source and does not copy files into the watch sandbox.
+
+1. Install the preview over the previous package. Version code 38 is what replaces 1.0.37.
+2. Open Settings. The capture-test row reads off. Tap it. The row writes `controlled` and shows the read-back on.
+3. Open the test page. Phase and the fixed time stay above the score. The score is controlled 0–0.
+4. Confirm a home goal, then an away goal. The score is 1–0, then 1–1, each with `Controlled record`.
+5. Leave the app and open it again. The test page shows the reconstructed score. The same goal is not offered for a second confirm.
+6. Record a yellow with Reason later. The reason line is `Reason pending`. Complete it with one code. A second, different code stays on `Refused` and the first label remains.
+7. Record shirt 10. The line is `Observation retained` and `Reconciliation pending`. The shirt is not a player id. Reconcile it to a fixture participant. The line becomes the controlled sanction.
+8. Record two yellows for one fixture participant. The send-off offer shows the two record ids. Confirm once. The offer is gone after restart. A direct-red reason is not attached by that confirm.
+9. Open diagnostics. Check the intent ids, the capture count, the score, the pending or recorded reasons, the observation state, the second-caution flag, and the `FORREF_CAPTURE elapsedMs` line.
+10. Open the operational match list. The activated Match B admission and its files are unchanged. The fixture id is not in that list.
+
+Force-close and power-loss rows from the capture contract’s AR-27 stay on that contract. The watch protocol above is the part the founder can run from the installed preview. Measurements are reported against the contract’s proposed targets. They are not a D1 certificate.
+
+## 17. Stop line
+
+Operational navigation, the clock, and PR #103 stay as they are. MCE-001C is the plan in section 16. It starts as a later slice. This revision does not implement it.
