@@ -1,0 +1,360 @@
+{
+  "root": {
+    "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "principalId": "principal-a",
+    "writerDeviceId": "22222222-2222-4222-8222-222222222222",
+    "homeTeamId": "team-a-home",
+    "awayTeamId": "team-a-away"
+  },
+  "entries": [
+    {
+      "captureIntentId": "intent-1",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-1",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "temporalFact",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:01.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 1,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [],
+        "payload": {
+          "type": "v1-temporal-transition",
+          "semanticType": "MATCH_STARTED"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-1"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-2",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-2",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "temporalFact",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:02.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 2,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [
+          {
+            "kind": "CAUSAL",
+            "targetRecordId": "record-1"
+          }
+        ],
+        "payload": {
+          "type": "v1-temporal-transition",
+          "semanticType": "PERIOD_STARTED",
+          "periodIndex": 1
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-2"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-3",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-3",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "humanDetermination",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:03.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 3,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [],
+        "payload": {
+          "type": "v1-goal",
+          "semanticType": "GOAL",
+          "captureIntentId": "intent-3",
+          "scoringTeamId": "team-a-home"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-3"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-4",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-4",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "humanDetermination",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:04.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 4,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [],
+        "payload": {
+          "type": "v1-goal",
+          "semanticType": "GOAL",
+          "captureIntentId": "intent-4",
+          "scoringTeamId": "team-a-away"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-4"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-5",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-5",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "humanDetermination",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:05.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 5,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [],
+        "payload": {
+          "type": "v1-yellow-card",
+          "semanticType": "YELLOW_CARD",
+          "captureIntentId": "intent-5",
+          "participantId": "participant-a",
+          "accountingScope": "MATCH"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-5"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-6",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-6",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "humanDetermination",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:06.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 6,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [],
+        "payload": {
+          "type": "v2-yellow-card",
+          "semanticType": "YELLOW_CARD",
+          "captureIntentId": "intent-6",
+          "yellowSchemaVersion": 2,
+          "subjectKind": "PARTICIPANT",
+          "subjectId": "participant-a",
+          "accountingScope": "MATCH",
+          "situationAtDetermination": "onField"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-6"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-7",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-7",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "humanDetermination",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:07.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 7,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [
+          {
+            "kind": "CAUSAL",
+            "targetRecordId": "record-5"
+          },
+          {
+            "kind": "CAUSAL",
+            "targetRecordId": "record-6"
+          }
+        ],
+        "payload": {
+          "type": "v1-send-off",
+          "semanticType": "SEND_OFF",
+          "captureIntentId": "intent-7",
+          "subjectKind": "PARTICIPANT",
+          "subjectId": "participant-a",
+          "accountingScope": "MATCH",
+          "pathway": "SECOND_CAUTION",
+          "firstStandingCautionRecordId": "record-5",
+          "secondCautionRecordId": "record-6"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-7"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-8",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-8",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "humanDetermination",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:08.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 8,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [],
+        "payload": {
+          "type": "v2-yellow-card",
+          "semanticType": "YELLOW_CARD",
+          "captureIntentId": "intent-8",
+          "yellowSchemaVersion": 2,
+          "subjectKind": "TEAM_OFFICIAL",
+          "subjectId": "official-a",
+          "accountingScope": "MATCH"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-8"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-9",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-9",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "humanDetermination",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:09.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 9,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [],
+        "payload": {
+          "type": "v1-send-off",
+          "semanticType": "SEND_OFF",
+          "captureIntentId": "intent-9",
+          "subjectKind": "TEAM_OFFICIAL",
+          "subjectId": "official-a",
+          "accountingScope": "MATCH",
+          "pathway": "DIRECT"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-9"
+          ]
+        }
+      }
+    },
+    {
+      "captureIntentId": "intent-10",
+      "record": {
+        "storageEncoding": "adapter-local-v1",
+        "recordId": "record-10",
+        "matchId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "recordKind": "humanDetermination",
+        "schemaVersion": 1,
+        "recordedAt": "2026-10-02T12:00:10.000Z",
+        "originDeviceId": "22222222-2222-4222-8222-222222222222",
+        "originSequence": 10,
+        "temporalContext": null,
+        "authorityContext": {
+          "scope": "MAIN_REFEREE",
+          "principalId": "principal-a",
+          "activeCaptureDeviceId": "22222222-2222-4222-8222-222222222222",
+          "generation": 1
+        },
+        "relationships": [],
+        "payload": {
+          "type": "v1-substitution",
+          "semanticType": "SUBSTITUTION",
+          "captureIntentId": "intent-10",
+          "outgoingParticipantId": "participant-b",
+          "incomingParticipantId": "participant-c",
+          "teamId": "team-a-away"
+        },
+        "integrity": {
+          "evidenceRefs": [
+            "fixture-evidence-10"
+          ]
+        }
+      }
+    }
+  ]
+}
