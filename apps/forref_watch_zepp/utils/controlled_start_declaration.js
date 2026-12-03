@@ -2,6 +2,8 @@ import { controlledCanonical } from "./controlled_match_memory.js";
 import { exactFields, validId, validRecordedAt } from "./controlled_match_record.js";
 import { sha256Hex } from "./sha256_hex.js";
 
+export const UTC_DECLARATION_KIND = "START_GAME_DECLARATION_UTC_ONLY";
+
 const clockPolicy = "domain-clock-v1";
 
 function digest(value) {
@@ -17,10 +19,19 @@ export function validDeclaration(value, context) {
     validId(anchor.continuityDomainId) && Number.isSafeInteger(anchor.monotonicElapsedMs) && anchor.monotonicElapsedMs >= 0;
 }
 
+export function validUtcDeclaration(value, context) {
+  return exactFields(value, ["intentId", "matchId", "contentHash", "kind", "capturedAtUtc"]) &&
+    validId(value.intentId) && value.matchId === context.matchId && value.contentHash === context.contentHash &&
+    value.kind === UTC_DECLARATION_KIND && validRecordedAt(value.capturedAtUtc);
+}
+
 export function preparedRecords(context, declaration, scope) {
   const declarationHash = digest([scope, declaration]);
   const intentHash = digest([scope, declaration.intentId]);
-  const anchor = { evidenceId: "declaration-" + declarationHash, ...declaration.anchor };
+  const evidenceId = "declaration-" + declarationHash;
+  const anchor = declaration.kind === UTC_DECLARATION_KIND
+    ? { evidenceId, kind: declaration.kind, capturedAtUtc: declaration.capturedAtUtc }
+    : { evidenceId, ...declaration.anchor };
   const make = (sequence, semanticType, predecessor) => {
     const recordId = "watch-start-" + intentHash + "-" + sequence;
     const period = predecessor !== undefined;
@@ -28,7 +39,7 @@ export function preparedRecords(context, declaration, scope) {
       captureIntentId: "watch-intent-" + intentHash + "-" + sequence,
       record: {
         storageEncoding: "adapter-local-v1", recordKind: "temporalFact", schemaVersion: 1,
-        recordId, matchId: context.matchId, recordedAt: anchor.capturedAt,
+        recordId, matchId: context.matchId, recordedAt: anchor.capturedAtUtc ?? anchor.capturedAt,
         originDeviceId: context.writerDeviceId, originSequence: sequence,
         temporalContext: period ? { evidenceIds: [anchor.evidenceId], domainClockPolicyVersion: clockPolicy } : null,
         authorityContext: {
@@ -46,6 +57,7 @@ export function preparedRecords(context, declaration, scope) {
 }
 
 export function startAttachment(context, prepared) {
+  if (prepared.anchor.kind !== "START_GAME_DECLARATION") return null;
   return {
     matchId: context.matchId, contentHash: context.contentHash, principalId: context.principalId,
     writerDeviceId: context.writerDeviceId, generation: context.generation,
