@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "@zos/fs";
-import { back } from "@zos/router";
+import { back, push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
@@ -8,6 +8,7 @@ import { INSTALLATION_FILE } from "../../../utils/installation_id";
 import { MATCH_REGISTRY_FILE, readMatchRegistry, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { CONTROLLED_ACTIVATION_FILE, readControlledActivation } from "../../../utils/selected_gate";
+import { openDeviceLifecycle } from "../../../utils/match_lifecycle_device";
 import { resolveSelectedMatch } from "../../../utils/selected_match";
 import { startControlledActivation } from "../../../utils/selected_entry";
 import { t } from "../../../utils/text";
@@ -40,18 +41,21 @@ function openProvision(matchId) {
   };
 }
 
-function admissionLabel(matchId) {
-  let resolved = null;
+function admissionOf(matchId) {
   try {
-    resolved = resolveSelectedMatch({
+    return resolveSelectedMatch({
       matchId: matchId,
       registry: registryStore(),
       installation: installationStore(),
       openProvision: openProvision(matchId),
     });
   } catch (err) {
-    resolved = null;
+    return null;
   }
+}
+
+function admissionLabel(matchId) {
+  const resolved = admissionOf(matchId);
   const state = resolved && resolved.ok ? resolved.context.admissionState : "";
   if (state === "WATCH_ACTIVATED") return t("admissionActivated");
   if (state === "WATCH_CONFIG_VERIFIED") return t("configVerified");
@@ -71,6 +75,7 @@ Page({
   onInit() {
     this._matchId = "";
     this._busy = false;
+    this._notice = "";
   },
   build() {
     this._metrics = logDevice("select");
@@ -91,13 +96,22 @@ Page({
         { label: minutes + " + " + minutes },
         { label: admissionLabel(selected.matchId), color: TEXT_WARNING },
       ];
-      if (gateOpen()) {
+      const resolved = admissionOf(selected.matchId);
+      const activated = !!(resolved && resolved.ok && resolved.context.admissionState === "WATCH_ACTIVATED");
+      if (activated) {
+        rows.push({
+          label: t("openMatch"),
+          name: "open-match",
+          action: () => this.enter(selected.matchId),
+        });
+      } else if (gateOpen()) {
         rows.push({
           label: t("controlledActivate"),
           name: "controlled-activate",
           action: () => this.activate(selected.matchId),
         });
       }
+      if (this._notice) rows.push({ label: this._notice, color: TEXT_WARNING });
       rows.push({ label: t("matchList"), action: () => this.showList() });
       stack(this._metrics, selected.homeName, rows);
       return;
@@ -118,11 +132,23 @@ Page({
   },
   openMatch(matchId) {
     this._matchId = matchId;
+    this._notice = "";
     this.paint();
   },
   showList() {
     this._matchId = "";
+    this._notice = "";
     this.paint();
+  },
+  enter(matchId) {
+    const opened = openDeviceLifecycle(matchId);
+    if (!opened.ok) {
+      this._notice = opened.uncertain ? t("lifecycleUncertain") : opened.reason === "lifecycle-held" ? t("lifecycleHeld") : t("admissionUnread");
+      this.paint();
+      return;
+    }
+    this._notice = "";
+    push({ url: "page/gt/hub/index.page" });
   },
   activate(matchId) {
     if (this._busy || !gateOpen()) return;

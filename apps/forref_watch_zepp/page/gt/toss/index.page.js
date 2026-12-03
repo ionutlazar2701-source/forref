@@ -1,95 +1,71 @@
-import { back } from "@zos/router";
+import { push, back } from "@zos/router";
 import { logDevice, bindBack, clear, stack } from "../../../utils/chrome";
+import { deviceLifecycleFs, resumeDeviceLifecycle } from "../../../utils/match_lifecycle_device";
+import { chooseKickoffTeam, startControlledPreview } from "../../../utils/match_lifecycle";
+import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
-import { state } from "../../../utils/state";
-import { TEXT_SECONDARY, TEXT_WARNING } from "../../../utils/theme";
+import { TEXT_WARNING } from "../../../utils/theme";
 
-let step = 1;
-
-function allocation() {
-  const s = state();
-  if (s.tossChoice !== "KICK") {
-    return t("directionOpen");
-  }
-  if (s.tossWinner === "HOME") {
-    return "1H HOME · 2H AWAY";
-  }
-  if (s.tossWinner === "AWAY") {
-    return "1H AWAY · 2H HOME";
-  }
-  return t("directionOpen");
-}
-
-function paint() {
-  const m = logDevice("toss");
+function show(metrics, opened) {
   clear();
-  if (step === 1) {
-    stack(m, t("tossQ"), [
-      {
-        label: t("home"),
-        action: () => {
-          state().tossWinner = "HOME";
-          step = 2;
-          paint();
-        },
-      },
-      {
-        label: t("away"),
-        action: () => {
-          state().tossWinner = "AWAY";
-          step = 2;
-          paint();
-        },
-      },
+  if (!opened.ok || !opened.view) {
+    stack(metrics, t("kickoffAsk"), [
+      { label: t("lifecycleUncertain"), color: TEXT_WARNING },
       { label: t("back"), action: () => back() },
     ]);
     return;
   }
-  if (step === 2) {
-    stack(m, t("choice"), [
-      { label: state().tossWinner, color: TEXT_SECONDARY },
-      {
-        label: t("kick"),
-        action: () => {
-          state().tossChoice = "KICK";
-          step = 3;
-          paint();
-        },
-      },
-      {
-        label: t("attack"),
-        action: () => {
-          state().tossChoice = "ATTACK";
-          step = 3;
-          paint();
-        },
-      },
-      {
-        label: t("back"),
-        action: () => {
-          step = 1;
-          paint();
-        },
-      },
-    ]);
+  const view = opened.view;
+  const rows = [
+    {
+      label: view.homeName,
+      name: "kickoff-home",
+      action: () => choose(opened, view.homeTeamId),
+    },
+    {
+      label: view.awayName,
+      name: "kickoff-away",
+      action: () => choose(opened, view.awayTeamId),
+    },
+  ];
+  if (view.kickoffTeamId === view.homeTeamId || view.kickoffTeamId === view.awayTeamId) {
+    rows.push({
+      label: view.phase === "READY" ? t("startGame") : t("clockPreview"),
+      name: "start-game",
+      action: () => start(opened),
+    });
+  }
+  rows.push({
+    label: t("back"),
+    action: () => back(),
+  });
+  stack(metrics, t("kickoffAsk"), rows);
+}
+
+function choose(opened, teamId) {
+  const saved = chooseKickoffTeam(deviceLifecycleFs(), opened.view.matchId, teamId, opened.ticket);
+  show(logDevice("toss"), saved.ok ? saved : opened);
+}
+
+function start(opened) {
+  const current = resumeDeviceLifecycle();
+  if (!current.ok) {
+    show(logDevice("toss"), current);
     return;
   }
-  stack(m, t("review"), [
-    { label: state().tossWinner + " · " + state().tossChoice },
-    { label: allocation() },
-    { label: t("notRecorded"), color: TEXT_WARNING },
-    { label: t("back"), action: () => back() },
-  ]);
+  if (current.view.phase === "READY") {
+    const started = startControlledPreview(deviceLifecycleFs(), current.view.matchId, deviceNow(), current.ticket);
+    if (!started.ok) {
+      show(logDevice("toss"), current);
+      return;
+    }
+  }
+  push({ url: "page/gt/match-live/index.page" });
 }
 
 Page({
-  onInit() {
-    step = 1;
-    state().tossWinner = "";
-    state().tossChoice = "";
-  },
   build() {
     bindBack(false);
-    paint();
+    show(logDevice("toss"), resumeDeviceLifecycle());
   },
 });
