@@ -169,6 +169,80 @@ Future<void> main() async {
     },
   );
 
+  test(
+    'UTC-only watch evidence proves score with elapsed explicitly unresolved',
+    () {
+      final fixture = jsonDecode(
+        File.fromUri(
+          package.resolve(
+            '../../../apps/forref_watch_zepp/test/fixtures/controlled_utc_score_records.json',
+          ),
+        ).readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final rows = (fixture['entries'] as List).cast<Map<String, dynamic>>();
+      final history = [
+        for (final row in rows)
+          decodeMatchRecordFromStorage(jsonEncode(row['record'])),
+      ];
+      for (var index = 0; index < history.length; index++) {
+        expect(
+          encodeMatchRecordForStorage(history[index]),
+          rows[index]['record'],
+        );
+      }
+      expect(history.map((record) => record.originSequence), [1, 2, 3, 4]);
+      expect(
+        project(history.take(2), evidence: proof),
+        KnownScore({home: 0, away: 0}),
+      );
+      expect(
+        project(history.take(3), evidence: proof),
+        KnownScore({home: 1, away: 0}),
+      );
+      expect(project(history, evidence: proof), KnownScore({home: 1, away: 1}));
+      expect(project(history), const ScoreUnavailable());
+
+      final declaration =
+          fixture['declarationEvidence'] as Map<String, dynamic>;
+      final chronology = TemporalEvidence(
+        evidenceId: declaration['evidenceId'] as String,
+        capturedAt: DateTime.parse(declaration['capturedAtUtc'] as String),
+      );
+      expect(history[1].temporalContext!.evidenceIds, [chronology.evidenceId]);
+      final projection =
+          DeterministicMatchProjector(
+            ProductionSemanticsResolver(),
+          ).projectRecords(
+            matchId: matchId,
+            records: history,
+            context: const ProjectionContext(evaluatedAuthorityGeneration: 1),
+          );
+      final temporal = TemporalMatchProjection.derive(
+        projection: projection,
+        records: history,
+      );
+      final elapsed = deriveActivePeriodElapsed(
+        temporal: temporal,
+        projection: projection,
+        records: history,
+        anchor: chronology,
+        current: TemporalEvidence(
+          evidenceId: 'live',
+          capturedAt: chronology.capturedAt.add(const Duration(seconds: 30)),
+          continuityDomainId: 'later-boot',
+          monotonicElapsed: const Duration(seconds: 30),
+        ),
+      );
+      expect(temporal.activePeriod, const PeriodIdentity(index: 1));
+      expect(elapsed.continuity, TemporalContinuityStatus.continuityUnresolved);
+      expect(elapsed.exactElapsed, isNull);
+      expect(elapsed.elapsedLowerBound, isNull);
+      expect(elapsed.elapsedUpperBound, isNull);
+      expect(elapsed.precisionSafeToShow, isFalse);
+      expect(elapsed.certified, isFalse);
+    },
+  );
+
   test('watch records round-trip through the Dart storage codec', () {
     for (var index = 0; index < records.length; index++) {
       expect(

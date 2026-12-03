@@ -2,11 +2,11 @@ import { controlledCanonical } from "./controlled_match_memory.js";
 import { exactFields } from "./controlled_match_record.js";
 import { preparedRecords, validDeclaration } from "./controlled_start_declaration.js";
 
-export function indexStartPrefix(rows, context, scope) {
+export function indexStartPrefix(rows, context, scope, acceptsDeclaration = validDeclaration) {
   if (rows.length === 0) return { receiptCount: 0, rowsConsumed: 0, confirmed: [], pending: null };
   const first = rows[0];
   if (!exactFields(first, ["kind", "declaration", "prepared"]) || first.kind !== "start-intent" ||
-      !validDeclaration(first.declaration, context)) return { problem: "declaration-evidence-invalid" };
+      !acceptsDeclaration(first.declaration, context)) return { problem: "declaration-evidence-invalid" };
   const { declaration, prepared } = first;
   if (controlledCanonical(prepared) !== controlledCanonical(preparedRecords(context, declaration, scope))) {
     return { problem: "declaration-evidence-conflict", declaration };
