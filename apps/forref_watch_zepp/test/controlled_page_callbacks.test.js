@@ -9,8 +9,9 @@ import { createMemoryTextStore } from "../utils/provision_transport.js";
 import { resetControlledMatchHost } from "../utils/controlled_match_host.js";
 import { canonicalWatchProvisionV1, stageMarker } from "../utils/watch_provision.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
-import { matchA } from "./fixtures/controlled_memory_fixture.js";
-import { platformFile, platformPaths, resetPlatformFiles, setFailJournal, writeFileSync } from "./platform/fs_backend.js";
+import { matchA, matchB } from "./fixtures/controlled_memory_fixture.js";
+import { resetPageSessionsForTests } from "../utils/page_session.js";
+import { platformFile, platformPaths, resetPlatformFiles, setFailJournal, setFailSettled, writeFileSync } from "./platform/fs_backend.js";
 import { liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
 
 register(new URL("./platform/zos_hooks.js", import.meta.url));
@@ -41,32 +42,43 @@ function put(name, data) {
   writeFileSync({ path: durablePath(name), data: data });
 }
 
+function admit(registry, doc) {
+  const provision = canonicalWatchProvisionV1(doc);
+  const hash = sha256Hex(provision);
+  const committed = commitVerified(registry, {
+    matchId: doc.matchId,
+    homeTeamId: doc.homeTeamId,
+    homeName: doc.homeName,
+    awayTeamId: doc.awayTeamId,
+    awayName: doc.awayName,
+    halfDurationMs: doc.halfDurationMs,
+    contentHash: hash,
+    writerDeviceId: doc.writerDeviceId,
+    generation: 1,
+    status: "verified",
+  });
+  assert.equal(committed.ok, true, committed.reason);
+  put(transferRootName(doc.matchId), provision);
+  put(transferAdmissionName(doc.matchId), stageMarker(hash, "WATCH_ACTIVATED"));
+}
+
 function seed() {
   resetPlatformFiles();
   resetWidgets();
   pushes.splice(0, pushes.length);
   resetMatchLifecycleForTests();
   resetControlledMatchHost();
-  const provision = canonicalWatchProvisionV1(matchA);
-  const hash = sha256Hex(provision);
+  resetPageSessionsForTests();
   const registry = createMemoryTextStore();
-  const committed = commitVerified(registry, {
-    matchId: matchA.matchId,
-    homeTeamId: matchA.homeTeamId,
-    homeName: matchA.homeName,
-    awayTeamId: matchA.awayTeamId,
-    awayName: matchA.awayName,
-    halfDurationMs: matchA.halfDurationMs,
-    contentHash: hash,
-    writerDeviceId: matchA.writerDeviceId,
-    generation: 1,
-    status: "verified",
-  });
-  assert.equal(committed.ok, true, committed.reason);
+  admit(registry, matchA);
+  admit(registry, matchB);
   put(INSTALLATION_FILE, matchA.writerDeviceId);
   put(MATCH_REGISTRY_FILE, registry.raw);
-  put(transferRootName(matchA.matchId), provision);
-  put(transferAdmissionName(matchA.matchId), stageMarker(hash, "WATCH_ACTIVATED"));
+}
+
+function phaseOf(matchId) {
+  const text = platformFile(durablePath("forref_watch_lifecycle_v1." + matchId + ".txt"));
+  return text ? JSON.parse(text).clock.phase : "";
 }
 
 function texts() {
@@ -226,6 +238,82 @@ test("a current goal is refused after full time", () => {
   assert.equal(draftFile(), null);
   assert.equal(device.readDeviceControlledScore(matchA.matchId).score.kind, "KnownScore");
   assert.equal(device.readDeviceControlledScore(matchA.matchId).score.home, 0);
+});
+
+test("an obsolete START cannot begin the other match", () => {
+  seed();
+  const marked = device.designateDeviceMatch(matchA.matchId);
+  assert.equal(marked.ok, true, marked.reason);
+  toss.build();
+  press("Nord");
+  const startA = button("START GAME");
+  toss.onDestroy();
+  startA();
+  assert.equal(phaseOf(matchA.matchId), "READY");
+  assert.equal(platformFile(durablePath("forref_watch_controlled_declaration_v1." + matchA.matchId + ".txt")), null);
+  const switched = device.openDeviceLifecycle(matchB.matchId);
+  assert.equal(switched.ok, true, switched.reason);
+  toss.build();
+  startA();
+  assert.equal(phaseOf(matchA.matchId), "READY");
+  assert.equal(phaseOf(matchB.matchId), "READY");
+  assert.equal(memoryJournal(), false);
+});
+
+test("a goal armed before pause cannot score after resume", () => {
+  seed();
+  const started = running();
+  goal.onInit(JSON.stringify({ teamId: matchA.homeTeamId, ticket: started.ticket }));
+  goal.build();
+  const armed = button("GOAL");
+  let ticket = started.ticket;
+  const utc = started.view.openStartUtc;
+  ["PAUSE", "RESUME"].forEach((intent, index) => {
+    const result = device.commandDeviceLifecycle(matchA.matchId, intent, utc + 1000 * (index + 1), ticket, false);
+    assert.equal(result.ok, true, result.reason + " " + intent);
+    ticket = result.ticket;
+  });
+  goal.build();
+  armed();
+  assert.equal(draftFile(), null);
+  assert.ok(texts().includes("MATCH STATE UNCERTAIN"));
+  goal.onInit(JSON.stringify({ teamId: matchA.homeTeamId, ticket: ticket }));
+  goal.build();
+  press("GOAL");
+  assert.equal(draftFile().admission, "open");
+  assert.equal(draftFile().command.teamId, matchA.homeTeamId);
+  press("CANCEL GOAL");
+  assert.equal(draftFile().admission, "cancelled");
+  assert.equal(device.readDeviceControlledScore(matchA.matchId).score.home, 0);
+});
+
+test("a lost home acknowledgement is not retried as an away goal", () => {
+  seed();
+  const started = running();
+  goal.onInit(JSON.stringify({ teamId: matchA.homeTeamId, ticket: started.ticket }));
+  goal.build();
+  press("GOAL");
+  const intent = draftFile().captureIntentId;
+  setFailSettled(true);
+  press("CONFIRM GOAL");
+  setFailSettled(false);
+  assert.equal(device.readDeviceControlledScore(matchA.matchId).score.home, 1);
+  assert.equal(draftFile().command.teamId, matchA.homeTeamId);
+  assert.equal(draftFile().admission, "submitted");
+  resetControlledMatchHost();
+  resetMatchLifecycleForTests();
+  const resumed = device.bindDevicePage(device.openDeviceLifecycle(matchA.matchId));
+  assert.equal(resumed.ok, true, resumed.reason);
+  goal.onInit(JSON.stringify({ teamId: matchA.awayTeamId, ticket: resumed.ticket }));
+  goal.build();
+  press("GOAL");
+  assert.ok(texts().includes("Nord"), texts().join(" | "));
+  assert.equal(texts().includes("Sud"), false);
+  assert.equal(draftFile().captureIntentId, intent);
+  press("RECOVER EVENT");
+  assert.equal(device.readDeviceControlledScore(matchA.matchId).score.home, 1);
+  assert.equal(draftFile().admission, "settled");
+  assert.equal(draftFile().captureIntentId, intent);
 });
 
 function running() {

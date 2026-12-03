@@ -3,6 +3,7 @@ import { logDevice, bindBack, button, clear, paintBase, setWidgetText, textAt } 
 import { layoutLive } from "../../../utils/geometry";
 import { bindDevicePage, deviceControlledDesignation, readDeviceControlledScore, resumeDeviceLifecycle, sampleDeviceClock } from "../../../utils/match_lifecycle_device";
 import { lifecycleStorageWrites } from "../../../utils/match_lifecycle";
+import { closePageSession, openPageSession, pageSessionCurrent } from "../../../utils/page_session";
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
 import { ACCENT, TEXT_PRIMARY, TEXT_WARNING } from "../../../utils/theme";
@@ -12,6 +13,7 @@ let metrics = null;
 let opened = null;
 let shellKey = "";
 let digitNode = null;
+let sessionId = 0;
 
 function stopTimer() {
   if (timer) {
@@ -46,8 +48,17 @@ function scoreLabel(line) {
   return t("scoreUnavailable");
 }
 
-function openGoal(ticket, teamId) {
+function openGoal(session, ticket, teamId) {
+  if (!pageSessionCurrent(session)) {
+    console.log("FORREF_CONTROLLED callback reason=stale-page");
+    return;
+  }
   if (!ticket || ticket.matchId == null || !teamId) return;
+  const owner = resumeDeviceLifecycle();
+  if (!owner || !owner.ok || !owner.view || owner.view.matchId !== ticket.matchId) {
+    console.log("FORREF_CONTROLLED goal reason=stale-callback");
+    return;
+  }
   push({
     url: "page/gt/goal/index.page",
     params: JSON.stringify({ teamId: teamId, ticket: ticket }),
@@ -75,7 +86,7 @@ function showUncertain() {
   button(12, metrics.height - 70, metrics.width - 24, 44, t("back"), () => back(), "navigation", "match-live-back", metrics);
 }
 
-function paint(view, line, designated) {
+function paint(view, line, designated, session) {
   const scoreText = designated ? scoreLabel(line) : "";
   const banner = designated && view.phase !== "READY" ? t("notOfficial") + " · " + t("timeUnassessed") : t("notOfficial");
   const key = shellOf(view) + "|" + scoreText + "|" + banner;
@@ -93,8 +104,8 @@ function paint(view, line, designated) {
   const ticket = opened && opened.ticket;
   if (designated && ticket && ticket.matchId === view.matchId) {
     textAt(12, lay.timeY + 48, metrics.width - 24, 28, scoreText, 22, line && line.kind === "KnownScore" ? TEXT_PRIMARY : TEXT_WARNING, true);
-    button(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, () => openGoal(ticket, view.homeTeamId), "navigation", "match-live-home", metrics);
-    button(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, () => openGoal(ticket, view.awayTeamId), "navigation", "match-live-away", metrics);
+    button(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, () => openGoal(session, ticket, view.homeTeamId), "navigation", "match-live-home", metrics);
+    button(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, () => openGoal(session, ticket, view.awayTeamId), "navigation", "match-live-away", metrics);
   } else {
     textAt(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, 18, TEXT_PRIMARY);
     textAt(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, 18, TEXT_PRIMARY);
@@ -116,6 +127,8 @@ function paint(view, line, designated) {
 }
 
 function show() {
+  sessionId = openPageSession();
+  const session = sessionId;
   const resumed = bindDevicePage(resumeDeviceLifecycle());
   if (!resumed || !resumed.ok || !resumed.view) {
     showUncertain();
@@ -125,7 +138,7 @@ function show() {
   const marked = deviceControlledDesignation();
   const designated = !!(marked && marked.matchId === resumed.view.matchId);
   const line = designated ? readDeviceControlledScore(resumed.view.matchId).score : null;
-  paint(resumed.view, line, designated);
+  paint(resumed.view, line, designated, session);
   stopTimer();
   const ticket = resumed.ticket;
   timer = setInterval(() => {
@@ -140,7 +153,7 @@ function show() {
       return;
     }
     opened = Object.assign({}, sampled, { ticket: ticket });
-    paint(sampled.view, line, designated);
+    paint(sampled.view, line, designated, session);
     if (sampled.displayOnly && lifecycleStorageWrites() !== before) {
       console.log("FORREF_LIFECYCLE display-write=unexpected");
     }
@@ -158,6 +171,7 @@ Page({
   },
   onDestroy() {
     stopTimer();
+    closePageSession(sessionId);
     opened = null;
     digitNode = null;
     shellKey = "";

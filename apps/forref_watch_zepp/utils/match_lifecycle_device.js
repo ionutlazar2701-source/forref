@@ -4,6 +4,7 @@ import { deviceNow } from "./clock_device.js";
 import { probeTimeSources, startSampleFromProbe } from "./device_time_probe.js";
 import {
   beginControlledGoal,
+  cancelControlledGoal,
   confirmControlledGoal,
   controlledLifecycleCommand,
   designateControlledMatch,
@@ -214,6 +215,10 @@ export function beginDeviceGoal(ticket, teamId) {
 
 export function confirmDeviceGoal(ticket, draft) {
   return confirmControlledGoal(controlledContext(ticket && ticket.matchId), ticket, draft);
+}
+
+export function cancelDeviceGoal(ticket, draft) {
+  return cancelControlledGoal(controlledContext(ticket && ticket.matchId), ticket, draft);
 }
 
 export function recoverDeviceEvent(ticket) {

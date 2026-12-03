@@ -2,16 +2,22 @@ const files = new Map();
 const fds = new Map();
 let nextFd = 1;
 let failJournal = false;
+let failSettled = false;
 
 export function resetPlatformFiles() {
   files.clear();
   fds.clear();
   nextFd = 1;
   failJournal = false;
+  failSettled = false;
 }
 
 export function setFailJournal(value) {
   failJournal = !!value;
+}
+
+export function setFailSettled(value) {
+  failSettled = !!value;
 }
 
 export function platformFile(path) {
@@ -31,6 +37,7 @@ export function readFileSync(request) {
 }
 
 export function writeFileSync(request) {
+  if (failSettled && String(request.data).indexOf("\"admission\":\"settled\"") >= 0) throw new Error("lost-ack");
   files.set(request.path, String(request.data));
 }
 
