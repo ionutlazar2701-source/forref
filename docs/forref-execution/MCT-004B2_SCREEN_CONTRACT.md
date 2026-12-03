@@ -1,6 +1,6 @@
 # MCT-004B.2 · Screen-to-contract mapping
 
-Phase B score test is stamped `live-042` / 1.0.42. The functional commit is `b04963bc1432af0891ecca3eefe89806c097962e`. The previous preview was `live-041` / 1.0.41 at `b17c39f7f5fc76ad25247004a1d2116025e9f2ef`. It integrates PR #111 `3f267edd8b65cdf85e21c084f2a13555abe75dfe` into the lifecycle branch. The merge parents are PR #110 `8a0bcc0e553bb5a8f4e8f58da50f18c0de9967be` and that Codex revision. The lifecycle baseline remains PR #108 `941f590abe24d11dc29e4cd3c115edb9e8d9b8fc`.
+Phase B entry correction is stamped `live-043` / 1.0.43. The functional commit is `321606a1e818b975776e8a444946a4dfa3b0f19a`. The previous preview was `live-042` / 1.0.42 at `b04963bc1432af0891ecca3eefe89806c097962e`. It integrates PR #111 `3f267edd8b65cdf85e21c084f2a13555abe75dfe` into the lifecycle branch. The merge parents are PR #110 `8a0bcc0e553bb5a8f4e8f58da50f18c0de9967be` and that Codex revision. The lifecycle baseline remains PR #108 `941f590abe24d11dc29e4cd3c115edb9e8d9b8fc`.
 
 The designated score writer is `openControlledUtcScoreMatch()` at `forref.controlled-utc-score.v1`. The application host is `utils/controlled_match_host.js`. The monotonic port `openControlledWatchMatch()` remains in `utils/controlled_watch_capture.js` and is not the host writer. The host does not call `openControlledWatchCapture` or `openControlledWatchStart`.
 

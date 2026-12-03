@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 42,
-      "name": "1.0.42"
+      "code": 43,
+      "name": "1.0.43"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF LIVE 042"
+    "description": "FORREF LIVE 043"
   },
   "permissions": [
     "data:os.device.info",
