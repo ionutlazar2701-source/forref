@@ -1,16 +1,17 @@
 import {
-  CONTROLLED_MATCH_NAMESPACE, CONTROLLED_RECORD_CAPACITY, CONTROLLED_RECORD_FRAME_BYTES, controlledCanonical, hasControlledFilePort, openControlledWatchMatchMemory,
+  CONTROLLED_CAPTURE_NAMESPACE, CONTROLLED_MATCH_NAMESPACE, CONTROLLED_UTC_SCORE_NAMESPACE, CONTROLLED_RECORD_CAPACITY, CONTROLLED_RECORD_FRAME_BYTES, controlledCanonical, hasControlledFilePort, openControlledWatchMatchMemory,
 } from "./controlled_match_memory.js";
 import { exactFields, recordProblem, validId } from "./controlled_match_record.js";
 import { commitReceiptedRecord, openCaptureLedger, indexCaptureLedger } from "./controlled_capture_ledger.js";
 import { buildEntry, observationProblem, sanction, subjectKind, validReason } from "./controlled_capture_command.js";
-import { preparedRecords, startAttachment, validDeclaration } from "./controlled_start_declaration.js";
+import { preparedRecords, startAttachment, validDeclaration, validUtcDeclaration } from "./controlled_start_declaration.js";
 import { indexStartPrefix } from "./controlled_start_prefix.js";
 import { fixtureDiscipline, fixtureSubject } from "./controlled_capture_projection.js";
 import { resolveSelectedMatch } from "./selected_match.js";
 import { LAW12_REPORT_CATALOGUE } from "./law12_report_catalogue.js";
 import { sha256Hex } from "./sha256_hex.js";
 
+export const CONTROLLED_UTC_SCORE_VERSION = "forref.controlled-utc-score.v1";
 export const CONTROLLED_MATCH_VERSION = "forref.controlled-match-memory.v1";
 export const CONTROLLED_CAPTURE_VERSION = "forref.controlled-watch-capture.v1";
 const unavailable = Object.freeze({ kind: "ScoreUnavailable" });
@@ -81,17 +82,28 @@ function reconcileProblem(observation, command, context, bindings) {
 }
 
 export function openControlledWatchCapture(options) {
-  return openCapture(options, false);
+  return openCapture(options, CONTROLLED_CAPTURE_NAMESPACE);
 }
 
 export function openControlledWatchMatch(options) {
-  return openCapture(options, true);
+  return openCapture(options, CONTROLLED_MATCH_NAMESPACE);
 }
 
-function openCapture(options, unified) {
+export function openControlledUtcScoreMatch(options) {
+  return openCapture(options, CONTROLLED_UTC_SCORE_NAMESPACE);
+}
+
+function openCapture(options, namespace) {
   const matchId = options?.matchId;
-  const config = { ...options, matchId, applicationCapture: true, startFixture: false, unifiedCapture: unified };
-  const version = unified ? CONTROLLED_MATCH_VERSION : CONTROLLED_CAPTURE_VERSION;
+  const unified = namespace !== CONTROLLED_CAPTURE_NAMESPACE;
+  const utcOnly = namespace === CONTROLLED_UTC_SCORE_NAMESPACE;
+  const config = {
+    ...options, matchId, applicationCapture: true, startFixture: false,
+    unifiedCapture: unified, utcScoreFixture: utcOnly,
+  };
+  const version = utcOnly ? CONTROLLED_UTC_SCORE_VERSION : unified ? CONTROLLED_MATCH_VERSION : CONTROLLED_CAPTURE_VERSION;
+  const acceptsDeclaration = utcOnly ? validUtcDeclaration : validDeclaration;
+  const noElapsed = utcOnly ? { elapsedTimeCertified: false, officialFirstHalfAuthorized: false } : {};
   const bindings = Array.isArray(config.subjectBindings)
     ? config.subjectBindings.filter((row) => row?.matchId === matchId).map((row) => ({ ...row }))
     : [];
@@ -107,7 +119,7 @@ function openCapture(options, unified) {
 
   function result(status, reason = "", details = {}) {
     return {
-      status, reason, matchId, captureStorageCertified: false, authoritativeCaptureAdmitted: false, ...details,
+      status, reason, matchId, captureStorageCertified: false, authoritativeCaptureAdmitted: false, ...noElapsed, ...details,
     };
   }
   const refuse = (reason) => result("Refused", reason);
@@ -134,9 +146,9 @@ function openCapture(options, unified) {
         version, context.contentHash, catalogue,
         [...new Set(bindings.map(controlledCanonical))].sort(),
       ]));
-      const ledger = openCaptureLedger(config.fs, matchId, ledgerScope, unified ? CONTROLLED_MATCH_NAMESPACE : undefined);
+      const ledger = openCaptureLedger(config.fs, matchId, ledgerScope, namespace);
       const stored = ledger.read();
-      const start = unified ? indexStartPrefix(stored.rows, context, ledgerScope) : null;
+      const start = unified ? indexStartPrefix(stored.rows, context, ledgerScope, acceptsDeclaration) : null;
       if (start?.problem) return { context, start, decision: unknown(start.problem) };
       const indexed = start && start.receiptCount < 2
         ? start
@@ -200,7 +212,8 @@ function openCapture(options, unified) {
       if (unified && state.start.receiptCount !== 2) {
         return state.start.pending ? unknown("start-pending") : refuse("verified-start-required");
       }
-      if (unified && draft?.contentHash !== state.context.contentHash) return refuse("draft-scope-mismatch");
+      if ((unified && draft?.contentHash !== state.context.contentHash) ||
+          ((draft?.fixtureVersion === CONTROLLED_UTC_SCORE_VERSION) !== utcOnly)) return refuse("draft-scope-mismatch");
       if (draft?.matchId !== matchId || !validId(draft.captureIntentId) || !draft.command ||
           typeof draft.command !== "object" || Array.isArray(draft.command)) return refuse("invalid-draft");
       const { captureIntentId } = draft;
@@ -247,7 +260,8 @@ function openCapture(options, unified) {
       } catch (error) {
         return refuse("fixture-timestamp-unavailable");
       }
-      const entry = buildEntry(command, captureIntentId, state.context, bindings, state.confirmed, recordedAt);
+      const entry = buildEntry(command, captureIntentId, state.context, bindings, state.confirmed, recordedAt,
+        utcOnly ? CONTROLLED_UTC_SCORE_VERSION : undefined);
       if (!entry) return refuse("command-invalid-or-unresolved");
       const records = new Map(state.confirmed.map(({ record }) => [record.recordId, record]));
       const problem = recordProblem(entry, state.context, bindings, records);
@@ -262,13 +276,23 @@ function openCapture(options, unified) {
 
   function startResult(status, reason, state) {
     const verified = status === "VerifiedStart" || status === "ValidReplay";
+    const prepared = state.start?.prepared;
     return {
       ...result(status, reason), intentId: state.start?.declaration?.intentId ?? null,
       receiptCount: state.start?.receiptCount ?? 0,
       recordsVerified: !state.decision && state.sport?.status === "read" ? Math.min(2, state.sport.entries.length) : null,
       recovery: verified ? "verified" : ["IntentPending", "IncompleteStart"].includes(status) ? "resume-original" :
         status === "OutcomeUnknown" ? "inspect-original" : "none",
-      attachment: verified ? startAttachment(state.context, state.start.prepared) : null,
+      attachment: verified && !utcOnly ? startAttachment(state.context, prepared) : null,
+      ...(utcOnly ? {
+        declarationEvidence: verified ? {
+          ...prepared.anchor,
+          matchStartedRecordId: prepared.entries[0].record.recordId,
+          periodStartedRecordId: prepared.entries[1].record.recordId,
+          temporalTrust: "controlled-chronology-verified",
+        } : null,
+        elapsedTime: { status: "unavailable" },
+      } : {}),
       officialFirstHalfAuthorized: false,
     };
   }
@@ -309,7 +333,10 @@ function openCapture(options, unified) {
       try {
         const captureIntentId = config.allocateIntentId();
         if (!validId(captureIntentId)) return refuse("intent-allocation");
-        return { matchId, ...(unified ? { contentHash: context.contentHash } : {}), captureIntentId, command: comparable(command) };
+        return {
+          matchId, ...(unified ? { contentHash: context.contentHash } : {}),
+          ...(utcOnly ? { fixtureVersion: version } : {}), captureIntentId, command: comparable(command),
+        };
       } catch (error) {
         return refuse("invalid-draft");
       }
@@ -434,7 +461,8 @@ function openCapture(options, unified) {
         homeTeamId: context.homeTeamId, awayTeamId: context.awayTeamId, halfDurationMs: context.halfDurationMs,
       } : null;
       return {
-        version, matchId, identity, start, pendingEvent,
+        version, matchId, identity, start, pendingEvent, ...noElapsed,
+        ...(utcOnly ? { elapsedTime: { status: "unavailable" } } : {}),
         score: start.status === "VerifiedStart" && !pendingEvent ? state.sport.score :
           state.sport?.score.kind === "ScoreConflicted" ? state.sport.score : unavailable,
         captureStorageCertified: false, authoritativeCaptureAdmitted: false, officialFirstHalfAuthorized: false,
@@ -450,7 +478,7 @@ function openCapture(options, unified) {
         } catch (error) {
           return startResult("Refused", "invalid-declaration", state);
         }
-        if (!validDeclaration(declaration, state.context)) return startResult("Refused", "invalid-declaration", state);
+        if (!acceptsDeclaration(declaration, state.context)) return startResult("Refused", "invalid-declaration", state);
         if (state.start.declaration) {
           if (!same(declaration, state.start.declaration)) return startResult("Refused", "declaration-conflict", state);
           if (state.start.receiptCount === 2) {

@@ -6,6 +6,7 @@ import { resolveSelectedMatch } from "./selected_match.js";
 import { sha256Hex } from "./sha256_hex.js";
 
 const NAMESPACE = "forref_watch_controlled_match_v1.";
+export const CONTROLLED_UTC_SCORE_NAMESPACE = "forref_watch_controlled_utc_score_v1.";
 export const CONTROLLED_MATCH_NAMESPACE = "forref_watch_controlled_match_memory_v1.";
 export const CONTROLLED_START_NAMESPACE = "forref_watch_controlled_start_v1.";
 export const CONTROLLED_CAPTURE_NAMESPACE = "forref_watch_controlled_capture_v1.";
@@ -125,8 +126,9 @@ export function openControlledWatchMatchMemory(options) {
   const unified = options?.unifiedCapture === true;
   const startMode = unified ? "anchored-with-events" :
     options?.startFixture === true ? "anchored-start-only" : null;
-  const namespace = unified ? CONTROLLED_MATCH_NAMESPACE : startMode ? CONTROLLED_START_NAMESPACE :
-    options?.applicationCapture === true ? CONTROLLED_CAPTURE_NAMESPACE : NAMESPACE;
+  const namespace = unified
+    ? (options?.utcScoreFixture === true ? CONTROLLED_UTC_SCORE_NAMESPACE : CONTROLLED_MATCH_NAMESPACE)
+    : startMode ? CONTROLLED_START_NAMESPACE : options?.applicationCapture === true ? CONTROLLED_CAPTURE_NAMESPACE : NAMESPACE;
   function outcome(status, reason, score, entries) {
     return { matchId, status, reason, score, entries, captureStorageCertified: false, authoritativeCaptureAdmitted: false };
   }

@@ -107,7 +107,7 @@ function sportingPayload(command, context, bindings, confirmed) {
   return null;
 }
 
-export function buildEntry(command, captureIntentId, context, bindings, confirmed, recordedAt) {
+export function buildEntry(command, captureIntentId, context, bindings, confirmed, recordedAt, recordScope) {
   const temporal = command.type === "MATCH_STARTED" || command.type === "PERIOD_STARTED";
   let payload;
   let dependencies = [];
@@ -126,7 +126,9 @@ export function buildEntry(command, captureIntentId, context, bindings, confirme
       dependencies = [payload.firstStandingCautionRecordId, payload.secondCautionRecordId];
     }
   }
-  const recordId = "watch-test-" + sha256Hex(controlledCanonical([context.matchId, context.writerDeviceId, captureIntentId]));
+  const identity = [context.matchId, context.writerDeviceId, captureIntentId];
+  if (recordScope !== undefined) identity.push(recordScope);
+  const recordId = "watch-test-" + sha256Hex(controlledCanonical(identity));
   return {
     captureIntentId,
     record: {
