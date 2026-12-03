@@ -4,8 +4,8 @@ import { sha256Hex } from "./sha256_hex.js";
 export const CAPTURE_LEDGER_CAPACITY = 1024;
 export const CAPTURE_LEDGER_FRAME_BYTES = 8192;
 
-export function openCaptureLedger(fs, matchId, scope) {
-  const name = CONTROLLED_CAPTURE_NAMESPACE + matchId;
+export function openCaptureLedger(fs, matchId, scope, namespace = CONTROLLED_CAPTURE_NAMESPACE) {
+  const name = namespace + matchId;
   const file = controlledFile(fs, name + ".ledger");
   const frontier = controlledFile(fs, name + ".frontier");
   const limit = CAPTURE_LEDGER_CAPACITY * CAPTURE_LEDGER_FRAME_BYTES;

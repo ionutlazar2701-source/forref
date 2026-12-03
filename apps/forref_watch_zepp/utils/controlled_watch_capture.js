@@ -1,5 +1,5 @@
 import {
-  CONTROLLED_RECORD_CAPACITY, CONTROLLED_RECORD_FRAME_BYTES, controlledCanonical, openControlledWatchMatchMemory,
+  CONTROLLED_RECORD_CAPACITY, CONTROLLED_RECORD_FRAME_BYTES, controlledCanonical, hasControlledFilePort, openControlledWatchMatchMemory,
 } from "./controlled_match_memory.js";
 import { exactFields, recordProblem, validId } from "./controlled_match_record.js";
 import { openCaptureLedger, indexCaptureLedger } from "./controlled_capture_ledger.js";
@@ -51,12 +51,6 @@ function observationsResolved(state) {
 
 function disciplineAvailable(state) {
   return !state.decision && !state.pending && state.sport.score.kind === "KnownScore" && observationsResolved(state);
-}
-
-function hasFilePort(fs) {
-  return fs && ["statSync", "readFileSync", "openSync", "writeSync", "closeSync"].every((key) => typeof fs[key] === "function") &&
-    ["O_WRONLY", "O_CREAT", "O_APPEND"].every((key) => Number.isSafeInteger(fs[key]) && fs[key] > 0) &&
-    new Set([fs.O_WRONLY, fs.O_CREAT, fs.O_APPEND]).size === 3;
 }
 
 function reasonState(reason) {
@@ -111,7 +105,7 @@ export function openControlledWatchCapture(options) {
     if (config.controlled !== true || config.exclusiveWriter !== true) return { error: "controlled-exclusive-writer-required" };
     if ((options.subjectBindings != null && !Array.isArray(options.subjectBindings)) ||
         bindings.some((row) => !subjectKind(row.subjectKind) || !validId(row.subjectId) || !validId(row.teamId)) ||
-        !hasFilePort(config.fs) || typeof config.allocateIntentId !== "function" || typeof config.fixtureRecordedAt !== "function" ||
+        !hasControlledFilePort(config.fs) || typeof config.allocateIntentId !== "function" || typeof config.fixtureRecordedAt !== "function" ||
         !catalogueAccepted) return { error: "capture-configuration" };
     const selected = resolveSelectedMatch(config);
     return selected.ok ? { context: selected.context } : { error: selected.reason };

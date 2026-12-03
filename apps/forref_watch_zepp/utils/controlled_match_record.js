@@ -11,7 +11,7 @@ export function validId(value) {
     value === value.trim() && !/[\u0000-\u001f]/.test(value);
 }
 
-function validRecordedAt(value) {
+export function validRecordedAt(value) {
   if (typeof value !== "string" ||
       !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(?:\d{3})?Z$/.test(value)) return false;
   const milliseconds = value.slice(0, 23) + "Z";
@@ -98,7 +98,7 @@ function validSportingPayload(payload, links, history, context, bindings) {
   }
 }
 
-export function recordProblem(entry, context, bindings, records) {
+export function recordProblem(entry, context, bindings, records, anchoredStart = false) {
   if (!exactFields(entry, ["captureIntentId", "record"]) || !validId(entry.captureIntentId)) return "invalid-intent";
   const record = entry.record;
   if (!exactFields(record, [
@@ -116,12 +116,22 @@ export function recordProblem(entry, context, bindings, records) {
   const payload = record.payload;
   const refs = record.integrity && record.integrity.evidenceRefs;
   if (record.storageEncoding !== "adapter-local-v1" || record.schemaVersion !== 1 ||
-      !validId(record.recordId) || record.temporalContext !== null ||
+      !validId(record.recordId) ||
       !validRecordedAt(record.recordedAt) ||
       !exactFields(record.integrity, ["evidenceRefs"]) || !Array.isArray(refs) ||
       refs.length === 0 || !refs.every(validId) ||
       !payload || typeof payload !== "object" || Array.isArray(payload) ||
       !Array.isArray(record.relationships)) return "invalid-record";
+  const temporal = record.temporalContext;
+  if (anchoredStart && records.size >= 2) return "start-only";
+  if (anchoredStart && records.size === 1) {
+    if (!exactFields(temporal, ["evidenceIds", "domainClockPolicyVersion"]) ||
+        temporal.domainClockPolicyVersion !== "domain-clock-v1" ||
+        !Array.isArray(temporal.evidenceIds) || temporal.evidenceIds.length !== 1 ||
+        !validId(temporal.evidenceIds[0])) return "start-anchor-required";
+  } else if (temporal !== null) {
+    return "invalid-record";
+  }
   if (Number.isSafeInteger(record.originSequence) &&
       record.originSequence > 0 && record.originSequence <= records.size) return "sequence-conflict";
   if (record.originSequence !== records.size + 1) return "sequence-gap";
