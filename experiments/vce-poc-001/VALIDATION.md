@@ -65,7 +65,7 @@ Official path, from [Zepp App Developer Mode](https://docs.zepp.com/docs/guides/
 5. In Developer Mode, use Device information and write down the API_LEVEL shown for this watch.
 6. Open `VCE POC 001` on the watch. The large phase line must read `IDLE` before any recording.
 
-Developer Mode can also collect device logs and screenshots. Those actions use the phone. Use them after a capture when you want a copy of the evidence. Do not use them as a reason to keep the phone connected during the offline rows.
+Developer Mode can also collect device logs and screenshots. Those actions use the phone. Use them after a capture when you want a copy of the evidence. Do not use them as a reason to keep the phone connected during the offline rows. To copy a recording, start log collection on the Mini Program log screen, press Export on the watch, then run `node tools/assemble-export-log.js` and `node tools/decode-reference.js` as written in [PERFORMANCE.md](PERFORMANCE.md).
 
 The local app id `104206101` is only for this sideload. It is not a store id.
 

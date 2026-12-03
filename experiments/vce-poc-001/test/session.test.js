@@ -138,6 +138,25 @@ test('resume does not trust a saved flag when the file is gone', () => {
   assert.equal(resumed.snapshot().savedAcknowledged, false)
 })
 
+test('a held file refuses a new recording and keeps the previous path', () => {
+  const harness = createHarness()
+  harness.session.requestStart()
+  harness.session.onPlatformStart(true)
+  harness.session.requestStop('screen')
+  harness.file = encodeFrames([{ packet, timestamp: 1 }])
+  harness.session.onPlatformStop()
+  const saved = harness.session.snapshot()
+  harness.options.fileHeld = () => true
+  const refused = harness.session.requestStart()
+  const after = harness.session.snapshot()
+  assert.equal(refused.accepted, false)
+  assert.equal(refused.reason, 'file-held')
+  assert.equal(after.phase, Phase.SAVED)
+  assert.equal(after.attempt, saved.attempt)
+  assert.equal(after.path, saved.path)
+  assert.equal(harness.armed.length, 1)
+})
+
 function createHarness() {
   const scheduler = createScheduler()
   const state = {

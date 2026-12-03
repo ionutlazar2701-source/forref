@@ -47,6 +47,37 @@ export function createElapsedReference() {
   }
 }
 
+// Elapsed time comes from the caller's clock. Callback delay is the gap minus the
+// interval the caller asked for. A late callback does not add a fixed 1000 ms.
+export function createWallReference(now) {
+  const origin = now()
+  let previous = origin
+  let lastDelay = 0
+  let maxDelay = 0
+  let callbacks = 0
+  return {
+    elapsed(at) {
+      return at - origin
+    },
+    noteInterval(at, expectedMs) {
+      callbacks += 1
+      const gap = at - previous
+      lastDelay = gap - expectedMs
+      if (lastDelay > maxDelay) maxDelay = lastDelay
+      previous = at
+    },
+    lastDelay() {
+      return lastDelay
+    },
+    maxDelay() {
+      return maxDelay
+    },
+    callbacks() {
+      return callbacks
+    },
+  }
+}
+
 export function syncSimulatedClock(clock, phase) {
   const live = phase === 'ARMING' || phase === 'RECORDING'
   if (live) {

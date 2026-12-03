@@ -1,7 +1,11 @@
 import { align, createWidget, prop, text_style, widget } from '@zos/ui'
 import { ProbeMode, interpretKey, labelConstant, nextProbeMode } from '../shared/button-probe.js'
-import { buildWatchAnalysis } from '../shared/analysis.js'
-import { createElapsedReference, createSimulatedClock, syncSimulatedClock } from '../shared/clock.js'
+import { interpretProbe } from '../shared/capability.js'
+import { createSimulatedClock, createWallReference, syncSimulatedClock } from '../shared/clock.js'
+import { exportLogLines } from '../shared/export-log.js'
+import { EXPORT_LIMIT, encodeExport, hexAppend, hexJoin } from '../shared/export-record.js'
+import { buildAnalyzeReport, buildBenchReport, buildExportReport, HEX_SAMPLE_BYTES, parseBuffer } from '../shared/stages.js'
+import { measureSchedule, summarizeDelays } from '../shared/timing.js'
 import { createCaptureSession } from '../shared/session.js'
 import {
   KEY_EVENTS,
@@ -10,14 +14,19 @@ import {
   createPlatformRecorder,
   deviceNow,
   holdScreen,
+  compareRecording,
+  emitExportLines,
+  exportPathFor,
   inspectRecording,
   listenKeys,
   loadStatus,
   probeRuntime,
+  readBounded,
   readDeviceFacts,
   readMemory,
-  readRecordingChunked,
+  readYielded,
   statRecording,
+  writeExportText,
   writeStatus,
 } from './device-io.js'
 import {
@@ -48,9 +57,8 @@ Page({
     let analysis = null
     let recorderRef = null
     const clock = createSimulatedClock()
-    const reference = createElapsedReference()
-    let analysisRunning = false
-    let analysisToken = 0
+    const reference = createWallReference(deviceNow)
+    let job = null
 
     createWidget(widget.FILL_RECT, {
       x: 0,
@@ -67,20 +75,25 @@ Page({
       paint()
     })
     const phase = textWidget(PAD, 40, INNER, 32, 26, 'IDLE')
-    const detail = textWidget(PAD, 74, INNER, 72, 15, '')
-    const clockText = textWidget(PAD, 148, INNER, 22, 15, '')
-    const record = buttonWidget(PAD, 172, INNER, 56, translate('record'), () => {
+    const detail = textWidget(PAD, 68, INNER, 44, 14, '')
+    const clockText = textWidget(PAD, 114, INNER, 20, 14, '')
+    const record = buttonWidget(PAD, 136, INNER, 44, translate('record'), () => {
       if (!activeSession) return
       const current = activeSession.snapshot().phase
       if (current === 'RECORDING' || current === 'ARMING') activeSession.requestStop('screen')
-      else activeSession.requestStart()
-    })
-    const keys = buttonWidget(PAD, 234, 114, 40, translate('keysLog'), () => {
+      else noteStart(activeSession.requestStart())
+    }, 16)
+    const keys = buttonWidget(PAD, 186, 175, 36, translate('keysLog'), () => {
       probeMode = nextProbeMode(probeMode)
       pageNote = `probe ${probeMode}`
       paint()
     }, 14)
-    const play = buttonWidget(PAD + 122, 234, 114, 40, translate('play'), () => {
+    const play = buttonWidget(PAD + 183, 186, 175, 36, translate('play'), () => {
+      if (job) {
+        pageNote = translate('fileHeld')
+        paint()
+        return
+      }
       if (!activeSession || activeSession.snapshot().phase !== 'SAVED') {
         pageNote = translate('playBlocked')
         paint()
@@ -95,10 +108,16 @@ Page({
       }
       paint()
     }, 14)
-    const analyze = buttonWidget(PAD + 244, 234, 114, 40, translate('analyze'), () => {
-      runAnalysis()
-    }, 14)
-    const log = textWidget(PAD, 278, INNER, 168, 12, '')
+    const analyze = buttonWidget(PAD, 228, 114, 36, translate('analyze'), () => {
+      runAnalyze()
+    }, 13)
+    const exportButton = buttonWidget(PAD + 122, 228, 114, 36, translate('export'), () => {
+      runExport()
+    }, 13)
+    const bench = buttonWidget(PAD + 244, 228, 114, 36, translate('bench'), () => {
+      runBench()
+    }, 13)
+    const log = textWidget(PAD, 268, INNER, 176, 12, '')
 
     function paint() {
       const snap = activeSession
@@ -106,7 +125,14 @@ Page({
         : { phase: 'FAILED', error: pageNote || 'session-missing', size: 0, logs: [], recordElapsedMs: 0 }
       phase.setProperty(prop.TEXT, snap.phase)
       detail.setProperty(prop.TEXT, renderDetail(translate, snap))
-      clockText.setProperty(prop.TEXT, renderClock(translate, clock.elapsed(), snap.recordElapsedMs || 0, reference.elapsed()))
+      const nowMs = deviceNow()
+      clockText.setProperty(prop.TEXT, renderClock(
+        translate,
+        clock.elapsed(),
+        snap.recordElapsedMs || 0,
+        reference.elapsed(nowMs),
+        reference.maxDelay(),
+      ))
       const stopping = snap.phase === 'RECORDING' || snap.phase === 'ARMING'
       record.setProperty(prop.MORE, {
         text: stopping ? translate('stop') : translate('record'),
@@ -115,69 +141,220 @@ Page({
       keys.setProperty(prop.MORE, { text: probeLabel(translate, probeMode) })
       play.setProperty(prop.MORE, { text: translate('play') })
       analyze.setProperty(prop.MORE, { text: translate('analyze') })
+      exportButton.setProperty(prop.MORE, { text: translate('export') })
+      bench.setProperty(prop.MORE, { text: translate('bench') })
       lang.setProperty(prop.MORE, { text: translate('lang') })
       title.setProperty(prop.TEXT, translate('title'))
       const baseLog = [deviceLine, `platform ${platformStatus}`, pageNote].concat(snap.logs || []).join('\n')
-      log.setProperty(prop.TEXT, analysis ? `${renderAnalysis(translate, analysis)}\n${deviceLine}` : baseLog)
+      const reportText = analysis ? renderAnalysis(translate, analysis) : ''
+      log.setProperty(prop.TEXT, reportText ? `${pageNote ? `${pageNote}\n` : ''}${reportText}` : baseLog)
     }
 
-    function runAnalysis() {
-      if (!activeSession || activeSession.snapshot().phase !== 'SAVED') {
+    function noteStart(result) {
+      if (result && result.accepted === false && result.reason === 'file-held') pageNote = translate('fileHeld')
+      paint()
+    }
+
+    function savedFile() {
+      if (!activeSession) return null
+      const snap = activeSession.snapshot()
+      if (snap.phase !== 'SAVED' || !(snap.size > 0)) return null
+      return { path: snap.statPath || snap.path, size: snap.size, attempt: snap.attempt, sim: clock.elapsed() }
+    }
+
+    function beginJob(kind) {
+      const file = savedFile()
+      if (!file) {
         pageNote = translate('analyzeBlocked')
         paint()
-        return
+        return null
       }
-      if (analysisRunning) return
-      analysisRunning = true
-      const token = analysisToken + 1
-      analysisToken = token
-      const snap = activeSession.snapshot()
-      const simBefore = clock.elapsed()
-      const memoryBefore = readMemory()
-      const started = deviceNow()
-      const refBefore = reference.elapsed()
-      const refTicksBefore = reference.ticks()
-      let probe
-      try {
-        probe = probeRuntime()
-      } catch (err) {
-        probe = { notes: [messageOf(err)] }
+      if (job) {
+        pageNote = translate('fileHeld')
+        paint()
+        return null
       }
+      job = { kind, attempt: file.attempt, path: file.path }
+      return file
+    }
+
+    function finishJob(file) {
+      const snap = activeSession ? activeSession.snapshot() : null
+      const same = snap && snap.attempt === file.attempt && (snap.statPath || snap.path) === file.path && snap.phase === 'SAVED'
+      job = null
+      return same
+    }
+
+    function runAnalyze() {
+      const file = beginJob('analyze')
+      if (!file) return
       pageNote = translate('analyzing')
       paint()
-      readRecordingChunked(
-        snap.statPath || snap.path,
-        snap.size,
-        (fn) => setTimeout(fn, 0),
-        (err, inspection) => {
-          if (token !== analysisToken) return
-          analysisRunning = false
-          if (err || !inspection) {
-            pageNote = `analyze-failed ${messageOf(err)}`
-            analysis = null
+      try {
+        const memory = { before: readMemory() }
+        const simBefore = file.sim
+        const read = readBounded(file.path, file.size)
+        memory.read = readMemory()
+        const compareStarted = deviceNow()
+        const compared = compareRecording(file.path, read.bytesRead, read.bytes.subarray(0, 16))
+        const compareMs = deviceNow() - compareStarted
+        const parsed = parseBuffer(read.bytes, deviceNow, () => {
+          memory.parse = readMemory()
+        })
+        memory.feat = readMemory()
+        let probe = null
+        try {
+          probe = interpretProbe(probeRuntime())
+        } catch (err) {
+          probe = { notes: [messageOf(err)], functionTrials: [] }
+        }
+        if (!finishJob(file)) {
+          pageNote = translate('fileChanged')
+          analysis = null
+          paint()
+          return
+        }
+        analysis = buildAnalyzeReport({
+          bytesRead: read.bytesRead,
+          reads: read.reads,
+          readMs: read.readMs,
+          compare: compared,
+          compareMs,
+          classification: parsed.classification,
+          features: parsed.features,
+          parseMs: parsed.parseMs,
+          featureMs: parsed.featureMs,
+          probe,
+          memory,
+          clock: {
+            simUnchanged: clock.elapsed() === simBefore,
+            wallMs: reference.elapsed(deviceNow()),
+            intervalMaxDelayMs: reference.maxDelay(),
+          },
+        })
+        pageNote = ''
+      } catch (err) {
+        job = null
+        pageNote = `analyze-failed ${messageOf(err)}`
+        analysis = null
+      }
+      paint()
+    }
+
+    function runExport() {
+      const file = beginJob('export')
+      if (!file) return
+      pageNote = translate('exporting')
+      paint()
+      try {
+        const memory = { before: readMemory() }
+        const read = readBounded(file.path, file.size)
+        memory.read = readMemory()
+        if (read.bytes.length > EXPORT_LIMIT) {
+          if (!finishJob(file)) {
+            pageNote = translate('fileChanged')
             paint()
             return
           }
-          analysis = buildWatchAnalysis({
-            bytesRead: inspection.bytesRead,
-            classification: inspection.classification,
-            readFileSyncNote: inspection.readFileSyncNote,
-            parseMs: deviceNow() - started,
-            simBefore,
-            simAfter: clock.elapsed(),
-            refBefore,
-            refAfter: reference.elapsed(),
-            refTicksBefore,
-            refTicksAfter: reference.ticks(),
-            memoryBefore,
-            memoryAfter: readMemory(),
-            probe,
-            exported: inspection.exported,
+          analysis = buildExportReport({
+            readMs: read.readMs,
+            memory,
+            exported: { note: 'skipped-size', byteLength: read.bytes.length },
           })
           pageNote = ''
           paint()
-        },
-      )
+          return
+        }
+        const sample = read.bytes.subarray(0, Math.min(HEX_SAMPLE_BYTES, read.bytes.length))
+        const appendStarted = deviceNow()
+        hexAppend(sample)
+        const appendSampleMs = deviceNow() - appendStarted
+        const joinStarted = deviceNow()
+        hexJoin(sample)
+        const joinSampleMs = deviceNow() - joinStarted
+        const encodeStarted = deviceNow()
+        const encoded = encodeExport(read.bytes)
+        const encodeMs = deviceNow() - encodeStarted
+        memory.encode = readMemory()
+        const target = exportPathFor(file.attempt)
+        const written = writeExportText(target, encoded.text)
+        memory.write = readMemory()
+        const framed = exportLogLines(read.bytes, { attempt: file.attempt, checksum: encoded.checksum.toString(16) })
+        const logged = emitExportLines(framed.lines)
+        memory.log = readMemory()
+        if (!finishJob(file)) {
+          pageNote = translate('fileChanged')
+          paint()
+          return
+        }
+        analysis = buildExportReport({
+          readMs: read.readMs,
+          appendSampleMs,
+          joinSampleMs,
+          sampleBytes: sample.length,
+          encodeMs,
+          writeMs: written.writeMs,
+          logMs: logged.logMs,
+          memory,
+          exported: {
+            note: written.note,
+            path: target,
+            checksum: encoded.checksum.toString(16),
+            byteLength: encoded.byteLength,
+            parts: framed.parts,
+          },
+        })
+        pageNote = ''
+      } catch (err) {
+        job = null
+        pageNote = `export-failed ${messageOf(err)}`
+      }
+      paint()
+    }
+
+    function runBench() {
+      const file = beginJob('bench')
+      if (!file) return
+      pageNote = translate('benching')
+      paint()
+      let sync
+      try {
+        sync = readBounded(file.path, file.size)
+      } catch (err) {
+        job = null
+        pageNote = `bench-failed ${messageOf(err)}`
+        paint()
+        return
+      }
+      measureSchedule((fn, ms) => setTimeout(fn, ms), deviceNow, 8, (empty) => {
+        pageNote = `${translate('benching')} ${empty.summary.count}`
+        paint()
+        readYielded(file.path, file.size, (fn, ms) => setTimeout(fn, ms), (err, yielded) => {
+          if (!finishJob(file)) {
+            pageNote = translate('fileChanged')
+            paint()
+            return
+          }
+          if (err || !yielded) {
+            pageNote = `bench-failed ${messageOf(err)}`
+            paint()
+            return
+          }
+          analysis = buildBenchReport({
+            syncReadMs: sync.readMs,
+            syncBytes: sync.bytesRead,
+            empty,
+            yielded: {
+              yieldMs: yielded.yieldMs,
+              reads: yielded.reads,
+              summary: summarizeDelays(yielded.delays),
+            },
+            sameBytes: sync.bytesRead === yielded.bytesRead,
+          })
+          pageNote = ''
+          paint()
+        })
+      })
     }
 
     refreshScreen((note) => {
@@ -220,6 +397,9 @@ Page({
         },
         statFile: statRecording,
         inspect: inspectRecording,
+        fileHeld() {
+          return job !== null
+        },
         persistStatus: writeStatus,
         loadStatus,
         stopPlayback() {
@@ -227,11 +407,7 @@ Page({
         },
       })
       activeSession.subscribe((snap) => {
-        if (snap.phase === 'ARMING') {
-          analysis = null
-          analysisToken += 1
-          analysisRunning = false
-        }
+        if (snap.phase === 'ARMING') analysis = null
         syncSimulatedClock(clock, snap.phase)
         platformStatus = readStatus(recorderRef)
         paint()
@@ -242,7 +418,8 @@ Page({
         const keyName = labelConstant(key, KEY_NAMES)
         pageNote = `${keyName} ${decision.eventName} ${decision.action}`
         console.log(`vce-key ${pageNote} prevent=${decision.preventDefault}`)
-        applyKeyAction(activeSession, decision.action)
+        const keyResult = applyKeyAction(activeSession, decision.action)
+        if (keyResult && keyResult.reason === 'file-held') pageNote = translate('fileHeld')
         paint()
         return decision.preventDefault
       })
@@ -255,8 +432,9 @@ Page({
 
     let ticks = 0
     tickId = setInterval(() => {
+      const at = deviceNow()
       clock.addTick(1000)
-      reference.addTick(1000)
+      reference.noteInterval(at, 1000)
       ticks += 1
       if (ticks % 60 === 0) {
         refreshScreen((note) => {
@@ -288,20 +466,21 @@ Page({
 })
 
 function applyKeyAction(session, action) {
-  if (!session || action === 'none') return
+  if (!session || action === 'none') return null
   const phase = session.snapshot().phase
   if (action === 'start') {
-    if (phase === 'IDLE' || phase === 'SAVED' || phase === 'FAILED') session.requestStart()
-    return
+    if (phase === 'IDLE' || phase === 'SAVED' || phase === 'FAILED') return session.requestStart()
+    return null
   }
   if (action === 'stop') {
     if (phase === 'RECORDING' || phase === 'ARMING') session.requestStop('button-release')
-    return
+    return null
   }
   if (action === 'toggle') {
     if (phase === 'RECORDING' || phase === 'ARMING') session.requestStop('button-long-press')
-    else if (phase === 'IDLE' || phase === 'SAVED' || phase === 'FAILED') session.requestStart()
+    else if (phase === 'IDLE' || phase === 'SAVED' || phase === 'FAILED') return session.requestStart()
   }
+  return null
 }
 
 function readStatus(recorder) {

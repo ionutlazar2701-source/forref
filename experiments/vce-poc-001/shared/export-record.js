@@ -12,13 +12,28 @@ export function fnv1a(bytes) {
   return hash >>> 0
 }
 
-export function encodeExport(bytes) {
+export function hexJoin(bytes) {
   const view = asBytes(bytes)
-  const checksum = fnv1a(view)
+  const parts = new Array(view.length)
+  for (let index = 0; index < view.length; index += 1) {
+    parts[index] = view[index].toString(16).padStart(2, '0')
+  }
+  return parts.join('')
+}
+
+export function hexAppend(bytes) {
+  const view = asBytes(bytes)
   let hex = ''
   for (let index = 0; index < view.length; index += 1) {
     hex += view[index].toString(16).padStart(2, '0')
   }
+  return hex
+}
+
+export function encodeExport(bytes) {
+  const view = asBytes(bytes)
+  const checksum = fnv1a(view)
+  const hex = hexJoin(view)
   return {
     text: `VCE1\n${view.length}\n${checksum.toString(16)}\n${hex}\n`,
     checksum,
