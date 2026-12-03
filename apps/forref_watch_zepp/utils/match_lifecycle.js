@@ -125,6 +125,20 @@ function decodePayload(value) {
 }
 
 export function classifyStoredFile(fs, path) {
+  let raw;
+  let readAbsent = false;
+  try {
+    raw = fs.readFileSync({ path: path, options: { encoding: "utf8" } });
+  } catch (err) {
+    readAbsent = absentError(err);
+    raw = undefined;
+  }
+  if (raw != null && raw !== undefined) {
+    const text = decodePayload(raw);
+    if (text == null) return { status: "unreadable", text: "" };
+    if (text === "") return { status: "empty", text: "" };
+    return { status: "ok", text: text };
+  }
   let presence = "unknown";
   if (fs && typeof fs.statSync === "function") {
     try {
@@ -137,21 +151,9 @@ export function classifyStoredFile(fs, path) {
       presence = absentError(err) ? "absent" : "unreadable";
     }
   }
-  if (presence === "absent" || presence === "empty" || presence === "unreadable") {
-    return { status: presence, text: "" };
-  }
-  let raw;
-  try {
-    raw = fs.readFileSync({ path: path, options: { encoding: "utf8" } });
-  } catch (err) {
-    if (absentError(err) && presence === "unknown") return { status: "absent", text: "" };
-    return { status: "unreadable", text: "" };
-  }
-  if (raw == null || raw === undefined) return { status: "unreadable", text: "" };
-  const text = decodePayload(raw);
-  if (text == null) return { status: "unreadable", text: "" };
-  if (text === "") return { status: "empty", text: "" };
-  return { status: "ok", text: text };
+  if (presence === "empty") return { status: "empty", text: "" };
+  if (presence === "absent" || (presence === "unknown" && readAbsent)) return { status: "absent", text: "" };
+  return { status: "unreadable", text: "" };
 }
 
 function readText(fs, name) {
