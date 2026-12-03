@@ -65,6 +65,7 @@ function paint(current) {
   const prefix = view.matchId + "|" + view.phase + "|" + view.seq + "|";
   if (arm.armed() && arm.context().indexOf(prefix) !== 0) arm.disarm("context");
   const rows = [{ label: statusLine(view), color: view.unverified ? TEXT_WARNING : TEXT_PRIMARY }];
+  if (current.reason === "event-unresolved") rows.push({ label: t("eventUnresolved"), color: TEXT_WARNING });
   const actions = view.actions || [];
   for (let i = 0; i < actions.length; i += 1) {
     const action = actions[i];
