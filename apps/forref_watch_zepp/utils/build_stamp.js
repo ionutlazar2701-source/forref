@@ -2,7 +2,7 @@
 // BUILD_REV is the functional commit. The evidence commit may follow it.
 // Device App and Side Service both import this module, so one package has one id.
 export const BUILD_NAME = "live-043";
-export const BUILD_REV = "321606a1e818b975776e8a444946a4dfa3b0f19a";
+export const BUILD_REV = "1a13ec11c84da44f3fb799afb1455cf72462075e";
 export const BUILD_VERSION = "1.0.43";
 export const BUILD_CODE = 43;
 
