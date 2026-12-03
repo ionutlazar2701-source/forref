@@ -21,6 +21,7 @@ const ROUTES = [
   "page/gt/ready/index.page",
   "page/gt/toss/index.page",
   "page/gt/match-live/index.page",
+  "page/gt/goal/index.page",
   "page/gt/match-controls/index.page",
   "page/gt/live/index.page",
   "page/gt/controls/index.page",

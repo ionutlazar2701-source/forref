@@ -1,11 +1,11 @@
 import { push, back } from "@zos/router";
 import { logDevice, bindBack, clear, stack } from "../../../utils/chrome";
-import { chooseDeviceKickoff, resumeDeviceLifecycle, startDevicePreview } from "../../../utils/match_lifecycle_device";
+import { beginDeviceControlledStart, chooseDeviceKickoff, deviceControlledDesignation, deviceStartSample, resumeDeviceLifecycle, startDevicePreview } from "../../../utils/match_lifecycle_device";
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
 
-function show(metrics, opened) {
+function show(metrics, opened, notice) {
   clear();
   if (!opened.ok || !opened.view) {
     stack(metrics, t("kickoffAsk"), [
@@ -34,6 +34,7 @@ function show(metrics, opened) {
       action: () => start(opened),
     });
   }
+  if (notice) rows.push({ label: notice, color: TEXT_WARNING });
   rows.push({
     label: t("back"),
     action: () => back(),
@@ -50,6 +51,21 @@ function start(opened) {
   const current = resumeDeviceLifecycle();
   if (!current.ok) {
     show(logDevice("toss"), current);
+    return;
+  }
+  const designated = deviceControlledDesignation();
+  if (designated === false) {
+    show(logDevice("toss"), current, t("lifecycleUncertain"));
+    return;
+  }
+  if (designated && designated.matchId === current.view.matchId) {
+    const started = beginDeviceControlledStart(current.ticket, deviceStartSample());
+    if (!started.ok) {
+      const notice = started.blocker === "zepp-monotonic-absent" ? t("timeUnassessed") : t("lifecycleUncertain");
+      show(logDevice("toss"), current, notice);
+      return;
+    }
+    push({ url: "page/gt/match-live/index.page" });
     return;
   }
   if (current.view.phase === "READY") {

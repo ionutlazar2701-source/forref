@@ -1,7 +1,7 @@
 import { push, back } from "@zos/router";
 import { logDevice, bindBack, button, clear, paintBase, setWidgetText, textAt } from "../../../utils/chrome";
 import { layoutLive } from "../../../utils/geometry";
-import { bindDevicePage, resumeDeviceLifecycle, sampleDeviceClock } from "../../../utils/match_lifecycle_device";
+import { bindDevicePage, deviceControlledDesignation, readDeviceControlledScore, resumeDeviceLifecycle, sampleDeviceClock } from "../../../utils/match_lifecycle_device";
 import { lifecycleStorageWrites } from "../../../utils/match_lifecycle";
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
@@ -40,6 +40,16 @@ function shellOf(view) {
   return view.phase + "|" + view.unverified + "|" + view.added + "|" + view.mark + "|" + view.homeName + "|" + view.awayName;
 }
 
+function scoreLabel(line) {
+  if (line && line.kind === "KnownScore") return line.text;
+  if (line && line.kind === "ScoreConflicted") return t("scoreConflict");
+  return t("scoreUnavailable");
+}
+
+function openGoal(teamId) {
+  push({ url: "page/gt/goal/index.page", params: JSON.stringify({ teamId: teamId }) });
+}
+
 function showUncertain() {
   stopTimer();
   clear();
@@ -61,8 +71,10 @@ function showUncertain() {
   button(12, metrics.height - 70, metrics.width - 24, 44, t("back"), () => back(), "navigation", "match-live-back", metrics);
 }
 
-function paint(view) {
-  const key = shellOf(view);
+function paint(view, line, designated) {
+  const scoreText = designated ? scoreLabel(line) : "";
+  const banner = designated && view.phase !== "READY" ? t("notOfficial") + " · " + t("timeUnassessed") : t("notOfficial");
+  const key = shellOf(view) + "|" + scoreText + "|" + banner;
   const face = faceOf(view);
   if (digitNode && shellKey === key) {
     setWidgetText(digitNode, face);
@@ -74,9 +86,15 @@ function paint(view) {
   const timeColor = view.unverified ? TEXT_WARNING : ACCENT;
   textAt(12, lay.phaseY, metrics.width - 24, 28, phaseLabel(view), 20, timeColor);
   digitNode = textAt(12, lay.timeY, metrics.width - 24, 48, face, 40, view.unverified ? TEXT_WARNING : TEXT_PRIMARY, true);
-  textAt(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, 18, TEXT_PRIMARY);
-  textAt(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, 18, TEXT_PRIMARY);
-  textAt(12, lay.home.y + 44, metrics.width - 24, 28, t("notOfficial"), 16, TEXT_WARNING);
+  if (designated) {
+    textAt(12, lay.timeY + 48, metrics.width - 24, 28, scoreText, 22, line && line.kind === "KnownScore" ? TEXT_PRIMARY : TEXT_WARNING, true);
+    button(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, () => openGoal(view.homeTeamId), "navigation", "match-live-home", metrics);
+    button(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, () => openGoal(view.awayTeamId), "navigation", "match-live-away", metrics);
+  } else {
+    textAt(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, 18, TEXT_PRIMARY);
+    textAt(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, 18, TEXT_PRIMARY);
+  }
+  textAt(12, lay.home.y + 44, metrics.width - 24, 28, banner, 16, TEXT_WARNING);
   button(
     lay.display.x,
     lay.display.y,
@@ -99,7 +117,10 @@ function show() {
     return;
   }
   opened = resumed;
-  paint(resumed.view);
+  const marked = deviceControlledDesignation();
+  const designated = !!(marked && marked.matchId === resumed.view.matchId);
+  const line = designated ? readDeviceControlledScore(resumed.view.matchId).score : null;
+  paint(resumed.view, line, designated);
   stopTimer();
   timer = setInterval(() => {
     if (!opened || !opened.ticket) return;
@@ -113,7 +134,7 @@ function show() {
       return;
     }
     opened = sampled;
-    paint(sampled.view);
+    paint(sampled.view, line, designated);
     if (sampled.displayOnly && lifecycleStorageWrites() !== before) {
       console.log("FORREF_LIFECYCLE display-write=unexpected");
     }

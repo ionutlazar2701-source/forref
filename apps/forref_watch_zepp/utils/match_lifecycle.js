@@ -423,6 +423,10 @@ export function openActivatedLifecycle(input) {
   return accepted(created);
 }
 
+export function inspectLifecycleTicket(fs, matchId, ticket) {
+  return requireTicket(fs, matchId, ticket);
+}
+
 function requireTicket(fs, matchId, ticket) {
   if (!ticket || ticket.nonce !== runtime.nonce || ticket.matchId !== matchId || runtime.ownerMatchId !== matchId) {
     return closed("stale-callback", false);

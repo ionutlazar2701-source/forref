@@ -8,7 +8,7 @@ import { INSTALLATION_FILE } from "../../../utils/installation_id";
 import { MATCH_REGISTRY_FILE, readMatchRegistry, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { CONTROLLED_ACTIVATION_FILE, readControlledActivation } from "../../../utils/selected_gate";
-import { openDeviceLifecycle } from "../../../utils/match_lifecycle_device";
+import { designateDeviceMatch, openDeviceLifecycle } from "../../../utils/match_lifecycle_device";
 import { resolveSelectedMatch } from "../../../utils/selected_match";
 import { startControlledActivation } from "../../../utils/selected_entry";
 import { t } from "../../../utils/text";
@@ -104,6 +104,11 @@ Page({
           name: "open-match",
           action: () => this.enter(selected.matchId),
         });
+        rows.push({
+          label: t("controlledTest"),
+          name: "controlled-test",
+          action: () => this.control(selected.matchId),
+        });
       } else if (gateOpen()) {
         rows.push({
           label: t("controlledActivate"),
@@ -139,6 +144,15 @@ Page({
     this._matchId = "";
     this._notice = "";
     this.paint();
+  },
+  control(matchId) {
+    const marked = designateDeviceMatch(matchId);
+    if (!marked.ok) {
+      this._notice = marked.reason === "preview-not-promoted" ? t("lifecycleUncertain") : marked.uncertain ? t("lifecycleUncertain") : t("admissionUnread");
+      this.paint();
+      return;
+    }
+    this.enter(matchId);
   },
   enter(matchId) {
     const opened = openDeviceLifecycle(matchId);
