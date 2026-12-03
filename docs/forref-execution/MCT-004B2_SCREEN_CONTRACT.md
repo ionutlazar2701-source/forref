@@ -27,7 +27,7 @@ A painted START GAME, team, GOAL, CONFIRM, CANCEL, or RECOVER action keeps the t
 
 A retained declaration or goal draft that cannot be read is `lifecycle-uncertain` and is left in place. `open` has not been submitted: the screen shows that team and capture id, then CONFIRM or CANCEL. CANCEL does not submit. `submitted` is awaiting verification, including a committed goal whose acknowledgement was lost and whose `pendingEvent` is null. Retry uses the same capture id. `settled` is written only after the settlement file is read back. `FULL_TIME` and `ABANDON_GAME` also stop when a submitted draft has no known result.
 
-The isolated UTC-only controlled score contract is not in this revision. No 1.0.42 package is produced until Architecture Review accepts that contract.
+The designated score test uses `openControlledUtcScoreMatch()` at `forref.controlled-utc-score.v1`. START GAME retains one `START_GAME_DECLARATION_UTC_ONLY` and does not pass that timestamp to `startControlledPreview`. The live surface reads `read().score` and shows elapsed time as unavailable, with NOT AN OFFICIAL MATCH. A match that is not the designated score test can still run the clock preview. The monotonic fixture port is unchanged.
 
 After `VerifiedStart` or `ValidReplay`, the host checks match identity, configuration hash, authority context, both start record ids, and the original anchor. It then attaches the existing lifecycle clock at the declaration `capturedAt`. It does not mint a second kickoff timestamp. A lifecycle file that is already past READY is not promoted.
 

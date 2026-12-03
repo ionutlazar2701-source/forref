@@ -201,8 +201,15 @@ export function deviceControlledDesignation() {
   return readControlledDesignation(deviceLifecycleFs());
 }
 
-export function beginDeviceControlledStart(ticket, sample) {
-  return startControlledMatch(controlledContext(ticket && ticket.matchId), ticket, sample);
+export function deviceUtcCapturedAt() {
+  const ms = deviceNow();
+  if (ms == null) return "";
+  return new Date(ms).toISOString();
+}
+
+export function beginDeviceControlledStart(ticket, capturedAtUtc) {
+  const stamp = typeof capturedAtUtc === "string" ? capturedAtUtc : deviceUtcCapturedAt();
+  return startControlledMatch(controlledContext(ticket && ticket.matchId), ticket, stamp);
 }
 
 export function readDeviceControlledScore(matchId) {
@@ -221,8 +228,8 @@ export function cancelDeviceGoal(ticket, draft) {
   return cancelControlledGoal(controlledContext(ticket && ticket.matchId), ticket, draft);
 }
 
-export function recoverDeviceEvent(ticket) {
-  return recoverControlledEvent(controlledContext(ticket && ticket.matchId), ticket);
+export function recoverDeviceEvent(ticket, painted) {
+  return recoverControlledEvent(controlledContext(ticket && ticket.matchId), ticket, painted);
 }
 
 export function commandDeviceLifecycle(matchId, intent, utc, ticket, confirmed) {

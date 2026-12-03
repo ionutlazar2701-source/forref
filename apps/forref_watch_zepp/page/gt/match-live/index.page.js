@@ -3,6 +3,7 @@ import { logDevice, bindBack, button, clear, paintBase, setWidgetText, textAt } 
 import { layoutLive } from "../../../utils/geometry";
 import { bindDevicePage, deviceControlledDesignation, readDeviceControlledScore, resumeDeviceLifecycle, sampleDeviceClock } from "../../../utils/match_lifecycle_device";
 import { lifecycleStorageWrites } from "../../../utils/match_lifecycle";
+import { CONTROLLED_UTC_SCORE_VERSION } from "../../../utils/controlled_watch_capture";
 import { closePageSession, openPageSession, pageSessionCurrent } from "../../../utils/page_session";
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
@@ -126,6 +127,29 @@ function paint(view, line, designated, session) {
   shellKey = key;
 }
 
+function paintScore(view, line, session, state) {
+  clear();
+  paintBase(metrics);
+  shellKey = "";
+  digitNode = null;
+  const lay = layoutLive(metrics, "A");
+  const label = state === "terminal" ? t("scoreClosed") : t("scoreOpen");
+  textAt(12, lay.phaseY, metrics.width - 24, 28, label, 20, TEXT_WARNING);
+  textAt(12, lay.timeY, metrics.width - 24, 48, t("elapsedUnavailable"), 22, TEXT_WARNING, true);
+  const ticket = opened && opened.ticket;
+  textAt(12, lay.timeY + 48, metrics.width - 24, 28, scoreLabel(line), 22, line && line.kind === "KnownScore" ? TEXT_PRIMARY : TEXT_WARNING, true);
+  if (state === "score-open" && ticket && ticket.matchId === view.matchId) {
+    button(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, () => openGoal(session, ticket, view.homeTeamId), "navigation", "match-live-home", metrics);
+    button(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, () => openGoal(session, ticket, view.awayTeamId), "navigation", "match-live-away", metrics);
+  } else {
+    textAt(lay.home.x, lay.home.y, lay.home.w, 36, view.homeName, 18, TEXT_PRIMARY);
+    textAt(lay.away.x, lay.away.y, lay.away.w, 36, view.awayName, 18, TEXT_PRIMARY);
+  }
+  textAt(12, lay.home.y + 44, metrics.width - 24, 28, t("scoreNotOfficial"), 16, TEXT_WARNING);
+  button(lay.display.x, lay.display.y, lay.display.w, lay.display.h, t("matchControls"), () => push({ url: "page/gt/match-controls/index.page" }), "navigation", "match-live-controls", metrics);
+  button(lay.back.x, lay.back.y, lay.back.w, lay.back.h, t("back"), () => back(), "navigation", "match-live-back", metrics);
+}
+
 function show() {
   sessionId = openPageSession();
   const session = sessionId;
@@ -136,6 +160,13 @@ function show() {
   }
   opened = resumed;
   const marked = deviceControlledDesignation();
+  const utcScore = !!(marked && marked.mode === CONTROLLED_UTC_SCORE_VERSION && marked.matchId === resumed.view.matchId);
+  if (utcScore) {
+    const read = readDeviceControlledScore(resumed.view.matchId);
+    paintScore(resumed.view, read && read.score, session, marked.state);
+    stopTimer();
+    return;
+  }
   const designated = !!(marked && marked.matchId === resumed.view.matchId);
   const line = designated ? readDeviceControlledScore(resumed.view.matchId).score : null;
   paint(resumed.view, line, designated, session);

@@ -1,16 +1,11 @@
-import { readStoredText } from "./goal_journal.js";
-import { inspectLifecycleTicket, openActivatedLifecycle, performLifecycleCommand, startControlledPreview } from "./match_lifecycle.js";
-import { validDeclaration } from "./controlled_start_declaration.js";
-import { openControlledWatchMatch } from "./controlled_watch_capture.js";
+import { inspectLifecycleTicket, openActivatedLifecycle, performLifecycleCommand } from "./match_lifecycle.js";
+import { CONTROLLED_MATCH_NAMESPACE } from "./controlled_match_memory.js";
+import { UTC_DECLARATION_KIND, validUtcDeclaration } from "./controlled_start_declaration.js";
+import { CONTROLLED_UTC_SCORE_VERSION, openControlledUtcScoreMatch } from "./controlled_watch_capture.js";
 import { resolveSelectedMatch } from "./selected_match.js";
 
-const DESIGNATION = "forref_watch_controlled_designation_v1.txt";
-const GOAL_PHASES = {
-  FIRST_HALF_RUNNING: true,
-  FIRST_HALF_PAUSED: true,
-  SECOND_HALF_RUNNING: true,
-  SECOND_HALF_PAUSED: true,
-};
+const DESIGNATION = "forref_watch_controlled_utc_score_designation_v1.txt";
+const PREVIOUS_DESIGNATION = "forref_watch_controlled_designation_v1.txt";
 const TERMINAL = { FULL_TIME: true, ABANDON_GAME: true };
 
 let runtime = { matchId: "", port: null };
@@ -25,6 +20,7 @@ function fail(reason, uncertain) {
     reason: reason,
     uncertain: !!uncertain,
     temporalProven: false,
+    elapsedTime: { status: "unavailable" },
     officialMatchStarted: false,
     officialPeriodStarted: false,
     officialMatchEnded: false,
@@ -35,15 +31,26 @@ function pathFor(name) {
   return "data://" + name;
 }
 
-function readJson(fs, name) {
-  const read = readStoredText(fs, pathFor(name));
-  if (read.status === "absent") return { status: "absent" };
-  if (read.status !== "ok") return { status: "unreadable" };
+function absentError(err) {
+  const name = String(err && err.message ? err.message : err);
+  return name.indexOf("ENOENT") >= 0 || name.indexOf("No such") >= 0 || name.indexOf("not found") >= 0;
+}
+
+function readEvidence(fs, name) {
+  let text;
   try {
-    const value = JSON.parse(read.text);
-    return value && typeof value === "object" ? { status: "ok", value: value } : { status: "unreadable" };
+    text = fs.readFileSync({ path: pathFor(name), options: { encoding: "utf8" } });
   } catch (err) {
-    return { status: "unreadable" };
+    return { status: absentError(err) ? "absent" : "unreadable" };
+  }
+  if (text == null) return { status: "unreadable" };
+  if (text === "") return { status: "empty" };
+  try {
+    const value = JSON.parse(text);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return { status: "corrupt" };
+    return { status: "ok", value: value };
+  } catch (err) {
+    return { status: "corrupt" };
   }
 }
 
@@ -54,22 +61,38 @@ function writeJson(fs, name, value) {
   } catch (err) {
     return false;
   }
-  const back = readStoredText(fs, pathFor(name));
-  return back.status === "ok" && back.text === text;
+  const back = readEvidence(fs, name);
+  return back.status === "ok" && JSON.stringify(back.value) === text;
 }
 
 function declarationName(matchId) {
-  return "forref_watch_controlled_declaration_v1." + matchId + ".txt";
+  return "forref_watch_controlled_utc_score_declaration_v1." + matchId + ".txt";
 }
 
 function draftName(matchId) {
-  return "forref_watch_controlled_goal_draft_v1." + matchId + ".txt";
+  return "forref_watch_controlled_utc_score_draft_v1." + matchId + ".txt";
+}
+
+function serialOk(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function designationShape(value) {
+  return !!(
+    value &&
+    value.v === 1 &&
+    value.mode === CONTROLLED_UTC_SCORE_VERSION &&
+    typeof value.matchId === "string" &&
+    typeof value.contentHash === "string" &&
+    serialOk(value.intentSerial) &&
+    (value.state === "designated" || value.state === "score-open" || value.state === "terminal")
+  );
 }
 
 export function readControlledDesignation(fs) {
-  const read = readJson(fs, DESIGNATION);
+  const read = readEvidence(fs, DESIGNATION);
   if (read.status === "absent") return null;
-  if (read.status !== "ok" || read.value.v !== 1 || typeof read.value.matchId !== "string") return false;
+  if (read.status !== "ok" || !designationShape(read.value)) return false;
   return read.value;
 }
 
@@ -87,11 +110,31 @@ function lifecycleInput(ctx) {
   };
 }
 
+function sportingPresent(fs, path) {
+  try {
+    const stat = fs.statSync({ path: path });
+    if (stat == null) return "absent";
+    return "present";
+  } catch (err) {
+    return absentError(err) ? "absent" : "unreadable";
+  }
+}
+
+function foreignMode(ctx) {
+  const previous = readEvidence(ctx.lifecycleFs, PREVIOUS_DESIGNATION);
+  if (previous.status !== "absent" && previous.status !== "ok") return fail("lifecycle-uncertain", true);
+  if (previous.status === "ok" && previous.value.matchId === ctx.matchId) return fail("cross-mode");
+  const monotonic = sportingPresent(ctx.sportingFs, CONTROLLED_MATCH_NAMESPACE + ctx.matchId + ".journal");
+  if (monotonic === "unreadable") return fail("lifecycle-uncertain", true);
+  if (monotonic === "present") return fail("cross-mode");
+  return { ok: true };
+}
+
 function ensurePort(ctx) {
   if (!ctx || !ctx.matchId || !ctx.sportingFs || typeof ctx.fixtureRecordedAt !== "function") return null;
   if (runtime.port) return runtime.matchId === ctx.matchId ? runtime.port : null;
   runtime.matchId = ctx.matchId;
-  runtime.port = openControlledWatchMatch({
+  runtime.port = openControlledUtcScoreMatch({
     controlled: true,
     exclusiveWriter: true,
     matchId: ctx.matchId,
@@ -100,23 +143,38 @@ function ensurePort(ctx) {
     openProvision: ctx.openProvision,
     fs: ctx.sportingFs,
     subjectBindings: [],
-    allocateIntentId: () => takeIntentId(ctx.lifecycleFs),
+    allocateIntentId: () => takeIntentId(ctx),
     fixtureRecordedAt: ctx.fixtureRecordedAt,
   });
   return runtime.port;
 }
 
-function takeIntentId(fs) {
-  const row = readControlledDesignation(fs);
-  if (!row) throw new Error("designation-required");
-  const next = (row.intentSerial || 0) + 1;
+function goalCount(snapshot) {
+  const line = scoreLine(snapshot);
+  if (line.kind !== "KnownScore") return 0;
+  return line.home + line.away;
+}
+
+function allocatorFloor(snapshot) {
+  const started = snapshot && snapshot.start && snapshot.start.status && snapshot.start.status !== "NotStarted";
+  return (started ? 1 : 0) + goalCount(snapshot);
+}
+
+function takeIntentId(ctx) {
+  const row = readControlledDesignation(ctx.lifecycleFs);
+  if (!row || row.matchId !== ctx.matchId) throw new Error("designation-required");
+  if (!serialOk(row.intentSerial)) throw new Error("allocator-invalid");
+  const next = row.intentSerial + 1;
+  if (!serialOk(next)) throw new Error("allocator-invalid");
   const saved = {
     v: 1,
+    mode: CONTROLLED_UTC_SCORE_VERSION,
     matchId: row.matchId,
     contentHash: row.contentHash,
     intentSerial: next,
+    state: row.state,
   };
-  if (!writeJson(fs, DESIGNATION, saved)) throw new Error("designation-uncertain");
+  if (!writeJson(ctx.lifecycleFs, DESIGNATION, saved)) throw new Error("designation-uncertain");
   return "controlled-goal-" + next;
 }
 
@@ -145,81 +203,57 @@ function declaredContext(view) {
   return {
     matchId: view.matchId,
     contentHash: view.contentHash,
-    principalId: view.principalId,
-    writerDeviceId: view.writerDeviceId,
-    generation: view.generation,
-    halfDurationMs: view.halfDurationMs,
-  };
-}
-
-function declarationFrom(view, sample) {
-  return {
-    intentId: sample.intentId,
-    matchId: view.matchId,
-    contentHash: view.contentHash,
-    anchor: {
-      kind: "START_GAME_DECLARATION",
-      capturedAt: sample.capturedAt,
-      continuityDomainId: sample.continuityDomainId,
-      monotonicElapsedMs: sample.monotonicElapsedMs,
-    },
   };
 }
 
 function sameDeclaration(left, right) {
   if (!left || !right) return false;
   return left.intentId === right.intentId && left.matchId === right.matchId && left.contentHash === right.contentHash &&
-    left.anchor && right.anchor &&
-    left.anchor.kind === right.anchor.kind &&
-    left.anchor.capturedAt === right.anchor.capturedAt &&
-    left.anchor.continuityDomainId === right.anchor.continuityDomainId &&
-    left.anchor.monotonicElapsedMs === right.anchor.monotonicElapsedMs;
+    left.kind === right.kind && left.capturedAtUtc === right.capturedAtUtc;
 }
 
 function readDeclaration(fs, matchId) {
-  const read = readJson(fs, declarationName(matchId));
+  const read = readEvidence(fs, declarationName(matchId));
   if (read.status === "absent") return null;
   if (read.status !== "ok") return false;
   return read.value;
 }
 
-function attachmentMatches(snapshot, declaration) {
-  const identity = snapshot && snapshot.identity;
-  const start = snapshot && snapshot.start;
-  const attachment = start && start.attachment;
-  if (!identity || !attachment || !declaration) return false;
-  if (identity.matchId !== declaration.matchId || identity.contentHash !== declaration.contentHash) return false;
-  if (attachment.matchId !== identity.matchId || attachment.contentHash !== identity.contentHash) return false;
-  if (attachment.principalId !== identity.principalId || attachment.writerDeviceId !== identity.writerDeviceId) return false;
-  if (attachment.generation !== identity.generation) return false;
-  if (typeof attachment.matchStartedRecordId !== "string" || !attachment.matchStartedRecordId) return false;
-  if (typeof attachment.periodStartedRecordId !== "string" || !attachment.periodStartedRecordId) return false;
-  if (attachment.matchStartedRecordId === attachment.periodStartedRecordId) return false;
-  const anchor = attachment.anchor || {};
-  if (anchor.capturedAt !== declaration.anchor.capturedAt) return false;
-  if (anchor.continuityDomainId !== declaration.anchor.continuityDomainId) return false;
-  if (anchor.monotonicElapsedMs !== declaration.anchor.monotonicElapsedMs) return false;
-  if (attachment.temporalTrust !== "controlled-declaration-verified") return false;
-  if (attachment.continuity !== "unassessed") return false;
-  if (attachment.halfDurationMs !== identity.halfDurationMs) return false;
-  if (snapshot.officialFirstHalfAuthorized === true) return false;
-  return true;
+function verifiedStart(result) {
+  return !!(result && (result.status === "VerifiedStart" || result.status === "ValidReplay") &&
+    result.declarationEvidence &&
+    result.declarationEvidence.kind === UTC_DECLARATION_KIND &&
+    result.declarationEvidence.matchStartedRecordId &&
+    result.declarationEvidence.periodStartedRecordId &&
+    result.declarationEvidence.matchStartedRecordId !== result.declarationEvidence.periodStartedRecordId &&
+    result.attachment == null &&
+    result.elapsedTime && result.elapsedTime.status === "unavailable" &&
+    result.officialFirstHalfAuthorized !== true);
 }
 
-function anchorUtc(declaration) {
-  const parsed = Date.parse(declaration.anchor.capturedAt);
-  return Number.isSafeInteger(parsed) ? parsed : null;
-}
-
-function sportingStarted(status) {
-  return status === "VerifiedStart" || status === "ValidReplay" || status === "IntentPending" ||
-    status === "IncompleteStart" || status === "OutcomeUnknown";
+function saveState(ctx, state) {
+  const row = readControlledDesignation(ctx.lifecycleFs);
+  if (!row || row.matchId !== ctx.matchId) return null;
+  const saved = {
+    v: 1,
+    mode: CONTROLLED_UTC_SCORE_VERSION,
+    matchId: row.matchId,
+    contentHash: row.contentHash,
+    intentSerial: row.intentSerial,
+    state: state,
+  };
+  if (!writeJson(ctx.lifecycleFs, DESIGNATION, saved)) return null;
+  const back = readControlledDesignation(ctx.lifecycleFs);
+  if (!back || back.state !== state || back.intentSerial !== row.intentSerial) return null;
+  return back;
 }
 
 export function designateControlledMatch(ctx) {
   const opened = openActivatedLifecycle(lifecycleInput(ctx));
   if (!opened.ok) return opened;
   if (opened.view.phase !== "READY") return fail("preview-not-promoted");
+  const foreign = foreignMode(ctx);
+  if (!foreign.ok) return foreign;
   const existing = readControlledDesignation(ctx.lifecycleFs);
   if (existing === false) return fail("lifecycle-uncertain", true);
   if (existing && existing.matchId !== ctx.matchId) {
@@ -237,52 +271,65 @@ export function designateControlledMatch(ctx) {
   if (existing && existing.matchId === ctx.matchId) {
     return Object.assign({ ok: true, designation: existing, replay: true }, opened);
   }
-  const designation = { v: 1, matchId: ctx.matchId, contentHash: opened.view.contentHash, intentSerial: 0 };
+  const designation = {
+    v: 1,
+    mode: CONTROLLED_UTC_SCORE_VERSION,
+    matchId: ctx.matchId,
+    contentHash: opened.view.contentHash,
+    intentSerial: 0,
+    state: "designated",
+  };
   if (!writeJson(ctx.lifecycleFs, DESIGNATION, designation)) return fail("lifecycle-uncertain", true);
   const back = readControlledDesignation(ctx.lifecycleFs);
-  if (!back || back.matchId !== ctx.matchId || back.contentHash !== designation.contentHash) return fail("lifecycle-uncertain", true);
+  if (!back || back.matchId !== ctx.matchId || back.contentHash !== designation.contentHash || back.state !== "designated") {
+    return fail("lifecycle-uncertain", true);
+  }
   return Object.assign({ ok: true, designation: back, replay: false }, opened);
 }
 
-function retainDeclaration(ctx, view, sample) {
+function retainDeclaration(ctx, view, capturedAtUtc) {
   const retained = readDeclaration(ctx.lifecycleFs, ctx.matchId);
   if (retained === false) return fail("lifecycle-uncertain", true);
   if (retained) {
-    if (sample && sample.available === true && !sameDeclaration(retained, declarationFrom(view, sample))) {
-      return fail("declaration-conflict");
-    }
-    if (!validDeclaration(retained, declaredContext(view))) return fail("invalid-declaration");
+    if (!validUtcDeclaration(retained, declaredContext(view))) return fail("invalid-declaration");
+    if (typeof capturedAtUtc === "string" && capturedAtUtc !== retained.capturedAtUtc) return fail("declaration-conflict");
     return { ok: true, declaration: retained };
   }
-  if (!sample || sample.available !== true) {
-    return Object.assign(fail("temporal-evidence-unavailable", true), { blocker: sample && sample.blocker ? sample.blocker : "zepp-monotonic-absent" });
+  if (typeof capturedAtUtc !== "string" || !capturedAtUtc) {
+    return Object.assign(fail("temporal-evidence-unavailable", true), { blocker: "utc-absent" });
   }
-  const declaration = declarationFrom(view, sample);
-  if (!validDeclaration(declaration, declaredContext(view))) return fail("invalid-declaration");
+  let intentId;
+  try {
+    intentId = takeIntentId(ctx);
+  } catch (err) {
+    return fail(err && err.message ? err.message : "lifecycle-uncertain", true);
+  }
+  const declaration = {
+    intentId: intentId,
+    matchId: view.matchId,
+    contentHash: view.contentHash,
+    kind: UTC_DECLARATION_KIND,
+    capturedAtUtc: capturedAtUtc,
+  };
+  if (!validUtcDeclaration(declaration, declaredContext(view))) return fail("invalid-declaration");
   if (!writeJson(ctx.lifecycleFs, declarationName(ctx.matchId), declaration)) return fail("lifecycle-uncertain", true);
   const back = readDeclaration(ctx.lifecycleFs, ctx.matchId);
-  if (!sameDeclaration(back, declaration)) return fail("lifecycle-uncertain", true);
+  if (back === false || !sameDeclaration(back, declaration)) return fail("lifecycle-uncertain", true);
   return { ok: true, declaration: back };
 }
 
-function attachClock(ctx, ticket, declaration, view) {
-  if (view.phase !== "READY") {
-    return { ok: true, attached: true, replay: true, ticket: ticket, view: view };
-  }
-  const utc = anchorUtc(declaration);
-  if (utc == null) return fail("clock-anchor-unreadable", true);
-  const started = startControlledPreview(ctx.lifecycleFs, ctx.matchId, utc, ticket, admissionOf(ctx));
-  if (!started.ok) return started;
-  if (started.view.openStartUtc !== utc) return fail("clock-anchor-conflict", true);
-  return Object.assign({ attached: true, utc: utc }, started);
-}
-
-export function startControlledMatch(ctx, ticket, sample) {
+export function startControlledMatch(ctx, ticket, capturedAtUtc) {
   const inspected = inspectLifecycleTicket(ctx.lifecycleFs, ctx.matchId, ticket);
   if (!inspected.ok) return inspected;
   const opened = openActivatedLifecycle(lifecycleInput(ctx));
   if (!opened.ok) return opened;
   if (opened.view.matchId !== ticket.matchId) return fail("stale-callback");
+  const foreign = foreignMode(ctx);
+  if (!foreign.ok) return foreign;
+  const designated = readControlledDesignation(ctx.lifecycleFs);
+  if (designated === false) return fail("lifecycle-uncertain", true);
+  if (!designated || designated.matchId !== ctx.matchId) return fail("not-designated");
+  if (designated.state === "terminal") return fail("score-closed");
   const port = ensurePort(ctx);
   if (!port) return fail("writer-held");
   let current;
@@ -292,12 +339,13 @@ export function startControlledMatch(ctx, ticket, sample) {
     return fail("lifecycle-uncertain", true);
   }
   const status = current.start && current.start.status;
-  if (!sportingStarted(status) && opened.view.phase !== "READY") return fail("preview-not-promoted");
-  if (!sportingStarted(status) && opened.view.kickoffTeamId !== opened.view.homeTeamId && opened.view.kickoffTeamId !== opened.view.awayTeamId) {
+  const startedAlready = status && status !== "NotStarted";
+  if (!startedAlready && opened.view.kickoffTeamId !== opened.view.homeTeamId && opened.view.kickoffTeamId !== opened.view.awayTeamId) {
     return fail("kickoff-required");
   }
-  const retained = retainDeclaration(ctx, opened.view, sample);
+  const retained = retainDeclaration(ctx, opened.view, typeof capturedAtUtc === "string" ? capturedAtUtc : "");
   if (!retained.ok) return retained;
+  const pendingBefore = current.pendingEvent;
   let committed;
   try {
     if (status === "IntentPending" || status === "IncompleteStart" || status === "OutcomeUnknown") committed = port.recoverStart();
@@ -305,12 +353,11 @@ export function startControlledMatch(ctx, ticket, sample) {
   } catch (err) {
     return fail("lifecycle-uncertain", true);
   }
-  const verified = committed.status === "VerifiedStart" || committed.status === "ValidReplay";
-  if (!verified) {
-    return Object.assign(fail(committed.reason || committed.status, true), {
+  if (!verifiedStart(committed)) {
+    return Object.assign(fail(committed.reason || committed.status || "lifecycle-uncertain", true), {
       status: committed.status,
       recovery: committed.recovery,
-      temporalProven: false,
+      declarationEvidence: null,
     });
   }
   let snapshot;
@@ -319,31 +366,32 @@ export function startControlledMatch(ctx, ticket, sample) {
   } catch (err) {
     return fail("lifecycle-uncertain", true);
   }
-  if (!attachmentMatches(snapshot, retained.declaration)) {
-    return Object.assign(fail("attachment-unverified", true), { status: committed.status, score: scoreLine(snapshot) });
+  if (!snapshot.start || snapshot.start.receiptCount !== 2) return fail("attachment-unverified", true);
+  if (pendingBefore && (!snapshot.pendingEvent || snapshot.pendingEvent.captureIntentId !== pendingBefore.captureIntentId)) {
+    return fail("lifecycle-uncertain", true);
   }
-  const clock = attachClock(ctx, ticket, retained.declaration, opened.view);
+  const marked = designated.state === "score-open" ? designated : saveState(ctx, "score-open");
+  if (!marked) return fail("lifecycle-uncertain", true);
   const score = scoreLine(snapshot);
   console.log(
     "FORREF_CONTROLLED start=" + committed.status +
-      " official=false temporalProven=false continuity=unassessed match=" + ctx.matchId
+      " official=false temporalProven=false elapsed=unavailable match=" + ctx.matchId
   );
-  if (!clock.ok) {
-    return Object.assign(clock, { status: committed.status, score: score, temporalProven: false, attachment: snapshot.start.attachment });
-  }
   return {
     ok: true,
     reason: "",
     status: committed.status,
     uncertain: false,
     temporalProven: false,
-    continuity: "unassessed",
-    temporalTrust: "controlled-declaration-verified",
-    attachment: snapshot.start.attachment,
+    elapsedTime: { status: "unavailable" },
+    declarationEvidence: committed.declarationEvidence,
+    attachment: null,
     score: score,
-    ticket: clock.ticket || ticket,
-    view: clock.view || opened.view,
-    replay: committed.status === "ValidReplay" || clock.replay === true,
+    pendingEvent: snapshot.pendingEvent,
+    ticket: ticket,
+    view: opened.view,
+    replay: committed.status === "ValidReplay",
+    state: marked.state,
     officialMatchStarted: false,
     officialPeriodStarted: false,
     officialMatchEnded: false,
@@ -355,7 +403,9 @@ export function startControlledMatch(ctx, ticket, sample) {
 export function readControlledScore(ctx) {
   const designated = readControlledDesignation(ctx.lifecycleFs);
   if (designated === false) return fail("lifecycle-uncertain", true);
-  if (!designated || designated.matchId !== ctx.matchId) return Object.assign(fail("not-designated"), { score: { kind: "ScoreUnavailable", text: "" } });
+  if (!designated || designated.matchId !== ctx.matchId) {
+    return Object.assign(fail("not-designated"), { score: { kind: "ScoreUnavailable", text: "" }, elapsedTime: { status: "unavailable" } });
+  }
   const port = ensurePort(ctx);
   if (!port) return fail("writer-held");
   let snapshot;
@@ -364,15 +414,22 @@ export function readControlledScore(ctx) {
   } catch (err) {
     return fail("lifecycle-uncertain", true);
   }
+  const retained = readDraft(ctx);
+  if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
   return {
     ok: true,
     reason: "",
     temporalProven: false,
+    elapsedTime: { status: "unavailable" },
     officialMatchStarted: false,
+    officialPeriodStarted: false,
     score: scoreLine(snapshot),
     start: snapshot.start,
     pendingEvent: snapshot.pendingEvent,
     identity: snapshot.identity,
+    state: designated.state,
+    draft: retained.status === "ok" ? scopedDraft(retained.value) : null,
+    admission: retained.status === "ok" ? retained.value.admission : "",
   };
 }
 
@@ -386,7 +443,9 @@ function freshGoalAdmitted(ctx, ticket) {
   if (!designated || designated.matchId !== ctx.matchId || designated.contentHash !== selected.context.contentHash) return fail("stale-callback");
   if (ticket.matchId !== ctx.matchId) return fail("stale-callback");
   if (ticket.phase !== inspected.record.clock.phase || ticket.seq !== inspected.record.clock.seq) return fail("stale-callback");
-  return { ok: true, phase: inspected.record.clock.phase, selected: selected.context, seq: inspected.record.clock.seq };
+  if (designated.state === "terminal") return fail("score-closed");
+  if (designated.state !== "score-open") return fail("score-not-open");
+  return { ok: true, phase: inspected.record.clock.phase, selected: selected.context, seq: inspected.record.clock.seq, designated: designated };
 }
 
 function draftAdmission(value) {
@@ -397,9 +456,23 @@ function draftAdmission(value) {
   return "";
 }
 
+function scopedDraft(value) {
+  return {
+    matchId: value.matchId,
+    contentHash: value.contentHash,
+    fixtureVersion: value.fixtureVersion,
+    captureIntentId: value.captureIntentId,
+    command: {
+      type: value.command.type,
+      teamId: value.command.teamId,
+    },
+  };
+}
+
 function draftUsable(value) {
   return !!(
     value &&
+    value.fixtureVersion === CONTROLLED_UTC_SCORE_VERSION &&
     typeof value.matchId === "string" &&
     typeof value.contentHash === "string" &&
     typeof value.captureIntentId === "string" &&
@@ -413,27 +486,27 @@ function draftUsable(value) {
 }
 
 function readDraft(ctx) {
-  const read = readJson(ctx.lifecycleFs, draftName(ctx.matchId));
+  const read = readEvidence(ctx.lifecycleFs, draftName(ctx.matchId));
   if (read.status === "absent") return { status: "absent" };
   if (read.status !== "ok" || !draftUsable(read.value)) return { status: "unreadable" };
   return { status: "ok", value: read.value };
 }
 
-function draftBody(value) {
-  return {
-    matchId: value.matchId,
-    contentHash: value.contentHash,
-    captureIntentId: value.captureIntentId,
-    command: value.command,
-  };
-}
-
 function storeDraft(ctx, draft, admission) {
-  const stored = Object.assign({}, draftBody(draft), { admission: admission });
+  const stored = Object.assign({}, scopedDraft(draft), { admission: admission });
   if (!writeJson(ctx.lifecycleFs, draftName(ctx.matchId), stored)) return null;
   const back = readDraft(ctx);
-  if (back.status !== "ok" || back.value.captureIntentId !== draft.captureIntentId || back.value.admission !== admission) return null;
+  if (back.status !== "ok" || back.value.captureIntentId !== draft.captureIntentId || back.value.fixtureVersion !== CONTROLLED_UTC_SCORE_VERSION || back.value.admission !== admission) return null;
   return back.value;
+}
+
+function paintedMatches(painted, captureIntentId, teamId) {
+  return !!(
+    painted &&
+    painted.captureIntentId === captureIntentId &&
+    painted.command &&
+    painted.command.teamId === teamId
+  );
 }
 
 export function beginControlledGoal(ctx, ticket, teamId) {
@@ -444,9 +517,14 @@ export function beginControlledGoal(ctx, ticket, teamId) {
   if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
   const port = ensurePort(ctx);
   if (!port) return fail("writer-held");
-  const snapshot = port.read();
+  let snapshot;
+  try {
+    snapshot = port.read();
+  } catch (err) {
+    return fail("lifecycle-uncertain", true);
+  }
   if (snapshot.pendingEvent) {
-    const pendingDraft = retained.status === "ok" ? draftBody(retained.value) : null;
+    const pendingDraft = retained.status === "ok" ? scopedDraft(retained.value) : null;
     return Object.assign(fail("pending-event", true), {
       pendingEvent: snapshot.pendingEvent,
       draft: pendingDraft,
@@ -457,22 +535,27 @@ export function beginControlledGoal(ctx, ticket, teamId) {
   }
   if (retained.status === "ok" && retained.value.admission !== "settled" && retained.value.admission !== "cancelled") {
     return Object.assign(fail("draft-unresolved", true), {
-      draft: draftBody(retained.value),
+      draft: scopedDraft(retained.value),
       admission: retained.value.admission,
       teamId: retained.value.command.teamId,
       score: scoreLine(snapshot),
     });
   }
-  if (!GOAL_PHASES[gate.phase]) return fail("goal-phase");
+  const ready = allocatorFloor(snapshot);
+  const row = readControlledDesignation(ctx.lifecycleFs);
+  if (!row || !serialOk(row.intentSerial)) return fail("allocator-invalid", true);
+  if (row.intentSerial < ready) return fail("allocator-contradiction", true);
   const draft = port.createGoalDraft(teamId);
   if (!draft || draft.status) return fail(draft && draft.reason ? draft.reason : "invalid-draft");
-  if (draft.matchId !== ctx.matchId || !draft.command || draft.command.teamId !== teamId || draft.command.type !== "GOAL") return fail("invalid-draft");
+  if (draft.fixtureVersion !== CONTROLLED_UTC_SCORE_VERSION || draft.matchId !== ctx.matchId || !draft.command || draft.command.teamId !== teamId || draft.command.type !== "GOAL") {
+    return fail("invalid-draft");
+  }
   const back = storeDraft(ctx, draft, "open");
   if (!back) return fail("lifecycle-uncertain", true);
   return {
     ok: true,
     reason: "",
-    draft: draftBody(back),
+    draft: scopedDraft(back),
     admission: "open",
     teamId: back.command.teamId,
     temporalProven: false,
@@ -484,28 +567,41 @@ export function confirmControlledGoal(ctx, ticket, draft) {
   const gate = freshGoalAdmitted(ctx, ticket);
   if (!gate.ok) return gate;
   if (!draft || draft.matchId !== ctx.matchId || !draft.command || !draft.captureIntentId) return fail("stale-callback");
+  if (draft.fixtureVersion && draft.fixtureVersion !== CONTROLLED_UTC_SCORE_VERSION) return fail("cross-mode");
   if (draft.command.teamId !== gate.selected.homeTeamId && draft.command.teamId !== gate.selected.awayTeamId) return fail("stale-callback");
   const retained = readDraft(ctx);
   if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
   if (retained.status === "ok" && retained.value.admission === "cancelled") return fail("draft-cancelled");
   if (retained.status === "ok" && retained.value.captureIntentId !== draft.captureIntentId) return fail("draft-unresolved", true);
-  if (retained.status === "ok" && retained.value.command && retained.value.command.teamId !== draft.command.teamId) return fail("draft-unresolved", true);
-  if (retained.status === "ok" && draft.command.teamId !== retained.value.command.teamId) return fail("draft-unresolved", true);
+  if (retained.status === "ok" && retained.value.command.teamId !== draft.command.teamId) return fail("draft-unresolved", true);
   const port = ensurePort(ctx);
   if (!port) return fail("writer-held");
-  const before = port.read();
+  let before;
+  try {
+    before = port.read();
+  } catch (err) {
+    return fail("lifecycle-uncertain", true);
+  }
   const pendingId = before.pendingEvent && before.pendingEvent.captureIntentId;
   const recovering = pendingId && pendingId === draft.captureIntentId;
-  if (!recovering && !GOAL_PHASES[gate.phase]) return fail("goal-phase");
-  const marked = storeDraft(ctx, draft, "submitted");
+  if (!recovering && gate.designated.state !== "score-open") return fail("score-closed");
+  const source = retained.status === "ok" ? retained.value : draft;
+  if (source.fixtureVersion !== CONTROLLED_UTC_SCORE_VERSION) return fail("cross-mode");
+  const marked = storeDraft(ctx, source, "submitted");
   if (!marked) return fail("lifecycle-uncertain", true);
-  const submitted = port.submitGoal(draftBody(marked));
-  const snapshot = port.read();
+  const submitted = port.submitGoal(scopedDraft(marked));
+  let snapshot;
+  try {
+    snapshot = port.read();
+  } catch (err) {
+    return fail("lifecycle-uncertain", true);
+  }
   const score = scoreLine(snapshot);
   if (!submitted || (submitted.status !== "Confirmed" && submitted.status !== "ValidReplay")) {
     return Object.assign(fail(submitted && submitted.reason ? submitted.reason : "lifecycle-uncertain", true), {
       status: submitted && submitted.status,
-      draft: draftBody(marked),
+      draft: scopedDraft(marked),
+      admission: "submitted",
       score: score,
       pendingEvent: snapshot.pendingEvent,
     });
@@ -515,7 +611,7 @@ export function confirmControlledGoal(ctx, ticket, draft) {
     return Object.assign(fail("lifecycle-uncertain", true), {
       status: submitted.status,
       settlement: "unverified",
-      draft: draftBody(marked),
+      draft: scopedDraft(marked),
       admission: "submitted",
       teamId: marked.command.teamId,
       score: score,
@@ -528,7 +624,7 @@ export function confirmControlledGoal(ctx, ticket, draft) {
     status: submitted.status,
     replay: submitted.status === "ValidReplay",
     settlement: "settled",
-    draft: draftBody(settled),
+    draft: scopedDraft(settled),
     admission: "settled",
     teamId: settled.command.teamId,
     score: score,
@@ -565,7 +661,7 @@ export function cancelControlledGoal(ctx, ticket, draft) {
     ok: true,
     reason: "",
     admission: "cancelled",
-    draft: draftBody(cancelled),
+    draft: scopedDraft(cancelled),
     teamId: cancelled.command.teamId,
     score: afterScore,
     temporalProven: false,
@@ -573,7 +669,7 @@ export function cancelControlledGoal(ctx, ticket, draft) {
   };
 }
 
-export function recoverControlledEvent(ctx, ticket) {
+export function recoverControlledEvent(ctx, ticket, painted) {
   const gate = freshGoalAdmitted(ctx, ticket);
   if (!gate.ok) return gate;
   const retained = readDraft(ctx);
@@ -582,13 +678,17 @@ export function recoverControlledEvent(ctx, ticket) {
   if (!port) return fail("writer-held");
   const before = port.read();
   if (before.pendingEvent) {
+    const pendingTeam = retained.status === "ok" && retained.value.captureIntentId === before.pendingEvent.captureIntentId
+      ? retained.value.command.teamId
+      : painted && painted.command && painted.command.teamId;
+    if (!paintedMatches(painted, before.pendingEvent.captureIntentId, pendingTeam)) return fail("stale-callback");
     const recovered = port.recoverEvent();
     const snapshot = port.read();
     if (!recovered || (recovered.status !== "Confirmed" && recovered.status !== "ValidReplay")) {
       return Object.assign(fail(recovered && recovered.reason ? recovered.reason : "lifecycle-uncertain", true), {
         status: recovered && recovered.status,
         pendingEvent: snapshot.pendingEvent,
-        draft: retained.status === "ok" ? draftBody(retained.value) : null,
+        draft: retained.status === "ok" ? scopedDraft(retained.value) : null,
         score: scoreLine(snapshot),
       });
     }
@@ -599,7 +699,7 @@ export function recoverControlledEvent(ctx, ticket) {
           status: recovered.status,
           settlement: "unverified",
           captureIntentId: before.pendingEvent.captureIntentId,
-          draft: draftBody(retained.value),
+          draft: scopedDraft(retained.value),
           admission: "submitted",
           teamId: retained.value.command.teamId,
           score: scoreLine(snapshot),
@@ -614,23 +714,25 @@ export function recoverControlledEvent(ctx, ticket) {
       replay: true,
       settlement: "settled",
       captureIntentId: before.pendingEvent.captureIntentId,
-      teamId: retained.status === "ok" ? retained.value.command.teamId : "",
+      teamId: pendingTeam,
       score: scoreLine(snapshot),
       pendingEvent: snapshot.pendingEvent,
       temporalProven: false,
       officialMatchStarted: false,
     };
   }
-  if (retained.status === "ok" && retained.value.admission === "open") {
+  if (retained.status !== "ok") return fail("no-pending-submission");
+  if (!paintedMatches(painted, retained.value.captureIntentId, retained.value.command.teamId)) return fail("stale-callback");
+  if (retained.value.admission === "open") {
     return Object.assign(fail("draft-open"), {
-      draft: draftBody(retained.value),
+      draft: scopedDraft(retained.value),
       admission: "open",
       teamId: retained.value.command.teamId,
       score: scoreLine(before),
     });
   }
-  if (retained.status === "ok" && retained.value.admission === "submitted") {
-    return confirmControlledGoal(ctx, ticket, draftBody(retained.value));
+  if (retained.value.admission === "submitted") {
+    return confirmControlledGoal(ctx, ticket, scopedDraft(retained.value));
   }
   return fail("no-pending-submission");
 }
@@ -642,47 +744,75 @@ export function recoverControlledStart(ctx, ticket) {
   if (!retained) return fail(retained === false ? "lifecycle-uncertain" : "declaration-retained-missing", true);
   const port = ensurePort(ctx);
   if (!port) return fail("writer-held");
+  const before = port.read();
   const recovered = port.recoverStart();
+  const after = port.read();
+  if (before.pendingEvent && (!after.pendingEvent || after.pendingEvent.captureIntentId !== before.pendingEvent.captureIntentId)) {
+    return fail("lifecycle-uncertain", true);
+  }
   if (!recovered || (recovered.status !== "VerifiedStart" && recovered.status !== "ValidReplay")) {
     return Object.assign(fail(recovered && recovered.reason ? recovered.reason : recovered.status, true), { status: recovered && recovered.status });
   }
-  return startControlledMatch(ctx, ticket, null);
+  return startControlledMatch(ctx, ticket, retained.capturedAtUtc);
+}
+
+function closeScore(input, designated) {
+  if (input.confirmed !== true) return fail("confirm-required");
+  const inspected = inspectLifecycleTicket(input.lifecycleFs, input.matchId, input.ticket);
+  if (!inspected.ok) return inspected;
+  const port = ensurePort(input);
+  if (!port) return fail("writer-held");
+  let snapshot;
+  try {
+    snapshot = port.read();
+  } catch (err) {
+    return fail("lifecycle-uncertain", true);
+  }
+  if (!snapshot.start || snapshot.start.status === "OutcomeUnknown") return fail("lifecycle-uncertain", true);
+  const retained = readDraft(input);
+  if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
+  if (retained.status === "ok" && (retained.value.admission === "submitted" || retained.value.admission === "open")) {
+    const opened = openActivatedLifecycle(lifecycleInput(input));
+    return Object.assign(fail("event-unresolved", true), {
+      pendingEvent: snapshot.pendingEvent,
+      draft: scopedDraft(retained.value),
+      view: opened.ok ? opened.view : null,
+      ticket: input.ticket,
+    });
+  }
+  if (snapshot.pendingEvent) {
+    const opened = openActivatedLifecycle(lifecycleInput(input));
+    return Object.assign(fail("event-unresolved", true), {
+      pendingEvent: snapshot.pendingEvent,
+      view: opened.ok ? opened.view : null,
+      ticket: input.ticket,
+    });
+  }
+  if (designated.state !== "terminal") {
+    const saved = saveState(input, "terminal");
+    if (!saved) return fail("lifecycle-uncertain", true);
+  }
+  const opened = openActivatedLifecycle(lifecycleInput(input));
+  return {
+    ok: true,
+    reason: "",
+    state: "terminal",
+    score: scoreLine(snapshot),
+    view: opened.ok ? opened.view : null,
+    ticket: input.ticket,
+    elapsedTime: { status: "unavailable" },
+    officialMatchStarted: false,
+    officialPeriodStarted: false,
+    officialMatchEnded: false,
+    temporalProven: false,
+  };
 }
 
 export function controlledLifecycleCommand(input) {
   if (input && TERMINAL[input.intent]) {
     const designated = readControlledDesignation(input.lifecycleFs);
     if (designated === false) return fail("lifecycle-uncertain", true);
-    if (designated && designated.matchId === input.matchId) {
-      const port = ensurePort(input);
-      if (!port) return fail("writer-held");
-      let snapshot;
-      try {
-        snapshot = port.read();
-      } catch (err) {
-        return fail("lifecycle-uncertain", true);
-      }
-      if (!snapshot.start || snapshot.start.status === "OutcomeUnknown") return fail("lifecycle-uncertain", true);
-      const retained = readDraft(input);
-      if (retained.status === "unreadable") return fail("lifecycle-uncertain", true);
-      if (retained.status === "ok" && retained.value.admission === "submitted") {
-        const opened = openActivatedLifecycle(lifecycleInput(input));
-        return Object.assign(fail("event-unresolved", true), {
-          pendingEvent: snapshot.pendingEvent,
-          draft: draftBody(retained.value),
-          view: opened.ok ? opened.view : null,
-          ticket: input.ticket,
-        });
-      }
-      if (snapshot.pendingEvent) {
-        const opened = openActivatedLifecycle(lifecycleInput(input));
-        return Object.assign(fail("event-unresolved", true), {
-          pendingEvent: snapshot.pendingEvent,
-          view: opened.ok ? opened.view : null,
-          ticket: input.ticket,
-        });
-      }
-    }
+    if (designated && designated.matchId === input.matchId) return closeScore(input, designated);
   }
   return performLifecycleCommand({
     fs: input.lifecycleFs,

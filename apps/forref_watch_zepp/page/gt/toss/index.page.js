@@ -1,6 +1,6 @@
 import { push, back } from "@zos/router";
 import { logDevice, bindBack, clear, stack } from "../../../utils/chrome";
-import { beginDeviceControlledStart, chooseDeviceKickoff, deviceControlledDesignation, deviceStartSample, resumeDeviceLifecycle, startDevicePreview } from "../../../utils/match_lifecycle_device";
+import { beginDeviceControlledStart, chooseDeviceKickoff, deviceControlledDesignation, resumeDeviceLifecycle, startDevicePreview } from "../../../utils/match_lifecycle_device";
 import { deviceNow } from "../../../utils/clock_device";
 import { closePageSession, openPageSession, pageSessionCurrent } from "../../../utils/page_session";
 import { t } from "../../../utils/text";
@@ -91,7 +91,7 @@ function start(opened) {
     return;
   }
   if (designated && designated.matchId === opened.view.matchId) {
-    const started = beginDeviceControlledStart(opened.ticket, deviceStartSample());
+    const started = beginDeviceControlledStart(opened.ticket);
     if (!started.ok) {
       const notice = started.blocker ? t("timeUnassessed") : t("lifecycleUncertain");
       console.log("FORREF_CONTROLLED start reason=" + started.reason + " blocker=" + (started.blocker || ""));

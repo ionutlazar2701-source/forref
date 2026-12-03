@@ -80,13 +80,14 @@ function show(current) {
   ];
   if (read.pendingEvent || draftState === "submitted") {
     const pendingId = read.pendingEvent ? read.pendingEvent.captureIntentId : draft && draft.captureIntentId;
+    const painted = draft;
     rows.push({ label: t("draftSubmitted"), color: TEXT_WARNING });
     rows.push({
       label: t("recoverEvent"),
       name: "goal-recover",
       action: () => {
         if (!live(session, ticket)) return;
-        const saved = recoverDeviceEvent(ticket);
+        const saved = recoverDeviceEvent(ticket, painted);
         if (!saved || !saved.ok) {
           notice = t("lifecycleUncertain");
           console.log("FORREF_CONTROLLED recover status=" + (saved && saved.status ? saved.status : "") + " reason=" + (saved && saved.reason ? saved.reason : ""));
@@ -204,6 +205,12 @@ Page({
     if (!resumed || !resumed.ok || !resumed.view || resumed.view.matchId !== admission.matchId) {
       show({ ok: false });
       return;
+    }
+    const retained = readDeviceControlledScore(admission.matchId);
+    if (retained && retained.draft && retained.draft.command) {
+      draft = retained.draft;
+      draftState = retained.admission || "";
+      teamId = retained.draft.command.teamId;
     }
     show(Object.assign({}, resumed, { ticket: admission }));
   },
