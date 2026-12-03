@@ -36,12 +36,17 @@ Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALID
 | A04 | Same analysis. | Read Parse, SIM, and mem. | Parse milliseconds. Whether SIM held. The mem line, including `unavailable` if that is what the watch prints. | 2026-11-30, package 0.2.0. Founder: parse `193 ms`, `SIM held`, mem `1465020/3145728`. | PASS |
 | A05 | After Analyze. | Press Play. | Playback still works. | | PENDING |
 | A06 | Start a new Record after Analyze. | Confirm the analysis text clears and a new take can reach `SAVED`. | Phase and whether the previous analysis disappeared. | | PENDING |
-| B01 | Package 0.2.1. After `SAVED`. | Press Analyze. | Access and Packets lines. They should still show `readSync` and `zepp-framed`. | | PENDING |
-| B02 | Same analysis. | Read PCM and Signal. | PCM stays `blocked no-device-decoder`. Signal stays `unavailable pcm-blocked`. A sample count here is a failure. | | PENDING |
-| B03 | Same analysis. | Read Features. | The `toc` config, bandwidth, mean size, and either a nominal ms value or `incomplete`. | | PENDING |
-| B04 | Same analysis. | Read Probe. | `wasm`, `eval`, and `fn` as `yes` or `no`, exactly as printed. | | PENDING |
-| B05 | Same analysis. | Read Parse, REF, SIM, Export, and mem. | Parse ms, `REF +N`, `SIM frozen` or `SIM moved`, export note, checksum, length, and mem. | | PENDING |
-| B06 | After B05, if a copy of `vce-export.txt` is available without adding a new phone service. | Run `node tools/decode-reference.js` on that file. | The command's `decoded` field and `reason`. If the file was not copied, write `not copied`. | | PENDING |
+| B01 | Package 0.2.1. After `SAVED`. | Press Analyze. | Access and Packets lines. | Reported 3 December 2026, package 0.2.1. File 30,992 bytes. 616 packets. The container token was not copied. | PASS for size and packet count |
+| B02 | Same analysis. | Read PCM and Signal. | PCM stays `blocked no-device-decoder`. Signal stays `unavailable pcm-blocked`. A sample count here is a failure. | Not copied on this pass. | PENDING |
+| B03 | Same analysis. | Read Features. | The `toc` config, bandwidth, mean size, and either a nominal ms value or `incomplete`. | Reported 3 December 2026, package 0.2.1. Nominal duration 12,320 ms. Config, bandwidth, and mean size were not copied. | PASS for nominal duration |
+| B04 | Same analysis. | Read Probe. | `wasm`, `eval`, and `fn` as `yes` or `no`, exactly as printed. | Reported 3 December 2026, package 0.2.1. wasm no, eval no, Function yes. | PASS |
+| B05 | Same analysis. | Read Parse, REF, SIM, Export, and mem. | Parse ms, `REF +N`, `SIM frozen` or `SIM moved`, export note, checksum, length, and mem. | Reported 3 December 2026, package 0.2.1. Analysis 31,267 ms. REF +1. SIM frozen. Export written, checksum `6a2960`. Memory 2,266,884 / 3,145,728. | PASS |
+| B06 | After B05, if a copy of `vce-export.txt` is available without adding a new phone service. | Run `node tools/decode-reference.js` on that file. | The command's `decoded` field and `reason`. If the file was not copied, write `not copied`. | The checksum was copied. The file bytes were not. | PENDING |
+| C01 | Package 0.2.2. After `SAVED`. | Press Analyze. Do not press Export. | `read`, `parse`, `feat`, PCM, probe trials, `maxd`, and the mem snapshots. | | PENDING |
+| C02 | Same saved take. | Press Bench and wait until it finishes. | `sync` ms, `empty` avg/max, `yield` ms, yield avg/max, and `same`. | | PENDING |
+| C03 | After Bench. | Press Export. | Checksum, `append` and `join` sample times, `write` ms, `log` ms, and part count. | | PENDING |
+| C04 | During Analyze or Bench. | Press Record. | The page says `file held`. The attempt and path do not change. Phase stays `SAVED`. | | PENDING |
+| C05 | After Export, when a developer log is available. | Run `node tools/assemble-export-log.js` on that log, then `node tools/decode-reference.js` on the assembled file. | Assembler checksum and the decoder `decoded` field. If the log was not collected, write `not copied`. | | PENDING |
 
 ## Result vocabulary
 
@@ -50,4 +55,4 @@ Do not hold a physical key for five seconds or longer. See [VALIDATION.md](VALID
 - `BLOCKED` means the watch, the installer, or the account stopped the row before the action.
 - `PENDING` means this row has not been run.
 
-H03, H15, and A01–A04 contain founder readings from this Bip 6. B01–B06 are the package 0.2.1 rows and remain `PENDING`. The other rows remain `PENDING`.
+H03, H15, A01–A04, and B01, B03, B04, and B05 contain founder readings from this Bip 6. B02, B06, and C01–C05 remain `PENDING`. The other rows remain `PENDING`.

@@ -111,6 +111,9 @@ export function createCaptureSession(options) {
     if (BUSY.has(phase)) {
       return { accepted: false, reason: 'busy', snapshot: snapshot() }
     }
+    if (typeof options.fileHeld === 'function' && options.fileHeld() === true) {
+      return { accepted: false, reason: 'file-held', snapshot: snapshot() }
+    }
     if (typeof options.stopPlayback === 'function') {
       try {
         options.stopPlayback()

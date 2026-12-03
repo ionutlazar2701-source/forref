@@ -1,5 +1,6 @@
 import { formatMemory } from '../shared/analysis.js'
 import { formatDuration } from '../shared/labels.js'
+import { usedNumber } from '../shared/stages.js'
 
 const TABLES = {
   en: {
@@ -33,7 +34,12 @@ const TABLES = {
     ref: 'REF',
     probe: 'Probe',
     export: 'Export',
+    bench: 'Bench',
     analyzing: 'analyzing',
+    exporting: 'exporting',
+    benching: 'bench',
+    fileHeld: 'file held',
+    fileChanged: 'file changed',
     deviceUnavailable: 'device info unavailable',
   },
   ro: {
@@ -67,7 +73,12 @@ const TABLES = {
     ref: 'REF',
     probe: 'Probă',
     export: 'Export',
+    bench: 'Măsură',
     analyzing: 'analiză',
+    exporting: 'export',
+    benching: 'măsură',
+    fileHeld: 'fișier ocupat',
+    fileChanged: 'fișier schimbat',
     deviceUnavailable: 'info dispozitiv indisponibilă',
   },
 }
@@ -98,30 +109,77 @@ export function renderDetail(translate, snapshot) {
   return `${translate('file')}: ${size}\n${translate('container')}: ${container}${packets}\n${translate('pcm')}: ${translate('pcmUnavailable')}\n${hex}${error}`
 }
 
-export function renderClock(translate, simulatedMs, recordMs, referenceMs) {
-  const reference = referenceMs === undefined ? '' : `  ${translate('ref')} ${formatDuration(referenceMs)}`
-  return `${translate('sim')} ${formatDuration(simulatedMs)}  ${translate('rec')} ${formatDuration(recordMs)}${reference}  ${translate('cap')}`
+export function renderClock(translate, simulatedMs, recordMs, wallMs, delayMs) {
+  const wall = wallMs === undefined ? '' : `  ${translate('ref')} ${formatDuration(wallMs)}`
+  const delay = delayMs === undefined ? '' : ` d${delayMs}`
+  return `${translate('sim')} ${formatDuration(simulatedMs)}  ${translate('rec')} ${formatDuration(recordMs)}${wall}${delay}  ${translate('cap')}`
 }
 
 export function renderAnalysis(translate, report) {
   if (!report) return ''
+  if (report.kind === 'export') return renderExportReport(translate, report)
+  if (report.kind === 'bench') return renderBenchReport(report)
   const packetText = report.packets
     ? `${report.packets.count} ${report.packets.container} ${report.packets.spareOrder}${report.packets.error ? ` ${report.packets.error}` : ''}`
     : translate('none')
-  const parseMs = report.performance.parseMs === null ? translate('none') : `${report.performance.parseMs} ms`
-  const refTicks = report.performance.refTicksAfter - report.performance.refTicksBefore
-  const simLine = report.performance.simUnchanged ? translate('simFrozen') : translate('simMoved')
+  const stages = report.stages || {}
+  const simLine = report.clock && report.clock.simUnchanged ? translate('simFrozen') : translate('simMoved')
+  const wall = report.clock && Number.isFinite(report.clock.wallMs) ? `${report.clock.wallMs} ms` : translate('none')
+  const delay = report.clock && Number.isFinite(report.clock.intervalMaxDelayMs) ? report.clock.intervalMaxDelayMs : translate('none')
   return [
-    `${translate('access')}: ${report.access.bytesRead} B ${report.access.method} ${report.access.readFileSync}`,
-    `${translate('packets')}: ${packetText}`,
+    `read ${ms(stages.readMs)} ${report.access.bytesRead} B n=${report.access.reads} ${report.access.compare} ${ms(stages.compareMs)}`,
+    `parse ${ms(stages.parseMs)} ${packetText}`,
+    `feat ${ms(stages.featureMs)} ${renderFeatures(translate, report.features).replace(`${translate('features')}: `, '')}`,
     `${translate('pcm')}: ${report.pcm.state} ${report.pcm.reason}`,
     `${translate('signal')}: ${report.signal.state} ${report.signal.reason}`,
-    renderFeatures(translate, report.features),
     renderProbe(translate, report.probe),
-    `${translate('parse')}: ${parseMs} ${translate('ref')} +${refTicks} ${simLine}`,
-    renderExport(translate, report.exported),
-    formatMemory(report.performance.memoryAfter),
+    `${simLine} ${translate('ref')} ${wall} maxd ${delay}`,
+    renderMemoryLine(report.memory),
   ].join('\n')
+}
+
+function renderExportReport(translate, report) {
+  const stages = report.stages || {}
+  const exported = report.exported || {}
+  return [
+    `${translate('export')}: ${exported.note || translate('none')} ${exported.path || ''} ${exported.checksum || ''}`,
+    `read ${ms(stages.readMs)}`,
+    `join ${ms(stages.encodeMs)} append${stages.sampleBytes} ${ms(stages.appendSampleMs)} join${stages.sampleBytes} ${ms(stages.joinSampleMs)}`,
+    `write ${ms(stages.writeMs)} log ${ms(stages.logMs)} parts ${exported.parts || 0}`,
+    renderMemoryLine(report.memory),
+  ].join('\n')
+}
+
+function renderBenchReport(report) {
+  const empty = report.empty && report.empty.summary ? report.empty.summary : { count: 0, mean: null, max: null }
+  const yielded = report.yielded || { yieldMs: null, reads: 0, summary: { mean: null, max: null } }
+  const summary = yielded.summary || { mean: null, max: null }
+  return [
+    `sync ${ms(report.syncReadMs)} ${report.syncBytes} B`,
+    `empty n=${empty.count} avg ${ms(empty.mean)} max ${ms(empty.max)}`,
+    `yield ${ms(yielded.yieldMs)} n=${yielded.reads || 0} avg ${ms(summary.mean)} max ${ms(summary.max)}`,
+    `same ${report.sameBytes ? 'yes' : 'no'}`,
+  ].join('\n')
+}
+
+function ms(value) {
+  if (!Number.isFinite(value)) return 'na'
+  return `${Math.round(value)} ms`
+}
+
+function renderMemoryLine(memory) {
+  const names = ['before', 'read', 'parse', 'feat', 'encode', 'write', 'log']
+  const parts = []
+  let total = ''
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index]
+    const point = usedNumber(memory && memory[name])
+    if (!point) continue
+    parts.push(`${name} ${point.used}`)
+    total = String(point.total)
+  }
+  if (parts.length === 0) return formatMemory(memory && (memory.after || memory.before))
+  return `mem ${parts.join(' ')} / ${total}`
 }
 
 function renderFeatures(translate, features) {
@@ -139,14 +197,13 @@ function renderFeatures(translate, features) {
 function renderProbe(translate, probe) {
   if (!probe) return `${translate('probe')}: ${translate('none')}`
   const flag = (value) => (value ? 'yes' : 'no')
-  return `${translate('probe')}: wasm ${flag(probe.webAssembly)} eval ${flag(probe.eval)} fn ${flag(probe.functionConstructor)}`
-}
-
-function renderExport(translate, exported) {
-  if (!exported) return `${translate('export')}: ${translate('none')}`
-  const checksum = exported.checksum ? ` ${exported.checksum}` : ''
-  const length = exported.byteLength ? ` ${exported.byteLength}` : ''
-  return `${translate('export')}: ${exported.note}${checksum}${length}`
+  const evalAllowed = probe.eval === true || probe.evalAllowed === true
+  const trials = Array.isArray(probe.functionTrials) ? probe.functionTrials : []
+  const trialText = trials.length
+    ? trials.map((trial) => `${trial.id}=${trial.value}`).join(' ')
+    : `fn ${flag(probe.functionConstructor)}`
+  const body = probe.bodyExecuted === true ? 'body ran' : 'body not-shown'
+  return `${translate('probe')}: wasm ${flag(probe.webAssembly)} eval ${flag(evalAllowed)} ${trialText} ${body}`
 }
 
 export function probeLabel(translate, mode) {

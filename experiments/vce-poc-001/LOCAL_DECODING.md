@@ -1,6 +1,6 @@
 # VCE-POC-002B local decoding feasibility
 
-Status: **HUMAN GATE PENDING** for the new on-watch lines. Package 0.2.1 keeps the 0.2.0 capture path and the official frame walk.
+Status: **HUMAN GATE PENDING**. Package 0.2.2 keeps this frame walk and splits the 0.2.1 timing. The performance recommendation is in [PERFORMANCE.md](PERFORMANCE.md).
 
 Verdict: **ALTERNATIVE LOCAL PROCESSING FEASIBLE**
 
