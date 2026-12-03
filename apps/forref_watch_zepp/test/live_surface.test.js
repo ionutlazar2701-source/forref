@@ -109,7 +109,8 @@ test("the first live paint admits the clock before it creates widgets", () => {
 
 test("the boot line carries a revision and the route inventory includes controls", () => {
   const pages = appJson.targets.gt.module.page.pages;
-  assert.equal(pages.length, 25);
+  assert.equal(pages.length, 26);
+  assert.equal(pages.includes("page/gt/capture-test/index.page"), true);
   assert.equal(pages.includes("page/gt/provision/index.page"), true);
   assert.equal(pages.includes("page/gt/link/index.page"), true);
   assert.equal(pages.includes("page/gt/controls/index.page"), true);
