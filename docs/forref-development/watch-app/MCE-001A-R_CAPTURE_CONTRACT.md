@@ -1,6 +1,6 @@
-# MCE-001A-R · Cursor capture contract v1
+# MCE-001A-R2 · Cursor capture contract v1
 
-Target [PR #103](https://github.com/ionutlazar2701-source/forref/pull/103). Baseline `dc8eb632de9a3707c2e92c29cbefdf5a50ae1567`. This interface applies to controlled fixture capture. The existing [MCE-001A architecture review](MCE-001A_ARCHITECTURE_REVIEW.md) continues to describe the underlying record and projection contracts.
+Target [PR #103](https://github.com/ionutlazar2701-source/forref/pull/103). R2 baseline `f5a86dd0599dae5cec9d0095460885b11cf38380`. Catalogue reference [PR #102 at a0655f6](https://github.com/ionutlazar2701-source/forref/blob/a0655f6d14b9bff1de01455ee0a469f898e93628/docs/forref-execution/MCE-001B_WATCH_EVENT_CAPTURE_UX.md#6-ar-19--provisional-reason-catalogue). This interface applies to controlled fixture capture. The existing [MCE-001A architecture review](MCE-001A_ARCHITECTURE_REVIEW.md) continues to describe the underlying record and projection contracts.
 
 | Capability | Status |
 | --- | --- |
@@ -16,7 +16,21 @@ Target [PR #103](https://github.com/ionutlazar2701-source/forref/pull/103). Base
 
 Import `openControlledWatchCapture(options)` from `apps/forref_watch_zepp/utils/controlled_watch_capture.js`. Its version is `forref.controlled-watch-capture.v1`.
 
-Host setup supplies `controlled: true`, `exclusiveWriter: true`, explicit `matchId`, the existing selected-match resolver dependencies, a synchronous Zepp-compatible filesystem, fixture subject bindings, `catalogue`, `allocateIntentId()`, and `fixtureRecordedAt()`. The resolver checks canonical configuration on each operation. The host allocator must return a fresh opaque ID for each new draft. The fixture clock callback returns a UTC record metadata string. No callback supplies temporal authority. The host attests that one runtime owns the fixture namespace. Mutating calls are synchronous and a second in-process writer for that match is refused. Cross-runtime ownership is a host precondition and remains a physical gate.
+### Constructor
+
+| Key | Required value |
+| --- | --- |
+| `controlled`, `exclusiveWriter` | Both literal `true`. The latter attests that the host has sole access to this match's controlled files across runtimes and entry points. |
+| `matchId` | Exact selected canonical match ID accepted by the registry. |
+| `registry`, `installation` | Read-only ports with `read() → {status: "ok", text} \| {status: "absent" \| "unreadable"}`. Use the selected-match stores. |
+| `openProvision(rootName, admissionName)` | Synchronously returns the selected root's store with `readRoot()` and `readAdmission()`, each returning the same read shape as above. |
+| `fs` | Synchronous `statSync({path})`, `readFileSync({path, options:{encoding:"utf8"}})`, `openSync({path, flag})`, `writeSync({fd, buffer, options:{offset,length,position}})`, `closeSync({fd})` and numeric `O_WRONLY`, `O_CREAT`, `O_APPEND` flags. See the host audit below. |
+| `subjectBindings` | Optional array of fixture `{matchId, subjectKind, subjectId, teamId}` rows. The selected match needs one canonical team per referenced typed ID. |
+| `catalogue` | Pass the exported `LAW12_REPORT_CATALOGUE` for MCE-001C. Keep the pinned content and order across restart. |
+| `allocateIntentId()` | Fresh opaque string per draft, unique across restarts in this match. The host supplies the allocator. |
+| `fixtureRecordedAt()` | UTC ISO-8601 string with milliseconds and optional microseconds, ending in `Z`. The callback supplies fixture metadata only. |
+
+The resolver checks canonical configuration on each operation. In-process exclusion is by canonical match ID and protects only calls through the same module instance. The host must route all calls through one owner and exclude background services, separate runtimes and direct file writers. The boolean does not acquire a device lock.
 
 The Cursor application uses the following methods. The host owns the constructor dependencies and all file access.
 
@@ -30,7 +44,7 @@ The Cursor application uses the following methods. The host owns the constructor
 | `resolveSubject({ kind, id })` | `bound` with canonical team ID, `unresolved` or `ambiguous`. Only explicit match-scoped participant or team-official fixture bindings qualify. A shirt number or label is observation data. |
 | `observe(draft)` | Writes a local unresolved observation with its own observation ID and capture intent ID. Replay the same draft to query the exact prior outcome. |
 | `reconcile(observationId, draft)` | Explicitly submits a valid resolved command linked to the observation. The link persists before the sporting write. A completed link replays with the original draft and refuses a new draft for that observation. |
-| `annotate(recordId, reason)` | Adds a reason to a verified sanction in this match. The same value replays. A different value conflicts and preserves the existing annotation. |
+| `annotate(recordId, reason)` | Adds a reason to a verified sanction in this match. The same value replays. A different category or detail conflicts. A category-to-child change returns `reason-refinement-blocked`. Both preserve the existing annotation. |
 
 ### Sporting command inputs
 
@@ -41,7 +55,7 @@ Objects below are closed shapes. IDs come from selected-match or subject resolut
 | `MATCH_STARTED`, `PERIOD_STARTED` | None. These are controlled prerequisite fixtures. The boundary creates the first-period causal link. |
 | `GOAL` | `teamId` using the canonical team ID. |
 | `YELLOW_CARD` | `subject: { kind, id }`, `reason: null\|{ code, catalogueVersion }`. |
-| `SEND_OFF` | Same subject and reason fields, `pathway: "DIRECT"\|"SECOND_CAUTION"`. Second-caution commands also supply `firstCautionRecordId` and `secondCautionRecordId` from the current workflow. |
+| `SEND_OFF` | Same subject and reason fields, `pathway: "DIRECT"\|"SECOND_CAUTION"`. Second-caution commands require `reason: null` and also supply `firstCautionRecordId` and `secondCautionRecordId` from the current workflow. |
 | `SUBSTITUTION` | `teamId`, `outgoingId`, `incomingId`. Submission asserts completion. A prepared substitution can remain an observation. |
 
 ### Typed operation results
@@ -54,21 +68,85 @@ Objects below are closed shapes. IDs come from selected-match or subject resolut
 
 ### Score and discipline
 
-A verified match start and first period start yield `KnownScore` at 0–0. The confirmed journal deterministically supplies `goalsByTeam`. A pending possible sporting write withholds the score until the receipt can be proven. A damaged history returns `ScoreUnavailable` or `ScoreConflicted` with no numeric value.
+Only `read().score` is a score source. Paint `KnownScore.goalsByTeam[canonicalTeamId]` and discard the previous projection when a new one is unavailable or conflicted. Cursor consumes the returned projection directly. Alternate reconstruction, the journal, a numeric fallback, and a cached last-known score are outside this contract.
+
+| Score result | Exact condition |
+| --- | --- |
+| `{kind: "KnownScore", goalsByTeam: Record<TeamId, number>}` | The host and selected scope resolve, the application ledger and frontier verify, the sporting journal and witness verify and exactly match the receipted entries, there is no unresolved sporting submission, and both start facts are verified. No verified goals yields 0–0. |
+| `{kind: "ScoreUnavailable"}` | Any condition for a known score is missing and no underlying verified conflict classification is available. This covers closed configuration, unreadable scope or files, invalid start history, sequence/evidence gaps, frontier mismatch, and **every** pending sporting submission until its outcome is proven, including sanctions and substitutions. Corruption may cause unavailability when evidence cannot classify a conflict. |
+| `{kind: "ScoreConflicted"}` | The sporting reader classifies a contradiction in committed history. A rejected competing draft alone leaves the verified projection intact. |
+
+A verified unresolved observation affects disciplinary completeness. A verified reason annotation or observation alone does not withhold score. If an annotation or observation write makes the application ledger or frontier unreadable, the whole projection is unavailable. Neither unusable score variant carries team totals.
 
 The disciplinary view uses the append-only MATCH subset of Dart caution awareness. Rows identify each typed subject, standing caution count and record IDs, first and second IDs, active caution surface and pending send-off workflow. The explicit send-off list includes pathway and caution role IDs. Two confirmed cautions expose a pending workflow across restart. Confirming it requires a separate event and the exact standing role IDs. An explicit send-off closes that subject's pending workflow. The controlled adapter keeps correction, shootout and supersession outside its supported vocabulary.
 
-Discipline reports `known`, `unavailable` or `conflicted`. An unresolved observation makes discipline unavailable, even if verified standing rows are still available as partial evidence. The view withholds send-off confirmation prompts in that state. It carries observations separately and never synthesizes disciplinary identity, standing sanctions or time from them.
+Discipline reports `known`, `unavailable` or `conflicted`. An unresolved observation makes discipline unavailable, even if verified standing rows are still available as partial evidence. The view withholds second-caution confirmation prompts in that state. Submission independently checks the same completeness condition, the typed subject, MATCH scope, active standing pathway and the two ordered caution IDs. A stale command is refused. Exact replay of a confirmed send-off returns the existing result. A new intent cannot repeat that pathway. It carries observations separately and never synthesizes disciplinary identity, standing sanctions or time from them.
 
 ### Reasons and observations
 
-The fixture catalogue has a stable `version` and `entries: [{ code, sanction, subjectKinds }]`. Each code is unique within a catalogue, constrained to `YELLOW_CARD` or `SEND_OFF` and one or both typed subject kinds. Cursor supplies the agreed catalogue to the controlled host. The fixture versions, labels and code set are provisional. The scope pins the supplied catalogue and binding evidence across restart.
+The MCE-001C catalogue is exported from `utils/law12_report_catalogue.js` as `LAW12_REPORT_CATALOGUE`. Its exact form is `{version:"forref.law12-report.v1", entries:[{code, sanction, subjectKinds, parentCode}]}`. Codes are unique. `sanction` is `YELLOW_CARD` or `SEND_OFF`. `subjectKinds` contains the typed discipline categories accepted by the row. A category has `parentCode: null`. A detail has one parent category in the same sanction and subject scope. The pinned Law 12 version accepts exactly the PR #102 vocabulary and parent mapping. Legacy flat fixture catalogues with a different version remain supported for pre-existing controlled test histories.
+
+The command and annotation value stores `null` or exactly `{code, catalogueVersion}`. Initial selection or late completion may use a category or a detail such as `P_UB_RECKLESS`. Cursor resolves that detail's single parent `P_UNSPORTING` from the pinned catalogue. A caller-supplied parent or second code is refused. After initial completion all different codes are refused. Category-to-subcategory refinement remains **BLOCKED** pending an explicit amendment policy. A `SECOND_CAUTION` send-off supplies `reason: null` and cannot receive a Law 12 annotation later. The pathway and linked cautions explain the sporting decision. Direct send-off reasons cannot be inherited by a second-caution reconciliation.
 
 A sanction can commit with reason state `pending`. A selected reason is part of the persisted submission before any sporting write. It appears as `selected` on a pending submission and `recorded` after the sanction receipt. A later annotation is witnessed separately under the original match and record IDs. It leaves the sanction bytes and sporting result intact.
 
-Observation drafts have `type`, canonical `teamId`, `subjectKind`, `labels`, `temporalEvidence: { trust, refs }` and `reason` (nullable). Sanctions use `labels: { subject }`. A send-off adds `pathway: "DIRECT"\|"SECOND_CAUTION"\|"unresolved"`. Substitution uses `labels: { outgoing, incoming }`, `subjectKind: "PARTICIPANT"`, and `completion: "prepared"\|"completed"\|"unresolved"`. Labels may contain shirt numbers or descriptive text. Temporal trust is `unavailable` with no references or `unverified` with evidence references. The controlled boundary has no trusted temporal source. Observation data carries no official timestamp.
+Observation drafts have `type`, canonical `teamId`, `subjectKind`, `labels`, `temporalEvidence: { trust, refs }` and `reason` (nullable). Sanctions use `labels: { subject }`. A send-off adds `pathway: "DIRECT"\|"SECOND_CAUTION"\|"unresolved"`. Substitution uses `labels: { outgoing, incoming }`, `subjectKind: "PARTICIPANT"`, and `completion: "prepared"\|"completed"\|"unresolved"`. Substitution can also carry `knownParticipants: {outgoingId: Id | null, incomingId: Id | null}` with at least one ID and distinct non-null roles. A sanction can carry `knownSubject: {kind, id}`. Each supplied reference must resolve uniquely to the observed team and typed category at intake. Labels may contain shirt numbers or descriptive text and stay separate from those references. Temporal trust is `unavailable` with no references or `unverified` with evidence references. The controlled boundary has no trusted temporal source. Observation data carries no official timestamp.
 
-A later reconciliation command must match the observation's type and team and, for discipline, its typed subject category and any specified pathway. The operator supplies identity through the fixture binding contract. A compatible observed reason follows the link. A disagreeing selected reason is refused. The local relationship carries observation ID and record ID with state `unresolved`, `pending` or `reconciled`. It stays outside the Match Record codec. Official observation/reconciliation meaning requires separate Domain review.
+A later reconciliation command must match the observation's type and team and, for discipline, its typed subject category and any specified pathway. The operator supplies unresolved identity through the fixture binding contract. Already verified outgoing, incoming and sanction subject references must match exactly. Reconciliation preserves the original references and labels. A compatible observed reason follows the link. A disagreeing selected reason is refused. The local relationship carries observation ID and record ID with state `unresolved`, `pending` or `reconciled`. It stays outside the Match Record codec. Official observation/reconciliation meaning requires separate Domain review. The availability check also blocks a second-caution command that attempts to reconcile its own unresolved observation. A policy for adjudicating that observation or any exception to completeness needs a product decision. The port provides neither an exception nor a discard operation.
+
+### View and result shapes
+
+```ts
+type Subject = { kind: "PARTICIPANT" | "TEAM_OFFICIAL"; id: string }
+type Draft = { matchId: string; captureIntentId: string; command: SportingCommand | ObservationInput }
+type Reason = { code: string; catalogueVersion: string }
+type ReasonState =
+  | { status: "pending" }
+  | ({ status: "selected" | "recorded" } & Reason)
+type Outcome = {
+  status: "Confirmed" | "ValidReplay" | "Refused" | "OutcomeUnknown"
+  reason: string
+  matchId: string
+  captureIntentId?: string
+  recordId?: string
+  observationId?: string
+  captureStorageCertified: false
+  authoritativeCaptureAdmitted: false
+}
+type CaptureView = {
+  version: "forref.controlled-watch-capture.v1"
+  matchId: string
+  teams: { home: string; away: string } | null
+  score: Score // union in the score table above
+  discipline: {
+    status: "known" | "unavailable" | "conflicted"
+    standingCautions: {
+      subject: Subject; standingCount: number; standingCautionRecordIds: string[]
+      activeCautionSurface: boolean; secondCautionSituation: boolean; pendingSendOff: boolean
+      firstCautionRecordId: string | null; secondCautionRecordId: string | null
+    }[]
+    sendOffs: {
+      subject: Subject; recordId: string; pathway: "DIRECT" | "SECOND_CAUTION"
+      firstCautionRecordId: string | null; secondCautionRecordId: string | null
+    }[]
+  }
+  observations: (ObservationInput & {
+    matchId: string; observationId: string; captureIntentId: string
+    reasonState: ReasonState | null
+    reconciliation: { status: "unresolved" } | { status: "pending" | "reconciled"; recordId: string }
+  })[]
+  pending: { captureIntentId: string; recordId: string; commandType: string
+    observationId: string | null; reasonState: ReasonState | null } | null
+  recovery: "ready" | "outcome-unknown" | "closed"
+  reason: string
+  confirmedCaptures: { captureIntentId: string; recordId: string; commandType: string }[]
+  reasons: ({ matchId: string; recordId: string } & ReasonState)[]
+  captureStorageCertified: false
+  authoritativeCaptureAdmitted: false
+}
+```
+
+`SportingCommand` and `ObservationInput` are the closed shapes listed above. Scope and draft errors return `Outcome` instead of a draft. The three capture result identifiers are present when known and applicable. A verified historic R1 second-caution record is preserved. An incompatible R1 pending second-caution attempt is quarantined as `OutcomeUnknown` with `pending-second-caution-incompatible`.
 
 ## Recovery and frontier
 
@@ -91,7 +169,11 @@ Coordinated rollback of all files to the same valid prefix is indistinguishable 
 
 Use an immutable annotation entry with stable `annotationId`, `matchId`, original `sanctionRecordId`, `reasonCode`, `catalogueVersion`, and provenance for the authorized writer and integrity evidence. Resolve the original immutable sanction before admission and validate type, subject kind and catalogue version. Missing annotation yields a pending reason. The initially admitted value is idempotent on exact replay and a different value conflicts. The original sanction and its sporting sequence and effects remain unchanged. Versioned catalogue ownership, authorized enrichment after transfer, legal correction of an annotation, audit/report export and integrity coverage require Architecture Review. There is no approved official annotation writer or schema change in this draft.
 
-## AR-27 · Hardware acceptance protocol
+## Zepp host audit and hardware acceptance
+
+Checked against the lockfile's `@zeppos/device-types@3.0.1` declarations. File names live under the Mini Program data directory. The store recognizes Zepp's documented `undefined` for an absent stat and continues accepting normalized absence from the existing adapters. Non-absence errors, unexpected stat sizes, zero-length existing files, short or unreadable data, short writes and nonzero close results cannot prove completion. `readFileSync` uses UTF-8. Journal and ledger frames are ASCII so byte length and string length agree. Append uses the documented ArrayBuffer write with `position: null` and the three numeric append flags. The host must establish on its target firmware that missing-file results distinguish absence from I/O failure and that append and close behave as declared. Host-level sole ownership and physical durability remain unqualified.
+
+### AR-27 · Hardware acceptance protocol
 
 **LOCAL GATE REQUIRED.** All runs use a fresh controlled installation, isolated match IDs, fixture catalogue and the controlled application namespace. Save the firmware, model, build, storage state, exact fixture seed and raw timing/byte logs with the test result.
 
@@ -107,4 +189,8 @@ Run the executable integration fixtures with `cd apps/forref_watch_zepp && npm t
 
 For full local verification, install pinned Flutter 3.47.2 with Dart 3.13.2, populate its engine cache (including Linux test artifacts), put both executables on PATH and run `./tool/verify_cloud.sh` from the repository root. The cloud proxy returned HTTP 403 for `https://storage.googleapis.com/flutter_infra_release/flutter/a804b261645ef8c13eb3d5c44a5c2fb0340c5539/engine_stamp.json`. This blocks full workspace bootstrap and phone verification. Run the two Dart analyzers and suites with the full Flutter workspace resolved or in an isolated Dart-only workspace copy.
 
-Results for this draft. The watch suite passed 349 tests, including the 18 application capture tests. With Dart 3.13.2 in an isolated two-package workspace, both analyzers passed and all 403 Match Core and 122 persistence tests passed. The canonical full-workspace command ran and exited 1 at the Flutter prerequisite above.
+R2 aligns the controlled MCE-001C contract. The executable fixture exports `law12CaptureOptions` and `law12Reason`. The canonical full-workspace command ran and exited 1 at the Flutter prerequisite above.
+
+R2 verification passed 356 watch tests, including seven focused additions, and 403 Match Core and 122 persistence tests with both isolated Dart analyzers clean.
+
+**MCE-001C verdict. Ready for controlled integration** using one host owner and this contract's catalogue, projection and recovery interfaces. Target-device execution still requires the Zepp host checks above. Reason refinement, exceptions to second-caution completeness, and official capture remain outside the approved controlled contract.

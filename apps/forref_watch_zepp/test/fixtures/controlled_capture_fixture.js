@@ -1,3 +1,4 @@
+import { LAW12_REPORT_CATALOGUE } from "../../utils/law12_report_catalogue.js";
 import { options, root } from "./controlled_memory_fixture.js";
 
 export const participant = { kind: "PARTICIPANT", id: "participant-a" };
@@ -34,4 +35,12 @@ export function captureOptions(dir, prefix = "fixture") {
     allocateIntentId: () => prefix + "-" + (++index),
     fixtureRecordedAt: () => "2026-10-02T12:00:00.000Z",
   };
+}
+
+export function law12Reason(code) {
+  return { code, catalogueVersion: LAW12_REPORT_CATALOGUE.version };
+}
+
+export function law12CaptureOptions(dir, prefix) {
+  return { ...captureOptions(dir, prefix), catalogue: LAW12_REPORT_CATALOGUE };
 }

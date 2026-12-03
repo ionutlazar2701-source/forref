@@ -15,16 +15,22 @@ export function teamIn(context, teamId) {
   return teamId === context.homeTeamId || teamId === context.awayTeamId;
 }
 
-export function validReason(reason, type, kind, catalogue) {
+export function validReason(reason, type, kind, catalogue, pathway) {
   return exactFields(reason, ["code", "catalogueVersion"]) && validId(reason.code) &&
-    reason.catalogueVersion === catalogue.version &&
+    reason.catalogueVersion === catalogue.version && (type !== "SEND_OFF" || pathway === "DIRECT") &&
     catalogue.entries.some((row) => row.code === reason.code && row.sanction === type && row.subjectKinds.includes(kind));
 }
 
-export function observationProblem(observation, context, catalogue) {
+export function observationProblem(observation, context, catalogue, bindings) {
   const fields = ["type", "teamId", "subjectKind", "labels", "temporalEvidence", "reason"];
   if (observation?.type === "SEND_OFF") fields.push("pathway");
   if (observation?.type === "SUBSTITUTION") fields.push("completion");
+  if (observation?.type === "SUBSTITUTION" && Object.prototype.hasOwnProperty.call(observation, "knownParticipants")) {
+    fields.push("knownParticipants");
+  }
+  if (sanction(observation?.type) && Object.prototype.hasOwnProperty.call(observation, "knownSubject")) {
+    fields.push("knownSubject");
+  }
   if (!exactFields(observation, fields) || !teamIn(context, observation.teamId)) return "observation-fields";
   const { type, labels, temporalEvidence, reason } = observation;
   if (!sanction(type) && type !== "SUBSTITUTION") return "observation-type";
@@ -32,6 +38,21 @@ export function observationProblem(observation, context, catalogue) {
   if (type === "SUBSTITUTION" && !["prepared", "completed", "unresolved"].includes(observation.completion)) return "observation-completion";
   if (sanction(type) ? !subjectKind(observation.subjectKind) : observation.subjectKind !== "PARTICIPANT") {
     return "observation-subject";
+  }
+  if ("knownParticipants" in observation) {
+    const known = observation.knownParticipants;
+    if (!exactFields(known, ["outgoingId", "incomingId"]) || known.outgoingId === known.incomingId ||
+        ![known.outgoingId, known.incomingId].every((id) =>
+          id === null || validId(id) && fixtureSubject(bindings, context, {
+            kind: "PARTICIPANT", id,
+          }).teamId === observation.teamId)) return "observation-participant-binding";
+  }
+  if ("knownSubject" in observation) {
+    const known = observation.knownSubject;
+    if (!exactFields(known, ["kind", "id"]) || known.kind !== observation.subjectKind ||
+        !validId(known.id) || fixtureSubject(bindings, context, known).teamId !== observation.teamId) {
+      return "observation-subject-binding";
+    }
   }
   const names = type === "SUBSTITUTION" ? ["outgoing", "incoming"] : ["subject"];
   if (!exactFields(labels, names) || !names.every((name) => {
@@ -43,7 +64,7 @@ export function observationProblem(observation, context, catalogue) {
       !Array.isArray(temporalEvidence.refs) || !temporalEvidence.refs.every(validId) ||
       !(temporalEvidence.trust === "unavailable" && temporalEvidence.refs.length === 0 ||
         temporalEvidence.trust === "unverified" && temporalEvidence.refs.length > 0)) return "observation-time";
-  if (reason !== null && !validReason(reason, type, observation.subjectKind, catalogue)) return "reason-incompatible";
+  if (reason !== null && !validReason(reason, type, observation.subjectKind, catalogue, observation.pathway)) return "reason-incompatible";
   return "";
 }
 

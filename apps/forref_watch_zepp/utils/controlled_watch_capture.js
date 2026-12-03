@@ -1,11 +1,12 @@
 import {
   CONTROLLED_RECORD_CAPACITY, CONTROLLED_RECORD_FRAME_BYTES, controlledCanonical, openControlledWatchMatchMemory,
 } from "./controlled_match_memory.js";
-import { recordProblem, validId } from "./controlled_match_record.js";
+import { exactFields, recordProblem, validId } from "./controlled_match_record.js";
 import { openCaptureLedger, indexCaptureLedger } from "./controlled_capture_ledger.js";
 import { buildEntry, observationProblem, sanction, subjectKind, validReason } from "./controlled_capture_command.js";
 import { fixtureDiscipline, fixtureSubject } from "./controlled_capture_projection.js";
 import { resolveSelectedMatch } from "./selected_match.js";
+import { LAW12_REPORT_CATALOGUE } from "./law12_report_catalogue.js";
 import { sha256Hex } from "./sha256_hex.js";
 
 export const CONTROLLED_CAPTURE_VERSION = "forref.controlled-watch-capture.v1";
@@ -21,10 +22,41 @@ function same(left, right) {
 }
 
 function catalogueValid(catalogue) {
-  return validId(catalogue?.version) && Array.isArray(catalogue.entries) &&
-    catalogue.entries.every((row) => row && validId(row.code) && sanction(row.sanction) &&
-      Array.isArray(row.subjectKinds) && row.subjectKinds.length > 0 && row.subjectKinds.every(subjectKind)) &&
-    new Set(catalogue.entries.map((row) => row.code)).size === catalogue.entries.length;
+  if (!exactFields(catalogue, ["version", "entries"]) || !validId(catalogue.version) ||
+      !Array.isArray(catalogue.entries)) return false;
+  const byCode = new Map();
+  for (const row of catalogue.entries) {
+    const fields = ["code", "sanction", "subjectKinds"];
+    if (row && Object.prototype.hasOwnProperty.call(row, "parentCode")) fields.push("parentCode");
+    if (!exactFields(row, fields) || !validId(row.code) || !sanction(row.sanction) || byCode.has(row.code) ||
+        !Array.isArray(row.subjectKinds) || row.subjectKinds.length === 0 || !row.subjectKinds.every(subjectKind) ||
+        new Set(row.subjectKinds).size !== row.subjectKinds.length) return false;
+    byCode.set(row.code, row);
+  }
+  if (catalogue.version === LAW12_REPORT_CATALOGUE.version) {
+    return byCode.size === LAW12_REPORT_CATALOGUE.entries.length &&
+      LAW12_REPORT_CATALOGUE.entries.every((expected) => same(byCode.get(expected.code) ?? null, expected));
+  }
+  return catalogue.entries.every((row) => {
+    if (row.parentCode == null) return true;
+    const parent = byCode.get(row.parentCode);
+    return parent && parent.parentCode == null && parent.sanction === row.sanction &&
+      row.subjectKinds.every((kind) => parent.subjectKinds.includes(kind));
+  });
+}
+
+function observationsResolved(state) {
+  return [...state.observations.values()].every((item) => item.reconciliation.status === "reconciled");
+}
+
+function disciplineAvailable(state) {
+  return !state.decision && !state.pending && state.sport.score.kind === "KnownScore" && observationsResolved(state);
+}
+
+function hasFilePort(fs) {
+  return fs && ["statSync", "readFileSync", "openSync", "writeSync", "closeSync"].every((key) => typeof fs[key] === "function") &&
+    ["O_WRONLY", "O_CREAT", "O_APPEND"].every((key) => Number.isSafeInteger(fs[key]) && fs[key] > 0) &&
+    new Set([fs.O_WRONLY, fs.O_CREAT, fs.O_APPEND]).size === 3;
 }
 
 function reasonState(reason) {
@@ -34,12 +66,17 @@ function reasonState(reason) {
 function reconcileProblem(observation, command, context, bindings) {
   if (observation.type !== command.type) return "observation-type";
   if (observation.type === "SUBSTITUTION") {
-    return observation.teamId === command.teamId ? "" : "observation-team";
+    if (observation.teamId !== command.teamId) return "observation-team";
+    const known = observation.knownParticipants;
+    if (known && (known.outgoingId !== null && known.outgoingId !== command.outgoingId ||
+        known.incomingId !== null && known.incomingId !== command.incomingId)) return "observation-participant-conflict";
+    return "";
   }
   if (observation.subjectKind !== command.subject?.kind ||
       fixtureSubject(bindings, context, command.subject).teamId !== observation.teamId) {
     return "observation-subject";
   }
+  if (observation.knownSubject && observation.knownSubject.id !== command.subject.id) return "observation-subject-conflict";
   if (observation.pathway && observation.pathway !== "unresolved" && observation.pathway !== command.pathway) {
     return "observation-pathway";
   }
@@ -59,6 +96,7 @@ export function openControlledWatchCapture(options) {
   } catch (error) {
     catalogue = null;
   }
+  const catalogueAccepted = catalogueValid(catalogue);
   const memory = openControlledWatchMatchMemory(config);
 
   function result(status, reason = "", details = {}) {
@@ -73,8 +111,8 @@ export function openControlledWatchCapture(options) {
     if (config.controlled !== true || config.exclusiveWriter !== true) return { error: "controlled-exclusive-writer-required" };
     if ((options.subjectBindings != null && !Array.isArray(options.subjectBindings)) ||
         bindings.some((row) => !subjectKind(row.subjectKind) || !validId(row.subjectId) || !validId(row.teamId)) ||
-        !config.fs || typeof config.allocateIntentId !== "function" || typeof config.fixtureRecordedAt !== "function" ||
-        !catalogueValid(catalogue)) return { error: "capture-configuration" };
+        !hasFilePort(config.fs) || typeof config.allocateIntentId !== "function" || typeof config.fixtureRecordedAt !== "function" ||
+        !catalogueAccepted) return { error: "capture-configuration" };
     const selected = resolveSelectedMatch(config);
     return selected.ok ? { context: selected.context } : { error: selected.reason };
   }
@@ -132,6 +170,11 @@ export function openControlledWatchCapture(options) {
     if (!submission) return refuse("no-pending-submission");
     const { entry } = submission;
     const details = detailsOf(submission);
+    if (entry.record.payload.pathway === "SECOND_CAUTION" &&
+        (submission.reason !== null || !observationsResolved(state))) {
+      // A pre-alignment pending command remains available for review.
+      return unknown("pending-second-caution-incompatible", details);
+    }
     const committed = state.sport.status === "read"
       ? memory.append(entry)
       : memory.recoverWitness(entry, state.confirmed);
@@ -177,8 +220,11 @@ export function openControlledWatchCapture(options) {
         if (reason && observation.reason && !same(reason, observation.reason)) return refuse("observation-reason-conflict");
         reason ??= observation.reason;
       }
-      if (reason !== null && !validReason(reason, command.type, command.subject?.kind, catalogue)) {
+      if (reason !== null && !validReason(reason, command.type, command.subject?.kind, catalogue, command.pathway)) {
         return refuse("reason-incompatible");
+      }
+      if (command.type === "SEND_OFF" && command.pathway === "SECOND_CAUTION" && !disciplineAvailable(state)) {
+        return refuse("discipline-unavailable");
       }
       let recordedAt;
       try {
@@ -227,7 +273,7 @@ export function openControlledWatchCapture(options) {
         const state = load();
         if (state.decision) return state.decision;
         if (draft?.matchId !== matchId || !validId(draft.captureIntentId)) return refuse("invalid-draft");
-        const problem = observationProblem(draft.command, state.context, catalogue);
+        const problem = observationProblem(draft.command, state.context, catalogue, bindings);
         if (problem) return refuse(problem);
         const captureIntentId = draft.captureIntentId;
         if (state.submissions.has(captureIntentId)) return refuse("capture-intent-conflict");
@@ -249,11 +295,15 @@ export function openControlledWatchCapture(options) {
         const state = load();
         if (state.decision) return state.decision;
         const record = state.confirmed.find((entry) => entry.record.recordId === recordId)?.record;
-        if (!record || !validReason(reason, record.payload.semanticType, record.payload.subjectKind, catalogue)) {
+        if (!record || !validReason(reason, record.payload.semanticType, record.payload.subjectKind, catalogue, record.payload.pathway)) {
           return refuse("reason-incompatible");
         }
         const previous = state.annotations.get(recordId);
-        if (previous) return same(previous, reason) ? result("ValidReplay", "", { recordId }) : refuse("reason-conflict");
+        if (previous) {
+          if (same(previous, reason)) return result("ValidReplay", "", { recordId });
+          const next = catalogue.entries.find((row) => row.code === reason.code);
+          return refuse(next?.parentCode === previous.code ? "reason-refinement-blocked" : "reason-conflict");
+        }
         if (state.pending) return unknown("pending-submission", detailsOf(state.pending));
         const written = writeRow(state, { kind: "reason", recordId, reason });
         return written ? { ...written, recordId } : result("Confirmed", "", { recordId });
@@ -288,7 +338,7 @@ export function openControlledWatchCapture(options) {
         ? (state.sport?.score.kind === "ScoreConflicted" ? state.sport.score : unavailable)
         : state.sport.score;
       const known = score.kind === "KnownScore";
-      const completeDiscipline = known && observations.every((item) => item.reconciliation.status === "reconciled");
+      const completeDiscipline = disciplineAvailable(state);
       const sportingDiscipline = known
         ? fixtureDiscipline(state.confirmed) : { standingCautions: [], sendOffs: [] };
       const discipline = {

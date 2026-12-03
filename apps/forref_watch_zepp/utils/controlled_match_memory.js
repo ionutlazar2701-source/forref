@@ -35,7 +35,8 @@ export function controlledFile(fs, path) {
         if (error?.code ? error.code === "ENOENT" : isAbsentFileError(error)) return "";
         throw error;
       }
-      if (stat === null) return "";
+      // @zos/fs statSync returns undefined for a missing data file.
+      if (stat == null) return "";
       if (!stat || !Number.isSafeInteger(stat.size) || stat.size <= 0 || stat.size > limit) {
         throw new Error("invalid file length");
       }
