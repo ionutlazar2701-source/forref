@@ -99,6 +99,7 @@ function directoryListing(fs) {
 
 function survivingArtifact(name) {
   return name.indexOf("forref_assignment_v2.") === 0
+    || name.indexOf("forref_watch_match_memory_v1.") === 0
     || name.indexOf("forref_watch_goal_") === 0
     || name.indexOf("forref_watch_controlled_") === 0
     || name.indexOf("forref_watch_lifecycle_") === 0

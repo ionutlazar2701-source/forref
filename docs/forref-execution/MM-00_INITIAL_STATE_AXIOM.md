@@ -1,6 +1,6 @@
 # MM-00 · Initial State Axiom
 
-**Status** · Draft for architecture review. The linked Google Docs source was unreachable from this environment. This contract uses the requested outcome and the repository's accepted score rules. Confirm the exact publication point against the external source before implementation.
+**Status** · MM-00 accepted. AR-68 places initial score publication before Kick Off when the verified assignment has a positively established empty Match Memory. Neither sporting start record is required for this initial proof.
 
 **Inspected baseline** · PR #116 at `0e98afd12cec4c8dc75cc93cc805a8d1f44144cb`. This is the branch with the verified v2 assignment and actual Watch Pre-Game entry. [Baseline revision](https://github.com/ionutlazar2701-source/forref/tree/0e98afd12cec4c8dc75cc93cc805a8d1f44144cb)
 
@@ -23,13 +23,21 @@ A valid assignment, a newly opened page, and a read that returns no rows each le
 
 1. **Keep the deterministic projector.** Dart rejects empty history even with a supplied root and bindings. The positive test proves 0–0 with an integrity-bound `MATCH_STARTED` bootstrap and no goals. The proof checks a matching authority-bearing record and a contiguous origin frontier. It does not impose a period-start or clock requirement. [Proof](../../packages/forref_match_core/lib/projection/score_completeness_proof.dart) · [Executable cases](../../packages/forref_match_core/test/goal_score_projection_test.dart)
 2. **Connect one proof producer to the assigned Watch session.** The current `openAssignedPreGame` verifies assignment and recipient. Its Hub leaves kickoff on hold and returns no sporting score proof. Use that selected match's verified configuration and the existing Match Memory port to return one typed score result to the owning surface. Treat the current controlled Watch fixture as regression evidence. It withholds score until both durable kickoff receipts verify and keeps its mode isolated. [Assigned entry](../../apps/forref_watch_zepp/utils/assigned_pre_game.js#L78) · [Hub](../../apps/forref_watch_zepp/page/gt/hub/index.page.js#L79) · [Controlled score gate](../../apps/forref_watch_zepp/utils/controlled_watch_capture.js#L453)
-3. **Resolve when initial proof is required.** If the contract means verified kickoff, the existing causal start and durable read-back shape can feed the proof with no score-rule change. If the contract requires 0–0 before kickoff, the current proof cannot satisfy it. Review an explicit durable initialization proof for the complete empty frontier and its effect on the frozen completeness contract. Preserve sporting start as the referee's actual declaration. Never synthesize a start or interpret a missing journal as initialization.
+3. **Supply a separate verified empty frontier for AR-68.** MM-01 establishes the proof described below. A later score change can consume it before Kick Off while preserving the proof rules for nonempty histories and the referee's actual start declaration.
 
 ## Execution evidence
 
 - Match Core `test/goal_score_projection_test.dart` passed **12 tests** under Dart 3.13.2 in an isolated copy of the exact source. The suite covers empty history, verified zero, goal replay, integrity and dependencies.
 - Watch `test/controlled_utc_score.test.js` and `test/ssr_001b_r1_pages.test.js` passed **7 tests**. They exercise verified zero after the controlled start pair, interrupted history, restart, and selected-match Pre-Game callbacks. This is baseline evidence. It establishes no production or physical eligibility.
 
-**Blocker** · The workspace proxy refused the Google Docs connection with HTTP 403, and Chromium reported `ERR_TUNNEL_CONNECTION_FAILED`. The external wording, especially whether 0–0 is required before kickoff, remains unverified.
+## MM-01 · Empty Match Memory
 
-**Recommended next task** · After confirming the publication point, wire the smallest qualifying proof producer into one assigned match entry point. Add focused tests for verified initial zero, interrupted proof, restart replay and an existing nonzero score. Keep Match Record schemas and current proof behavior unless a specific contract change is approved.
+The foundation exposes three local operations. The caller must own exclusive access to the match through one filesystem adapter. Current transfer and page routes do not call these operations.
+
+1. `prepareEmptyMatchMemory({fs, canonicalAssignment})` observes first use before local assignment storage. It returns `Prepared` with a one-use receipt only when the recipient matches and both generations of assignment, known sporting files, and both metadata files are absent. The receipt belongs to that runtime, filesystem adapter, match and exact assignment hash.
+2. After ordinary verified assignment storage, `initializeEmptyMatchMemory({fs, matchId, receipt})` verifies the persisted assignment and starts the two metadata writes. It reads back the assignment-side `.memory` witness and the separate `.frontier` before publishing. The same complete pair replays without writes. Neither file contains a sporting record.
+3. `readEmptyMatchMemory({fs, matchId})` revalidates the exact assignment and both metadata files. `VerifiedEmpty` includes `memoryId`, `identity` and `frontier: {originSequence: 0, recordCount: 0}`. Identity includes `matchId`, `assignmentHash`, `writerInstallationId`, `principalId` and `generation`.
+
+All new files use `data://`. The witness is `forref_assignment_v2.<matchId>.memory`, which retains the SHA-256 identity of the complete initial frontier. The frontier is `forref_watch_match_memory_v1.<matchId>.frontier`. A missing counterpart, ambiguous write or contradictory file cannot establish an empty frontier. An exact durable pair can verify after lost acknowledgement. With both files absent, a read returns unavailable and neither reopening nor assignment replay can mint first-use evidence. If assignment already exists after an interrupted preparation, MM-01 leaves the match unavailable for explicit recovery.
+
+Coordinated loss or rollback of all retained assignment and memory evidence needs an independent continuity source. Device power-loss behavior and exclusion across runtime instances remain **LOCAL GATE REQUIRED**. A later sporting writer must update the frontier and its recovery evidence so an earlier zero frontier cannot testify to later history. [Implementation](../../apps/forref_watch_zepp/utils/empty_match_memory.js) · [Executable cases](../../apps/forref_watch_zepp/test/empty_match_memory.test.js)
