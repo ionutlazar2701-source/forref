@@ -30,8 +30,9 @@ final class VerifiedAssignmentStore {
       return const AssignmentRefused('assignment');
     }
     final existing = _read(envelope.matchId);
-    if (existing == null)
+    if (existing == null) {
       return const AssignmentRefused('assignment-unreadable');
+    }
     if (existing != _missing) {
       if (existing.canonical == canonical) return AssignmentReplayed(existing);
       if (existing.recipientInstallationId !=
