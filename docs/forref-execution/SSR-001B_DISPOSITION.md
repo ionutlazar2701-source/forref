@@ -28,7 +28,7 @@ No uninstall and no storage clear. The v1 provision root and admission marker st
 
 ## Package
 
-Watch stamp `ssr-001b-r1`, version `1.0.45`, code `45`, app id `29566`. `BUILD_REV` is the functional commit `b1b9f15cd1f56e9d3459fbc1ab049048affadad0`. Zeus CLI `1.10.3` built Amazfit Bip 6 sources `9765120`, `9765121`, `10158337` at 23:06 Europe/Bucharest on 4 Dec 2026. The package is `apps/forref_watch_zepp/dist/29566-FORREF-1.0.45-20261204210656.zab` (993999 bytes, sha256 `265354a149eb3652637c86a353574961a7a895525116995834aa871af435a3fe`). It is not committed. The device bundle contains `ssr-001b-r1`, that revision, and `forref.assignment.v2` in the select, provision, and hub page bundles. Installing it on a watch is **LOCAL GATE REQUIRED**. Do not uninstall and do not clear storage.
+Watch stamp `ssr-001b-r2`, version `1.0.46`, code `46`, app id `29566`. `BUILD_REV` is the functional commit `8e650cc359ec16b3d0e87ea69f852d1c878b5a0b`. Zeus CLI `1.10.3` built Amazfit Bip 6 sources `9765120`, `9765121`, `10158337` at 23:32 Europe/Bucharest on 4 Dec 2026. The package is `apps/forref_watch_zepp/dist/29566-FORREF-1.0.46-20261204213224.zab` (998070 bytes, sha256 `b80726d56a7724da694c738463cc2815a6036b2328d243ce46dc5d6cf761a9c6`). It is not committed. The device bundle contains `ssr-001b-r2` and that revision in the app and side-service bundles, and `forref.assignment.v2` in the select, provision, and hub page bundles. The side-service bundle contains `assignmentHash`. Installing it on a watch is **LOCAL GATE REQUIRED**. Do not uninstall and do not clear storage.
 
 From `apps/forref_watch_zepp`, logged in to Zeus 1.10.3, rebuild the same tree with:
 
@@ -38,4 +38,4 @@ Send it to a connected Amazfit Bip 6 without uninstalling FORREF and without cle
 
 `npx --yes @zeppos/zeus-cli@1.10.3 preview -t "Amazfit Bip 6"`
 
-The simulator command for this package is `npx --yes @zeppos/zeus-cli@1.10.3 install --path dist/29566-FORREF-1.0.45-20261204210656.zab --target "Amazfit Bip 6"`. Cloud execution did not install the package on a watch or a simulator.
+The simulator command for this package is `npx --yes @zeppos/zeus-cli@1.10.3 install --path dist/29566-FORREF-1.0.46-20261204213224.zab --target "Amazfit Bip 6"`. A cloud `preview --local` advertisement used a private VM address and is not an installation path for the watch. Cloud execution did not install the package on a watch or a simulator.
