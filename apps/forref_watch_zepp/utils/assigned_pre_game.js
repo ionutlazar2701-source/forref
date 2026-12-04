@@ -1,4 +1,4 @@
-import { readVerifiedAssignment } from "./assignment_store.js";
+import { assignmentDigestName, readVerifiedAssignment } from "./assignment_store.js";
 import { inspectHistoricalEvidence } from "./historical_evidence.js";
 import { readInstallationId } from "./installation_id.js";
 import { transferAdmissionName, transferRootName } from "./match_registry.js";
@@ -119,6 +119,15 @@ export function openAssignedPreGame(deps) {
   if (document.homeTeamId !== context.homeTeamId || document.awayTeamId !== context.awayTeamId || document.homeName !== context.homeName || document.awayName !== context.awayName) {
     return refuse("conflict");
   }
+  let digest;
+  try {
+    digest = deps.readAssignment(assignmentDigestName(matchId));
+  } catch (err) {
+    return refuse("assignment-unreadable");
+  }
+  if (!digest || digest.status === "unreadable") return refuse("assignment-unreadable");
+  if (digest.status !== "ok" || String(digest.text || "").trim() === "") return refuse("assignment-digest");
+  if (String(digest.text).trim() !== document.contentHash) return refuse("conflict");
   return {
     ok: true,
     reason: "",

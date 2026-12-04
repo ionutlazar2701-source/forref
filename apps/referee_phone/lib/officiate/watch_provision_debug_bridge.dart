@@ -796,16 +796,25 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
         body['generation'] != 1) {
       return _refused('receipt');
     }
-    final assignment = _assignmentCanonical(stage.matchId);
-    final AssignmentEnvelopeV2? assigned = assignment == null
-        ? null
-        : parseAssignmentEnvelopeV2(assignment).document;
-    if (assignment != null) {
+    final evidence = _assignmentEvidence(stage.matchId);
+    if (correlationNamespace == 'transfer' &&
+        evidence is! AssignmentEvidenceReady) {
+      return _refused('assignment');
+    }
+    AssignmentEnvelopeV2? assigned;
+    if (correlationNamespace == 'transfer' ||
+        evidence is AssignmentEvidenceReady) {
+      if (evidence is! AssignmentEvidenceReady) return _refused('assignment');
+      final parsed = parseAssignmentEnvelopeV2(evidence.stored.canonical);
+      assigned = parsed.document;
+      final retained = _retainedAssignmentHash(stage.matchId);
       if (assigned == null ||
+          assigned.contentHash != evidence.stored.contentHash ||
           body['assignmentHash'] != assigned.contentHash ||
           body['principalId'] != assigned.principalId ||
           body['recipientInstallationId'] != assigned.recipientInstallationId ||
-          body['matchId'] != assigned.matchId) {
+          body['matchId'] != assigned.matchId ||
+          (retained != null && retained != assigned.contentHash)) {
         return _refused('assignment');
       }
     }
@@ -979,16 +988,24 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       'saved': false,
       'd1Certified': false,
     };
-    final assignment = _assignmentCanonical(stage.matchId);
-    if (assignment != null) {
-      final assigned = parseAssignmentEnvelopeV2(assignment).document;
+    final evidence = _assignmentEvidence(stage.matchId);
+    if (correlationNamespace == 'transfer' &&
+        evidence is! AssignmentEvidenceReady) {
+      return _refused('assignment');
+    }
+    if (evidence is AssignmentEvidenceReady) {
+      final assigned =
+          parseAssignmentEnvelopeV2(evidence.stored.canonical).document;
+      final retained = _retainedAssignmentHash(stage.matchId);
       if (assigned == null ||
           assigned.principalId != document.principalId ||
           assigned.recipientInstallationId != installationId ||
-          assigned.matchId != stage.matchId) {
+          assigned.matchId != stage.matchId ||
+          assigned.contentHash != evidence.stored.contentHash ||
+          (retained != null && retained != assigned.contentHash)) {
         return _refused('assignment');
       }
-      prepared['assignment'] = assignment;
+      prepared['assignment'] = assigned.canonical;
       prepared['assignmentHash'] = assigned.contentHash;
       prepared['principalId'] = assigned.principalId;
       prepared['recipientInstallationId'] = assigned.recipientInstallationId;
@@ -996,10 +1013,20 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     return prepared;
   }
 
-  String? _assignmentCanonical(String matchId) {
+  AssignmentEvidence _assignmentEvidence(String matchId) {
+    final parent = correlationFile?.parent;
+    if (parent == null) return const AssignmentEvidenceUnreadable();
+    return VerifiedAssignmentStore(parent).readEvidence(matchId);
+  }
+
+  String? _retainedAssignmentHash(String matchId) {
     final parent = correlationFile?.parent;
     if (parent == null) return null;
-    return VerifiedAssignmentStore(parent).find(matchId)?.canonical;
+    final hash = WatchTransferRegistry(
+      File('${parent.path}/${WatchTransferRegistry.fileName}'),
+    ).find(matchId)?.assignmentHash;
+    if (hash == null || hash.isEmpty) return null;
+    return hash;
   }
 
   Future<Map<String, Object?>> _lock(

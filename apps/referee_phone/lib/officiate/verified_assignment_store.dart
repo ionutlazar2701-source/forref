@@ -61,6 +61,15 @@ final class VerifiedAssignmentStore {
     return read;
   }
 
+  /// Absent, unreadable, and a parsed assignment stay distinct.
+  /// A missing file is not reported as a readable v1 configuration.
+  AssignmentEvidence readEvidence(String matchId) {
+    final read = _read(matchId);
+    if (identical(read, _missing)) return const AssignmentEvidenceAbsent();
+    if (read == null) return const AssignmentEvidenceUnreadable();
+    return AssignmentEvidenceReady(read);
+  }
+
   int get length {
     if (!root.existsSync()) return 0;
     return root
@@ -131,6 +140,23 @@ final class StoredAssignment {
   final String recipientInstallationId;
   final String canonical;
   final String contentHash;
+}
+
+sealed class AssignmentEvidence {
+  const AssignmentEvidence();
+}
+
+final class AssignmentEvidenceAbsent extends AssignmentEvidence {
+  const AssignmentEvidenceAbsent();
+}
+
+final class AssignmentEvidenceUnreadable extends AssignmentEvidence {
+  const AssignmentEvidenceUnreadable();
+}
+
+final class AssignmentEvidenceReady extends AssignmentEvidence {
+  const AssignmentEvidenceReady(this.stored);
+  final StoredAssignment stored;
 }
 
 sealed class AssignmentCommit {

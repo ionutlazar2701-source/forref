@@ -1,9 +1,10 @@
-import { readFileSync, readdirSync, writeFileSync } from "@zos/fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
 import { back, push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
-import { assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
+import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
+import { probeHistoricalFile } from "../../../utils/historical_evidence";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
 import { durablePath, readDurableText } from "../../../utils/installation_continuity";
@@ -138,15 +139,12 @@ Page({
       installation: installationStore(),
       openProvision: openProvision(matchId),
       readAssignment: (name) => {
-        if (name !== assignmentFileName(matchId)) return { status: "absent", text: "" };
+        if (name !== assignmentFileName(matchId) && name !== assignmentDigestName(matchId)) {
+          return { status: "absent", text: "" };
+        }
         return store.read(name);
       },
-      probe: (name) => {
-        const read = readDurableText({ readFileSync: readFileSync }, name);
-        if (!read || read.status === "absent") return { status: "absent", text: "" };
-        if (read.status !== "ok") return { status: "unreadable", text: "" };
-        return { status: "present", text: String(read.text) };
-      },
+      probe: (name) => probeHistoricalFile({ readFileSync: readFileSync, statSync: statSync }, name),
     };
   },
   enter(matchId) {

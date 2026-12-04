@@ -229,6 +229,25 @@ export function saveCorrelation(store, record) {
   };
 }
 
+function verifiedAssignmentFields(source) {
+  const hash = source.assignmentHash;
+  const principal = source.principalId;
+  const recipient = source.recipientInstallationId;
+  const hashSet = typeof hash === "string" && hash !== "";
+  const principalSet = typeof principal === "string" && principal !== "";
+  const recipientSet = typeof recipient === "string" && recipient !== "";
+  if (!hashSet && !principalSet && !recipientSet) return null;
+  if (!hashSet || !principalSet || !recipientSet) return "incomplete";
+  if (!/^[0-9a-f]{64}$/.test(hash)) return "incomplete";
+  if (principal.length > 128 || principal.indexOf("/") >= 0 || principal.indexOf("\\") >= 0) return "incomplete";
+  if (!UUID.test(recipient) || recipient !== source.installationId) return "incomplete";
+  return {
+    assignmentHash: hash,
+    principalId: principal,
+    recipientInstallationId: recipient,
+  };
+}
+
 export function sideFetchBody(method, params) {
   const source = params || {};
   if (!UUID.test(source.installationId || "") || !UUID.test(source.requestId || "") || source.generation !== 1) {
@@ -263,6 +282,13 @@ export function sideFetchBody(method, params) {
     body.operation = "verified";
     body.readBack = source.readBack === true;
     body.type = "WATCH_PROVISION_VERIFIED_V1";
+    const bound = verifiedAssignmentFields(source);
+    if (bound === "incomplete") return null;
+    if (bound) {
+      body.assignmentHash = bound.assignmentHash;
+      body.principalId = bound.principalId;
+      body.recipientInstallationId = bound.recipientInstallationId;
+    }
     return body;
   }
   if (method === SUBMIT_WATCH_LOCK_V1) {

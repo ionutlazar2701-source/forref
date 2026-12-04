@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from "@zos/fs";
+import { readFileSync, statSync, writeFileSync } from "@zos/fs";
 import { back } from "@zos/router";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
-import { assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
+import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
+import { probeHistoricalFile } from "../../../utils/historical_evidence";
 import { logDevice, bindBack, stack } from "../../../utils/chrome";
 import { durablePath, readDurableText } from "../../../utils/installation_continuity";
 import { INSTALLATION_FILE } from "../../../utils/installation_id";
@@ -40,15 +41,12 @@ function assignedDeps(matchId) {
       );
     },
     readAssignment: (name) => {
-      if (name !== assignmentFileName(matchId)) return { status: "absent", text: "" };
+      if (name !== assignmentFileName(matchId) && name !== assignmentDigestName(matchId)) {
+        return { status: "absent", text: "" };
+      }
       return store.read(name);
     },
-    probe: (name) => {
-      const read = readDurableText({ readFileSync: readFileSync }, name);
-      if (!read || read.status === "absent") return { status: "absent", text: "" };
-      if (read.status !== "ok") return { status: "unreadable", text: "" };
-      return { status: "present", text: String(read.text) };
-    },
+    probe: (name) => probeHistoricalFile({ readFileSync: readFileSync, statSync: statSync }, name),
   };
 }
 

@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { canonicalAssignmentEnvelopeV2, parseAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
-import { assignmentFileName, commitVerifiedAssignment } from "../utils/assignment_store.js";
+import { assignmentDigestName, assignmentFileName, commitVerifiedAssignment } from "../utils/assignment_store.js";
 import { openAssignedPreGame } from "../utils/assigned_pre_game.js";
-import { historicalTargets } from "../utils/historical_evidence.js";
+import { historicalTargets, probeHistoricalFile } from "../utils/historical_evidence.js";
 import { commitVerified, transferAdmissionName, transferRootName } from "../utils/match_registry.js";
 import { createMemoryTextStore } from "../utils/provision_transport.js";
 import { canonicalWatchProvisionV1, createMemoryProvisionStore, parseWatchProvisionV1, stageMarker } from "../utils/watch_provision.js";
@@ -119,7 +119,9 @@ test("verified matches A, B, and C open Pre-Game offline without activation", ()
   });
   const again = commitVerifiedAssignment(box.assignments, envelopeFor(matchA, [], { rulesetId: "ifab", additionalPlayingPhase: "UNRESOLVED", penaltyShootOutAfterMatchEnd: false }), installation);
   assert.equal(again.reason, "replay");
-  assert.equal(Object.keys(box.assignments.files).length, 3);
+  const names = Object.keys(box.assignments.files);
+  assert.equal(names.filter((name) => name.endsWith(".txt")).length, 3);
+  assert.equal(names.filter((name) => name.endsWith(".digest")).length, 3);
   const opened = [matchA, matchB, matchC].map((doc) => openAssignedPreGame(box.deps(doc.matchId)));
   assert.deepEqual(opened.map((item) => item.ok), [true, true, true]);
   assert.deepEqual(opened.map((item) => item.view.halfDurationMs), [45 * MINUTE_MS, 35 * MINUTE_MS, 30 * MINUTE_MS]);
@@ -204,6 +206,76 @@ test("actual sporting filenames block only that match and stay byte-for-byte", (
   box.history[historicalTargets(matchA.matchId).global[0]] = "unreadable";
   assert.equal(openAssignedPreGame(box.deps(matchB.matchId)).reason, "history-unreadable");
   assert.equal(box.history[historicalTargets(matchA.matchId).global[0]], "unreadable");
+});
+
+test("changed participants are refused while the v1 hash and digest stay", () => {
+  const box = world([matchA, matchB, matchC]);
+  const original = envelopeFor(matchA, [], null);
+  assert.equal(commitVerifiedAssignment(box.assignments, original, installation).reason, "committed");
+  [matchB, matchC].forEach((doc) => {
+    assert.equal(commitVerifiedAssignment(box.assignments, envelopeFor(doc, [], null), installation).reason, "committed");
+  });
+  const digestName = assignmentDigestName(matchA.matchId);
+  const digest = box.assignments.files[digestName];
+  const v1 = box.provisions[transferRootName(matchA.matchId)].root;
+  const v1Hash = sha256Hex(v1);
+  const changed = envelopeFor(matchA, [{ participantId: "p-9", teamId: matchA.homeTeamId, name: "Nine" }], {
+    rulesetId: "ifab",
+    additionalPlayingPhase: "UNRESOLVED",
+    penaltyShootOutAfterMatchEnd: false,
+  });
+  box.assignments.files[assignmentFileName(matchA.matchId)] = changed;
+  const refused = openAssignedPreGame(box.deps(matchA.matchId));
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, "conflict");
+  assert.equal(box.assignments.files[digestName], digest);
+  assert.equal(box.provisions[transferRootName(matchA.matchId)].root, v1);
+  assert.equal(sha256Hex(v1), v1Hash);
+  assert.equal(openAssignedPreGame(box.deps(matchB.matchId)).view.halfDurationMs, 35 * MINUTE_MS);
+  assert.equal(openAssignedPreGame(box.deps(matchC.matchId)).view.halfDurationMs, 30 * MINUTE_MS);
+});
+
+test("ledger-only and frontier-only history is detected and left untouched", () => {
+  const box = world([matchA, matchB]);
+  [matchA, matchB].forEach((doc) => {
+    commitVerifiedAssignment(box.assignments, envelopeFor(doc, [], null), installation);
+  });
+  const names = historicalTargets(matchA.matchId).scoped;
+  const utcLedger = "forref_watch_controlled_utc_score_v1." + matchA.matchId + ".ledger";
+  const startFrontier = "forref_watch_controlled_start_v1." + matchA.matchId + ".frontier";
+  const memoryLedger = "forref_watch_controlled_match_memory_v1." + matchA.matchId + ".ledger";
+  const experimentalFrontier = "forref_watch_controlled_match_v1." + matchA.matchId + ".frontier";
+  assert.equal(names.includes(utcLedger), true);
+  assert.equal(names.includes(startFrontier), true);
+  assert.equal(names.includes(memoryLedger), true);
+  assert.equal(names.includes(experimentalFrontier), true);
+  box.history[utcLedger] = "present";
+  assert.equal(openAssignedPreGame(box.deps(matchA.matchId)).reason, "incompatible-history");
+  assert.equal(openAssignedPreGame(box.deps(matchB.matchId)).ok, true);
+  box.history[utcLedger] = "not-a-ledger\n";
+  const files = { ["data://" + utcLedger]: "not-a-ledger\n", ["data://" + startFrontier]: "" };
+  const fs = {
+    readFileSync({ path }) {
+      if (!Object.prototype.hasOwnProperty.call(files, path)) {
+        throw new Error("ENOENT: " + path);
+      }
+      return files[path];
+    },
+    statSync({ path }) {
+      if (!Object.prototype.hasOwnProperty.call(files, path)) throw new Error("ENOENT: " + path);
+      return { size: files[path].length };
+    },
+  };
+  assert.equal(probeHistoricalFile(fs, utcLedger).status, "corrupt");
+  assert.equal(probeHistoricalFile(fs, startFrontier).status, "empty");
+  assert.equal(probeHistoricalFile(fs, memoryLedger).status, "absent");
+  files["data://" + utcLedger] = "not-a-ledger\n";
+  assert.equal(files["data://" + utcLedger], "not-a-ledger\n");
+  const unreadable = {
+    readFileSync() { throw new Error("EIO"); },
+    statSync() { throw new Error("EIO"); },
+  };
+  assert.equal(probeHistoricalFile(unreadable, utcLedger).status, "unreadable");
 });
 
 test("an interrupted assignment write retries the same canonical", () => {

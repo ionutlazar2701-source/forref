@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { canonicalAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
-import { assignmentFileName } from "../utils/assignment_store.js";
+import { assignmentDigestName, assignmentFileName } from "../utils/assignment_store.js";
 import { durablePath } from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { LIFECYCLE_OWNER_FILE } from "../utils/match_lifecycle.js";
@@ -35,6 +35,9 @@ function seed(doc, assignmentText) {
   put(transferRootName(doc.matchId), canonical);
   put(transferAdmissionName(doc.matchId), stageMarker(sha256Hex(canonical), "WATCH_CONFIG_VERIFIED"));
   put(assignmentFileName(doc.matchId), assignmentText);
+  if (assignmentText.includes("forref.assignment.v2")) {
+    put(assignmentDigestName(doc.matchId), sha256Hex(assignmentText));
+  }
 }
 
 function envelope(doc) {

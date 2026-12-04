@@ -5,6 +5,27 @@ export function assignmentFileName(matchId) {
   return "forref_assignment_v2." + matchId + ".txt";
 }
 
+export function assignmentDigestName(matchId) {
+  return "forref_assignment_v2." + matchId + ".digest";
+}
+
+function retainDigest(store, matchId, hash) {
+  const name = assignmentDigestName(matchId);
+  const existing = store.read(name);
+  if (!existing || existing.status === "unreadable") return "assignment-unreadable";
+  if (existing.status === "ok") {
+    if (String(existing.text).trim() === hash) return "";
+    return "conflict";
+  }
+  if (existing.status !== "absent") return "assignment-unreadable";
+  const wrote = store.write(name, hash);
+  const back = store.read(name);
+  if (!wrote || !wrote.ok || !back || back.status !== "ok" || String(back.text).trim() !== hash) {
+    return "assignment-readback";
+  }
+  return "";
+}
+
 export function commitVerifiedAssignment(store, canonical, installationId) {
   const parsed = parseAssignmentEnvelopeV2(canonical);
   const document = parsed.document;
@@ -19,6 +40,8 @@ export function commitVerifiedAssignment(store, canonical, installationId) {
   }
   if (existing.status === "ok") {
     if (existing.text === document.canonical) {
+      const digest = retainDigest(store, document.matchId, document.contentHash);
+      if (digest) return { ok: false, reason: digest, matchId: document.matchId };
       return { ok: true, reason: "replay", matchId: document.matchId };
     }
     const prior = parseAssignmentEnvelopeV2(existing.text).document;
@@ -32,6 +55,8 @@ export function commitVerifiedAssignment(store, canonical, installationId) {
   if (!wrote || !wrote.ok || !read || read.status !== "ok" || read.text !== document.canonical) {
     return { ok: false, reason: "assignment-readback", matchId: document.matchId };
   }
+  const digest = retainDigest(store, document.matchId, document.contentHash);
+  if (digest) return { ok: false, reason: digest, matchId: document.matchId };
   return { ok: true, reason: "committed", matchId: document.matchId };
 }
 

@@ -328,6 +328,137 @@ void main() {
       isFalse,
     );
   });
+
+  test('the side receipt is bound and a changed configuration is not issued',
+      () async {
+    await _pair(temp, database, composition, identity);
+    final bridge = _bridge(temp, composition, identity);
+    final match = _match('North', 'South', 45);
+    await database.upsertMatch(match);
+    final opened = await sendMatchToWatch(
+      storageRoot: temp,
+      database: database,
+      boundary: composition.boundary,
+      phoneOriginDeviceId: identity.originDeviceId,
+      principalId: identity.authorityPrincipalId,
+      match: match,
+      transferBridge: bridge,
+    );
+    expect(opened.status, anyOf('waiting', 'replay', 'syncing'));
+    final file = File(
+      '${temp.path}/${VerifiedAssignmentStore.fileNameFor(match.matchId)}',
+    );
+    final original = file.readAsStringSync();
+    final document = parseAssignmentEnvelopeV2(original).document!;
+    final registry = WatchTransferRegistry(
+      File('${temp.path}/${WatchTransferRegistry.fileName}'),
+    );
+    expect(registry.find(match.matchId)!.assignmentHash, document.contentHash);
+    final pending = await _post(bridge, {
+      'operation': 'pending',
+      'installationId': watchInstallation,
+      'requestId': watchRequest,
+      'generation': 1,
+      'witness': _witness(),
+    });
+    expect(pending['disposition'], 'prepared');
+    final accepted = await _post(bridge, {
+      'operation': 'verified',
+      'installationId': watchInstallation,
+      'requestId': watchRequest,
+      'generation': 1,
+      'matchId': match.matchId,
+      'contentHash': pending['contentHash'],
+      'writerDeviceId': watchInstallation,
+      'readBack': true,
+      'type': 'WATCH_PROVISION_VERIFIED_V1',
+      'assignmentHash': document.contentHash,
+      'principalId': document.principalId,
+      'recipientInstallationId': watchInstallation,
+    });
+    expect(accepted['disposition'], 'verified');
+    expect(accepted['assignmentHash'], document.contentHash);
+    expect(file.readAsStringSync(), original);
+
+    final changed = AssignmentEnvelopeV2(
+      matchId: document.matchId,
+      recipientInstallationId: document.recipientInstallationId,
+      principalId: document.principalId,
+      homeTeamId: document.homeTeamId,
+      homeName: document.homeName,
+      awayTeamId: document.awayTeamId,
+      awayName: document.awayName,
+      halfDurationMs: document.halfDurationMs,
+      participants: [
+        AssignmentParticipantV2(
+          participantId: 'p-9',
+          teamId: document.homeTeamId,
+          name: 'Nine',
+        ),
+      ],
+      competitionRules: document.competitionRules,
+    );
+    file.writeAsStringSync(changed.canonical, flush: true);
+    final shifted = await _post(bridge, {
+      'operation': 'verified',
+      'installationId': watchInstallation,
+      'requestId': watchRequest,
+      'generation': 1,
+      'matchId': match.matchId,
+      'contentHash': pending['contentHash'],
+      'writerDeviceId': watchInstallation,
+      'readBack': true,
+      'type': 'WATCH_PROVISION_VERIFIED_V1',
+      'assignmentHash': changed.contentHash,
+      'principalId': document.principalId,
+      'recipientInstallationId': watchInstallation,
+    });
+    expect(shifted['reason'], 'assignment');
+    expect(file.readAsStringSync(), changed.canonical);
+    expect(registry.find(match.matchId)!.assignmentHash, document.contentHash);
+
+    file.deleteSync();
+    final missing = await _post(bridge, {
+      'operation': 'verified',
+      'installationId': watchInstallation,
+      'requestId': watchRequest,
+      'generation': 1,
+      'matchId': match.matchId,
+      'contentHash': pending['contentHash'],
+      'writerDeviceId': watchInstallation,
+      'readBack': true,
+      'type': 'WATCH_PROVISION_VERIFIED_V1',
+    });
+    expect(missing['disposition'], 'refused');
+    expect(missing['reason'], 'assignment');
+    expect(file.existsSync(), isFalse);
+    await bridge.stop();
+
+    final other = _match('East', 'West', 35);
+    await database.upsertMatch(other);
+    final moved = await sendMatchToWatch(
+      storageRoot: temp,
+      database: database,
+      boundary: composition.boundary,
+      phoneOriginDeviceId: identity.originDeviceId,
+      principalId: identity.authorityPrincipalId,
+      match: other,
+      transferBridge: _bridge(temp, composition, identity),
+      beforeDurableAssignmentForTest: () async {
+        await database.upsertMatch(
+          other.copyWith(
+            settings: const MatchSettings(halfDurationSeconds: 40 * 60),
+          ),
+        );
+      },
+    );
+    expect(moved.status, 'conflict');
+    expect(
+      File('${temp.path}/${VerifiedAssignmentStore.fileNameFor(other.matchId)}')
+          .existsSync(),
+      isFalse,
+    );
+  });
 }
 
 Match _match(String home, String away, int minutes) {
