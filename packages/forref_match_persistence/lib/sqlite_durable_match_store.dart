@@ -248,6 +248,16 @@ final class WatchProvisionStageCancelled extends WatchProvisionStageWrite {
   final WatchProvisionPhoneStage stage;
 }
 
+/// Whether this opener may append sporting records and phone authority roots.
+///
+/// [admitted] is the shared Match Core adapter. [refused] is the FMobile
+/// opener: reads, configuration, transfer, and watch-lock transactions stay
+/// available, and authoring commits return without writing.
+enum SportingAuthoringAdmission {
+  admitted,
+  refused,
+}
+
 /// File-backed append-only Match Memory.
 ///
 /// **D1 boundary used by this adapter**
@@ -275,9 +285,12 @@ final class WatchProvisionStageCancelled extends WatchProvisionStageWrite {
 /// is not visible as a committed record. There is no projection table.
 final class SqliteDurableMatchStore
     implements MatchMemory, DurableCommitPort, AuthoritativeOriginCommitPort {
-  SqliteDurableMatchStore._(this._db);
+  SqliteDurableMatchStore._(this._db, this._sportingAuthoring);
+
+  static const sportingAuthoringRefusedReason = 'sporting-authoring-refused';
 
   final Database _db;
+  final SportingAuthoringAdmission _sportingAuthoring;
   final List<void Function()> _pending = [];
   var _busy = false;
 
@@ -313,7 +326,11 @@ final class SqliteDurableMatchStore
   /// Opens [file], applies the D1 pragmas, and creates the append-only table.
   ///
   /// SQLite replays or rolls back a hot rollback journal during open.
-  factory SqliteDurableMatchStore.open(File file) {
+  factory SqliteDurableMatchStore.open(
+    File file, {
+    SportingAuthoringAdmission sportingAuthoring =
+        SportingAuthoringAdmission.admitted,
+  }) {
     if (_isMemoryPath(file.path)) {
       throw ArgumentError.value(
         file.path,
@@ -322,7 +339,7 @@ final class SqliteDurableMatchStore
       );
     }
     final db = sqlite3.open(file.path);
-    final store = SqliteDurableMatchStore._(db);
+    final store = SqliteDurableMatchStore._(db, sportingAuthoring);
     store._configureDurability();
     store._createSchema();
     store._requireIntegrity();
@@ -807,6 +824,13 @@ final class SqliteDurableMatchStore
   Future<GenerationOneRootCommitResult> commitGenerationOneAuthorityRoot(
     GenerationOneAuthorityRoot root,
   ) {
+    if (_sportingAuthoring == SportingAuthoringAdmission.refused) {
+      return Future<GenerationOneRootCommitResult>.value(
+        const GenerationOneRootCommitFailure(
+          reason: sportingAuthoringRefusedReason,
+        ),
+      );
+    }
     return _serialized(() async => _commitGenerationOneAuthorityRoot(root));
   }
 
@@ -982,6 +1006,14 @@ final class SqliteDurableMatchStore
 
   @override
   Future<DurableCommitResult> commit(MatchRecord record) {
+    if (_sportingAuthoring == SportingAuthoringAdmission.refused) {
+      return Future<DurableCommitResult>.value(
+        DurableCommitFailure(
+          recordId: record.recordId,
+          reason: sportingAuthoringRefusedReason,
+        ),
+      );
+    }
     return _serialized(() async => _commit(record));
   }
 
@@ -990,6 +1022,14 @@ final class SqliteDurableMatchStore
     AuthoritativeRecordCommitRequest request, {
     String? Function(List<MatchRecord> committedForMatch)? rejectCommitted,
   }) {
+    if (_sportingAuthoring == SportingAuthoringAdmission.refused) {
+      return Future<DurableCommitResult>.value(
+        DurableCommitFailure(
+          recordId: request.recordId,
+          reason: sportingAuthoringRefusedReason,
+        ),
+      );
+    }
     return _serialized(
       () async => _commitAtNextOriginSequence(
         request,

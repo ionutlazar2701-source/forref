@@ -3,6 +3,7 @@ import 'package:match_core/match_core.dart';
 import 'package:forref_match_core/forref_match_core.dart';
 import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
+import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/match/match_session.dart';
@@ -95,7 +96,15 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
       );
       if (go != true) return;
     }
-    await session.finish();
+    try {
+      await session.finish();
+    } on ConfigurationFrozen {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.matchEndNotSaved)),
+      );
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
   }

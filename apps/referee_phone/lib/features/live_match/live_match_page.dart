@@ -6,6 +6,7 @@ import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/features/live_match/capture_overlay.dart';
 import 'package:referee_phone/features/live_match/live_match_terminal_ui.dart';
 import 'package:referee_phone/infrastructure/competition_rules/phone_match_capture_context.dart';
+import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:forref_match_core/forref_match_core.dart';
@@ -578,6 +579,11 @@ class _LiveMatchPageState extends State<LiveMatchPage> {
       await action();
     } on StateError {
       if (!mounted) return;
+    } on ConfigurationFrozen {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).kickOffNotSaved)),
+      );
     }
   }
 
@@ -838,6 +844,8 @@ class _LiveMatchPageState extends State<LiveMatchPage> {
                 onSave: (type, data) async {
                   setState(() => _captureType = null);
                   final scope = AppScope.of(context);
+                  final notSaved = AppLocalizations.of(context).kickOffNotSaved;
+                  final messenger = ScaffoldMessenger.of(context);
                   if (type == EventType.goal &&
                       scope.matchApplication != null &&
                       data.teamId != null) {
@@ -851,13 +859,24 @@ class _LiveMatchPageState extends State<LiveMatchPage> {
                       );
                       if (result is DurableCommitSuccess) {
                         await _refreshTemporal();
+                      } else if (mounted) {
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(notSaved)),
+                        );
                       }
                     } catch (_) {
                       // Goal not saved; no legacy fallback.
                     }
                     return;
                   }
-                  await session.saveEvent(type: type, data: data);
+                  try {
+                    await session.saveEvent(type: type, data: data);
+                  } on ConfigurationFrozen {
+                    if (!mounted) return;
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(notSaved)),
+                    );
+                  }
                 },
               ),
             ),

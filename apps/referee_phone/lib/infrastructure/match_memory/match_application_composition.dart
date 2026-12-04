@@ -31,7 +31,10 @@ final class MatchApplicationComposition {
     }
     final databaseFile = File('${memoryDir.path}/match_memory.sqlite');
     final boundary = MatchApplicationBoundary(
-      store: SqliteDurableMatchStore.open(databaseFile),
+      store: SqliteDurableMatchStore.open(
+        databaseFile,
+        sportingAuthoring: SportingAuthoringAdmission.refused,
+      ),
       recordBuilder: AuthoritativeRecordBuilder(
         identityGenerator: const UuidRecordIdentityGenerator(),
       ),

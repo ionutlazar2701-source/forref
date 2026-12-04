@@ -137,6 +137,10 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
     final hook = beforeMatchWriteForTest;
     if (hook != null) await hook(match);
     return transaction(() async {
+      final existing = await getMatch(match.matchId);
+      if (!_legacySportingWriteAllowed(existing, match)) {
+        throw ConfigurationFrozen('sporting-authoring-refused');
+      }
       await into(matches).insertOnConflictUpdate(
         MatchesCompanion(
           matchId: Value(match.matchId),
@@ -184,6 +188,65 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
           ),
         );
       }
+    });
+  }
+
+  bool _legacySportingWriteAllowed(Match? existing, Match match) {
+    if (existing == null) return _preparedSportingBaseline(match);
+    if (_sportingKey(existing) == _sportingKey(match)) return true;
+    return _preparedSportingBaseline(existing) &&
+        _preparedSportingBaseline(match);
+  }
+
+  bool _preparedSportingBaseline(Match match) {
+    if (match.status != MatchStatus.setup &&
+        match.status != MatchStatus.ready) {
+      return false;
+    }
+    if (match.score.home != 0 || match.score.away != 0) return false;
+    if (match.events.isNotEmpty || match.history.isNotEmpty) return false;
+    final state = match.currentState;
+    if (state.clockRunning ||
+        state.elapsedSeconds != 0 ||
+        state.addedTimeSeconds != 0 ||
+        state.runningSince != null) {
+      return false;
+    }
+    for (final period in match.periods) {
+      if (period.status != PeriodStatus.pending ||
+          period.startedAt != null ||
+          period.endedAt != null ||
+          period.addedTimeSeconds != 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  String _sportingKey(Match match) {
+    final state = match.currentState;
+    return jsonEncode({
+      'status': match.status.jsonValue,
+      'score': [match.score.home, match.score.away],
+      'period': state.periodId.jsonValue,
+      'running': state.clockRunning,
+      'elapsed': state.elapsedSeconds,
+      'added': state.addedTimeSeconds,
+      'since': state.runningSince?.toUtc().toIso8601String(),
+      'periods': [
+        for (final period in match.periods)
+          {
+            'id': period.id.jsonValue,
+            'status': period.status.jsonValue,
+            'started': period.startedAt?.toUtc().toIso8601String(),
+            'ended': period.endedAt?.toUtc().toIso8601String(),
+            'added': period.addedTimeSeconds,
+          },
+      ],
+      'events': [for (final event in match.events) codec.eventToJson(event)],
+      'history': [
+        for (final entry in match.history) codec.historyToJson(entry)
+      ],
     });
   }
 
