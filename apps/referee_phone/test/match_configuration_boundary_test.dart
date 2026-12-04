@@ -166,9 +166,12 @@ void main() {
     final kept = MatchSession(database: database, match: matchB);
     await _expectFrozen(() => kept.replace(_withHalf(matchB, 20)));
     expect(kept.match.settings.halfDurationSeconds, 35 * 60);
-    await database
-        .upsertMatch(matchB.copyWith(score: const Score(home: 1, away: 0)));
-    expect((await database.getMatch(matchB.matchId))!.score.home, 1);
+    await expectLater(
+      database
+          .upsertMatch(matchB.copyWith(score: const Score(home: 1, away: 0))),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    expect((await database.getMatch(matchB.matchId))!.score.home, 0);
     await _expectFrozen(
       () => rulesStore.saveForMatch(
         matchB.matchId,

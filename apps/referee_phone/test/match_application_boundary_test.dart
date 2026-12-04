@@ -22,7 +22,7 @@ void main() {
   });
 
   group('MatchApplicationBoundary', () {
-    test('commit sends exactly one record to the durable store', () async {
+    test('commit from FMobile writes no record', () async {
       final composition = await MatchApplicationComposition.open(
         storageRoot: temp,
       );
@@ -31,56 +31,83 @@ void main() {
       final record = _sampleRecord(recordId: 'rec-1');
       final outcome = await composition.boundary.commit(record);
 
-      expect(outcome, isA<DurableCommitSuccess>());
-      final stored = await composition.boundary.durableStore.readCommittedForMatch(
+      expect(outcome, isA<DurableCommitFailure>());
+      expect(
+        (outcome as DurableCommitFailure).reason,
+        SqliteDurableMatchStore.sportingAuthoringRefusedReason,
+      );
+      final stored =
+          await composition.boundary.durableStore.readCommittedForMatch(
         'match-1',
       );
-      expect(stored, hasLength(1));
-      expect(stored.single.recordId, 'rec-1');
+      expect(stored, isEmpty);
     });
 
-    test('DurableCommitFailure is propagated as failure', () async {
+    test('a second FMobile commit is also refused', () async {
       final composition = await MatchApplicationComposition.open(
         storageRoot: temp,
       );
       addTearDown(composition.close);
 
       final first = _sampleRecord(recordId: 'rec-1', payload: {'v': 1});
-      final conflict = _sampleRecord(recordId: 'rec-1', payload: {'v': 2});
+      final conflict = _sampleRecord(recordId: 'rec-2', payload: {'v': 2});
 
-      expect(await composition.boundary.commit(first), isA<DurableCommitSuccess>());
+      expect(await composition.boundary.commit(first),
+          isA<DurableCommitFailure>());
       final outcome = await composition.boundary.commit(conflict);
 
       expect(outcome, isA<DurableCommitFailure>());
       expect(outcome, isNot(isA<DurableCommitSuccess>()));
+      expect(
+        await composition.boundary.durableStore
+            .readCommittedForMatch('match-1'),
+        isEmpty,
+      );
     });
 
     test('projection read is rebuilt through production projector', () async {
       final composition = await MatchApplicationComposition.open(
         storageRoot: temp,
       );
-      addTearDown(composition.close);
-
+      final databaseFile = composition.databaseFile;
+      await composition.close();
+      final admitted = SqliteDurableMatchStore.open(databaseFile);
       final record = _typedRecord(
         recordId: 'start-1',
         payload: TemporalTransitionPayload(
           semanticType: V1SemanticTypeCode.matchStarted,
         ),
       );
-      expect(await composition.boundary.commit(record), isA<DurableCommitSuccess>());
+      expect(await admitted.commit(record), isA<DurableCommitSuccess>());
+      await admitted.close();
 
-      final projection = await composition.boundary.project(
+      final reopened =
+          await MatchApplicationComposition.open(storageRoot: temp);
+      addTearDown(reopened.close);
+      expect(
+        await reopened.boundary.commit(record),
+        isA<DurableCommitFailure>(),
+      );
+
+      final projection = await reopened.boundary.project(
         'match-1',
         evaluatedAuthorityGeneration: 1,
       );
 
       expect(projection.matchId, 'match-1');
-      expect(projection.trustFor(ProjectionFacet.temporal), ProjectionTrust.trusted);
-      expect(projection.trustFor(ProjectionFacet.score), ProjectionTrust.untrusted);
+      expect(projection.trustFor(ProjectionFacet.temporal),
+          ProjectionTrust.trusted);
+      expect(projection.trustFor(ProjectionFacet.score),
+          ProjectionTrust.untrusted);
+      expect(
+        await reopened.boundary.durableStore.readCommittedForMatch('match-1'),
+        hasLength(1),
+      );
     });
 
     test('close reopen yields equivalent projection', () async {
-      final databaseFile = File('${temp.path}/forref_match_memory/match_memory.sqlite');
+      final databaseFile =
+          File('${temp.path}/forref_match_memory/match_memory.sqlite');
       final record = _typedRecord(
         recordId: 'start-1',
         payload: TemporalTransitionPayload(
@@ -92,15 +119,24 @@ void main() {
       final firstComposition = await MatchApplicationComposition.open(
         storageRoot: temp,
       );
-      expect(await firstComposition.boundary.commit(record), isA<DurableCommitSuccess>());
-      final before = await firstComposition.boundary.project(
+      await firstComposition.close();
+      final admitted = SqliteDurableMatchStore.open(databaseFile);
+      expect(await admitted.commit(record), isA<DurableCommitSuccess>());
+      await admitted.close();
+      final admittedReader = MatchApplicationBoundary(
+        store: SqliteDurableMatchStore.open(databaseFile),
+      );
+      final before = await admittedReader.project(
         'match-1',
         evaluatedAuthorityGeneration: 1,
       );
-      await firstComposition.close();
+      await admittedReader.close();
 
       final reopened = MatchApplicationBoundary(
-        store: SqliteDurableMatchStore.open(databaseFile),
+        store: SqliteDurableMatchStore.open(
+          databaseFile,
+          sportingAuthoring: SportingAuthoringAdmission.refused,
+        ),
       );
       addTearDown(reopened.close);
       final after = await reopened.project(
@@ -135,7 +171,8 @@ void main() {
       }
     });
 
-    test('composition root keeps storage separate from legacy Drift path', () async {
+    test('composition root keeps storage separate from legacy Drift path',
+        () async {
       final composition = await MatchApplicationComposition.open(
         storageRoot: temp,
       );
@@ -162,7 +199,8 @@ void main() {
     });
 
     test('match session remains legacy-only writer path', () {
-      final sessionSource = File('lib/match/match_session.dart').readAsStringSync();
+      final sessionSource =
+          File('lib/match/match_session.dart').readAsStringSync();
       expect(sessionSource, isNot(contains('MatchApplicationBoundary')));
       expect(sessionSource, isNot(contains('forref_match_core')));
       expect(sessionSource, contains('upsertMatch'));

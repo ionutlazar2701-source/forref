@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -8,6 +9,102 @@ import 'package:path_provider/path_provider.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 
 part 'local_match_database.g.dart';
+
+/// Zone value for one database's current permission. The value is that
+/// database's configuration token or its schema token, never a shared depth.
+final Object _fmobilePermitKey = Object();
+
+/// Refuses every Drift mutation channel unless the calling zone holds this
+/// database's configuration token. Schema SQL is a separate token used only
+/// while opening the database. Reads through the typed query API stay open.
+/// The SQL text is not inspected.
+final class _FMobileSportingWriteGuard extends QueryInterceptor {
+  _FMobileSportingWriteGuard(this._configurationWrite, this._schemaWrite);
+
+  final Object _configurationWrite;
+  final Object _schemaWrite;
+
+  bool get _configuration =>
+      identical(Zone.current[_fmobilePermitKey], _configurationWrite);
+
+  bool get _schema => identical(Zone.current[_fmobilePermitKey], _schemaWrite);
+
+  void _requireConfiguration() {
+    if (_configuration) return;
+    throw ConfigurationFrozen('sporting-authoring-refused');
+  }
+
+  void _requireSchemaOrConfiguration() {
+    if (_schema || _configuration) return;
+    throw ConfigurationFrozen('sporting-authoring-refused');
+  }
+
+  @override
+  Future<int> runInsert(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    _requireConfiguration();
+    return super.runInsert(executor, statement, args);
+  }
+
+  @override
+  Future<int> runUpdate(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    _requireConfiguration();
+    return super.runUpdate(executor, statement, args);
+  }
+
+  @override
+  Future<int> runDelete(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    _requireConfiguration();
+    return super.runDelete(executor, statement, args);
+  }
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    _requireSchemaOrConfiguration();
+    return super.runCustom(executor, statement, args);
+  }
+
+  @override
+  Future<void> runBatched(
+    QueryExecutor executor,
+    BatchedStatements statements,
+  ) {
+    _requireConfiguration();
+    return super.runBatched(executor, statements);
+  }
+}
+
+/// Custom SQL is not a granted read or write channel.
+final class _RefusedCustomQuery extends Selectable<QueryRow> {
+  @override
+  Future<List<QueryRow>> get() {
+    return Future<List<QueryRow>>.error(
+      ConfigurationFrozen('sporting-authoring-refused'),
+    );
+  }
+
+  @override
+  Stream<List<QueryRow>> watch() {
+    return Stream<List<QueryRow>>.error(
+      ConfigurationFrozen('sporting-authoring-refused'),
+    );
+  }
+}
 
 @DataClassName('StoredMatch')
 class Matches extends Table {
@@ -62,10 +159,23 @@ class MatchHistory extends Table {
 @DriftDatabase(tables: [Matches, MatchEvents, MatchHistory])
 class LocalMatchDatabase extends _$LocalMatchDatabase {
   LocalMatchDatabase([QueryExecutor? executor])
-      : super(executor ?? _openConnection());
+      : this._(executor ?? _openConnection(), Object(), Object());
+
+  LocalMatchDatabase._(
+    QueryExecutor executor,
+    this._configurationWrite,
+    this._schemaWrite,
+  ) : super(
+          executor.interceptWith(
+            _FMobileSportingWriteGuard(_configurationWrite, _schemaWrite),
+          ),
+        );
 
   factory LocalMatchDatabase.memory() =>
       LocalMatchDatabase(NativeDatabase.memory());
+
+  final Object _configurationWrite;
+  final Object _schemaWrite;
 
   static QueryExecutor _openConnection() {
     return driftDatabase(
@@ -81,11 +191,22 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async => m.createAll(),
-        beforeOpen: (details) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-        },
+        onCreate: (m) => _runSchema(() => m.createAll()),
+        beforeOpen: (details) => _runSchema(
+          () => customStatement('PRAGMA foreign_keys = ON'),
+        ),
       );
+
+  Future<T> _runSchema<T>(Future<T> Function() body) {
+    return runZoned(body, zoneValues: {_fmobilePermitKey: _schemaWrite});
+  }
+
+  Future<T> _runConfiguration<T>(Future<T> Function() body) {
+    return runZoned(
+      body,
+      zoneValues: {_fmobilePermitKey: _configurationWrite},
+    );
+  }
 
   final MatchJson codec = const MatchJson();
   Future<void> Function(Match match, Future<void> Function() persist)?
@@ -93,6 +214,11 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
 
   /// Runs at the start of an authorized match write. Tests use it as a barrier.
   Future<void> Function(Match match)? beforeMatchWriteForTest;
+
+  /// Runs after the sporting check, while this write's zone is current.
+  ///
+  /// A caller outside that zone still has no write permission.
+  Future<void> Function()? duringAuthorizedWriteForTest;
 
   /// Installs the only authorization gate for [upsertMatch].
   ///
@@ -136,54 +262,142 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   Future<void> _writeMatch(Match match) async {
     final hook = beforeMatchWriteForTest;
     if (hook != null) await hook(match);
-    return transaction(() async {
-      await into(matches).insertOnConflictUpdate(
-        MatchesCompanion(
-          matchId: Value(match.matchId),
-          status: Value(match.status.jsonValue),
-          date: Value(match.date),
-          createdAt: Value(match.createdAt.toUtc()),
-          updatedAt: Value(match.updatedAt.toUtc()),
-          scoreHome: Value(match.score.home),
-          scoreAway: Value(match.score.away),
-          homeName: Value(match.teams.home.name),
-          awayName: Value(match.teams.away.name),
-          syncState: Value(match.sync.syncState.jsonValue),
-          documentJson: Value(jsonEncode(codec.documentToJson(match))),
-        ),
-      );
-
-      await (delete(matchEvents)
-            ..where((row) => row.matchId.equals(match.matchId)))
-          .go();
-      await (delete(matchHistory)
-            ..where((row) => row.matchId.equals(match.matchId)))
-          .go();
-
-      for (var i = 0; i < match.events.length; i++) {
-        final event = match.events[i];
-        await into(matchEvents).insert(
-          MatchEventsCompanion.insert(
-            eventId: event.eventId,
-            matchId: match.matchId,
-            sortOrder: i,
-            eventJson: jsonEncode(codec.eventToJson(event)),
+    return _runConfiguration(() {
+      return transaction(() async {
+        final existing = await getMatch(match.matchId);
+        if (!_legacySportingWriteAllowed(existing, match)) {
+          throw ConfigurationFrozen('sporting-authoring-refused');
+        }
+        final during = duringAuthorizedWriteForTest;
+        if (during != null) await during();
+        await into(matches).insertOnConflictUpdate(
+          MatchesCompanion(
+            matchId: Value(match.matchId),
+            status: Value(match.status.jsonValue),
+            date: Value(match.date),
+            createdAt: Value(match.createdAt.toUtc()),
+            updatedAt: Value(match.updatedAt.toUtc()),
+            scoreHome: Value(match.score.home),
+            scoreAway: Value(match.score.away),
+            homeName: Value(match.teams.home.name),
+            awayName: Value(match.teams.away.name),
+            syncState: Value(match.sync.syncState.jsonValue),
+            documentJson: Value(jsonEncode(codec.documentToJson(match))),
           ),
         );
-      }
 
-      for (var i = 0; i < match.history.length; i++) {
-        final entry = match.history[i];
-        await into(matchHistory).insert(
-          MatchHistoryCompanion.insert(
-            historyId: entry.historyId,
-            matchId: match.matchId,
-            eventId: Value(entry.eventId),
-            sortOrder: i,
-            historyJson: jsonEncode(codec.historyToJson(entry)),
-          ),
-        );
+        await (delete(matchEvents)
+              ..where((row) => row.matchId.equals(match.matchId)))
+            .go();
+        await (delete(matchHistory)
+              ..where((row) => row.matchId.equals(match.matchId)))
+            .go();
+
+        for (var i = 0; i < match.events.length; i++) {
+          final event = match.events[i];
+          await into(matchEvents).insert(
+            MatchEventsCompanion.insert(
+              eventId: event.eventId,
+              matchId: match.matchId,
+              sortOrder: i,
+              eventJson: jsonEncode(codec.eventToJson(event)),
+            ),
+          );
+        }
+
+        for (var i = 0; i < match.history.length; i++) {
+          final entry = match.history[i];
+          await into(matchHistory).insert(
+            MatchHistoryCompanion.insert(
+              historyId: entry.historyId,
+              matchId: match.matchId,
+              eventId: Value(entry.eventId),
+              sortOrder: i,
+              historyJson: jsonEncode(codec.historyToJson(entry)),
+            ),
+          );
+        }
+      });
+    });
+  }
+
+  @override
+  Selectable<QueryRow> customSelect(
+    String query, {
+    List<Variable> variables = const [],
+    Set<ResultSetImplementation> readsFrom = const {},
+  }) {
+    return _RefusedCustomQuery();
+  }
+
+  @override
+  Future<List<QueryRow>> customWriteReturning(
+    String query, {
+    List<Variable> variables = const [],
+    Set<ResultSetImplementation>? updates,
+    UpdateKind? updateKind,
+  }) {
+    return Future<List<QueryRow>>.error(
+      ConfigurationFrozen('sporting-authoring-refused'),
+    );
+  }
+
+  bool _legacySportingWriteAllowed(Match? existing, Match match) {
+    if (existing == null) return _preparedSportingBaseline(match);
+    if (_sportingKey(existing) == _sportingKey(match)) return true;
+    return _preparedSportingBaseline(existing) &&
+        _preparedSportingBaseline(match);
+  }
+
+  bool _preparedSportingBaseline(Match match) {
+    if (match.status != MatchStatus.setup &&
+        match.status != MatchStatus.ready) {
+      return false;
+    }
+    if (match.score.home != 0 || match.score.away != 0) return false;
+    if (match.events.isNotEmpty || match.history.isNotEmpty) return false;
+    final state = match.currentState;
+    if (state.clockRunning ||
+        state.elapsedSeconds != 0 ||
+        state.addedTimeSeconds != 0 ||
+        state.runningSince != null) {
+      return false;
+    }
+    for (final period in match.periods) {
+      if (period.status != PeriodStatus.pending ||
+          period.startedAt != null ||
+          period.endedAt != null ||
+          period.addedTimeSeconds != 0) {
+        return false;
       }
+    }
+    return true;
+  }
+
+  String _sportingKey(Match match) {
+    final state = match.currentState;
+    return jsonEncode({
+      'status': match.status.jsonValue,
+      'score': [match.score.home, match.score.away],
+      'period': state.periodId.jsonValue,
+      'running': state.clockRunning,
+      'elapsed': state.elapsedSeconds,
+      'added': state.addedTimeSeconds,
+      'since': state.runningSince?.toUtc().toIso8601String(),
+      'periods': [
+        for (final period in match.periods)
+          {
+            'id': period.id.jsonValue,
+            'status': period.status.jsonValue,
+            'started': period.startedAt?.toUtc().toIso8601String(),
+            'ended': period.endedAt?.toUtc().toIso8601String(),
+            'added': period.addedTimeSeconds,
+          },
+      ],
+      'events': [for (final event in match.events) codec.eventToJson(event)],
+      'history': [
+        for (final entry in match.history) codec.historyToJson(entry)
+      ],
     });
   }
 

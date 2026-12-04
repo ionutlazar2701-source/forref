@@ -332,6 +332,12 @@ abstract class AppLocalizations {
   /// **'Live Match'**
   String get liveMatch;
 
+  /// No description provided for @awaitingWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Sporting events are recorded on the watch.'**
+  String get awaitingWatch;
+
   /// No description provided for @kickOff.
   ///
   /// In en, this message translates to:

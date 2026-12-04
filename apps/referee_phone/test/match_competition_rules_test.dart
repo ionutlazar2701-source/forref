@@ -63,22 +63,21 @@ void main() {
   test('terminal eligibility reads the match-associated rules context',
       () async {
     final opened = await _open(temp);
-    await _bothPeriodsEnded(opened);
-    final eligibility = await assessStoredNormalMatchEndEligibility(
-      capture: opened.capture,
-      matchId: 'match-1',
-      records: await _records(opened.composition),
-    );
-    expect(eligibility,
-        NormalMatchEndEligibility.blockedPhaseDispositionUnresolved);
-
     await opened.rulesStore.saveForMatch('match-1', _noneRequired);
-    final eligible = await assessStoredNormalMatchEndEligibility(
-      capture: opened.capture,
-      matchId: 'match-1',
-      records: await _records(opened.composition),
+    final kickOff = await opened.composition.boundary.commitKickOff(
+      await opened.capture.captureContextFor('match-1'),
+      period: const PeriodIdentity(index: 1),
     );
-    expect(eligible, NormalMatchEndEligibility.eligible);
+    expect(kickOff, isA<KickOffAuthorityRejected>());
+    expect(await _records(opened.composition), isEmpty);
+    expect(
+      await assessStoredNormalMatchEndEligibility(
+        capture: opened.capture,
+        matchId: 'match-1',
+        records: await _records(opened.composition),
+      ),
+      isNot(NormalMatchEndEligibility.eligible),
+    );
   });
 
   test(
@@ -91,10 +90,12 @@ void main() {
       'lib/features/live_match/live_match_page.dart',
     ).readAsStringSync();
     expect(boundary, isNot(contains('required CompetitionRulesContext rules')));
-    expect(boundary, contains('context.competitionRulesContext'));
+    expect(boundary, contains('sportingAuthoringRefusedReason'));
+    expect(boundary, isNot(contains('context.competitionRulesContext')));
     expect(live, isNot(contains('NONE_REQUIRED')));
     expect(live, isNot(contains('noneRequired')));
-    expect(live, contains('commitMatchEnded'));
+    expect(live, contains('awaitingWatch'));
+    expect(live, isNot(contains('commitMatchEnded')));
     expect(live, isNot(contains('captureAndCommit')));
   });
 
@@ -117,29 +118,13 @@ void main() {
       () async {
     final opened = await _open(temp);
     await opened.rulesStore.saveForMatch('match-1', _noneRequired);
-    final kickOff = await _kickOff(opened);
-    expect(kickOff, isA<KickOffAuthorityCommitted>());
-    final records = await _records(opened.composition);
-    final matchStarted = records.firstWhere(
-      (record) =>
-          (record.payload as TemporalTransitionPayload).semanticType ==
-          V1SemanticTypeCode.matchStarted,
+    final kickOff = await opened.composition.boundary.commitKickOff(
+      await opened.capture.captureContextFor('match-1'),
+      period: const PeriodIdentity(index: 1),
     );
-    final periodStarted = records.firstWhere(
-      (record) =>
-          (record.payload as TemporalTransitionPayload).semanticType ==
-          V1SemanticTypeCode.periodStarted,
-    );
-    expect(
-      (matchStarted.payload as TemporalTransitionPayload)
-          .competitionRulesContext,
-      _noneRequired,
-    );
-    expect(
-      (periodStarted.payload as TemporalTransitionPayload)
-          .competitionRulesContext,
-      _noneRequired,
-    );
+    expect(kickOff, isA<KickOffAuthorityRejected>());
+    expect(await _records(opened.composition), isEmpty);
+    expect(await opened.rulesStore.loadForMatch('match-1'), _noneRequired);
   });
 
   test('a penalty field stored as a string is uncertain', () async {
@@ -273,68 +258,6 @@ Future<_Opened> _open(Directory temp) async {
         PhoneMatchCaptureContext(identity: identity, rulesStore: rulesStore),
     rulesStore: rulesStore,
     evidence: evidence,
-  );
-}
-
-Future<KickOffAuthorityCommitted> _kickOff(_Opened opened) async {
-  final captured = await opened.evidence.captureAnchor();
-  final result = await opened.composition.boundary.commitKickOff(
-    await opened.capture.captureContextFor('match-1'),
-    period: const PeriodIdentity(index: 1),
-    periodAnchor: () async => TemporalContext(
-      evidenceIds: [captured.evidenceId],
-      domainClockPolicyVersion: PhoneCaptureIdentity.domainClockContract.value,
-    ),
-  );
-  expect(result, isA<KickOffAuthorityCommitted>());
-  return result as KickOffAuthorityCommitted;
-}
-
-Future<void> _bothPeriodsEnded(_Opened opened) async {
-  final kickOff = await _kickOff(opened);
-  await _endPeriod(
-    opened,
-    period: const PeriodIdentity(index: 1),
-    periodStartedRecordId: kickOff.periodStartedRecordId,
-  );
-  final periodOneEnd = (await _records(opened.composition))
-      .where(
-        (record) =>
-            (record.payload as TemporalTransitionPayload).semanticType ==
-            V1SemanticTypeCode.periodEnded,
-      )
-      .single
-      .recordId;
-  final started = await opened.composition.boundary.commitNextPeriodStarted(
-    await opened.capture.captureContextFor('match-1'),
-    period: const PeriodIdentity(index: 2),
-    periodEndedRecordId: periodOneEnd,
-    temporalContext: TemporalContext(
-      evidenceIds: [(await opened.evidence.captureAnchor()).evidenceId],
-      domainClockPolicyVersion: PhoneCaptureIdentity.domainClockContract.value,
-    ),
-  );
-  await _endPeriod(
-    opened,
-    period: const PeriodIdentity(index: 2),
-    periodStartedRecordId: (started as DurableCommitSuccess).committedRecordId,
-  );
-}
-
-Future<DurableCommitResult> _endPeriod(
-  _Opened opened, {
-  required PeriodIdentity period,
-  required String periodStartedRecordId,
-}) async {
-  final captured = await opened.evidence.captureAnchor();
-  return opened.composition.boundary.commitPeriodEnded(
-    await opened.capture.captureContextFor('match-1'),
-    period: period,
-    periodStartedRecordId: periodStartedRecordId,
-    temporalContext: TemporalContext(
-      evidenceIds: [captured.evidenceId],
-      domainClockPolicyVersion: PhoneCaptureIdentity.domainClockContract.value,
-    ),
   );
 }
 

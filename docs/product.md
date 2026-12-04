@@ -1,5 +1,7 @@
 # Product
 
+**Operating model.** Create on FMobile. Officiate on FWatch. Synchronize on completion. [SSR-001A_AUTHORITY.md](forref-execution/SSR-001A_AUTHORITY.md) supersedes phone officiating as a fallback and the separate MATCH READY handoff. Sentences below that tell a phone to record in-match events are historical.
+
 Ref App is a football referee match app. It covers the same job as Refsix — time, events, and a match record on a wearable — but it does not require a single watch ecosystem.
 
 ## Identity

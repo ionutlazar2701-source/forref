@@ -69,37 +69,6 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
     super.dispose();
   }
 
-  Future<void> _finish() async {
-    final session = _session;
-    if (session == null) return;
-    final l10n = AppLocalizations.of(context);
-    final incomplete = session.validator.incompleteCount(session.match.events);
-    if (incomplete > 0) {
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            content: Text(l10n.finishIncompleteBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.reviewEvents),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l10n.finishAnyway),
-              ),
-            ],
-          );
-        },
-      );
-      if (go != true) return;
-    }
-    await session.finish();
-    if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -126,11 +95,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
               ),
             ),
           const SizedBox(height: 16),
-          if (match.status == MatchStatus.fullTime)
-            FilledButton(
-              onPressed: _finish,
-              child: Text(l10n.finishMatch),
-            ),
+          Text(l10n.awaitingWatch),
           TextButton(
             onPressed: () => Navigator.of(context).pushNamed(
               AppRouter.liveMatch,

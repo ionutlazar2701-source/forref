@@ -7,8 +7,8 @@ alwaysApply: true
 
 Ref App is a football referee match app. The canonical device operating model is in `AGENTS.md`. This rule does not replace it.
 
-- **Phone:** preparation, fallback, and post-match surface. A referee with a phone and no watch must be able to complete every supported match workflow.
-- **Watch:** not a cosmetic upgrade. When a supported smartwatch is certified for the required match-critical capabilities and MATCH READY has made it the active capture authority, that watch is the primary in-match instrument and must operate autonomously inside its certified envelope.
+- **FMobile:** creates the permanent match id, configuration, and transfer. It receives sporting history and reports it. It does not generate sporting events. Phone officiating as a fallback is superseded by `docs/forref-execution/SSR-001A_AUTHORITY.md`.
+- **FWatch:** receives a verified configuration and officiates. A separate MATCH READY handoff is not an operational prerequisite. After transfer, the watch operates offline inside its certified envelope. No watch is production-certified today.
 - **Match Core:** device-neutral. Do not encode the phone as permanent sporting authority.
 - **Implementation order:** phone → native Wear OS → watchOS → Garmin Connect IQ → Zepp OS last. Sequencing only. It does not certify any watch, and no watch client is production-certified today.
 - **Offline-first:** save locally on the recording device; cloud when connected. A Bluetooth drop must not lose the match.
@@ -19,6 +19,6 @@ Ref App is a football referee match app. The canonical device operating model is
 - **FTM v1:** authoritative Injury capture is unavailable. Do not treat Injury as WAVE 1 scope.
 - **Cloud (future replica):** Auth + record replication when connected — not capture authority. Free beta; no billing in match engine. Paid launch: `docs/pricing.md`.
 
-MVP UX: Kick-off from READY. Full time ≠ Finish.
+MVP UX: FMobile prepares and consults. FWatch records the match. Full time ≠ Finish.
 
 Authoritative: `AGENTS.md`, `docs/architecture-authority.md`, `docs/forref-development/FOUNDATION_FREEZE.md` (Product Command acceptance of the freeze SHA still pending). Legacy schema (current code only): `docs/data-model.md`, `docs/examples/match-canonical.json`. Product: `docs/product.md`, `docs/mvp-scope.md`. Open: visual design, Firebase project IDs. ChatGPT/Gemini is not canonical.

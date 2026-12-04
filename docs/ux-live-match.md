@@ -6,6 +6,8 @@
 >
 > During First Trustworthy Match v1, Injury authoritative capture is unavailable. No authoritative Injury Match Record exists in FTM v1. See [FOUNDATION_FREEZE.md](forref-development/FOUNDATION_FREEZE.md).
 >
+> FMobile does not author new sporting events. Phone capture steps on this page are historical. See [SSR-001A_AUTHORITY.md](forref-execution/SSR-001A_AUTHORITY.md).
+>
 > WAVE 1 implements Goal + Score only, and that wave is HOLD. Yellow, Red, Substitution, and Injury are not WAVE 1.
 >
 > The Injury flow below is **not** authorized for current Match Memory implementation. A legacy Injury control must not be a reachable authoritative writer for a MATCH_MEMORY FTM match.

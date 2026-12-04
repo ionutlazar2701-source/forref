@@ -4,21 +4,23 @@ Ref App is a football referee match app.
 
 ## Device operating model
 
-The phone is FORREF's preparation, fallback and post-match surface and must remain capable of completing every supported match workflow without a watch.
+Create on FMobile. Officiate on FWatch. Synchronize on completion.
 
-When a supported smartwatch is present, its platform profile is certified for the required match-critical capabilities, and MATCH READY has established that watch as the active capture authority, the smartwatch is the primary in-match instrument and must operate autonomously inside its certified capability envelope.
+FMobile creates the permanent match id and supplies teams, participants, rules, and configuration. It transfers a verified configuration to FWatch, receives sporting records, and provides reporting and historical consultation. FMobile does not generate sporting events.
 
-A watch is not a cosmetic companion or presentation-only upgrade.
+FWatch receives match configurations, executes the match lifecycle, manages match time and phases, generates and persists sporting records, and returns sporting history to FMobile. FWatch does not create matches or invent teams, participants, or configuration.
 
-New Match Core, domain and persistence work must remain device-neutral and must not encode permanent phone-only authority assumptions.
+The match id is a single permanent identity. Normal referee UI shows team names and match details. Zero Activation: a verified transfer is the assignment. There is no separate MATCH READY authority handoff before Watch use. Clock binding is implicit in the opened session. After a verified transfer, FWatch operates offline. Local deletion is optional and only when it is safe. Unsynchronized sporting history is not deleted.
 
-Watch clients are native platform clients.
+This supersedes phone-based officiating as a fallback, the separate MATCH READY handoff as an operational prerequisite, and FD-02's phone-only initial capture-authority implementation. The historical sentences remain in the documents that recorded them. The decision is [docs/forref-execution/SSR-001A_AUTHORITY.md](docs/forref-execution/SSR-001A_AUTHORITY.md). The reviewed architecture is [docs/forref-execution/SSR-001_ARCHITECTURE.md](docs/forref-execution/SSR-001_ARCHITECTURE.md).
 
-This policy does not claim that any watch platform or device is already production-certified.
+New Match Core, domain, and persistence work stay device-neutral. Do not encode the phone as permanent sporting authority, and do not remove the shared commit capability required by future FWatch execution or inbound replication.
+
+Watch clients are native platform clients. No watch platform or device is production-certified by this policy.
 
 No device may present match-critical Saved success without valid capture authority and the required certified local D1 contract.
 
-Implementation sequencing may exercise shared Match Core on the phone before watch clients are complete. Sequencing does not redefine the target product authority model.
+Implementation sequencing may exercise shared Match Core before a watch client is complete. Sequencing does not give FMobile a sporting writer.
 
 This repository is in **legacy cutover**: the Flutter shell is reusable; **`packages/match_core` is legacy** and must not define new Match Core semantics.
 
@@ -43,7 +45,7 @@ Non-negotiable for **new** Match Core work:
 - **Match Memory** = immutable authoritative **Match Records**. Current match state = **deterministic, rebuildable, disposable projection**.
 - Committed records are **never mutated or deleted** to correct history. Correction and legal supersession create **new** records.
 - **D1 durable commit** completes **before** any successful **Saved** acknowledgement. Saved cannot mean RAM, queue, API accepted, Firestore accepted, Bluetooth sent, or phone received.
-- After the autonomous capture device enters **Match Ready**, match-critical capture must require **no phone, network, cloud, Firebase, or peer** (on the phone app: local capture only; on a future watch: autonomous on-device).
+- After a verified transfer, FWatch is the autonomous capture device. Match-critical capture on that device requires **no phone, network, cloud, Firebase, or peer**. FMobile does not perform that capture. Current operation eligibility still applies on the capture device immediately before a sporting commit: derived admission is not permanent write permission. Offline autonomy, durable provenance, temporal integrity, and D1 remain in force.
 - Timer rendering and clock checkpoints are **not** temporal authority. Temporal truth derives from authoritative temporal transitions, evidence, domain clock policy, and temporal corrections.
 - **Replication** exchanges immutable Match Records. **No Last Write Wins.** Replication does **not** transfer sporting capture authority.
 - Schema upgrades must **not** rewrite historical record semantics.
@@ -62,12 +64,12 @@ Non-negotiable for **new** Match Core work:
 
 ## Product invariants (still valid)
 
-- **Device model.** See Device operating model above. Implementation order may be phone → Wear OS → watchOS → Garmin → Zepp last. That order is sequencing, not a phone-only authority model.
+- **Device model.** See Device operating model above. FMobile prepares and consults. FWatch officiates. Implementation order may be phone → Wear OS → watchOS → Garmin → Zepp last. That order is sequencing, not permission for FMobile to author sporting records.
 - **Offline-first.** Local save on the recording device; cloud is later replica, not capture gate.
 - **Phone stack:** Flutter + Drift + SQLite shell. **New** Match Core: pure Dart, no Flutter/Firebase.
 - **i18n:** RO + EN; English fallback; no hardcoded UI strings.
 - **Watch clients:** native only (Kotlin + Wear Compose; SwiftUI). Flutter is not a watch target.
-- **MVP UX:** Kick-off from READY. Full time ≠ Finish. No billing in match engine. Paid launch: [docs/pricing.md](docs/pricing.md).
+- **MVP UX:** FMobile prepares the match and consults its history. FWatch records kick-off and the rest of the match. Full time ≠ Finish. No billing in match engine. Paid launch: [docs/pricing.md](docs/pricing.md).
 
 ## Task-specific reads
 
@@ -79,7 +81,8 @@ When the task touches these areas, read the named doc — not the full tree:
 - Platforms → [docs/platforms.md](docs/platforms.md)
 - Product identity → [docs/product.md](docs/product.md)
 - Open items → [docs/open-decisions.md](docs/open-decisions.md)
-- Foundation freeze candidate (Product Command acceptance pending; WAVE 1 not authorized) → [docs/forref-development/FOUNDATION_FREEZE.md](docs/forref-development/FOUNDATION_FREEZE.md)
+- Foundation freeze candidate (Product Command acceptance pending; WAVE 1 not authorized). FD-02 is superseded for the operating model by SSR-001A → [docs/forref-development/FOUNDATION_FREEZE.md](docs/forref-development/FOUNDATION_FREEZE.md)
+- Founder authority model → [docs/forref-execution/SSR-001A_AUTHORITY.md](docs/forref-execution/SSR-001A_AUTHORITY.md)
 
 ## Open-decision protocol
 
