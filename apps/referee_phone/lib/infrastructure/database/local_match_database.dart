@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -9,26 +10,33 @@ import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.d
 
 part 'local_match_database.g.dart';
 
-final class _SportingWritePermit {
-  int depth = 0;
-}
+/// Zone value for one database's current permission. The value is that
+/// database's configuration token or its schema token, never a shared depth.
+final Object _fmobilePermitKey = Object();
 
-/// Refuses row changes that do not come from [LocalMatchDatabase]'s authorized
-/// writer. Schema statements and reads stay open.
+/// Refuses every Drift mutation channel unless the calling zone holds this
+/// database's configuration token. Schema SQL is a separate token used only
+/// while opening the database. Reads through the typed query API stay open.
+/// The SQL text is not inspected.
 final class _FMobileSportingWriteGuard extends QueryInterceptor {
-  _FMobileSportingWriteGuard(this._permit);
+  _FMobileSportingWriteGuard(this._configurationWrite, this._schemaWrite);
 
-  final _SportingWritePermit _permit;
+  final Object _configurationWrite;
+  final Object _schemaWrite;
 
-  void _refuse(String statement) {
-    if (_permit.depth != 0) return;
-    final sql = statement.trimLeft().toLowerCase();
-    if (sql.startsWith('insert') ||
-        sql.startsWith('update') ||
-        sql.startsWith('delete') ||
-        sql.startsWith('replace')) {
-      throw ConfigurationFrozen('sporting-authoring-refused');
-    }
+  bool get _configuration =>
+      identical(Zone.current[_fmobilePermitKey], _configurationWrite);
+
+  bool get _schema => identical(Zone.current[_fmobilePermitKey], _schemaWrite);
+
+  void _requireConfiguration() {
+    if (_configuration) return;
+    throw ConfigurationFrozen('sporting-authoring-refused');
+  }
+
+  void _requireSchemaOrConfiguration() {
+    if (_schema || _configuration) return;
+    throw ConfigurationFrozen('sporting-authoring-refused');
   }
 
   @override
@@ -37,7 +45,7 @@ final class _FMobileSportingWriteGuard extends QueryInterceptor {
     String statement,
     List<Object?> args,
   ) {
-    _refuse(statement);
+    _requireConfiguration();
     return super.runInsert(executor, statement, args);
   }
 
@@ -47,7 +55,7 @@ final class _FMobileSportingWriteGuard extends QueryInterceptor {
     String statement,
     List<Object?> args,
   ) {
-    _refuse(statement);
+    _requireConfiguration();
     return super.runUpdate(executor, statement, args);
   }
 
@@ -57,7 +65,7 @@ final class _FMobileSportingWriteGuard extends QueryInterceptor {
     String statement,
     List<Object?> args,
   ) {
-    _refuse(statement);
+    _requireConfiguration();
     return super.runDelete(executor, statement, args);
   }
 
@@ -67,7 +75,7 @@ final class _FMobileSportingWriteGuard extends QueryInterceptor {
     String statement,
     List<Object?> args,
   ) {
-    _refuse(statement);
+    _requireSchemaOrConfiguration();
     return super.runCustom(executor, statement, args);
   }
 
@@ -76,12 +84,25 @@ final class _FMobileSportingWriteGuard extends QueryInterceptor {
     QueryExecutor executor,
     BatchedStatements statements,
   ) {
-    if (_permit.depth == 0) {
-      for (final statement in statements.statements) {
-        _refuse(statement);
-      }
-    }
+    _requireConfiguration();
     return super.runBatched(executor, statements);
+  }
+}
+
+/// Custom SQL is not a granted read or write channel.
+final class _RefusedCustomQuery extends Selectable<QueryRow> {
+  @override
+  Future<List<QueryRow>> get() {
+    return Future<List<QueryRow>>.error(
+      ConfigurationFrozen('sporting-authoring-refused'),
+    );
+  }
+
+  @override
+  Stream<List<QueryRow>> watch() {
+    return Stream<List<QueryRow>>.error(
+      ConfigurationFrozen('sporting-authoring-refused'),
+    );
   }
 }
 
@@ -138,15 +159,23 @@ class MatchHistory extends Table {
 @DriftDatabase(tables: [Matches, MatchEvents, MatchHistory])
 class LocalMatchDatabase extends _$LocalMatchDatabase {
   LocalMatchDatabase([QueryExecutor? executor])
-      : this._(executor ?? _openConnection(), _SportingWritePermit());
+      : this._(executor ?? _openConnection(), Object(), Object());
 
-  LocalMatchDatabase._(QueryExecutor executor, this._permit)
-      : super(executor.interceptWith(_FMobileSportingWriteGuard(_permit)));
+  LocalMatchDatabase._(
+    QueryExecutor executor,
+    this._configurationWrite,
+    this._schemaWrite,
+  ) : super(
+          executor.interceptWith(
+            _FMobileSportingWriteGuard(_configurationWrite, _schemaWrite),
+          ),
+        );
 
   factory LocalMatchDatabase.memory() =>
       LocalMatchDatabase(NativeDatabase.memory());
 
-  final _SportingWritePermit _permit;
+  final Object _configurationWrite;
+  final Object _schemaWrite;
 
   static QueryExecutor _openConnection() {
     return driftDatabase(
@@ -162,11 +191,22 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async => m.createAll(),
-        beforeOpen: (details) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-        },
+        onCreate: (m) => _runSchema(() => m.createAll()),
+        beforeOpen: (details) => _runSchema(
+          () => customStatement('PRAGMA foreign_keys = ON'),
+        ),
       );
+
+  Future<T> _runSchema<T>(Future<T> Function() body) {
+    return runZoned(body, zoneValues: {_fmobilePermitKey: _schemaWrite});
+  }
+
+  Future<T> _runConfiguration<T>(Future<T> Function() body) {
+    return runZoned(
+      body,
+      zoneValues: {_fmobilePermitKey: _configurationWrite},
+    );
+  }
 
   final MatchJson codec = const MatchJson();
   Future<void> Function(Match match, Future<void> Function() persist)?
@@ -174,6 +214,11 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
 
   /// Runs at the start of an authorized match write. Tests use it as a barrier.
   Future<void> Function(Match match)? beforeMatchWriteForTest;
+
+  /// Runs after the sporting check, while this write's zone is current.
+  ///
+  /// A caller outside that zone still has no write permission.
+  Future<void> Function()? duringAuthorizedWriteForTest;
 
   /// Installs the only authorization gate for [upsertMatch].
   ///
@@ -217,13 +262,14 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   Future<void> _writeMatch(Match match) async {
     final hook = beforeMatchWriteForTest;
     if (hook != null) await hook(match);
-    return transaction(() async {
-      final existing = await getMatch(match.matchId);
-      if (!_legacySportingWriteAllowed(existing, match)) {
-        throw ConfigurationFrozen('sporting-authoring-refused');
-      }
-      _permit.depth++;
-      try {
+    return _runConfiguration(() {
+      return transaction(() async {
+        final existing = await getMatch(match.matchId);
+        if (!_legacySportingWriteAllowed(existing, match)) {
+          throw ConfigurationFrozen('sporting-authoring-refused');
+        }
+        final during = duringAuthorizedWriteForTest;
+        if (during != null) await during();
         await into(matches).insertOnConflictUpdate(
           MatchesCompanion(
             matchId: Value(match.matchId),
@@ -271,10 +317,29 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
             ),
           );
         }
-      } finally {
-        _permit.depth--;
-      }
+      });
     });
+  }
+
+  @override
+  Selectable<QueryRow> customSelect(
+    String query, {
+    List<Variable> variables = const [],
+    Set<ResultSetImplementation> readsFrom = const {},
+  }) {
+    return _RefusedCustomQuery();
+  }
+
+  @override
+  Future<List<QueryRow>> customWriteReturning(
+    String query, {
+    List<Variable> variables = const [],
+    Set<ResultSetImplementation>? updates,
+    UpdateKind? updateKind,
+  }) {
+    return Future<List<QueryRow>>.error(
+      ConfigurationFrozen('sporting-authoring-refused'),
+    );
   }
 
   bool _legacySportingWriteAllowed(Match? existing, Match match) {

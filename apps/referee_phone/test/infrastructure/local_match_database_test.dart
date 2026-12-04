@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -204,7 +205,68 @@ void main() {
       }),
       throwsA(isA<ConfigurationFrozen>()),
     );
+    await expectLater(
+      historical.customStatement(
+        "/* note */ UPDATE matches SET score_home = 7 WHERE match_id = 'hist'",
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.customInsert(
+        "/* note */ INSERT INTO matches (match_id, status, date, created_at, updated_at, score_home, score_away, sync_state, document_json) VALUES ('cmt', 'live', '2026-09-04', 0, 0, 4, 0, 'local', '{}')",
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.customUpdate(
+        "WITH noop(x) AS (SELECT 1) UPDATE matches SET score_home = 8 WHERE match_id = 'hist'",
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical
+          .customSelect(
+            "/* read */ DELETE FROM match_events WHERE match_id = 'hist'",
+          )
+          .get(),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.customWriteReturning(
+        "WITH removed AS (DELETE FROM match_events WHERE match_id = 'hist' RETURNING event_id) SELECT event_id FROM removed",
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
 
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    historical.duringAuthorizedWriteForTest = () async {
+      entered.complete();
+      await release.future;
+    };
+    final preparedWrite = historical.upsertMatch(_readyMatch(now, id: 'prep'));
+    await entered.future;
+    await expectLater(
+      historical.customStatement(
+        "/* during */ DELETE FROM match_events WHERE match_id = 'hist'",
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.into(historical.matches).insert(companion),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.customSelect('WITH x AS (SELECT 1) DELETE FROM matches').get(),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    release.complete();
+    await preparedWrite;
+    historical.duringAuthorizedWriteForTest = null;
+
+    final storedPrepared = await historical.getMatch('prep');
+    expect(storedPrepared!.status, MatchStatus.ready);
+    expect(storedPrepared.events, isEmpty);
     final after = await historical.getMatch('hist');
     expect(after!.status, before.status);
     expect(after.score.home, before.score.home);
@@ -212,6 +274,7 @@ void main() {
     expect(after.events.single.eventId, before.events.single.eventId);
     expect(await historical.getMatch('other'), isNull);
     expect(await historical.getMatch('bypass'), isNull);
+    expect(await historical.getMatch('cmt'), isNull);
   });
 
   test('application code does not open a sporting writer beside the guards',
@@ -226,12 +289,16 @@ void main() {
       final normalized = file.path.replaceAll('\\', '/');
       if (normalized.endsWith('local_match_database.dart')) {
         expect(text, contains('_FMobileSportingWriteGuard'));
+        expect(text, contains('_fmobilePermitKey'));
+        expect(text, isNot(contains("startsWith('insert'")));
         continue;
       }
       expect(text, isNot(contains('.into(')), reason: normalized);
       expect(text, isNot(contains('customInsert')), reason: normalized);
       expect(text, isNot(contains('customUpdate')), reason: normalized);
       expect(text, isNot(contains('customStatement')), reason: normalized);
+      expect(text, isNot(contains('customSelect')), reason: normalized);
+      expect(text, isNot(contains('customWriteReturning')), reason: normalized);
       expect(text, isNot(contains('.batch(')), reason: normalized);
       if (normalized.endsWith('match_application_composition.dart')) {
         expect(text, contains('SportingAuthoringAdmission.refused'));

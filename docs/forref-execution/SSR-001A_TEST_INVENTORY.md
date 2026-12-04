@@ -85,6 +85,6 @@ These are boundary proofs, not replacements for the journeys above.
 
 | Title | What it proves |
 | --- | --- |
-| direct table writes leave a historical legacy match unchanged | `into`, `update`, `delete`, `customInsert`, `customUpdate`, `customStatement`, and `batch` throw `ConfigurationFrozen` and the historical row stays readable |
+| direct table writes leave a historical legacy match unchanged | Typed writes, `batch`, comment-prefixed and `WITH` statements, `customSelect`, and `customWriteReturning` throw `ConfigurationFrozen`. The same refusals hold while an authorized configuration write is in progress. The historical row stays readable |
 | application code does not open a sporting writer beside the guards | Feature and infrastructure Dart does not call those mutation APIs or `SqliteDurableMatchStore.open`, except the guarded database and the composition root that passes `SportingAuthoringAdmission.refused` |
 | reopening FMobile composition stays refused while an admitted store can commit | A second phone composition cannot append. `SqliteDurableMatchStore.open` without the refusal still commits |
