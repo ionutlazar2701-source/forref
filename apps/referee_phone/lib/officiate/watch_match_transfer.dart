@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:forref_match_core/forref_match_core.dart';
 import 'package:match_core/match_core.dart';
+import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
+import 'package:referee_phone/officiate/verified_assignment_store.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
@@ -41,6 +43,7 @@ class WatchTransferOpen {
 /// Arms a saved match for the paired watch and waits for its read-back.
 ///
 /// A pairing fixture is not accepted. An existing writer is not replaced.
+/// The unique assignment is stored before the watch can request the export.
 /// Lock and activation are not called.
 Future<WatchTransferOpen> sendMatchToWatch({
   required Directory storageRoot,
@@ -168,6 +171,24 @@ Future<WatchTransferOpen> sendMatchToWatch({
         prepared.contentHash != document.contentHash) {
       return finish('conflict', match.matchId);
     }
+  }
+
+  final supply = assignmentEnvelopeForMatch(
+    match: match,
+    principalId: principalId,
+    recipientInstallationId: paired.installationId,
+    rules: await MatchCompetitionRulesStore(storageRoot).readEvidence(
+      match.matchId,
+    ),
+  );
+  if (supply is AssignmentSupplyRefused) {
+    return finish(supply.reason, match.matchId);
+  }
+  final assignmentCommit = VerifiedAssignmentStore(storageRoot).commit(
+    (supply as AssignmentSupplied).envelope,
+  );
+  if (assignmentCommit is AssignmentRefused) {
+    return finish(assignmentCommit.reason, match.matchId);
   }
 
   if (historicalBridge != null &&

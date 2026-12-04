@@ -1,3 +1,4 @@
+import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { BUILD_CODE, BUILD_NAME, BUILD_REV, BUILD_VERSION } from "./build_stamp.js";
 import { sanitizeWitness } from "./identity_witness.js";
 import { commitVerified } from "./match_registry.js";
@@ -419,6 +420,21 @@ export function acceptPrepared(body, installationId, requestId) {
   if (document.writerDeviceId !== installationId || document.matchId !== body.matchId || document.contentHash !== body.contentHash) {
     return { ok: false, reason: "binding" };
   }
+  let assignment = "";
+  if (Object.prototype.hasOwnProperty.call(body, "assignment")) {
+    if (typeof body.assignment !== "string") return { ok: false, reason: "assignment" };
+    const parsedAssignment = parseAssignmentEnvelopeV2(body.assignment);
+    const assigned = parsedAssignment.document;
+    if (!assigned) return { ok: false, reason: parsedAssignment.reason || "assignment" };
+    if (assigned.recipientInstallationId !== installationId) return { ok: false, reason: "recipient" };
+    if (assigned.matchId !== document.matchId || assigned.halfDurationMs !== document.halfDurationMs) {
+      return { ok: false, reason: "conflict" };
+    }
+    if (assigned.homeTeamId !== document.homeTeamId || assigned.awayTeamId !== document.awayTeamId || assigned.homeName !== document.homeName || assigned.awayName !== document.awayName) {
+      return { ok: false, reason: "conflict" };
+    }
+    assignment = assigned.canonical;
+  }
   return {
     ok: true,
     reason: "",
@@ -430,6 +446,7 @@ export function acceptPrepared(body, installationId, requestId) {
     homeTeamId: document.homeTeamId,
     awayTeamId: document.awayTeamId,
     halfDurationMs: document.halfDurationMs,
+    assignment: assignment,
   };
 }
 
@@ -455,6 +472,7 @@ export function applyPrepared(admission, body, installationId, requestId) {
     homeTeamId: prepared.homeTeamId,
     awayTeamId: prepared.awayTeamId,
     halfDurationMs: prepared.halfDurationMs,
+    assignment: prepared.assignment || "",
     installationId: installationId,
     requestId: requestId,
     receipt: {
@@ -815,6 +833,33 @@ async function runPrepareBody(deps, installation) {
     }
   }
   const verified = applyPrepared(admission, pending, installation.id, correlation.requestId);
+  if (verified.ok && verified.assignment) {
+    if (typeof deps.commitAssignment !== "function") {
+      return {
+        ok: false,
+        stage: "prepared",
+        reason: "assignment",
+        installationId: installation.id,
+        requestId: correlation.requestId,
+        matchId: verified.matchId,
+        transport: "refused",
+        durable: false,
+      };
+    }
+    const storedAssignment = deps.commitAssignment(verified.assignment, installation.id);
+    if (!storedAssignment || !storedAssignment.ok) {
+      return {
+        ok: false,
+        stage: "prepared",
+        reason: (storedAssignment && storedAssignment.reason) || "assignment",
+        installationId: installation.id,
+        requestId: correlation.requestId,
+        matchId: verified.matchId,
+        transport: "refused",
+        durable: false,
+      };
+    }
+  }
   if (!verified.ok) {
     const local = !!(pending && pending.disposition === "prepared");
     const hop = local ? "watch" : (pending && pending.hop) || "watch";

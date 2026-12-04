@@ -17,6 +17,7 @@ import {
   splitInstallationId,
 } from "../../../utils/installation_label";
 import { witnessFromInfo } from "../../../utils/identity_witness";
+import { commitVerifiedAssignment, fileAssignmentStore } from "../../../utils/assignment_store";
 import { durablePath, readDurableText, resolveInstallation } from "../../../utils/installation_continuity";
 import { place } from "../../../utils/geometry";
 import { t } from "../../../utils/text";
@@ -336,6 +337,11 @@ Page({
         return createWatchProvisionAdmission(createFileProvisionStore(provisionFiles(), root, marker));
       },
       registry: fileStore(MATCH_REGISTRY_FILE),
+      commitAssignment: (canonical, installationId) => commitVerifiedAssignment(
+        fileAssignmentStore({ readFileSync: readFileSync, writeFileSync: writeFileSync }),
+        canonical,
+        installationId,
+      ),
       readWitness: () => {
         const read = currentWitness();
         console.log(read.line);

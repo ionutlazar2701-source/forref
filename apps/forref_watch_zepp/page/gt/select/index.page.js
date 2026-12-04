@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from "@zos/fs";
 import { back, push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
+import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
+import { assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
 import { durablePath, readDurableText } from "../../../utils/installation_continuity";
@@ -98,23 +100,20 @@ Page({
         { label: admissionLabel(selected.matchId), color: TEXT_WARNING },
       ];
       const resolved = admissionOf(selected.matchId);
-      const activated = !!(resolved && resolved.ok && resolved.context.admissionState === "WATCH_ACTIVATED");
-      if (activated) {
+      const state = resolved && resolved.ok ? resolved.context.admissionState : "";
+      const eligible = state === "WATCH_CONFIG_VERIFIED" || state === "WATCH_ACTIVATED";
+      if (eligible) {
         rows.push({
           label: t("openMatch"),
           name: "open-match",
           action: () => this.enter(selected.matchId),
         });
+      }
+      if (state === "WATCH_ACTIVATED") {
         rows.push({
           label: t("controlledTest"),
           name: "controlled-test",
           action: () => this.control(selected.matchId),
-        });
-      } else if (gateOpen()) {
-        rows.push({
-          label: t("controlledActivate"),
-          name: "controlled-activate",
-          action: () => this.activate(selected.matchId),
         });
       }
       if (this._notice) rows.push({ label: this._notice, color: TEXT_WARNING });
@@ -167,7 +166,37 @@ Page({
     }
     this.enter(matchId);
   },
+  assignedDeps(matchId) {
+    const store = fileAssignmentStore({ readFileSync: readFileSync, writeFileSync: writeFileSync });
+    return {
+      matchId: matchId,
+      registry: registryStore(),
+      installation: installationStore(),
+      openProvision: openProvision(matchId),
+      readAssignment: (name) => {
+        if (name !== assignmentFileName(matchId)) return { status: "absent", text: "" };
+        return store.read(name);
+      },
+      probe: (name) => {
+        const read = readDurableText({ readFileSync: readFileSync }, name);
+        if (!read || read.status === "absent") return { status: "absent" };
+        if (read.status !== "ok") return { status: "unreadable" };
+        return { status: "present" };
+      },
+    };
+  },
   enter(matchId) {
+    const assigned = openAssignedPreGame(this.assignedDeps(matchId));
+    if (assigned.ok) {
+      this._notice = "";
+      this._code = "";
+      push({ url: "page/gt/hub/index.page", params: JSON.stringify({ matchId: matchId }) });
+      return;
+    }
+    if (assigned.reason === "incompatible-history" || assigned.reason === "recipient" || assigned.reason === "conflict" || assigned.reason === "assignment-corrupt") {
+      this.showRefusal(assigned);
+      return;
+    }
     const opened = openDeviceLifecycle(matchId);
     if (!opened.ok) {
       this.showRefusal(opened);
@@ -175,7 +204,7 @@ Page({
     }
     this._notice = "";
     this._code = "";
-    push({ url: "page/gt/hub/index.page" });
+    push({ url: "page/gt/hub/index.page", params: JSON.stringify({ matchId: matchId }) });
   },
   activate(matchId) {
     if (this._busy || !gateOpen()) return;

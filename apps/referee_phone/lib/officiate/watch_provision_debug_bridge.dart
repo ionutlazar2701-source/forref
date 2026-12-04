@@ -10,6 +10,7 @@ import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
+import 'package:referee_phone/officiate/verified_assignment_store.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
 /// Debug loopback for the watch provision handshake.
@@ -947,7 +948,7 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       }
       return _refused('correlation-write');
     }
-    return {
+    final prepared = <String, Object?>{
       'disposition': 'prepared',
       'schema': 'forref.watch-provision.v1',
       'matchId': stage.matchId,
@@ -961,6 +962,15 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       'saved': false,
       'd1Certified': false,
     };
+    final assignment = _assignmentCanonical(stage.matchId);
+    if (assignment != null) prepared['assignment'] = assignment;
+    return prepared;
+  }
+
+  String? _assignmentCanonical(String matchId) {
+    final parent = correlationFile?.parent;
+    if (parent == null) return null;
+    return VerifiedAssignmentStore(parent).find(matchId)?.canonical;
   }
 
   Future<Map<String, Object?>> _lock(
