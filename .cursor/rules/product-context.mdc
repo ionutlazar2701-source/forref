@@ -19,6 +19,6 @@ Ref App is a football referee match app. The canonical device operating model is
 - **FTM v1:** authoritative Injury capture is unavailable. Do not treat Injury as WAVE 1 scope.
 - **Cloud (future replica):** Auth + record replication when connected — not capture authority. Free beta; no billing in match engine. Paid launch: `docs/pricing.md`.
 
-MVP UX: Kick-off from READY. Full time ≠ Finish.
+MVP UX: FMobile prepares and consults. FWatch records the match. Full time ≠ Finish.
 
 Authoritative: `AGENTS.md`, `docs/architecture-authority.md`, `docs/forref-development/FOUNDATION_FREEZE.md` (Product Command acceptance of the freeze SHA still pending). Legacy schema (current code only): `docs/data-model.md`, `docs/examples/match-canonical.json`. Product: `docs/product.md`, `docs/mvp-scope.md`. Open: visual design, Firebase project IDs. ChatGPT/Gemini is not canonical.

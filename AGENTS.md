@@ -45,7 +45,7 @@ Non-negotiable for **new** Match Core work:
 - **Match Memory** = immutable authoritative **Match Records**. Current match state = **deterministic, rebuildable, disposable projection**.
 - Committed records are **never mutated or deleted** to correct history. Correction and legal supersession create **new** records.
 - **D1 durable commit** completes **before** any successful **Saved** acknowledgement. Saved cannot mean RAM, queue, API accepted, Firestore accepted, Bluetooth sent, or phone received.
-- After the autonomous capture device enters **Match Ready**, match-critical capture must require **no phone, network, cloud, Firebase, or peer** (on the phone app: local capture only; on a future watch: autonomous on-device).
+- After a verified transfer, FWatch is the autonomous capture device. Match-critical capture on that device requires **no phone, network, cloud, Firebase, or peer**. FMobile does not perform that capture. Current operation eligibility still applies on the capture device immediately before a sporting commit: derived admission is not permanent write permission. Offline autonomy, durable provenance, temporal integrity, and D1 remain in force.
 - Timer rendering and clock checkpoints are **not** temporal authority. Temporal truth derives from authoritative temporal transitions, evidence, domain clock policy, and temporal corrections.
 - **Replication** exchanges immutable Match Records. **No Last Write Wins.** Replication does **not** transfer sporting capture authority.
 - Schema upgrades must **not** rewrite historical record semantics.
@@ -69,7 +69,7 @@ Non-negotiable for **new** Match Core work:
 - **Phone stack:** Flutter + Drift + SQLite shell. **New** Match Core: pure Dart, no Flutter/Firebase.
 - **i18n:** RO + EN; English fallback; no hardcoded UI strings.
 - **Watch clients:** native only (Kotlin + Wear Compose; SwiftUI). Flutter is not a watch target.
-- **MVP UX:** Kick-off from READY. Full time ≠ Finish. No billing in match engine. Paid launch: [docs/pricing.md](docs/pricing.md).
+- **MVP UX:** FMobile prepares the match and consults its history. FWatch records kick-off and the rest of the match. Full time ≠ Finish. No billing in match engine. Paid launch: [docs/pricing.md](docs/pricing.md).
 
 ## Task-specific reads
 
