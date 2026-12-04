@@ -1,5 +1,7 @@
 # MVP scope
 
+**Operating model.** FMobile prepares, transfers, and consults. FMobile does not author new sporting events. [SSR-001A_AUTHORITY.md](forref-execution/SSR-001A_AUTHORITY.md). The phone-officiating bullets below are historical scope notes, not a current writer.
+
 Canonical lists for what ships now, what waits, and what v1 must not do. Do not promote a later or never item into MVP unless the user reopens the decision.
 
 ## Scope layers

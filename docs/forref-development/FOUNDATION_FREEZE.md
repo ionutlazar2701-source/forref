@@ -105,6 +105,8 @@ F-R12. Keep separate: historical record validity, authoritative-history complete
 
 FD-01. Score completeness is a derived proof obligation using existing projection trust, authority, coverage, dependencies, origin sequence, semantic support, and conflict machinery. Do not create a second persistent Score completeness subsystem.
 
+FD-02 is superseded for the operating model by [SSR-001A_AUTHORITY.md](../forref-execution/SSR-001A_AUTHORITY.md). The sentence below remains the historical WAVE 1 boundary. It is not permission for FMobile to create a capture-authority root or sporting records.
+
 FD-02. A future WAVE 1 implements only a durable generation-1 MAIN_REFEREE capture-authority root on the phone. It does not implement generation transfer, federation, distributed leases, quorum, device election, or watch synchronization. Future transfer semantics may be documented only.
 
 FD-03. A future WAVE 1 implements no participant identity system, disciplinary projection, substitution machinery, field-entry implementation, or post-match exit implementation. Those frozen contracts remain future-wave constraints.
