@@ -27,4 +27,4 @@ No uninstall and no storage clear. The v1 provision root and admission marker st
 
 ## Package
 
-Watch stamp `ssr-001b`, version `1.0.44`, code `44`, app id `29566`. Zeus CLI `1.10.3` built Amazfit Bip 6 sources `9765120`, `9765121`, `10158337`. The `.zab` is not committed. Installing it on a watch is **LOCAL GATE REQUIRED**.
+Watch stamp `ssr-001b`, version `1.0.44`, code `44`, app id `29566`. `BUILD_REV` is the functional commit `764f41cee30cdaa8fae1c4257a80ead02fe7612b`. Zeus CLI `1.10.3` built Amazfit Bip 6 sources `9765120`, `9765121`, `10158337` at 13:01 Europe/Bucharest on 4 Dec 2026. The package is `apps/forref_watch_zepp/dist/29566-FORREF-1.0.44-20261204110114.zab` (1022990 bytes, sha256 `9e4bb34bef6bb31847cdd10f39c667e7c859c430f54c3337769645bb79aa90da`). It is not committed. The device bundle contains `ssr-001b`, that revision, and `forref.assignment.v2`. Installing it on a watch is **LOCAL GATE REQUIRED**.
