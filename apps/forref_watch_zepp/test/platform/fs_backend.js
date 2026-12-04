@@ -28,6 +28,18 @@ export function platformPaths() {
   return [...files.keys()];
 }
 
+export function readdirSync(request) {
+  const prefix = request && request.path ? String(request.path) : "";
+  const names = [];
+  for (const path of files.keys()) {
+    if (prefix && !path.startsWith(prefix)) continue;
+    const rest = path.slice(prefix.length);
+    if (!rest || rest.includes("/")) continue;
+    names.push(rest);
+  }
+  return names;
+}
+
 export function readFileSync(request) {
   const path = request && request.path;
   if (!files.has(path)) {

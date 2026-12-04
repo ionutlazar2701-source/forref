@@ -125,6 +125,9 @@ void main() {
         'matchId': match.matchId,
         'contentHash': pending['contentHash'],
         'generation': 1,
+        'assignmentHash': pending['assignmentHash'],
+        'principalId': pending['principalId'],
+        'recipientInstallationId': pending['recipientInstallationId'],
       });
       expect(verified['disposition'], 'verified');
       final stage = await composition.boundary.durableStore

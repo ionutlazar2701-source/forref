@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forref_match_core/forref_match_core.dart';
 import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
@@ -10,6 +11,7 @@ import 'package:referee_phone/infrastructure/match_memory/match_application_comp
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/match/new_match.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
+import 'package:referee_phone/officiate/verified_assignment_store.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
@@ -23,6 +25,17 @@ const historicalInstallation = '11111111-1111-4111-8111-111111111111';
 const watchInstallation = '22222222-2222-4222-8222-222222222222';
 const otherInstallation = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const watchRequest = '44444444-4444-4444-8444-444444444444';
+
+Map<String, Object?> _assignmentReceipt(Directory root, String matchId) {
+  final stored = VerifiedAssignmentStore(root).find(matchId);
+  final assigned = parseAssignmentEnvelopeV2(stored!.canonical).document!;
+  return {
+    'assignmentHash': assigned.contentHash,
+    'principalId': assigned.principalId,
+    'recipientInstallationId': assigned.recipientInstallationId,
+  };
+}
+
 const port = 47271;
 
 void main() {
@@ -103,6 +116,7 @@ void main() {
       'matchId': match.matchId,
       'contentHash': document.contentHash,
       'generation': 1,
+      ..._assignmentReceipt(temp, match.matchId),
     });
     expect(verified['disposition'], 'verified');
     expect(verified['homeName'], 'North');
@@ -127,6 +141,7 @@ void main() {
       'matchId': match.matchId,
       'contentHash': document.contentHash,
       'generation': 1,
+      ..._assignmentReceipt(temp, match.matchId),
     });
     expect(replay['reason'], 'replay');
     expect(opened.bridge.transferResult?.code, 'replay');
@@ -311,6 +326,7 @@ void main() {
         'matchId': match.matchId,
         'contentHash': document.contentHash,
         'generation': 1,
+        ..._assignmentReceipt(temp, match.matchId),
       });
       expect(verified['disposition'], 'verified');
       expect(verified['homeName'], match.teams.home.name);
@@ -357,6 +373,7 @@ void main() {
       )!
           .contentHash,
       'generation': 1,
+      ..._assignmentReceipt(temp, matches.first.matchId),
     });
     expect(replay['reason'], 'replay');
     expect(
@@ -445,6 +462,7 @@ void main() {
         'matchId': match.matchId,
         'contentHash': document.contentHash,
         'generation': 1,
+        ..._assignmentReceipt(temp, match.matchId),
       }))['disposition'],
       'verified',
     );

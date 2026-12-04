@@ -7,6 +7,8 @@ import {
   readMatchRegistry,
   transferRootName,
 } from "../utils/match_registry.js";
+import { canonicalAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
+import { commitVerifiedAssignment } from "../utils/assignment_store.js";
 import { receiveMatch } from "../utils/provision_bridge.js";
 import {
   canonicalWatchProvisionV1,
@@ -100,6 +102,20 @@ test("successive receives keep separate roots and the registry", async () => {
     return createWatchProvisionAdmission(roots[matchId]);
   }
   const requestStore = createMemoryTextStore();
+  const assignmentFiles = {};
+  function commitAssignment(canonical, installationId) {
+    return commitVerifiedAssignment({
+      read(name) {
+        return Object.prototype.hasOwnProperty.call(assignmentFiles, name)
+          ? { status: "ok", text: assignmentFiles[name] }
+          : { status: "absent", text: "" };
+      },
+      write(name, text) {
+        assignmentFiles[name] = text;
+        return { ok: true };
+      },
+    }, canonical, installationId);
+  }
   const ids = ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"];
   const names = ["Alpha", "Beta", "Gamma"];
   let fresh = 0;
@@ -108,6 +124,19 @@ test("successive receives keep separate roots and the registry", async () => {
     const doc = document(ids[i], names[i], "South");
     const canonical = canonicalWatchProvisionV1(doc);
     const hash = sha256Hex(canonical);
+    const assignment = canonicalAssignmentEnvelopeV2({
+      matchId: doc.matchId,
+      recipientInstallationId: installation,
+      principalId: doc.principalId,
+      homeTeamId: doc.homeTeamId,
+      homeName: doc.homeName,
+      awayTeamId: doc.awayTeamId,
+      awayName: doc.awayName,
+      halfDurationMs: doc.halfDurationMs,
+      participants: null,
+      competitionRules: null,
+    });
+    const assignmentHash = sha256Hex(assignment);
     const verified = await receiveMatch({
       attempts: 1,
       loadInstallation: () => ({ ok: true, id: installation, reason: "" }),
@@ -115,6 +144,7 @@ test("successive receives keep separate roots and the registry", async () => {
       allocate: () => freshIds[fresh += 1] || requestB,
       admissionFor: admissionFor,
       registry: registry,
+      commitAssignment: commitAssignment,
       request: (message) => {
         if (message.method === "GET_WATCH_PROVISION_V1") {
           return Promise.resolve({
@@ -130,6 +160,10 @@ test("successive receives keep separate roots and the registry", async () => {
             awayName: "South",
             saved: false,
             d1Certified: false,
+            assignment: assignment,
+            assignmentHash: assignmentHash,
+            principalId: doc.principalId,
+            recipientInstallationId: installation,
           });
         }
         return Promise.resolve({
@@ -143,6 +177,9 @@ test("successive receives keep separate roots and the registry", async () => {
           saved: false,
           durable: false,
           d1Certified: false,
+          assignmentHash: message.params.assignmentHash,
+          principalId: message.params.principalId,
+          recipientInstallationId: message.params.recipientInstallationId,
         });
       },
     });
@@ -158,7 +195,8 @@ test("successive receives keep separate roots and the registry", async () => {
   assert.equal(roots[ids[1]].readRoot().text.includes("Beta"), true);
   assert.equal(roots[ids[2]].readRoot().text.includes("Gamma"), true);
   const page = readFileSync(new URL("../page/gt/select/index.page.js", import.meta.url), "utf8");
-  assert.equal(page.includes("readMatchRegistry"), true);
+  assert.equal(page.includes("readOperationalCatalogue"), true);
+  assert.equal(page.includes("readMatchRegistry"), false);
   assert.equal(page.includes("availableMatches"), true);
   assert.equal(page.includes("configVerified"), true);
   assert.equal(page.includes('t("fixture")'), false);

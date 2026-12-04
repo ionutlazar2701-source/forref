@@ -4,8 +4,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { createMemoryProvisionStore, createWatchProvisionAdmission } from "../utils/watch_provision.js";
 import { createMemoryTextStore } from "../utils/provision_transport.js";
 import {
+  ACK_WATCH_CONFIG_VERIFIED_V1,
   GET_WATCH_PROVISION_V1,
   REPORT_WATCH_ACTIVATED_V1,
+  dispatchSideRequest,
   SUBMIT_WATCH_LOCK_V1,
   acceptPrepared,
   answerFromTransport,
@@ -130,6 +132,60 @@ test("a delayed lock for another hash is refused and the retry keeps the correla
   assert.equal(bridge.admission.loadDurable(installationId, false).state, "WATCH_CONFIG_VERIFIED");
   const again = loadCorrelation(bridge.requestStore, installationId);
   assert.equal(again.requestId, requestId);
+});
+
+test("the side service posts the complete v2 receipt", async () => {
+  const assignmentHash = "ab".repeat(32);
+  const receipt = {
+    installationId: installationId,
+    requestId: requestId,
+    generation: 1,
+    matchId: "match-watch-001",
+    contentHash: fixture.contentHash,
+    readBack: true,
+    assignmentHash: assignmentHash,
+    principalId: "principal-1",
+    recipientInstallationId: installationId,
+  };
+  let posted = "";
+  const response = await dispatchSideRequest({
+    method: ACK_WATCH_CONFIG_VERIFIED_V1,
+    params: receipt,
+  }, (options) => {
+    posted = options.body;
+    return Promise.resolve({
+      status: 200,
+      body: JSON.stringify({
+        disposition: "verified",
+        matchId: receipt.matchId,
+        contentHash: receipt.contentHash,
+        installationId: installationId,
+        requestId: requestId,
+        generation: 1,
+        assignmentHash: assignmentHash,
+        principalId: "principal-1",
+        recipientInstallationId: installationId,
+      }),
+    });
+  });
+  const body = JSON.parse(posted);
+  assert.equal(body.operation, "verified");
+  assert.equal(body.type, "WATCH_PROVISION_VERIFIED_V1");
+  assert.equal(body.assignmentHash, assignmentHash);
+  assert.equal(body.principalId, "principal-1");
+  assert.equal(body.recipientInstallationId, installationId);
+  assert.equal(body.contentHash, fixture.contentHash);
+  assert.equal(response.assignmentHash, assignmentHash);
+  assert.equal(sideFetchBody(ACK_WATCH_CONFIG_VERIFIED_V1, { ...receipt, principalId: "" }), null);
+  const historical = sideFetchBody(ACK_WATCH_CONFIG_VERIFIED_V1, {
+    installationId: installationId,
+    requestId: requestId,
+    generation: 1,
+    matchId: "match-watch-001",
+    contentHash: fixture.contentHash,
+    readBack: true,
+  });
+  assert.equal(Object.hasOwn(historical, "assignmentHash"), false);
 });
 
 test("the side request does not attach a canonical document", () => {

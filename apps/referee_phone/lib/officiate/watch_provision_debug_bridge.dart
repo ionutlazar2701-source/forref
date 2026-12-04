@@ -10,6 +10,7 @@ import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
+import 'package:referee_phone/officiate/verified_assignment_store.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
 /// Debug loopback for the watch provision handshake.
@@ -795,6 +796,28 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
         body['generation'] != 1) {
       return _refused('receipt');
     }
+    final evidence = _assignmentEvidence(stage.matchId);
+    if (correlationNamespace == 'transfer' &&
+        evidence is! AssignmentEvidenceReady) {
+      return _refused('assignment');
+    }
+    AssignmentEnvelopeV2? assigned;
+    if (correlationNamespace == 'transfer' ||
+        evidence is AssignmentEvidenceReady) {
+      if (evidence is! AssignmentEvidenceReady) return _refused('assignment');
+      final parsed = parseAssignmentEnvelopeV2(evidence.stored.canonical);
+      assigned = parsed.document;
+      final retained = _retainedAssignmentHash(stage.matchId);
+      if (assigned == null ||
+          assigned.contentHash != evidence.stored.contentHash ||
+          body['assignmentHash'] != assigned.contentHash ||
+          body['principalId'] != assigned.principalId ||
+          body['recipientInstallationId'] != assigned.recipientInstallationId ||
+          body['matchId'] != assigned.matchId ||
+          (retained != null && retained != assigned.contentHash)) {
+        return _refused('assignment');
+      }
+    }
     if (body['writerDeviceId'] != null &&
         body['writerDeviceId'] != installationId) {
       return _refused('installation');
@@ -834,6 +857,10 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       'saved': false,
       'durable': false,
       'd1Certified': false,
+      if (assigned != null) 'assignmentHash': assigned.contentHash,
+      if (assigned != null) 'principalId': assigned.principalId,
+      if (assigned != null)
+        'recipientInstallationId': assigned.recipientInstallationId,
     };
   }
 
@@ -947,7 +974,7 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       }
       return _refused('correlation-write');
     }
-    return {
+    final prepared = <String, Object?>{
       'disposition': 'prepared',
       'schema': 'forref.watch-provision.v1',
       'matchId': stage.matchId,
@@ -961,6 +988,45 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       'saved': false,
       'd1Certified': false,
     };
+    final evidence = _assignmentEvidence(stage.matchId);
+    if (correlationNamespace == 'transfer' &&
+        evidence is! AssignmentEvidenceReady) {
+      return _refused('assignment');
+    }
+    if (evidence is AssignmentEvidenceReady) {
+      final assigned =
+          parseAssignmentEnvelopeV2(evidence.stored.canonical).document;
+      final retained = _retainedAssignmentHash(stage.matchId);
+      if (assigned == null ||
+          assigned.principalId != document.principalId ||
+          assigned.recipientInstallationId != installationId ||
+          assigned.matchId != stage.matchId ||
+          assigned.contentHash != evidence.stored.contentHash ||
+          (retained != null && retained != assigned.contentHash)) {
+        return _refused('assignment');
+      }
+      prepared['assignment'] = assigned.canonical;
+      prepared['assignmentHash'] = assigned.contentHash;
+      prepared['principalId'] = assigned.principalId;
+      prepared['recipientInstallationId'] = assigned.recipientInstallationId;
+    }
+    return prepared;
+  }
+
+  AssignmentEvidence _assignmentEvidence(String matchId) {
+    final parent = correlationFile?.parent;
+    if (parent == null) return const AssignmentEvidenceUnreadable();
+    return VerifiedAssignmentStore(parent).readEvidence(matchId);
+  }
+
+  String? _retainedAssignmentHash(String matchId) {
+    final parent = correlationFile?.parent;
+    if (parent == null) return null;
+    final hash = WatchTransferRegistry(
+      File('${parent.path}/${WatchTransferRegistry.fileName}'),
+    ).find(matchId)?.assignmentHash;
+    if (hash == null || hash.isEmpty) return null;
+    return hash;
   }
 
   Future<Map<String, Object?>> _lock(

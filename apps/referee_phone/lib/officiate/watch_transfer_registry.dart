@@ -13,6 +13,7 @@ class WatchTransferEntry {
     required this.awayName,
     required this.halfDurationMs,
     this.generation = 1,
+    this.assignmentHash = '',
   });
 
   final String matchId;
@@ -25,7 +26,15 @@ class WatchTransferEntry {
   final int halfDurationMs;
   final int generation;
 
-  WatchTransferEntry copyWith({String? phase, String? requestId}) {
+  /// sha256 of the v2 canonical at issuance. Empty on a row written
+  /// before that digest was retained.
+  final String assignmentHash;
+
+  WatchTransferEntry copyWith({
+    String? phase,
+    String? requestId,
+    String? assignmentHash,
+  }) {
     return WatchTransferEntry(
       matchId: matchId,
       phase: phase ?? this.phase,
@@ -36,6 +45,7 @@ class WatchTransferEntry {
       awayName: awayName,
       halfDurationMs: halfDurationMs,
       generation: generation,
+      assignmentHash: assignmentHash ?? this.assignmentHash,
     );
   }
 }
@@ -99,6 +109,7 @@ class WatchTransferRegistry {
     if (current == null) return false;
     final next = [...current];
     final index = next.indexWhere((item) => item.matchId == entry.matchId);
+    var written = entry;
     if (index >= 0) {
       final stored = next[index];
       if (stored.contentHash.isNotEmpty &&
@@ -111,9 +122,21 @@ class WatchTransferRegistry {
           stored.installationId != entry.installationId) {
         return false;
       }
-      if (stored.phase == 'verified' && entry.phase != 'verified') return true;
-      if (_same(stored, entry)) return true;
-      next[index] = entry;
+      if (stored.assignmentHash.isNotEmpty &&
+          entry.assignmentHash.isNotEmpty &&
+          stored.assignmentHash != entry.assignmentHash) {
+        return false;
+      }
+      final merged =
+          entry.assignmentHash.isEmpty && stored.assignmentHash.isNotEmpty
+              ? entry.copyWith(assignmentHash: stored.assignmentHash)
+              : entry;
+      if (stored.phase == 'verified' && merged.phase != 'verified') {
+        return true;
+      }
+      if (_same(stored, merged)) return true;
+      written = merged;
+      next[index] = merged;
     } else {
       next.add(entry);
     }
@@ -131,7 +154,7 @@ class WatchTransferRegistry {
       final checked = read();
       if (checked == null) return false;
       final saved = checked.where((item) => item.matchId == entry.matchId);
-      if (saved.length != 1 || !_same(saved.single, entry)) return false;
+      if (saved.length != 1 || !_same(saved.single, written)) return false;
       return true;
     } on Object {
       return false;
@@ -178,7 +201,8 @@ bool _same(WatchTransferEntry left, WatchTransferEntry right) {
       left.homeName == right.homeName &&
       left.awayName == right.awayName &&
       left.halfDurationMs == right.halfDurationMs &&
-      left.generation == right.generation;
+      left.generation == right.generation &&
+      left.assignmentHash == right.assignmentHash;
 }
 
 WatchTransferEntry? _entry(Object? raw) {
@@ -192,6 +216,13 @@ WatchTransferEntry? _entry(Object? raw) {
   final awayName = raw['awayName'];
   final halfDurationMs = raw['halfDurationMs'];
   final generation = raw['generation'];
+  final assignmentHash = raw['assignmentHash'];
+  if (assignmentHash != null &&
+      (assignmentHash is! String ||
+          (assignmentHash.isNotEmpty &&
+              !RegExp(r'^[0-9a-f]{64}$').hasMatch(assignmentHash)))) {
+    return null;
+  }
   if (matchId is! String ||
       matchId.isEmpty ||
       phase is! String ||
@@ -215,6 +246,7 @@ WatchTransferEntry? _entry(Object? raw) {
     homeName: homeName,
     awayName: awayName,
     halfDurationMs: halfDurationMs,
+    assignmentHash: assignmentHash is String ? assignmentHash : '',
   );
 }
 
@@ -229,5 +261,6 @@ Map<String, Object?> _json(WatchTransferEntry entry) {
     'awayName': entry.awayName,
     'halfDurationMs': entry.halfDurationMs,
     'generation': entry.generation,
+    'assignmentHash': entry.assignmentHash,
   };
 }

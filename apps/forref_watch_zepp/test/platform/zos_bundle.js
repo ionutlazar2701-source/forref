@@ -5,6 +5,7 @@ import {
   O_WRONLY,
   openSync,
   readFileSync,
+  readdirSync,
   statSync,
   writeFileSync,
   writeSync,
@@ -88,6 +89,10 @@ export class LocalStorage {
 
 export function onKey() {}
 
+export function appPlugin() {
+  return null;
+}
+
 export const pushes = [];
 
 export function push(url) {
@@ -103,6 +108,7 @@ export {
   O_WRONLY,
   openSync,
   readFileSync,
+  readdirSync,
   statSync,
   writeFileSync,
   writeSync,

@@ -475,8 +475,10 @@ test("request evidence comes from the per-match registry", async () => {
   assert.equal(readControlledActivation(() => ({ status: "ok", text: "open" })), false);
   const selectPage = readFileSync(new URL("../page/gt/select/index.page.js", import.meta.url), "utf8");
   assert.equal(selectPage.includes("_activation"), false);
-  assert.equal(selectPage.includes("resolveSelectedMatch"), true);
-  assert.equal(selectPage.includes("admissionActivated"), true);
+  assert.equal(selectPage.includes("resolveSelectedMatch"), false);
+  assert.equal(selectPage.includes("openAssignedPreGame"), true);
+  assert.equal(selectPage.includes("readOperationalCatalogue"), true);
+  assert.equal(selectPage.includes("admissionActivated"), false);
   assert.equal(selectPage.includes("activationReported"), false);
   assert.equal(selectPage.includes("activationUncertain"), false);
   const settings = readFileSync(new URL("../page/gt/settings/index.page.js", import.meta.url), "utf8");

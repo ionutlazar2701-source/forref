@@ -63,23 +63,47 @@ function writeExact(fs, path, text) {
 }
 
 function listedNames(fs) {
-  if (!fs || typeof fs.readdirSync !== "function") return [];
+  const listing = directoryListing(fs);
+  return listing.status === "ok" ? listing.names : [];
+}
+
+function directoryListing(fs) {
+  if (!fs || typeof fs.readdirSync !== "function") {
+    return { status: "unreadable", names: [] };
+  }
   const names = [];
+  let unreadable = false;
   const dirs = [DATA_PREFIX, "."];
   for (let i = 0; i < dirs.length; i += 1) {
     try {
       const found = fs.readdirSync({ path: dirs[i] });
-      const list = Array.isArray(found) ? found : [];
-      for (let n = 0; n < list.length; n += 1) {
-        const raw = String(list[n]);
+      if (!Array.isArray(found)) {
+        unreadable = true;
+        continue;
+      }
+      for (let n = 0; n < found.length; n += 1) {
+        const raw = String(found[n]);
         const name = raw.split("/").pop();
-        if (name) names.push(name);
+        if (name && names.indexOf(name) < 0) names.push(name);
       }
     } catch (err) {
-      // A missing directory listing is not evidence that a named file is absent.
+      const message = String(err && err.message ? err.message : err);
+      if (message.indexOf("ENOENT") >= 0 || message.indexOf("No such") >= 0 || message.indexOf("not found") >= 0) {
+        continue;
+      }
+      unreadable = true;
     }
   }
-  return names;
+  return { status: unreadable ? "unreadable" : "ok", names: names };
+}
+
+function survivingArtifact(name) {
+  return name.indexOf("forref_assignment_v2.") === 0
+    || name.indexOf("forref_watch_goal_") === 0
+    || name.indexOf("forref_watch_controlled_") === 0
+    || name.indexOf("forref_watch_lifecycle_") === 0
+    || name.indexOf("forref_watch_transfer_v1.") === 0
+    || name === "forref_capture_bridge_001.journal";
 }
 
 function filePair(fs, name) {
@@ -209,7 +233,8 @@ export function readDurableInstallation(fs) {
 }
 
 export function resolveInstallation(fs) {
-  const names = listedNames(fs);
+  const listing = directoryListing(fs);
+  const names = listing.status === "ok" ? listing.names : [];
   const installation = {
     data: identityOf(readAt(fs, durablePath(INSTALLATION_FILE))),
     legacy: identityOf(readAt(fs, INSTALLATION_FILE)),
@@ -281,7 +306,11 @@ export function resolveInstallation(fs) {
     return success(known, false, installation.data.id ? "data" : "legacy", files, phase);
   }
 
-  if (statePresent) {
+  if (!known && listing.status === "unreadable") {
+    return recovery("listing-unreadable", files, phase, "listing");
+  }
+  const artifactPresent = !known && listing.names.some(survivingArtifact);
+  if (statePresent || artifactPresent) {
     const reason = activated ? "lost-identity-activated" : prepared ? "lost-identity-prepared" : "lost-identity-state";
     return recovery(reason, files, phase, "state");
   }
