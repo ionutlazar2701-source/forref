@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { canonicalAssignmentEnvelopeV2, parseAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
 import { assignmentFileName, commitVerifiedAssignment } from "../utils/assignment_store.js";
 import { openAssignedPreGame } from "../utils/assigned_pre_game.js";
+import { historicalTargets } from "../utils/historical_evidence.js";
 import { commitVerified, transferAdmissionName, transferRootName } from "../utils/match_registry.js";
 import { createMemoryTextStore } from "../utils/provision_transport.js";
 import { canonicalWatchProvisionV1, createMemoryProvisionStore, parseWatchProvisionV1, stageMarker } from "../utils/watch_provision.js";
@@ -166,4 +167,65 @@ test("corruption and an incompatible history on A leave B and C open", () => {
   assert.equal(openAssignedPreGame(box.deps(matchC.matchId)).reason, "incompatible-history");
   assert.equal(box.history["forref_watch_controlled_utc_score_declaration_v1." + matchC.matchId + ".txt"], before);
   assert.equal(openAssignedPreGame(box.deps(matchB.matchId)).view.homeName, "East");
+});
+
+test("a missing v2 assignment is not opened as a historical v1 configuration", () => {
+  const box = world([matchA]);
+  const missing = openAssignedPreGame(box.deps(matchA.matchId));
+  assert.equal(missing.ok, false);
+  assert.equal(missing.reason, "historical-v1");
+  const hash = sha256Hex(canonicalWatchProvisionV1(matchA));
+  const shifted = envelopeFor({ ...matchA, principalId: "principal-other" }, [{ participantId: "p-1", teamId: matchA.homeTeamId, name: null }], null);
+  box.assignments.files[assignmentFileName(matchA.matchId)] = shifted;
+  const conflict = openAssignedPreGame(box.deps(matchA.matchId));
+  assert.equal(conflict.reason, "conflict");
+  assert.equal(sha256Hex(canonicalWatchProvisionV1(matchA)), hash);
+  assert.equal(box.provisions[transferRootName(matchA.matchId)].root, canonicalWatchProvisionV1(matchA));
+});
+
+test("actual sporting filenames block only that match and stay byte-for-byte", () => {
+  const box = world([matchA, matchB]);
+  [matchA, matchB].forEach((doc) => {
+    commitVerifiedAssignment(box.assignments, envelopeFor(doc, null, null), installation);
+  });
+  const journal = historicalTargets(matchA.matchId).scoped.filter((name) => name.endsWith(".journal"))[0];
+  const witness = historicalTargets(matchA.matchId).scoped.filter((name) => name.endsWith(".witness"))[0];
+  const ledger = historicalTargets(matchA.matchId).scoped.filter((name) => name.endsWith(".ledger"))[0];
+  box.history[journal] = "present";
+  box.history[witness] = "present";
+  box.history[ledger] = "present";
+  const before = box.history[journal];
+  assert.equal(openAssignedPreGame(box.deps(matchA.matchId)).reason, "incompatible-history");
+  assert.equal(openAssignedPreGame(box.deps(matchB.matchId)).ok, true);
+  assert.equal(box.history[journal], before);
+  delete box.history[journal];
+  delete box.history[witness];
+  delete box.history[ledger];
+  box.history[historicalTargets(matchA.matchId).global[0]] = "unreadable";
+  assert.equal(openAssignedPreGame(box.deps(matchB.matchId)).reason, "history-unreadable");
+  assert.equal(box.history[historicalTargets(matchA.matchId).global[0]], "unreadable");
+});
+
+test("an interrupted assignment write retries the same canonical", () => {
+  const files = {};
+  let fail = true;
+  const store = {
+    read(name) {
+      if (!Object.prototype.hasOwnProperty.call(files, name)) return { status: "absent", text: "" };
+      return { status: "ok", text: files[name] };
+    },
+    write(name, text) {
+      if (fail) return { ok: false };
+      files[name] = text;
+      return { ok: true };
+    },
+  };
+  const canonical = envelopeFor(matchA, null, null);
+  assert.equal(commitVerifiedAssignment(store, canonical, installation).reason, "assignment-readback");
+  assert.equal(Object.prototype.hasOwnProperty.call(files, assignmentFileName(matchA.matchId)), false);
+  fail = false;
+  assert.equal(commitVerifiedAssignment(store, canonical, installation).reason, "committed");
+  assert.equal(files[assignmentFileName(matchA.matchId)], canonical);
+  assert.equal(commitVerifiedAssignment(store, canonical, installation).reason, "replay");
+  assert.equal(files[assignmentFileName(matchA.matchId)], canonical);
 });

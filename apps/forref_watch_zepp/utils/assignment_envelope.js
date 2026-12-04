@@ -38,6 +38,8 @@ export function canonicalAssignmentEnvelopeV2(document) {
       participantId: participant.participantId,
       teamId: participant.teamId,
       name: participant.name,
+      shirtNumber: participant.shirtNumber == null ? null : participant.shirtNumber,
+      role: participant.role == null ? null : participant.role,
     })),
     clock: { halfDurationMs: document.halfDurationMs },
     competitionRules: document.competitionRules === null ? null : {
@@ -118,7 +120,8 @@ function readParticipants(value, homeTeamId, awayTeamId) {
     const item = value[i];
     if (!item || typeof item !== "object" || Array.isArray(item)) return undefined;
     const keys = Object.keys(item);
-    if (keys.length !== 3 || !Object.prototype.hasOwnProperty.call(item, "participantId") || !Object.prototype.hasOwnProperty.call(item, "teamId") || !Object.prototype.hasOwnProperty.call(item, "name")) {
+    const expected = ["participantId", "teamId", "name", "shirtNumber", "role"];
+    if (keys.length !== expected.length || expected.some((key) => !Object.prototype.hasOwnProperty.call(item, key))) {
       return undefined;
     }
     if (!idOk(item.participantId) || !idOk(item.teamId)) return undefined;
@@ -126,12 +129,18 @@ function readParticipants(value, homeTeamId, awayTeamId) {
     if (item.name !== null && (typeof item.name !== "string" || item.name.length === 0 || item.name.length > 80 || item.name !== item.name.trim())) {
       return undefined;
     }
+    if (item.shirtNumber !== null && (typeof item.shirtNumber !== "number" || !Number.isInteger(item.shirtNumber) || item.shirtNumber < 1 || item.shirtNumber > 99)) {
+      return undefined;
+    }
+    if (item.role !== null && item.role !== "starter" && item.role !== "substitute") return undefined;
     if (seen[item.participantId]) return undefined;
     seen[item.participantId] = true;
     participants.push({
       participantId: item.participantId,
       teamId: item.teamId,
       name: item.name,
+      shirtNumber: item.shirtNumber,
+      role: item.role,
     });
   }
   return participants;

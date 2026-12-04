@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forref_match_core/forref_match_core.dart';
 import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:match_core/match_core.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
@@ -49,7 +50,9 @@ void main() {
     if (temp.existsSync()) temp.deleteSync(recursive: true);
   });
 
-  test('three verified assignments open from the stored envelope without activation', () async {
+  test(
+      'three verified assignments open from the stored envelope without activation',
+      () async {
     await _pair(temp, database, composition, identity);
     final bridge = _bridge(temp, composition, identity);
     final alpha = _match('Alpha', 'Beta', 45);
@@ -67,10 +70,12 @@ void main() {
         transferBridge: bridge,
       );
       expect(opened.status, 'waiting');
-      final stage = await composition.boundary.durableStore.readWatchProvisionStage(match.matchId);
+      final stage = await composition.boundary.durableStore
+          .readWatchProvisionStage(match.matchId);
       expect(stage?.stage, 'CONFIG_PREPARED');
       expect(
-        await composition.boundary.durableStore.readGenerationOneAuthorityRoot(match.matchId),
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(match.matchId),
         isNull,
       );
       final pending = await _post(bridge, {
@@ -82,15 +87,22 @@ void main() {
         'witness': _witness(),
       });
       expect(pending['disposition'], 'prepared');
-      final document = parseAssignmentEnvelopeV2(pending['assignment']! as String).document;
+      final document =
+          parseAssignmentEnvelopeV2(pending['assignment']! as String).document;
       expect(document, isNotNull);
       expect(document!.matchId, match.matchId);
       expect(document.recipientInstallationId, watchInstallation);
       expect(document.homeName, match.teams.home.name);
       expect(document.awayName, match.teams.away.name);
-      expect(document.halfDurationMs, match.settings.halfDurationSeconds * 1000);
+      expect(
+          document.halfDurationMs, match.settings.halfDurationSeconds * 1000);
       expect(document.participants, isEmpty);
       expect(document.competitionRules, isNull);
+      expect(pending['assignmentHash'], document.contentHash);
+      expect(pending['principalId'], document.principalId);
+      expect(pending['recipientInstallationId'], watchInstallation);
+      expect(pending['generation'], 1);
+      expect(pending['matchId'], match.matchId);
     }
 
     final store = VerifiedAssignmentStore(temp);
@@ -98,7 +110,8 @@ void main() {
 
     final restarted = VerifiedAssignmentStore(temp);
     expect(restarted.length, 3);
-    expect(restarted.find(alpha.matchId)?.canonical, store.find(alpha.matchId)?.canonical);
+    expect(restarted.find(alpha.matchId)?.canonical,
+        store.find(alpha.matchId)?.canonical);
 
     await bridge.stop();
     final retryBridge = _bridge(temp, composition, identity);
@@ -114,7 +127,10 @@ void main() {
     expect(retried.status, anyOf('waiting', 'replay'));
     expect(restarted.length, 3);
     expect(
-      WatchTransferRegistry(File('${temp.path}/${WatchTransferRegistry.fileName}')).read()?.length,
+      WatchTransferRegistry(
+              File('${temp.path}/${WatchTransferRegistry.fileName}'))
+          .read()
+          ?.length,
       3,
     );
 
@@ -164,7 +180,8 @@ void main() {
       transferBridge: retryBridge,
     );
     expect(wrong.status, 'recipient');
-    expect(restarted.find(delta.matchId)?.recipientInstallationId, otherInstallation);
+    expect(restarted.find(delta.matchId)?.recipientInstallationId,
+        otherInstallation);
     expect(restarted.length, 4);
 
     final captured = await composition.boundary.captureAndCommit(
@@ -179,10 +196,137 @@ void main() {
       (captured as DurableCommitFailure).reason,
       SqliteDurableMatchStore.sportingAuthoringRefusedReason,
     );
-    final source = File('lib/officiate/watch_match_transfer.dart').readAsStringSync();
+    final source =
+        File('lib/officiate/watch_match_transfer.dart').readAsStringSync();
     expect(source.contains('lockSelectedMatchAuthority'), isFalse);
     expect(source.contains('lockWatchAuthority'), isFalse);
     expect(source.contains('VerifiedAssignmentStore'), isTrue);
+  });
+
+  test(
+      'interrupted assignment persistence retries and a lost acknowledgement keeps the file',
+      () async {
+    await _pair(temp, database, composition, identity);
+    final match = _match('North', 'South', 45);
+    await database.upsertMatch(match);
+    final rules =
+        await MatchCompetitionRulesStore(temp).readEvidence(match.matchId);
+    final supplied = assignmentEnvelopeForMatch(
+      match: match,
+      principalId: identity.authorityPrincipalId,
+      recipientInstallationId: watchInstallation,
+      rules: rules,
+    );
+    expect(supplied, isA<AssignmentSupplied>());
+    final envelope = (supplied as AssignmentSupplied).envelope;
+    final store = VerifiedAssignmentStore(temp);
+    store.failBeforeRenameForTest = true;
+    final interrupted = store.commit(envelope);
+    expect(interrupted, isA<AssignmentRefused>());
+    expect((interrupted as AssignmentRefused).reason, 'assignment-readback');
+    expect(store.find(match.matchId), isNull);
+    store.failBeforeRenameForTest = false;
+    final published = store.commit(envelope);
+    expect(published, isA<AssignmentCommitted>());
+    final file = File(
+        '${temp.path}/${VerifiedAssignmentStore.fileNameFor(match.matchId)}');
+    final bytes = file.readAsStringSync();
+
+    final bridge = _bridge(temp, composition, identity);
+    final opened = await sendMatchToWatch(
+      storageRoot: temp,
+      database: database,
+      boundary: composition.boundary,
+      phoneOriginDeviceId: identity.originDeviceId,
+      principalId: identity.authorityPrincipalId,
+      match: match,
+      transferBridge: bridge,
+    );
+    expect(opened.status, anyOf('waiting', 'replay', 'syncing'));
+    expect(file.readAsStringSync(), bytes);
+    final stage = await composition.boundary.durableStore
+        .readWatchProvisionStage(match.matchId);
+    final v1Hash = stage!.contentHash;
+    final changed = AssignmentEnvelopeV2(
+      matchId: envelope.matchId,
+      recipientInstallationId: envelope.recipientInstallationId,
+      principalId: 'other-principal',
+      homeTeamId: envelope.homeTeamId,
+      homeName: envelope.homeName,
+      awayTeamId: envelope.awayTeamId,
+      awayName: envelope.awayName,
+      halfDurationMs: envelope.halfDurationMs,
+      participants: envelope.participants,
+      competitionRules: envelope.competitionRules,
+    );
+    final refused = store.commit(changed);
+    expect(refused, isA<AssignmentRefused>());
+    expect((refused as AssignmentRefused).reason, 'conflict');
+    expect(file.readAsStringSync(), bytes);
+    expect(
+      (await composition.boundary.durableStore
+              .readWatchProvisionStage(match.matchId))!
+          .contentHash,
+      v1Hash,
+    );
+
+    final pending = await _post(bridge, {
+      'operation': 'pending',
+      'installationId': watchInstallation,
+      'requestId': watchRequest,
+      'generation': 1,
+      'witness': _witness(),
+    });
+    expect(pending['disposition'], 'prepared');
+    expect(pending['assignmentHash'],
+        parseAssignmentEnvelopeV2(bytes).document!.contentHash);
+    expect(file.readAsStringSync(), bytes);
+    final refusedReceipt = await _post(bridge, {
+      'operation': 'verified',
+      'type': 'WATCH_PROVISION_VERIFIED_V1',
+      'readBack': true,
+      'installationId': watchInstallation,
+      'writerDeviceId': watchInstallation,
+      'requestId': watchRequest,
+      'matchId': match.matchId,
+      'contentHash': v1Hash,
+      'generation': 1,
+      'assignmentHash': 'ab' * 32,
+      'principalId': identity.authorityPrincipalId,
+      'recipientInstallationId': watchInstallation,
+    });
+    expect(refusedReceipt['reason'], 'assignment');
+    expect(file.readAsStringSync(), bytes);
+    await bridge.stop();
+
+    final quarantined = _match('East', 'West', 35);
+    await database.upsertMatch(quarantined);
+    final db =
+        sqlite3.open('${temp.path}/forref_match_memory/match_memory.sqlite');
+    db.execute(
+      '''
+      INSERT INTO committed_match_records (
+        record_id, match_id, origin_device_id, origin_sequence, record_json
+      ) VALUES (?, ?, 'phone', 1, '{}')
+      ''',
+      ['quarantine-${quarantined.matchId}', quarantined.matchId],
+    );
+    db.close();
+    final blocked = await sendMatchToWatch(
+      storageRoot: temp,
+      database: database,
+      boundary: composition.boundary,
+      phoneOriginDeviceId: identity.originDeviceId,
+      principalId: identity.authorityPrincipalId,
+      match: quarantined,
+      transferBridge: _bridge(temp, composition, identity),
+    );
+    expect(blocked.status, 'quarantine');
+    expect(
+      File('${temp.path}/${VerifiedAssignmentStore.fileNameFor(quarantined.matchId)}')
+          .existsSync(),
+      isFalse,
+    );
   });
 }
 
@@ -233,7 +377,8 @@ Future<void> _pair(
     canonicalMessage: document!.canonical,
     phoneOriginDeviceId: identity.originDeviceId,
   );
-  final stage = await composition.boundary.durableStore.readWatchProvisionStage(historical.matchId);
+  final stage = await composition.boundary.durableStore
+      .readWatchProvisionStage(historical.matchId);
   File('${temp.path}/$historicalWatchCorrelationName').writeAsStringSync(
     jsonEncode({
       'v': 1,
@@ -253,7 +398,8 @@ Future<void> _pair(
     correlationFile: File('${temp.path}/$historicalWatchCorrelationName'),
   );
   addTearDown(historicalBridge.stop);
-  expect(await historicalBridge.start(historical.matchId), WatchProvisionBridgeDisposition.listening);
+  expect(await historicalBridge.start(historical.matchId),
+      WatchProvisionBridgeDisposition.listening);
   final pairBridge = WatchProvisionDebugBridge(
     boundary: composition.boundary,
     phoneOriginDeviceId: identity.originDeviceId,

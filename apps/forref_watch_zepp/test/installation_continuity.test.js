@@ -173,3 +173,31 @@ test("a transfer file blocks a new installation uuid and is not copied onto the 
   assert.equal(Object.prototype.hasOwnProperty.call(stored.files, PROVISION_CORRELATION_FILE), false);
   assert.equal(source.includes("copyLegacy(fs, TRANSFER_"), false);
 });
+
+test("an assignment file and an unreadable directory listing do not mint a new installation", () => {
+  const assigned = memoryFs({
+    "forref_assignment_v2.aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.txt": "{\"schema\":\"forref.assignment.v2\"}",
+  });
+  const before = assigned.files["forref_assignment_v2.aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.txt"];
+  const blocked = resolveInstallation(assigned);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, "lost-identity-state");
+  assert.equal(blocked.created, false);
+  assert.equal(assigned.writes.length, 0);
+  assert.equal(assigned.files["forref_assignment_v2.aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.txt"], before);
+  const sporting = memoryFs({
+    "forref_watch_controlled_utc_score_v1.match.journal": "original-bytes",
+  });
+  const keptJournal = sporting.files["forref_watch_controlled_utc_score_v1.match.journal"];
+  assert.equal(resolveInstallation(sporting).reason, "lost-identity-state");
+  assert.equal(sporting.files["forref_watch_controlled_utc_score_v1.match.journal"], keptJournal);
+  const unreadable = memoryFs({});
+  unreadable.readdirSync = () => {
+    throw new Error("directory unreadable");
+  };
+  const listing = resolveInstallation(unreadable);
+  assert.equal(listing.ok, false);
+  assert.equal(listing.reason, "listing-unreadable");
+  assert.equal(listing.created, false);
+  assert.equal(unreadable.writes.length, 0);
+});

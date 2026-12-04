@@ -118,6 +118,7 @@ Future<WatchTransferOpen> sendMatchToWatch({
   if (root != null) return finish('authority', match.matchId);
   final committed = await boundary.durableStore
       .readCommittedForMatchWithQuarantine(match.matchId);
+  if (committed.hasQuarantine) return finish('quarantine', match.matchId);
   if (committed.records.isNotEmpty) return finish('records', match.matchId);
 
   final document = documentForSavedMatch(
@@ -150,6 +151,24 @@ Future<WatchTransferOpen> sendMatchToWatch({
     if (!released) return finish('storage', match.matchId);
   }
 
+  final supply = assignmentEnvelopeForMatch(
+    match: match,
+    principalId: principalId,
+    recipientInstallationId: paired.installationId,
+    rules: await MatchCompetitionRulesStore(storageRoot).readEvidence(
+      match.matchId,
+    ),
+  );
+  if (supply is AssignmentSupplyRefused) {
+    return finish(supply.reason, match.matchId);
+  }
+  final assignmentCommit = VerifiedAssignmentStore(storageRoot).commit(
+    (supply as AssignmentSupplied).envelope,
+  );
+  if (assignmentCommit is AssignmentRefused) {
+    return finish(assignmentCommit.reason, match.matchId);
+  }
+
   final existing =
       await boundary.durableStore.readWatchProvisionStage(match.matchId);
   if (existing != null) {
@@ -171,24 +190,6 @@ Future<WatchTransferOpen> sendMatchToWatch({
         prepared.contentHash != document.contentHash) {
       return finish('conflict', match.matchId);
     }
-  }
-
-  final supply = assignmentEnvelopeForMatch(
-    match: match,
-    principalId: principalId,
-    recipientInstallationId: paired.installationId,
-    rules: await MatchCompetitionRulesStore(storageRoot).readEvidence(
-      match.matchId,
-    ),
-  );
-  if (supply is AssignmentSupplyRefused) {
-    return finish(supply.reason, match.matchId);
-  }
-  final assignmentCommit = VerifiedAssignmentStore(storageRoot).commit(
-    (supply as AssignmentSupplied).envelope,
-  );
-  if (assignmentCommit is AssignmentRefused) {
-    return finish(assignmentCommit.reason, match.matchId);
   }
 
   if (historicalBridge != null &&

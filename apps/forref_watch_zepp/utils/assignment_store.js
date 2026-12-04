@@ -41,7 +41,13 @@ export function readVerifiedAssignment(store, matchId) {
   if (!read || read.status === "absent") return { status: "absent", document: null, reason: "" };
   if (read.status !== "ok") return { status: "unreadable", document: null, reason: "assignment-unreadable" };
   const parsed = parseAssignmentEnvelopeV2(read.text);
-  if (!parsed.document || parsed.document.matchId !== matchId) {
+  if (!parsed.document) {
+    if (parsed.reason && parsed.reason !== "schema") {
+      return { status: "incomplete", document: null, reason: "assignment-incomplete" };
+    }
+    return { status: "corrupt", document: null, reason: "assignment-corrupt" };
+  }
+  if (parsed.document.matchId !== matchId) {
     return { status: "corrupt", document: null, reason: "assignment-corrupt" };
   }
   return { status: "ok", document: parsed.document, reason: "" };

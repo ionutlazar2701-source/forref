@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 44,
-      "name": "1.0.44"
+      "code": 45,
+      "name": "1.0.45"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF SSR-001B"
+    "description": "FORREF SSR-001B-R1"
   },
   "permissions": [
     "data:os.device.info",

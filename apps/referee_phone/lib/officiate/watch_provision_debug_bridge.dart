@@ -796,6 +796,19 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
         body['generation'] != 1) {
       return _refused('receipt');
     }
+    final assignment = _assignmentCanonical(stage.matchId);
+    final AssignmentEnvelopeV2? assigned = assignment == null
+        ? null
+        : parseAssignmentEnvelopeV2(assignment).document;
+    if (assignment != null) {
+      if (assigned == null ||
+          body['assignmentHash'] != assigned.contentHash ||
+          body['principalId'] != assigned.principalId ||
+          body['recipientInstallationId'] != assigned.recipientInstallationId ||
+          body['matchId'] != assigned.matchId) {
+        return _refused('assignment');
+      }
+    }
     if (body['writerDeviceId'] != null &&
         body['writerDeviceId'] != installationId) {
       return _refused('installation');
@@ -835,6 +848,10 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       'saved': false,
       'durable': false,
       'd1Certified': false,
+      if (assigned != null) 'assignmentHash': assigned.contentHash,
+      if (assigned != null) 'principalId': assigned.principalId,
+      if (assigned != null)
+        'recipientInstallationId': assigned.recipientInstallationId,
     };
   }
 
@@ -963,7 +980,19 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
       'd1Certified': false,
     };
     final assignment = _assignmentCanonical(stage.matchId);
-    if (assignment != null) prepared['assignment'] = assignment;
+    if (assignment != null) {
+      final assigned = parseAssignmentEnvelopeV2(assignment).document;
+      if (assigned == null ||
+          assigned.principalId != document.principalId ||
+          assigned.recipientInstallationId != installationId ||
+          assigned.matchId != stage.matchId) {
+        return _refused('assignment');
+      }
+      prepared['assignment'] = assignment;
+      prepared['assignmentHash'] = assigned.contentHash;
+      prepared['principalId'] = assigned.principalId;
+      prepared['recipientInstallationId'] = assigned.recipientInstallationId;
+    }
     return prepared;
   }
 

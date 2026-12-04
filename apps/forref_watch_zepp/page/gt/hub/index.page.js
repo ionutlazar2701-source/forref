@@ -1,12 +1,11 @@
 import { readFileSync, writeFileSync } from "@zos/fs";
-import { push, back } from "@zos/router";
+import { back } from "@zos/router";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
 import { assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { logDevice, bindBack, stack } from "../../../utils/chrome";
-import { readDurableText } from "../../../utils/installation_continuity";
+import { durablePath, readDurableText } from "../../../utils/installation_continuity";
 import { INSTALLATION_FILE } from "../../../utils/installation_id";
-import { MATCH_REGISTRY_FILE, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
-import { inspectDeviceLifecycle, resumeDeviceLifecycle } from "../../../utils/match_lifecycle_device";
+import { transferAdmissionName, transferRootName } from "../../../utils/match_registry";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
@@ -31,7 +30,6 @@ function assignedDeps(matchId) {
   const store = fileAssignmentStore({ readFileSync: readFileSync, writeFileSync: writeFileSync });
   return {
     matchId: matchId,
-    registry: { read: () => readDurableText({ readFileSync: readFileSync }, MATCH_REGISTRY_FILE) },
     installation: { read: () => readDurableText({ readFileSync: readFileSync }, INSTALLATION_FILE) },
     openProvision: (rootName, admissionName) => {
       if (rootName !== transferRootName(matchId) || admissionName !== transferAdmissionName(matchId)) return null;
@@ -47,49 +45,61 @@ function assignedDeps(matchId) {
     },
     probe: (name) => {
       const read = readDurableText({ readFileSync: readFileSync }, name);
-      if (!read || read.status === "absent") return { status: "absent" };
-      if (read.status !== "ok") return { status: "unreadable" };
-      return { status: "present" };
+      if (!read || read.status === "absent") return { status: "absent", text: "" };
+      if (read.status !== "ok") return { status: "unreadable", text: "" };
+      return { status: "present", text: String(read.text) };
     },
   };
+}
+
+function rosterLabel(view) {
+  if (!view.participantsSupplied) return t("participantsUnavailable");
+  if (!view.participants || !view.participants.length) return t("participantsNone");
+  return t("participantFields");
 }
 
 Page({
   onInit(params) {
     const data = parse(params);
     this._matchId = typeof data.matchId === "string" ? data.matchId : "";
+    this._notice = "";
+  },
+  holdSession() {
+    this._notice = t("sessionLater");
+    this.build();
   },
   build() {
     const metrics = logDevice("hub");
     bindBack(false);
-    const opened = this._matchId ? openAssignedPreGame(assignedDeps(this._matchId)) : resumeDeviceLifecycle();
-    if (!opened.ok || !opened.view) {
-      const evidence = inspectDeviceLifecycle(opened.matchId || "");
-      const label = opened.uncertain ? t("lifecycleUncertain") : opened.reason === "lifecycle-held" ? t("lifecycleHeld") : t("noOpenMatch");
-      const code = (opened.diagnostic || opened.reason || "hub-reopen") + " owner=" + evidence.owner + " record=" + evidence.record;
+    if (!this._matchId) {
       stack(metrics, t("hub"), [
-        { label: label, color: TEXT_WARNING },
-        { label: code, color: TEXT_WARNING },
+        { label: t("noAssignedMatch"), color: TEXT_WARNING },
+        { label: t("back"), action: () => back() },
+      ]);
+      return;
+    }
+    const opened = openAssignedPreGame(assignedDeps(this._matchId));
+    if (!opened.ok || !opened.view) {
+      stack(metrics, t("hub"), [
+        { label: t("noOpenMatch"), color: TEXT_WARNING },
+        { label: opened.reason || "hub-reopen", color: TEXT_WARNING },
         { label: t("back"), action: () => back() },
       ]);
       return;
     }
     const view = opened.view;
     const span = minutes(view);
-    const roster = view.participantsSupplied
-      ? (view.participants && view.participants.length ? t("participantsSupplied") : t("participantsNone"))
-      : t("participantsUnavailable");
-    const rules = view.rulesSupplied ? t("rulesSupplied") : t("rulesUnavailable");
-    stack(metrics, view.homeName, [
+    const rows = [
       { label: view.awayName },
       { label: span + " + " + span },
-      { label: roster },
-      { label: rules },
-      { label: view.running ? t("clockPreview") : t("clockStopped"), color: TEXT_WARNING },
-      { label: t("warmup"), name: "hub-warmup", action: () => push({ url: "page/gt/warmup/index.page" }) },
-      { label: t("incident"), name: "hub-incident", action: () => push({ url: "page/gt/incident/index.page" }) },
-      { label: t("kickOff"), name: "hub-kickoff", action: () => push({ url: "page/gt/toss/index.page" }) },
+      { label: rosterLabel(view) },
+      { label: view.rulesSupplied ? t("rulesSupplied") : t("rulesUnavailable") },
+      { label: this._notice || t("clockStopped"), color: TEXT_WARNING },
+      { label: t("warmup"), name: "hub-warmup", action: () => this.holdSession() },
+      { label: t("incident"), name: "hub-incident", action: () => this.holdSession() },
+      { label: t("kickOff"), name: "hub-kickoff", action: () => this.holdSession() },
       { label: t("back"), action: () => back() },
-    ]);
+    ];
+    stack(metrics, view.homeName, rows);
   },
 });

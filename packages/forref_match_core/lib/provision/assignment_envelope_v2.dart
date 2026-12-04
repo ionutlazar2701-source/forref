@@ -8,6 +8,10 @@ import 'sha256_hex.dart';
 /// A missing JSON key is not this document. [participants] and
 /// [competitionRules] are null when the supplier did not provide them.
 /// An empty list is information that was supplied and is empty.
+///
+/// Each participant supplies participantId and teamId. name, shirtNumber,
+/// and role are present in the canonical and are null when the phone did
+/// not have them. This is not a claim that the roster is complete.
 const assignmentSchemaV2 = 'forref.assignment.v2';
 
 final class AssignmentParticipantV2 {
@@ -15,11 +19,20 @@ final class AssignmentParticipantV2 {
     required this.participantId,
     required this.teamId,
     required this.name,
+    this.shirtNumber,
+    this.role,
   });
 
   final String participantId;
   final String teamId;
   final String? name;
+
+  /// Null means the phone did not supply a shirt number.
+  final int? shirtNumber;
+
+  /// Null means the phone did not supply a role. When set, the wire value
+  /// is `starter` or `substitute`.
+  final String? role;
 }
 
 final class AssignmentEnvelopeV2 {
@@ -87,6 +100,8 @@ String canonicalAssignmentEnvelopeV2(AssignmentEnvelopeV2 document) {
             'participantId': participant.participantId,
             'teamId': participant.teamId,
             'name': participant.name,
+            'shirtNumber': participant.shirtNumber,
+            'role': participant.role,
           },
         )
         .toList(),
@@ -243,7 +258,7 @@ List<AssignmentParticipantV2>? _participants(
   for (final item in value) {
     if (item is! Map) return null;
     final map = item.cast<Object?, Object?>();
-    const keys = {'participantId', 'teamId', 'name'};
+    const keys = {'participantId', 'teamId', 'name', 'shirtNumber', 'role'};
     if (map.length != keys.length || !map.keys.every(keys.contains)) {
       return null;
     }
@@ -253,7 +268,18 @@ List<AssignmentParticipantV2>? _participants(
     if (teamId != homeTeamId && teamId != awayTeamId) return null;
     final name = map['name'];
     if (name != null &&
-        (name is! String || name.isEmpty || name.length > 80 || name != name.trim())) {
+        (name is! String ||
+            name.isEmpty ||
+            name.length > 80 ||
+            name != name.trim())) {
+      return null;
+    }
+    final shirt = map['shirtNumber'];
+    if (shirt != null && (shirt is! int || shirt < 1 || shirt > 99)) {
+      return null;
+    }
+    final role = map['role'];
+    if (role != null && role != 'starter' && role != 'substitute') {
       return null;
     }
     if (!seen.add(participantId)) return null;
@@ -262,6 +288,8 @@ List<AssignmentParticipantV2>? _participants(
         participantId: participantId,
         teamId: teamId,
         name: name as String?,
+        shirtNumber: shirt as int?,
+        role: role as String?,
       ),
     );
   }

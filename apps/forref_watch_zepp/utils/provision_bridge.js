@@ -421,19 +421,27 @@ export function acceptPrepared(body, installationId, requestId) {
     return { ok: false, reason: "binding" };
   }
   let assignment = "";
+  let assignmentHash = "";
+  let principalId = "";
   if (Object.prototype.hasOwnProperty.call(body, "assignment")) {
     if (typeof body.assignment !== "string") return { ok: false, reason: "assignment" };
     const parsedAssignment = parseAssignmentEnvelopeV2(body.assignment);
     const assigned = parsedAssignment.document;
     if (!assigned) return { ok: false, reason: parsedAssignment.reason || "assignment" };
     if (assigned.recipientInstallationId !== installationId) return { ok: false, reason: "recipient" };
+    if (assigned.principalId !== document.principalId) return { ok: false, reason: "conflict" };
     if (assigned.matchId !== document.matchId || assigned.halfDurationMs !== document.halfDurationMs) {
       return { ok: false, reason: "conflict" };
     }
     if (assigned.homeTeamId !== document.homeTeamId || assigned.awayTeamId !== document.awayTeamId || assigned.homeName !== document.homeName || assigned.awayName !== document.awayName) {
       return { ok: false, reason: "conflict" };
     }
+    if (body.assignmentHash !== assigned.contentHash || body.principalId !== assigned.principalId || body.recipientInstallationId !== installationId) {
+      return { ok: false, reason: "assignment-binding" };
+    }
     assignment = assigned.canonical;
+    assignmentHash = assigned.contentHash;
+    principalId = assigned.principalId;
   }
   return {
     ok: true,
@@ -447,6 +455,9 @@ export function acceptPrepared(body, installationId, requestId) {
     awayTeamId: document.awayTeamId,
     halfDurationMs: document.halfDurationMs,
     assignment: assignment,
+    assignmentHash: assignmentHash,
+    principalId: principalId,
+    recipientInstallationId: assignment ? installationId : "",
   };
 }
 
@@ -484,6 +495,9 @@ export function applyPrepared(admission, body, installationId, requestId) {
       generation: 1,
       readBack: true,
       requestId: requestId,
+      assignmentHash: prepared.assignmentHash || "",
+      principalId: prepared.principalId || "",
+      recipientInstallationId: prepared.recipientInstallationId || "",
     },
   };
 }
@@ -643,6 +657,11 @@ export function acceptVerified(body, receipt) {
   if (body.installationId !== receipt.installationId || body.generation !== 1) {
     return { ok: false, reason: "binding" };
   }
+  if (receipt.assignmentHash) {
+    if (body.assignmentHash !== receipt.assignmentHash || body.principalId !== receipt.principalId || body.recipientInstallationId !== receipt.recipientInstallationId) {
+      return { ok: false, reason: "binding" };
+    }
+  }
   return { ok: true, reason: body.reason || "" };
 }
 
@@ -655,7 +674,7 @@ export function transferPresentation(view, attempt, limit) {
   let result = "failed";
   if (pairingRetryable(view)) result = "phone-unreachable";
   else if (reason.indexOf("installation") >= 0 || reason.indexOf("recovery-required") >= 0) result = "writer-kept";
-  else if (reason === "binding" || reason === "canonical" || reason === "conflict" || reason === "reprovision" || reason.indexOf("generation") >= 0) result = "conflict";
+  else if (reason === "binding" || reason === "canonical" || reason === "conflict" || reason === "reprovision" || reason === "assignment-binding" || reason === "assignment-missing" || reason === "assignment-incomplete" || reason.indexOf("generation") >= 0) result = "conflict";
   else if (reason === "registry-write" || reason === "root-write" || reason === "root-readback" || reason === "verification-write" || reason === "verification-readback") result = "storage";
   return { done: true, view: Object.assign({}, view || {}, { result: result, attempts: attempt }) };
 }
@@ -832,7 +851,34 @@ async function runPrepareBody(deps, installation) {
       return { ok: false, stage: "prepared", reason: "registry", installationId: installation.id, requestId: correlation.requestId, matchId: pending.matchId, transport: "refused", durable: false };
     }
   }
+  if (deps.transfer) {
+    const required = acceptPrepared(pending, installation.id, correlation.requestId);
+    if (required.ok && !required.assignment) {
+      return {
+        ok: false,
+        stage: "prepared",
+        reason: "assignment-missing",
+        installationId: installation.id,
+        requestId: correlation.requestId,
+        matchId: required.matchId || (pending && pending.matchId) || "",
+        transport: "refused",
+        durable: false,
+      };
+    }
+  }
   const verified = applyPrepared(admission, pending, installation.id, correlation.requestId);
+  if (verified.ok && deps.transfer && !verified.assignment) {
+    return {
+      ok: false,
+      stage: "prepared",
+      reason: "assignment-missing",
+      installationId: installation.id,
+      requestId: correlation.requestId,
+      matchId: verified.matchId,
+      transport: "refused",
+      durable: false,
+    };
+  }
   if (verified.ok && verified.assignment) {
     if (typeof deps.commitAssignment !== "function") {
       return {

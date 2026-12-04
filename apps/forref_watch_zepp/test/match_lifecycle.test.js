@@ -325,7 +325,8 @@ test("the lifecycle route does not import the diagnostic clock or a sporting wri
   assert.equal(toss.includes("tossWinner"), false);
   assert.equal(toss.includes("tossChoice"), false);
   assert.equal(enter.includes("startControlledActivation"), false);
-  assert.equal(enter.includes("openDeviceLifecycle"), true);
+  assert.equal(enter.includes("openDeviceLifecycle"), false);
+  assert.equal(enter.includes("openAssignedPreGame"), true);
   assert.equal(incident.includes("recordingUnavailable"), true);
   assert.equal(incident.includes("goal_capture"), false);
   const controls = readFileSync(new URL("../page/gt/match-controls/index.page.js", import.meta.url), "utf8");

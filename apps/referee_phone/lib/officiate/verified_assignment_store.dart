@@ -17,6 +17,10 @@ final class VerifiedAssignmentStore {
 
   final Directory root;
 
+  /// Test hook. When set, the temporary file is written and the primary
+  /// file is left unpublished. A later commit of the same canonical publishes it.
+  bool failBeforeRenameForTest = false;
+
   AssignmentCommit commit(AssignmentEnvelopeV2 envelope) {
     final canonical = envelope.canonical;
     final parsed = parseAssignmentEnvelopeV2(canonical).document;
@@ -26,10 +30,12 @@ final class VerifiedAssignmentStore {
       return const AssignmentRefused('assignment');
     }
     final existing = _read(envelope.matchId);
-    if (existing == null) return const AssignmentRefused('assignment-unreadable');
+    if (existing == null)
+      return const AssignmentRefused('assignment-unreadable');
     if (existing != _missing) {
       if (existing.canonical == canonical) return AssignmentReplayed(existing);
-      if (existing.recipientInstallationId != envelope.recipientInstallationId) {
+      if (existing.recipientInstallationId !=
+          envelope.recipientInstallationId) {
         return const AssignmentRefused('recipient');
       }
       return const AssignmentRefused('conflict');
@@ -87,6 +93,7 @@ final class VerifiedAssignmentStore {
     try {
       temporary.writeAsStringSync(stored.canonical, flush: true);
       if (temporary.readAsStringSync() != stored.canonical) return false;
+      if (failBeforeRenameForTest) return false;
       temporary.renameSync(file.path);
       return file.readAsStringSync() == stored.canonical;
     } on Object {
@@ -147,6 +154,10 @@ final class AssignmentRefused extends AssignmentCommit {
 /// Builds the envelope from what FMobile already holds.
 ///
 /// Squads on [match] are supplied information, including an empty squad.
+///
+/// participantId and teamId are taken from the squad. name, shirtNumber, and
+/// role are copied only when the player has them; otherwise the canonical
+/// carries null. A null field is unavailable, not a complete roster.
 /// Competition rules are null when the rules file has no row for the match.
 /// An unreadable rules file is [AssignmentSupplyRefused], not a default.
 AssignmentSupply assignmentEnvelopeForMatch({
@@ -177,12 +188,16 @@ AssignmentSupply assignmentEnvelopeForMatch({
         participantId: player.playerId,
         teamId: homeId,
         name: player.name,
+        shirtNumber: player.shirtNumber,
+        role: player.role?.jsonValue,
       ),
     for (final player in match.squads.away.players)
       AssignmentParticipantV2(
         participantId: player.playerId,
         teamId: awayId,
         name: player.name,
+        shirtNumber: player.shirtNumber,
+        role: player.role?.jsonValue,
       ),
   ];
   final envelope = AssignmentEnvelopeV2(
