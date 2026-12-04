@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
+import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import '../support/configuration_binding.dart';
 
 void main() {
@@ -22,22 +23,25 @@ void main() {
     await db.close();
   });
 
-  test('upsert and get round-trip the canonical match', () async {
-    final match = codec.fromJson(_canonicalMap());
-    await db.upsertMatch(match);
+  test('a prepared match round-trips and a sporting document is refused',
+      () async {
+    final prepared = _readyMatch(DateTime.utc(2026, 9, 4, 10));
+    await db.upsertMatch(prepared);
+    final loaded = await db.getMatch(prepared.matchId);
+    expect(loaded!.status, MatchStatus.ready);
+    expect(loaded.events, isEmpty);
+    expect(loaded.score.home, 0);
 
-    final loaded = await db.getMatch(match.matchId);
-    expect(loaded, isNotNull);
-    expect(loaded!.status, MatchStatus.live);
-    expect(loaded.score.home, 1);
-    expect(loaded.events, hasLength(3));
-    expect(loaded.events[1].status, EventStatus.incomplete);
-    expect(loaded.events[2].data.inPlayer!.shirtNumber, 18);
-    expect(loaded.currentState.elapsedSeconds, 642);
-    expect(loaded.sync.syncState, SyncState.localOnly);
+    final sporting = codec.fromJson(_canonicalMap());
+    await expectLater(
+      db.upsertMatch(sporting),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    expect(await db.getMatch(sporting.matchId), isNull);
+    expect((await db.getMatch(prepared.matchId))!.events, isEmpty);
   });
 
-  test('event + derived score + history write in one save', () async {
+  test('a legacy event rewrite is refused', () async {
     final now = DateTime.utc(2026, 9, 4, 10);
     var match = lifecycle.applyKickOff(_readyMatch(now), now);
     final goal = factory.create(
@@ -53,19 +57,11 @@ void main() {
       ),
     );
     match = reducer.applyNewEvent(match, goal);
-    match = reducer.applyEventUpdate(
-      match,
-      goal.copyWith(type: EventType.yellowCard),
-      historyId: 'h1',
-      now: now.add(const Duration(seconds: 5)),
+    await expectLater(
+      db.upsertMatch(match),
+      throwsA(isA<ConfigurationFrozen>()),
     );
-
-    await db.upsertMatch(match);
-    final loaded = await db.getMatch(match.matchId);
-    expect(loaded!.events.single.type, EventType.yellowCard);
-    expect(loaded.score.home, 0);
-    expect(loaded.history, hasLength(1));
-    expect(loaded.history.single.previousValue['type'], 'goal');
+    expect(await db.getMatch(match.matchId), isNull);
   });
 
   test('list is newest first', () async {

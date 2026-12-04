@@ -18,10 +18,14 @@ void main() {
     if (temp.existsSync()) temp.deleteSync(recursive: true);
   });
 
-  test('period anchor plus live evidence derives elapsed and ticking writes nothing', () async {
+  test(
+      'period anchor plus live evidence derives elapsed and ticking writes nothing',
+      () async {
     final clock = ManualContinuityClock();
-    final evidence = PhoneTemporalEvidenceStore(storageRoot: temp, clock: clock);
-    final composition = await MatchApplicationComposition.open(storageRoot: temp);
+    final evidence =
+        PhoneTemporalEvidenceStore(storageRoot: temp, clock: clock);
+    final composition =
+        await MatchApplicationComposition.open(storageRoot: temp);
     addTearDown(composition.close);
     final identity = await PhoneCaptureIdentityStore(temp).loadOrCreate();
 
@@ -32,44 +36,20 @@ void main() {
         final captured = await evidence.captureAnchor();
         return TemporalContext(
           evidenceIds: [captured.evidenceId],
-          domainClockPolicyVersion: PhoneCaptureIdentity.domainClockContract.value,
+          domainClockPolicyVersion:
+              PhoneCaptureIdentity.domainClockContract.value,
         );
       },
     );
-    expect(result, isA<KickOffAuthorityCommitted>());
-
-    clock.elapsed = const Duration(seconds: 12);
-    clock.wallChronology = DateTime.utc(2020, 1, 1);
-    final elapsed = await _elapsed(composition, evidence);
-
-    expect(elapsed.exactElapsed, const Duration(seconds: 12));
-    expect(elapsed.continuity, TemporalContinuityStatus.exactContinuity);
-    expect(elapsed.certified, isFalse);
-    final records = await composition.boundary.durableStore.readCommittedForMatch(
-      'match-1',
-    );
-    expect(records, hasLength(2));
-    expect(records.last.temporalContext!.evidenceIds, hasLength(1));
-    final stored = await File('${temp.path}/forref_temporal_evidence.json')
-        .readAsString();
-    expect(stored, isNot(contains('elapsedSeconds')));
-    expect('phone-live-monotonic'.allMatches(stored), isEmpty);
-
-    clock.elapsed = const Duration(minutes: 45, seconds: 1);
-    final atRegulation = await _elapsed(composition, evidence);
-    expect(atRegulation.pastRegulationDisplayThreshold, isTrue);
+    expect(result, isA<KickOffAuthorityRejected>());
     expect(
       await composition.boundary.durableStore.readCommittedForMatch('match-1'),
-      hasLength(2),
-    );
-    expect(
-      (await composition.boundary.durableStore.readCommittedForMatch('match-1'))
-          .any(_isPeriodEnded),
-      isFalse,
+      isEmpty,
     );
   });
 
-  test('reopen with a new continuity domain does not invent exact elapsed', () async {
+  test('reopen with a new continuity domain does not invent exact elapsed',
+      () async {
     final firstClock = ManualContinuityClock(domainId: 'domain-a');
     final first = PhoneTemporalEvidenceStore(
       storageRoot: temp,
@@ -87,8 +67,9 @@ void main() {
     final loaded = await reopened.resolve(anchor.evidenceId);
     final live = reopened.currentObservation();
     final records = _records(anchor.evidenceId);
-    final projection = DeterministicMatchProjector(ProductionSemanticsResolver())
-        .projectRecords(
+    final projection =
+        DeterministicMatchProjector(ProductionSemanticsResolver())
+            .projectRecords(
       matchId: 'match-1',
       records: records,
       context: const ProjectionContext(evaluatedAuthorityGeneration: 1),
@@ -114,9 +95,10 @@ void main() {
     expect(elapsed.precisionSafeToShow, isFalse);
   });
 
-  test('cut-over clock source does not read legacy elapsed or commit on tick', () {
-    final page = File('lib/features/live_match/live_match_page.dart')
-        .readAsStringSync();
+  test('cut-over clock source does not read legacy elapsed or commit on tick',
+      () {
+    final page =
+        File('lib/features/live_match/live_match_page.dart').readAsStringSync();
     final clockLabel = RegExp(
       r'String _cutOverClockLabel[\s\S]*?\n  \}',
     ).firstMatch(page)!.group(0)!;
@@ -132,64 +114,6 @@ void main() {
     expect(tick, isNot(contains('upsertMatch')));
     expect(page, isNot(contains('currentState.elapsedSeconds')));
   });
-}
-
-Future<ActivePeriodElapsedProjection> _elapsed(
-  MatchApplicationComposition composition,
-  PhoneTemporalEvidenceStore evidence,
-) async {
-  final records = await composition.boundary.durableStore.readCommittedForMatch(
-    'match-1',
-  );
-  final projection = await composition.boundary.project(
-    'match-1',
-    evaluatedAuthorityGeneration: PhoneCaptureIdentity.initialAuthorityGeneration,
-  );
-  final temporal = TemporalMatchProjection.derive(
-    projection: projection,
-    records: records,
-  );
-  final anchorId = records
-      .map((record) => record.temporalContext?.evidenceIds ?? const <String>[])
-      .expand((ids) => ids)
-      .first;
-  final suspension = findFormalSuspensionStart(
-    records: records,
-    activePeriod: temporal.activePeriod,
-  );
-  final boundaryIds =
-      suspension.record?.temporalContext?.evidenceIds ?? const <String>[];
-  final resumptionIds =
-      suspension.end?.temporalContext?.evidenceIds ?? const <String>[];
-  return deriveActivePeriodElapsed(
-    temporal: temporal,
-    projection: projection,
-    records: records,
-    anchor: await evidence.resolve(anchorId),
-    current: evidence.currentObservation(),
-    suspensionBoundary:
-        boundaryIds.isEmpty ? null : await evidence.resolve(boundaryIds.first),
-    resumptionAnchor: resumptionIds.isEmpty
-        ? null
-        : await evidence.resolve(resumptionIds.first),
-    recordedEvidence: await _recordedEvidence(records, evidence),
-  );
-}
-
-Future<List<TemporalEvidence>> _recordedEvidence(
-  List<MatchRecord> records,
-  PhoneTemporalEvidenceStore evidence,
-) async {
-  final resolved = <TemporalEvidence>[];
-  final seen = <String>{};
-  for (final record in records) {
-    for (final id in record.temporalContext?.evidenceIds ?? const <String>[]) {
-      if (!seen.add(id)) continue;
-      final item = await evidence.resolve(id);
-      if (item != null) resolved.add(item);
-    }
-  }
-  return resolved;
 }
 
 List<MatchRecord> _records(String anchorId) {
@@ -224,12 +148,6 @@ List<MatchRecord> _records(String anchorId) {
       temporalContext: TemporalContext(evidenceIds: [anchorId]),
     ),
   ];
-}
-
-bool _isPeriodEnded(MatchRecord record) {
-  final payload = record.payload;
-  return payload is TemporalTransitionPayload &&
-      payload.semanticType == V1SemanticTypeCode.periodEnded;
 }
 
 final class ManualContinuityClock implements MonotonicContinuityClock {

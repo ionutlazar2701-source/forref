@@ -6,6 +6,7 @@ import 'package:forref_match_core/forref_match_core.dart';
 import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
+import 'package:referee_phone/infrastructure/match_memory/uuid_record_identity_generator.dart';
 
 void main() {
   late Directory temp;
@@ -68,7 +69,7 @@ void main() {
     );
     expect(denied, isA<DurableCommitFailure>());
     expect((denied as DurableCommitFailure).reason,
-        contains('watch provision reserves'));
+        SqliteDurableMatchStore.sportingAuthoringRefusedReason);
     final period = await composition.boundary.commitPeriodStarted(
       identity.contextFor('match-watch-001'),
       period: const PeriodIdentity(index: 1),
@@ -76,7 +77,7 @@ void main() {
     );
     expect(period, isA<DurableCommitFailure>());
     expect((period as DurableCommitFailure).reason,
-        contains('watch provision reserves'));
+        SqliteDurableMatchStore.sportingAuthoringRefusedReason);
     final records =
         await composition.boundary.durableStore.readCommittedForMatch(
       'match-watch-001',
@@ -172,12 +173,43 @@ void main() {
 
   test('an existing phone goal blocks watch provisioning', () async {
     final context = identity.contextFor('match-phone-history');
-    final goal = await composition.boundary.commitGoal(
-      context,
-      scoringTeamId: MatchTeamId('team-alpha-001'),
-      captureIntentId: 'intent-existing',
+    await composition.close();
+    final admitted = SqliteDurableMatchStore.open(composition.databaseFile);
+    expect(
+      await admitted.commitGenerationOneAuthorityRoot(
+        GenerationOneAuthorityRoot(
+          matchId: context.matchId,
+          principalId: context.authorityPrincipalId,
+          deviceId: context.originDeviceId,
+        ),
+      ),
+      isA<GenerationOneRootCommitSuccess>(),
+    );
+    final goal = await admitted.commitAtNextOriginSequence(
+      AuthoritativeRecordBuilder(
+        identityGenerator: const UuidRecordIdentityGenerator(),
+      ).build(
+        context: context,
+        recordKind: RecordKind.humanDetermination,
+        payload: GoalPayload(
+          scoringTeamId: MatchTeamId('team-alpha-001'),
+          captureIntentId: 'intent-existing',
+          domainContractVersion: context.domainContractVersion,
+          competitionRulesContext: context.competitionRulesContext,
+        ),
+        integrity: const IntegrityMetadata(),
+      ),
     );
     expect(goal, isA<DurableCommitSuccess>());
+    await admitted.close();
+    composition = await MatchApplicationComposition.open(storageRoot: temp);
+    composition.boundary.durableStore.observeConfiguration =
+        (matchId, stage) async {
+      return WatchConfigurationObservation(
+        contentHash: fixture['contentHash']! as String,
+        rulesFingerprint: 'rules-unresolved',
+      );
+    };
     final message =
         canonical.replaceFirst('match-watch-001', 'match-phone-history');
     final refused = await composition.boundary.prepareWatchOperatedMatch(
