@@ -46,15 +46,13 @@ void main() {
     final page = File(
       'lib/features/live_match/live_match_page.dart',
     ).readAsStringSync();
-    final end = RegExp(
-      r'Future<void> _endPeriod[\s\S]*?\n  \}',
-    ).firstMatch(page)!.group(0)!;
-    expect(end, contains('commitPeriodEnded'));
-    expect(end, isNot(contains('fullTime')));
-    expect(end, isNot(contains('finish')));
-    expect(end, isNot(contains('halfTime')));
-    expect(end, isNot(contains('MatchLifecycle')));
-    expect(end, isNot(contains('elapsedSeconds')));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('commitPeriodEnded')));
+    expect(page, isNot(contains('l10n.fullTime')));
+    expect(page, isNot(contains('session.finish')));
+    expect(page, isNot(contains('halfTime')));
+    expect(page, isNot(contains('MatchLifecycle')));
+    expect(page, isNot(contains('elapsedSeconds')));
     final ticker = RegExp(
       r'void _syncClockTicker[\s\S]*?\n  \}',
     ).firstMatch(page)!.group(0)!;

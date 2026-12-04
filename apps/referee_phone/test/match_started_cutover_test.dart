@@ -96,7 +96,8 @@ void main() {
   test('kick-off UI path does not call legacy kickOff', () {
     final page =
         File('lib/features/live_match/live_match_page.dart').readAsStringSync();
-    expect(page, contains('commitKickOff'));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('commitKickOff')));
     expect(page, isNot(contains('commitMatchStarted')));
     expect(page, isNot(contains('session.kickOff')));
     expect(page, isNot(contains('.kickOff(')));

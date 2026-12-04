@@ -129,6 +129,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveMatch => 'Live Match';
 
   @override
+  String get awaitingWatch => 'Sporting events are recorded on the watch.';
+
+  @override
   String get kickOff => 'Kick-off';
 
   @override

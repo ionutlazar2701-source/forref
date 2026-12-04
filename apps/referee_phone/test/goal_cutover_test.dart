@@ -44,7 +44,8 @@ void main() {
     final page =
         File('lib/features/live_match/live_match_page.dart').readAsStringSync();
     expect(page, contains('readScoreProjection'));
-    expect(page, contains('commitGoal'));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('commitGoal')));
     expect(page, contains('projection is! KnownScore'));
     expect(page, contains('_scoreProjection = const ScoreUnavailable()'));
     expect(

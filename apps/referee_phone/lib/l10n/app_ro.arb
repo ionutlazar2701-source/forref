@@ -39,6 +39,7 @@
   "playerNumber": "Număr",
   "playerName": "Nume",
   "liveMatch": "Meci live",
+  "awaitingWatch": "Evenimentele de joc se înregistrează pe ceas.",
   "kickOff": "Start",
   "matchStarted": "Meci început",
   "kickOffNotSaved": "Startul nu a fost salvat",

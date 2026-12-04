@@ -94,7 +94,8 @@ void main() {
     expect(boundary, isNot(contains('context.competitionRulesContext')));
     expect(live, isNot(contains('NONE_REQUIRED')));
     expect(live, isNot(contains('noneRequired')));
-    expect(live, contains('commitMatchEnded'));
+    expect(live, contains('awaitingWatch'));
+    expect(live, isNot(contains('commitMatchEnded')));
     expect(live, isNot(contains('captureAndCommit')));
   });
 

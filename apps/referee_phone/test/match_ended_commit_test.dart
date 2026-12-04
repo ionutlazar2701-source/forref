@@ -65,7 +65,8 @@ void main() {
     expect(command, isNot(contains('score')));
     expect(command, isNot(contains('required CompetitionRulesContext rules')));
     expect(command, isNot(contains('MatchLifecycle')));
-    expect(page, contains('commitMatchEnded'));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('commitMatchEnded')));
     expect(page, isNot(contains('captureAndCommit')));
     expect(legacy, isNot(contains('MATCH_ENDED')));
     expect(legacy, isNot(contains('commitMatchEnded')));

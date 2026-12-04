@@ -129,6 +129,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get liveMatch => 'Meci live';
 
   @override
+  String get awaitingWatch => 'Evenimentele de joc se înregistrează pe ceas.';
+
+  @override
   String get kickOff => 'Start';
 
   @override

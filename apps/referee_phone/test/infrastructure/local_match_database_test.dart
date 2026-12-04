@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import '../support/configuration_binding.dart';
 
@@ -76,6 +79,167 @@ void main() {
 
   test('missing match is null', () async {
     expect(await db.getMatch('nope'), isNull);
+  });
+
+  test('direct table writes leave a historical legacy match unchanged',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('legacy_direct_');
+    addTearDown(() async {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final file = File('${dir.path}/legacy.sqlite');
+    final created = LocalMatchDatabase(NativeDatabase(file));
+    bindStorageOnlyMatchWrites(created);
+    final now = DateTime.utc(2026, 9, 4, 10);
+    final prepared = _readyMatch(now, id: 'hist');
+    await created.upsertMatch(prepared);
+    await created.close();
+
+    var sporting = lifecycle.applyKickOff(prepared, now);
+    sporting = reducer.applyNewEvent(
+      sporting,
+      factory.create(
+        eventId: 'g1',
+        matchId: sporting.matchId,
+        type: EventType.goal,
+        periodId: PeriodId.firstHalf,
+        matchTime: 12,
+        now: now,
+        data: const EventData(
+          teamId: 'h',
+          player: PlayerRef(playerId: 'p', isUnknown: false),
+        ),
+      ),
+    );
+    final raw = sqlite3.open(file.path);
+    raw.execute(
+      'UPDATE matches SET status = ?, score_home = ?, score_away = ?, document_json = ? WHERE match_id = ?',
+      [
+        sporting.status.jsonValue,
+        sporting.score.home,
+        sporting.score.away,
+        jsonEncode(codec.documentToJson(sporting)),
+        sporting.matchId,
+      ],
+    );
+    raw.execute(
+      'INSERT INTO match_events (event_id, match_id, sort_order, event_json) VALUES (?, ?, ?, ?)',
+      [
+        sporting.events.single.eventId,
+        sporting.matchId,
+        0,
+        jsonEncode(codec.eventToJson(sporting.events.single)),
+      ],
+    );
+    raw.close();
+
+    final historical = LocalMatchDatabase(NativeDatabase(file));
+    addTearDown(historical.close);
+    bindStorageOnlyMatchWrites(historical);
+    final before = await historical.getMatch('hist');
+    expect(before!.status, MatchStatus.live);
+    expect(before.events, hasLength(1));
+    expect(before.score.home, sporting.score.home);
+
+    final companion = MatchesCompanion.insert(
+      matchId: 'other',
+      status: 'live',
+      date: '2026-09-04',
+      createdAt: now,
+      updatedAt: now,
+      scoreHome: 3,
+      scoreAway: 0,
+      syncState: 'local',
+      documentJson: '{}',
+    );
+    await expectLater(
+      historical.into(historical.matches).insert(companion),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      (historical.update(historical.matches)
+            ..where((row) => row.matchId.equals('hist')))
+          .write(const MatchesCompanion(scoreHome: Value(9))),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      (historical.delete(historical.matchEvents)
+            ..where((row) => row.matchId.equals('hist')))
+          .go(),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.customInsert(
+        'INSERT INTO matches (match_id, status, date, created_at, updated_at, score_home, score_away, sync_state, document_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        variables: [
+          Variable<String>('bypass'),
+          Variable<String>('live'),
+          Variable<String>('2026-09-04'),
+          Variable<int>(0),
+          Variable<int>(0),
+          Variable<int>(1),
+          Variable<int>(0),
+          Variable<String>('local'),
+          Variable<String>('{}'),
+        ],
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.customUpdate(
+        'UPDATE matches SET score_home = 9 WHERE match_id = ?',
+        variables: [Variable<String>('hist')],
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.customStatement(
+        "DELETE FROM match_events WHERE match_id = 'hist'",
+      ),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+    await expectLater(
+      historical.batch((batch) {
+        batch.insert(historical.matches, companion);
+      }),
+      throwsA(isA<ConfigurationFrozen>()),
+    );
+
+    final after = await historical.getMatch('hist');
+    expect(after!.status, before.status);
+    expect(after.score.home, before.score.home);
+    expect(after.score.away, before.score.away);
+    expect(after.events.single.eventId, before.events.single.eventId);
+    expect(await historical.getMatch('other'), isNull);
+    expect(await historical.getMatch('bypass'), isNull);
+  });
+
+  test('application code does not open a sporting writer beside the guards',
+      () {
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .where((file) => !file.path.endsWith('.g.dart'));
+    for (final file in files) {
+      final text = file.readAsStringSync();
+      final normalized = file.path.replaceAll('\\', '/');
+      if (normalized.endsWith('local_match_database.dart')) {
+        expect(text, contains('_FMobileSportingWriteGuard'));
+        continue;
+      }
+      expect(text, isNot(contains('.into(')), reason: normalized);
+      expect(text, isNot(contains('customInsert')), reason: normalized);
+      expect(text, isNot(contains('customUpdate')), reason: normalized);
+      expect(text, isNot(contains('customStatement')), reason: normalized);
+      expect(text, isNot(contains('.batch(')), reason: normalized);
+      if (normalized.endsWith('match_application_composition.dart')) {
+        expect(text, contains('SportingAuthoringAdmission.refused'));
+        continue;
+      }
+      expect(text, isNot(contains('SqliteDurableMatchStore.open')),
+          reason: normalized);
+    }
   });
 }
 

@@ -9,6 +9,82 @@ import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.d
 
 part 'local_match_database.g.dart';
 
+final class _SportingWritePermit {
+  int depth = 0;
+}
+
+/// Refuses row changes that do not come from [LocalMatchDatabase]'s authorized
+/// writer. Schema statements and reads stay open.
+final class _FMobileSportingWriteGuard extends QueryInterceptor {
+  _FMobileSportingWriteGuard(this._permit);
+
+  final _SportingWritePermit _permit;
+
+  void _refuse(String statement) {
+    if (_permit.depth != 0) return;
+    final sql = statement.trimLeft().toLowerCase();
+    if (sql.startsWith('insert') ||
+        sql.startsWith('update') ||
+        sql.startsWith('delete') ||
+        sql.startsWith('replace')) {
+      throw ConfigurationFrozen('sporting-authoring-refused');
+    }
+  }
+
+  @override
+  Future<int> runInsert(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    _refuse(statement);
+    return super.runInsert(executor, statement, args);
+  }
+
+  @override
+  Future<int> runUpdate(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    _refuse(statement);
+    return super.runUpdate(executor, statement, args);
+  }
+
+  @override
+  Future<int> runDelete(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    _refuse(statement);
+    return super.runDelete(executor, statement, args);
+  }
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    _refuse(statement);
+    return super.runCustom(executor, statement, args);
+  }
+
+  @override
+  Future<void> runBatched(
+    QueryExecutor executor,
+    BatchedStatements statements,
+  ) {
+    if (_permit.depth == 0) {
+      for (final statement in statements.statements) {
+        _refuse(statement);
+      }
+    }
+    return super.runBatched(executor, statements);
+  }
+}
+
 @DataClassName('StoredMatch')
 class Matches extends Table {
   TextColumn get matchId => text()();
@@ -62,10 +138,15 @@ class MatchHistory extends Table {
 @DriftDatabase(tables: [Matches, MatchEvents, MatchHistory])
 class LocalMatchDatabase extends _$LocalMatchDatabase {
   LocalMatchDatabase([QueryExecutor? executor])
-      : super(executor ?? _openConnection());
+      : this._(executor ?? _openConnection(), _SportingWritePermit());
+
+  LocalMatchDatabase._(QueryExecutor executor, this._permit)
+      : super(executor.interceptWith(_FMobileSportingWriteGuard(_permit)));
 
   factory LocalMatchDatabase.memory() =>
       LocalMatchDatabase(NativeDatabase.memory());
+
+  final _SportingWritePermit _permit;
 
   static QueryExecutor _openConnection() {
     return driftDatabase(
@@ -141,52 +222,57 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
       if (!_legacySportingWriteAllowed(existing, match)) {
         throw ConfigurationFrozen('sporting-authoring-refused');
       }
-      await into(matches).insertOnConflictUpdate(
-        MatchesCompanion(
-          matchId: Value(match.matchId),
-          status: Value(match.status.jsonValue),
-          date: Value(match.date),
-          createdAt: Value(match.createdAt.toUtc()),
-          updatedAt: Value(match.updatedAt.toUtc()),
-          scoreHome: Value(match.score.home),
-          scoreAway: Value(match.score.away),
-          homeName: Value(match.teams.home.name),
-          awayName: Value(match.teams.away.name),
-          syncState: Value(match.sync.syncState.jsonValue),
-          documentJson: Value(jsonEncode(codec.documentToJson(match))),
-        ),
-      );
-
-      await (delete(matchEvents)
-            ..where((row) => row.matchId.equals(match.matchId)))
-          .go();
-      await (delete(matchHistory)
-            ..where((row) => row.matchId.equals(match.matchId)))
-          .go();
-
-      for (var i = 0; i < match.events.length; i++) {
-        final event = match.events[i];
-        await into(matchEvents).insert(
-          MatchEventsCompanion.insert(
-            eventId: event.eventId,
-            matchId: match.matchId,
-            sortOrder: i,
-            eventJson: jsonEncode(codec.eventToJson(event)),
+      _permit.depth++;
+      try {
+        await into(matches).insertOnConflictUpdate(
+          MatchesCompanion(
+            matchId: Value(match.matchId),
+            status: Value(match.status.jsonValue),
+            date: Value(match.date),
+            createdAt: Value(match.createdAt.toUtc()),
+            updatedAt: Value(match.updatedAt.toUtc()),
+            scoreHome: Value(match.score.home),
+            scoreAway: Value(match.score.away),
+            homeName: Value(match.teams.home.name),
+            awayName: Value(match.teams.away.name),
+            syncState: Value(match.sync.syncState.jsonValue),
+            documentJson: Value(jsonEncode(codec.documentToJson(match))),
           ),
         );
-      }
 
-      for (var i = 0; i < match.history.length; i++) {
-        final entry = match.history[i];
-        await into(matchHistory).insert(
-          MatchHistoryCompanion.insert(
-            historyId: entry.historyId,
-            matchId: match.matchId,
-            eventId: Value(entry.eventId),
-            sortOrder: i,
-            historyJson: jsonEncode(codec.historyToJson(entry)),
-          ),
-        );
+        await (delete(matchEvents)
+              ..where((row) => row.matchId.equals(match.matchId)))
+            .go();
+        await (delete(matchHistory)
+              ..where((row) => row.matchId.equals(match.matchId)))
+            .go();
+
+        for (var i = 0; i < match.events.length; i++) {
+          final event = match.events[i];
+          await into(matchEvents).insert(
+            MatchEventsCompanion.insert(
+              eventId: event.eventId,
+              matchId: match.matchId,
+              sortOrder: i,
+              eventJson: jsonEncode(codec.eventToJson(event)),
+            ),
+          );
+        }
+
+        for (var i = 0; i < match.history.length; i++) {
+          final entry = match.history[i];
+          await into(matchHistory).insert(
+            MatchHistoryCompanion.insert(
+              historyId: entry.historyId,
+              matchId: match.matchId,
+              eventId: Value(entry.eventId),
+              sortOrder: i,
+              historyJson: jsonEncode(codec.historyToJson(entry)),
+            ),
+          );
+        }
+      } finally {
+        _permit.depth--;
       }
     });
   }

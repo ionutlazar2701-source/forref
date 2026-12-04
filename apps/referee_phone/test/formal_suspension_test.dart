@@ -46,14 +46,11 @@ void main() {
     final page = File(
       'lib/features/live_match/live_match_page.dart',
     ).readAsStringSync();
-    final suspend = RegExp(
-      r'Future<void> _suspendMatch[\s\S]*?\n  \}',
-    ).firstMatch(page)!.group(0)!;
-
-    expect(suspend, contains('commitTemporarySuspensionStarted'));
-    expect(suspend, isNot(contains('.pause')));
-    expect(suspend, isNot(contains('clockRunning')));
-    expect(suspend, isNot(contains('elapsedSeconds')));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('commitTemporarySuspensionStarted')));
+    expect(page, isNot(contains('.pause')));
+    expect(page, isNot(contains('clockRunning')));
+    expect(page, isNot(contains('elapsedSeconds')));
     expect(page, isNot(contains('currentState.elapsedSeconds')));
   });
 }

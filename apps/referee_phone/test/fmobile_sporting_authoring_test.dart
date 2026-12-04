@@ -242,6 +242,56 @@ void main() {
     session.dispose();
   });
 
+  test(
+      'reopening FMobile composition stays refused while an admitted store can commit',
+      () async {
+    await composition.close();
+    final reopened = await MatchApplicationComposition.open(storageRoot: temp);
+    addTearDown(reopened.close);
+    final refused = await reopened.boundary.durableStore.commit(
+      MatchRecord(
+        recordId: 'phone-reopen',
+        matchId: 'match-reopen',
+        recordKind: RecordKind.action,
+        schemaVersion: 1,
+        recordedAt: DateTime.utc(2026, 12, 4),
+        originDeviceId: identity.originDeviceId,
+        originSequence: 1,
+        payload: StructuredPayload(const {'kind': 'reopen'}),
+        integrity: const IntegrityMetadata(),
+      ),
+    );
+    expect((refused as DurableCommitFailure).reason, reason);
+    expect(
+      await reopened.boundary.durableStore
+          .readCommittedForMatch('match-reopen'),
+      isEmpty,
+    );
+
+    final admitted = SqliteDurableMatchStore.open(
+      File('${temp.path}/shared-capability.sqlite'),
+    );
+    addTearDown(admitted.close);
+    final committed = await admitted.commit(
+      MatchRecord(
+        recordId: 'shared-1',
+        matchId: 'match-shared',
+        recordKind: RecordKind.action,
+        schemaVersion: 1,
+        recordedAt: DateTime.utc(2026, 12, 4),
+        originDeviceId: 'watch-writer',
+        originSequence: 1,
+        payload: StructuredPayload(const {'kind': 'shared'}),
+        integrity: const IntegrityMetadata(),
+      ),
+    );
+    expect(committed, isA<DurableCommitSuccess>());
+    expect(
+      (await admitted.readCommittedForMatch('match-shared')).single.recordId,
+      'shared-1',
+    );
+  });
+
   test('captureAndCommit and projection read do not invent a record', () async {
     final context = identity.contextFor('match-read');
     final captured = await composition.boundary.captureAndCommit(

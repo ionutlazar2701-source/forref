@@ -46,14 +46,12 @@ void main() {
     final page = File(
       'lib/features/live_match/live_match_page.dart',
     ).readAsStringSync();
-    final end = RegExp(
-      r'Future<void> _endPeriod[\s\S]*?\n  \}',
-    ).firstMatch(page)!.group(0)!;
-    expect(end, contains('commitPeriodEnded'));
-    expect(end, isNot(contains('halfTime')));
-    expect(end, isNot(contains('fullTime')));
-    expect(end, isNot(contains('.pause')));
-    expect(end, isNot(contains('elapsedSeconds')));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('commitPeriodEnded')));
+    expect(page, isNot(contains('halfTime')));
+    expect(page, isNot(contains('l10n.fullTime')));
+    expect(page, isNot(contains('.pause')));
+    expect(page, isNot(contains('elapsedSeconds')));
     expect(
       V1SemanticContract
           .byCode[V1SemanticTypeCode.periodEnded]!.isDurableMatchState,

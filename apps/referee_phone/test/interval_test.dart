@@ -49,10 +49,8 @@ void main() {
     expect(page, contains('intervalActive'));
     expect(page, contains('l10n.interval'));
     expect(page, contains('noActivePlayingPeriod'));
-    final endPeriod = RegExp(
-      r'Future<void> _endPeriod[\s\S]*?\n  \}',
-    ).firstMatch(page)!.group(0)!;
-    expect(endPeriod, isNot(contains('halfTime')));
-    expect(endPeriod, isNot(contains('session.halfTime')));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('halfTime')));
+    expect(page, isNot(contains('session.halfTime')));
   });
 }

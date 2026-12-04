@@ -39,6 +39,7 @@
   "playerNumber": "Number",
   "playerName": "Name",
   "liveMatch": "Live Match",
+  "awaitingWatch": "Sporting events are recorded on the watch.",
   "kickOff": "Kick-off",
   "matchStarted": "Match started",
   "kickOffNotSaved": "Kick-off was not saved",

@@ -40,15 +40,13 @@ void main() {
     final page = File(
       'lib/features/live_match/live_match_page.dart',
     ).readAsStringSync();
-    final endMatch = RegExp(
-      r'Future<void> _endMatch[\s\S]*?\n  \}\r?\n',
-    ).firstMatch(page)!.group(0)!;
-    expect(endMatch, contains('commitMatchEnded'));
-    expect(endMatch, isNot(contains('captureAndCommit')));
-    expect(endMatch, isNot(contains('TemporalTransitionPayload')));
-    expect(endMatch, isNot(contains('fullTime')));
-    expect(endMatch, isNot(contains('finish')));
-    expect(endMatch, isNot(contains('MatchLifecycle')));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('commitMatchEnded')));
+    expect(page, isNot(contains('captureAndCommit')));
+    expect(page, isNot(contains('TemporalTransitionPayload')));
+    expect(page, isNot(contains('l10n.fullTime')));
+    expect(page, isNot(contains('session.finish')));
+    expect(page, isNot(contains('MatchLifecycle')));
     expect(page, contains('assessStoredNormalMatchEndEligibility'));
     expect(page, isNot(contains('fixtureValidated')));
     expect(page, isNot(contains('resultFinal')));

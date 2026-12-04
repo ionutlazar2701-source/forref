@@ -46,15 +46,13 @@ void main() {
     final page = File(
       'lib/features/live_match/live_match_page.dart',
     ).readAsStringSync();
-    final resume = RegExp(
-      r'Future<void> _resumeMatch[\s\S]*?\n  \}',
-    ).firstMatch(page)!.group(0)!;
-
-    expect(resume, contains('commitTemporarySuspensionEnded'));
-    expect(resume, isNot(contains('session.resume')));
-    expect(resume, isNot(contains('.pause')));
-    expect(resume, isNot(contains('elapsedSeconds')));
-    expect(resume, isNot(contains('addedTime')));
+    expect(page, contains('awaitingWatch'));
+    expect(page, isNot(contains('commitTemporarySuspensionEnded')));
+    expect(page, isNot(contains('session.resume')));
+    expect(page, isNot(contains('.pause')));
+    expect(page, isNot(contains('elapsedSeconds')));
+    expect(page, isNot(contains('l10n.addedTime')));
+    expect(page, isNot(contains('setAddedMinutes')));
     expect(page, isNot(contains("'RESUMED'")));
   });
 }

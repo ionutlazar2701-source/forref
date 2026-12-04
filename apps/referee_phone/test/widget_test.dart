@@ -115,10 +115,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await pumpUntilAnyFound(tester, [
-      find.text('Kick-off'),
-      find.text('Complete period start'),
-      find.text('Match started'),
-      find.text('Suspend match'),
+      find.text('Sporting events are recorded on the watch.'),
     ]);
   }
 
@@ -127,7 +124,7 @@ void main() {
     expect(find.text('Matches'), findsOneWidget);
   });
 
-  testWidgets('Live Match kick-off does not author a sporting record', (
+  testWidgets('Live Match shows the watch sentence and no officiating controls', (
     tester,
   ) async {
     await pumpMatchesLoaded(tester, testApp());
@@ -136,15 +133,13 @@ void main() {
     expect(find.text('Match setup'), findsOneWidget);
 
     await enterLiveMatch(tester);
-    expect(find.text('Kick-off'), findsOneWidget);
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Kick-off'));
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    });
-    await tester.pump();
-    expect(find.text('Kick-off was not saved'), findsWidgets);
-    expect(find.text('Match started'), findsNothing);
-    expect(find.text('Kick-off'), findsOneWidget);
+    expect(
+      find.text('Sporting events are recorded on the watch.'),
+      findsOneWidget,
+    );
+    expect(find.text('Kick-off'), findsNothing);
+    expect(find.text('Goal'), findsNothing);
+    expect(find.text('Full time'), findsNothing);
 
     final stored = await db.listNewestFirst();
     expect(stored, hasLength(1));
