@@ -1,10 +1,10 @@
 // Identity logged at boot so a simulator trace can be matched to a commit.
 // BUILD_REV is the functional commit. The evidence commit may follow it.
 // Device App and Side Service both import this module, so one package has one id.
-export const BUILD_NAME = "ssr-001b-r2";
-export const BUILD_REV = "8e650cc359ec16b3d0e87ea69f852d1c878b5a0b";
-export const BUILD_VERSION = "1.0.46";
-export const BUILD_CODE = 46;
+export const BUILD_NAME = "match-memory-047";
+export const BUILD_REV = "52478a4728066ac6584e886ee6739a88ecb456db";
+export const BUILD_VERSION = "1.0.47";
+export const BUILD_CODE = 47;
 
 export function bootLine() {
   return "FORREF_LIVE002_BOOT build=" + BUILD_NAME + " rev=" + BUILD_REV + " version=" + BUILD_VERSION + " code=" + BUILD_CODE + "!";
