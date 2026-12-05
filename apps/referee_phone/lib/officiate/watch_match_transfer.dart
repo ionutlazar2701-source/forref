@@ -86,6 +86,10 @@ Future<WatchTransferOpen> sendMatchToWatch({
   }
 
   if (!kDebugMode) return finish('debug', '');
+  if (await database.hasMatchDocumentScope(match.matchId)) {
+    // MDL-03 has a local seal only; this route cannot deliver a Genesis.
+    return finish('match-document-local', match.matchId);
+  }
   if (principalId.isEmpty || phoneOriginDeviceId.isEmpty) {
     return finish('principal', '');
   }

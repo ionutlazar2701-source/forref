@@ -47,6 +47,7 @@ final class MatchCompetitionRulesStore {
   static const unresolvedDefault = CompetitionRulesContext(rulesetId: 'ifab');
 
   final File _file;
+  Future<CompetitionRulesEvidence?> Function(String)? _readDocumentRules;
   Future<void> Function(
     String matchId,
     CompetitionRulesContext rules,
@@ -84,6 +85,17 @@ final class MatchCompetitionRulesStore {
     _configurationCommit = commit;
   }
 
+  /// New document scopes own their rules in Drift. A null result means the
+  /// match still uses the historical rules file, not missing document rules.
+  void bindDocumentRulesReader(
+    Future<CompetitionRulesEvidence?> Function(String matchId) read,
+  ) {
+    if (_readDocumentRules != null) {
+      throw StateError('document rules reader already bound');
+    }
+    _readDocumentRules = read;
+  }
+
   String fingerprintFor(CompetitionRulesContext rules) {
     return sha256Hex(jsonEncode(_encode(rules)));
   }
@@ -101,6 +113,8 @@ final class MatchCompetitionRulesStore {
   /// rules, or from [unresolvedDefault] when the file is valid and the match
   /// is absent. A missing entry is not itself a stored default.
   Future<CompetitionRulesEvidence> readEvidence(String matchId) async {
+    final documentRules = await _readDocumentRules?.call(matchId);
+    if (documentRules != null) return documentRules;
     final file = await readFileSnapshot();
     if (file is RulesFileUncertain) {
       return CompetitionRulesUncertain(file.reason);

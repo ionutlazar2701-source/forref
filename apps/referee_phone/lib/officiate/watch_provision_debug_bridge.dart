@@ -198,6 +198,9 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
 
   Future<WatchProvisionBridgeDisposition> start(String matchId) async {
     if (!_permitted) return _set(WatchProvisionBridgeDisposition.refused);
+    if (!await boundary.durableStore.allowsLegacyWatchProvision(matchId)) {
+      return _set(WatchProvisionBridgeDisposition.refused);
+    }
     final stage = await boundary.durableStore.readWatchProvisionStage(matchId);
     if (stage == null) return _set(WatchProvisionBridgeDisposition.missing);
     if (_requestId != null && _matchId != null && _matchId != matchId) {
@@ -430,6 +433,11 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     }
     if (operation == 'selected-lock' || operation == 'selected-activation') {
       if (!_selectedActivationOpen) return _refused('prepare-only');
+      final selected = body['matchId'];
+      if (selected is String &&
+          !await boundary.durableStore.allowsLegacyWatchProvision(selected)) {
+        return _refused('match-document-local');
+      }
       return answerSelectedWatchAdmission(
         operation: operation,
         body: body,
@@ -442,6 +450,9 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     }
     final matchId = _matchId;
     if (matchId == null) return _refused('missing');
+    if (!await boundary.durableStore.allowsLegacyWatchProvision(matchId)) {
+      return _refused('match-document-local');
+    }
     final hintedMatch = body['matchId'];
     final successorHint = _acceptTransferAck &&
         operation == 'pending' &&
