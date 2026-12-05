@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { canonicalAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
+import { readAssignedMatchScore } from "../utils/assigned_match_score.js";
 import {
   assignmentDigestName, assignmentFileName, commitVerifiedAssignment, fileAssignmentStore,
 } from "../utils/assignment_store.js";
@@ -14,7 +15,12 @@ import {
 } from "../utils/empty_match_memory.js";
 import { durablePath, resolveInstallation } from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
-import { transferAdmissionName, transferRootName } from "../utils/match_registry.js";
+import {
+  chooseKickoffTeam, openActivatedLifecycle, resetMatchLifecycleForTests,
+  sampleControlledClock, startControlledPreview,
+} from "../utils/match_lifecycle.js";
+import { commitVerified, transferAdmissionName, transferRootName } from "../utils/match_registry.js";
+import { createFileProvisionStore, createMemoryTextStore } from "../utils/provision_transport.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import { canonicalWatchProvisionV1, stageMarker } from "../utils/watch_provision.js";
 
@@ -34,6 +40,12 @@ const matches = ["a", "b", "c"].map((letter, index) => ({
   provisionVersion: 1,
 }));
 const [a, b, c] = matches;
+const unavailableScore = { kind: "ScoreUnavailable" };
+
+function assertInitialScore(projection, expected) {
+  assert.equal(projection.kind, "KnownScore");
+  assert.deepEqual({ ...projection.goalsByTeam }, expected);
+}
 
 function memoryFiles(match) {
   return [
@@ -91,8 +103,9 @@ function fixture(t) {
     }
   };
   const read = (match, port = fs) => readEmptyMatchMemory({ fs: port, matchId: match.matchId });
+  const score = (match, port = fs) => readAssignedMatchScore({ fs: port, matchId: match.matchId });
   put(INSTALLATION_FILE, writerDeviceId);
-  return { dir, fs, put, remove, canonical, setRoot, transfer, prepare, assign, init, read, withFault };
+  return { dir, fs, put, remove, canonical, setRoot, transfer, prepare, assign, init, read, score, withFault };
 }
 
 test("a first verified assignment establishes durable metadata only and reopens after process restart", (t) => {
@@ -124,23 +137,33 @@ test("a first verified assignment establishes durable metadata only and reopens 
     })),
     identity,
     frontier: { originSequence: 0, recordCount: 0 },
+    teamBindings: { homeTeamId: a.homeTeamId, awayTeamId: a.awayTeamId },
   });
   assert.deepEqual(readdirSync(box.dir).filter((name) => !before.includes(name)).sort(),
     memoryFiles(a).map((name) => "data-" + name).sort());
   assert.deepEqual(box.init(a, box.transfer(a)), result);
+  assertInitialScore(box.score(a), { [a.homeTeamId]: 0, [a.awayTeamId]: 0 });
 
   const runtime = new URL("../utils/empty_match_memory.js", import.meta.url).href;
+  const scoreRuntime = new URL("../utils/assigned_match_score.js", import.meta.url).href;
   const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
     import { readFileSync, statSync } from "node:fs";
     import { join } from "node:path";
     import { readEmptyMatchMemory } from ${JSON.stringify(runtime)};
+    import { readAssignedMatchScore } from ${JSON.stringify(scoreRuntime)};
     const diskPath = ${diskPath.toString()};
     const disk = ${disk.toString()};
     const [dir, matchId] = process.argv.slice(1);
-    process.stdout.write(JSON.stringify(readEmptyMatchMemory({ fs: disk(dir), matchId })));
+    const input = { fs: disk(dir), matchId };
+    process.stdout.write(JSON.stringify({
+      memory: readEmptyMatchMemory(input),
+      score: readAssignedMatchScore(input),
+    }));
   `, box.dir, a.matchId], { encoding: "utf8" });
   assert.equal(child.status, 0, child.stderr);
-  assert.deepEqual(JSON.parse(child.stdout), result);
+  const reopened = JSON.parse(child.stdout);
+  assert.deepEqual(reopened.memory, result);
+  assertInitialScore(reopened.score, { [a.homeTeamId]: 0, [a.awayTeamId]: 0 });
 });
 
 test("A, B and C verify independently and another match cannot use the receipt", (t) => {
@@ -330,4 +353,103 @@ test("a verified frontier stays bound to assignment bytes and exact readable met
   const identity = resolveInstallation(box.fs);
   assert.equal(identity.case, "recovery");
   assert.equal(identity.created, false);
+});
+
+test("the verified score matches exact Watch-issued evidence shared with Dart", (t) => {
+  const box = fixture(t);
+  const match = { ...a, principalId: "referee-a-Ș" };
+  const fixturePath = new URL("./fixtures/mm_02_verified_empty_score.json", import.meta.url);
+  const expected = JSON.parse(readFileSync(fixturePath, "utf8"));
+  const receipt = box.assign(match);
+  assert.deepEqual(box.score(match), unavailableScore);
+  assert.equal(box.init(match, receipt).status, "VerifiedEmpty");
+
+  const [witness, frontier] = memoryFiles(match);
+  const evidence = {
+    assignmentCanonical: assignmentFileName(match.matchId),
+    assignmentHash: assignmentDigestName(match.matchId),
+    memoryWitness: witness,
+    emptyFrontier: frontier,
+  };
+  for (const [field, name] of Object.entries(evidence)) {
+    assert.equal(box.fs.readFileSync({ path: durablePath(name) }), expected[field], field);
+  }
+  assertInitialScore(box.score(match), expected.expectedGoalsByTeam);
+});
+
+test("missing and uncertain initialization proof never publishes digits", (t) => {
+  const box = fixture(t);
+  const receipt = box.assign(a);
+  assert.deepEqual(box.score(a), unavailableScore);
+
+  const [, frontier] = memoryFiles(a);
+  const frontierPath = durablePath(frontier);
+  const write = box.fs.writeFileSync;
+  const torn = box.withFault({
+    writeFileSync(input) {
+      write(input.path === frontierPath ? { ...input, data: input.data.slice(0, 20) } : input);
+    },
+  }, () => box.init(a, receipt));
+  assert.equal(torn.status, "OutcomeUnknown");
+  assert.deepEqual(box.score(a), unavailableScore);
+  box.remove(frontier);
+  assert.deepEqual(box.score(a), unavailableScore);
+});
+
+test("another match or a changed assignment cannot reuse the initial score proof", (t) => {
+  const box = fixture(t);
+  assert.equal(box.init(a, box.assign(a)).status, "VerifiedEmpty");
+  box.assign(b);
+  assertInitialScore(box.score(a), { [a.homeTeamId]: 0, [a.awayTeamId]: 0 });
+  assert.deepEqual(box.score(b), unavailableScore);
+
+  const [witnessA, frontierA] = memoryFiles(a);
+  const [witnessB, frontierB] = memoryFiles(b);
+  box.put(witnessB, box.fs.readFileSync({ path: durablePath(witnessA) }));
+  box.put(frontierB, box.fs.readFileSync({ path: durablePath(frontierA) }));
+  assert.deepEqual(box.score(b), unavailableScore);
+
+  const changed = { ...a, homeTeamId: "other-home-a" };
+  const changedCanonical = box.canonical(changed);
+  box.setRoot(changed);
+  box.put(assignmentFileName(changed.matchId), changedCanonical);
+  box.put(assignmentDigestName(changed.matchId), sha256Hex(changedCanonical));
+  assert.deepEqual(box.score(changed), unavailableScore);
+});
+
+test("an unverified clock checkpoint does not change the verified initial score", (t) => {
+  resetMatchLifecycleForTests();
+  t.after(resetMatchLifecycleForTests);
+  const box = fixture(t);
+  assert.equal(box.init(a, box.assign(a)).status, "VerifiedEmpty");
+
+  const root = transferRootName(a.matchId);
+  const marker = transferAdmissionName(a.matchId);
+  const contentHash = sha256Hex(canonicalWatchProvisionV1(a));
+  box.put(marker, stageMarker(contentHash, "WATCH_ACTIVATED"));
+  const registry = createMemoryTextStore();
+  const installation = createMemoryTextStore();
+  installation.write(writerDeviceId);
+  assert.equal(commitVerified(registry, {
+    ...a, contentHash, generation: 1, status: "verified",
+  }).ok, true);
+  const admission = {
+    registry,
+    installation,
+    openProvision: (requestedRoot, requestedMarker) => requestedRoot === root && requestedMarker === marker
+      ? createFileProvisionStore(box.fs, durablePath(root), durablePath(marker))
+      : null,
+  };
+  const opened = openActivatedLifecycle({ ...admission, fs: box.fs, matchId: a.matchId });
+  assert.equal(opened.ok, true, opened.reason);
+  const chosen = chooseKickoffTeam(box.fs, a.matchId, a.homeTeamId, opened.ticket, admission);
+  assert.equal(chosen.ok, true, chosen.reason);
+  const utc = 1_700_000_000_000;
+  const preview = startControlledPreview(box.fs, a.matchId, utc, chosen.ticket, admission);
+  assert.equal(preview.ok, true, preview.reason);
+  const unknown = sampleControlledClock(box.fs, a.matchId, utc - 1, preview.ticket);
+  assert.equal(unknown.ok, true, unknown.reason);
+  assert.equal(unknown.view.integrity, "TIME_UNKNOWN");
+  assert.equal(unknown.view.officialMatchStarted, false);
+  assertInitialScore(box.score(a), { [a.homeTeamId]: 0, [a.awayTeamId]: 0 });
 });

@@ -22,14 +22,7 @@ function scoped(matchId, namespace, suffix) {
   return namespace + matchId + "." + suffix;
 }
 
-/**
- * Exact files a Pre-Game open has to account for.
- *
- * Scoped names belong to this matchId. Global names are read and block this
- * match only when their text names it, or when the file cannot be read.
- * The caller only reads. Nothing here writes or deletes.
- */
-export function historicalTargets(matchId) {
+function sportingTargets(matchId) {
   const journals = [
     EXPERIMENTAL_MATCH_NAMESPACE,
     CONTROLLED_UTC_SCORE_NAMESPACE,
@@ -56,7 +49,6 @@ export function historicalTargets(matchId) {
   if (manifest) scopedNames.push(manifest);
   if (pendingV1) scopedNames.push(pendingV1);
   if (pendingV2) scopedNames.push(pendingV2);
-  scopedNames.push("forref_watch_lifecycle_v1." + matchId + ".txt");
   return {
     scoped: scopedNames,
     global: [
@@ -67,6 +59,19 @@ export function historicalTargets(matchId) {
       PREVIOUS_DESIGNATION,
     ],
   };
+}
+
+/**
+ * Exact files a Pre-Game open has to account for.
+ *
+ * Scoped names belong to this matchId. Global names are read and block this
+ * match only when their text names it, or when the file cannot be read.
+ * The caller only reads. Nothing here writes or deletes.
+ */
+export function historicalTargets(matchId) {
+  const targets = sportingTargets(matchId);
+  targets.scoped.push(scoped(matchId, "forref_watch_lifecycle_v1.", "txt"));
+  return targets;
 }
 
 function normalize(read) {
@@ -131,9 +136,8 @@ function blockedHistory(read, name) {
  * distinct refusals. A readable match-scoped file is incompatible history.
  * Original bytes are not touched.
  */
-export function inspectHistoricalEvidence(matchId, probe) {
+function inspectTargets(matchId, probe, targets) {
   if (typeof probe !== "function") return { ok: false, reason: "history-unreadable", name: "" };
-  const targets = historicalTargets(matchId);
   for (let i = 0; i < targets.scoped.length; i += 1) {
     const name = targets.scoped[i];
     const read = readOne(probe, name);
@@ -153,4 +157,13 @@ export function inspectHistoricalEvidence(matchId, probe) {
     }
   }
   return { ok: true, reason: "", name: "" };
+}
+
+export function inspectHistoricalEvidence(matchId, probe) {
+  return inspectTargets(matchId, probe, historicalTargets(matchId));
+}
+
+/** Evaluates sporting evidence independently of the legacy clock checkpoint. */
+export function inspectHistoricalSportingEvidence(matchId, probe) {
+  return inspectTargets(matchId, probe, sportingTargets(matchId));
 }

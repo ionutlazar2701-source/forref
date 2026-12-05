@@ -1,6 +1,6 @@
 import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { assignmentDigestName, assignmentFileName } from "./assignment_store.js";
-import { openAssignedPreGame } from "./assigned_pre_game.js";
+import { openAssignedPreGame, readAssignedSportingScope } from "./assigned_pre_game.js";
 import { inspectHistoricalEvidence, probeHistoricalFile } from "./historical_evidence.js";
 import { durablePath } from "./installation_continuity.js";
 import { INSTALLATION_FILE, readInstallationId } from "./installation_id.js";
@@ -90,12 +90,12 @@ export function prepareEmptyMatchMemory({ fs, canonicalAssignment }) {
   return { status: "Prepared", receipt };
 }
 
-function inspect(fs, matchId) {
+function inspect(fs, matchId, admit) {
   const reader = evidenceReader(fs);
   if (!reader) return { result: unavailable("storage-unavailable") };
   if (!transferRootName(matchId)) return { result: unavailable("match-id") };
   const { read, probe } = reader;
-  const admitted = openAssignedPreGame({
+  const admitted = admit({
     matchId,
     installation: { read: () => read(INSTALLATION_FILE) },
     openProvision: (root, admission) => ({
@@ -132,7 +132,8 @@ function inspect(fs, matchId) {
   }
   const reads = files.map(({ name }) => classifyStoredFile(exact, durablePath(name)));
   if (reads.every((entry, index) => entry.status === "ok" && entry.text === files[index].text)) {
-    return { result: { status: "VerifiedEmpty", memoryId, identity, frontier } };
+    const teamBindings = { homeTeamId: view.homeTeamId, awayTeamId: view.awayTeamId };
+    return { result: { status: "VerifiedEmpty", memoryId, identity, frontier, teamBindings } };
   }
   if (reads.every((entry) => entry.status === "absent")) {
     return { result: unavailable("memory-unestablished"), files, identity, exact };
@@ -142,7 +143,7 @@ function inspect(fs, matchId) {
 
 /** Revalidates the assignment and frontier without writing or creating files. */
 export function readEmptyMatchMemory({ fs, matchId }) {
-  return inspect(fs, matchId).result;
+  return inspect(fs, matchId, readAssignedSportingScope).result;
 }
 
 /**
@@ -150,7 +151,7 @@ export function readEmptyMatchMemory({ fs, matchId }) {
  * for inspection, since a missing counterpart could also be established loss.
  */
 export function initializeEmptyMatchMemory({ fs, matchId, receipt }) {
-  const checked = inspect(fs, matchId);
+  const checked = inspect(fs, matchId, openAssignedPreGame);
   if (!checked.files) return checked.result;
   if (typeof fs.writeFileSync !== "function") return unavailable("storage-unavailable");
 

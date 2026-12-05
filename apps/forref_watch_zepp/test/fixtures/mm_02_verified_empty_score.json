@@ -1,0 +1,10 @@
+{
+  "assignmentCanonical": "{\"schema\":\"forref.assignment.v2\",\"matchId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"recipientInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"principalId\":\"referee-a-Ș\",\"generation\":1,\"teams\":{\"home\":{\"teamId\":\"home-a\",\"name\":\"Home a\"},\"away\":{\"teamId\":\"away-a\",\"name\":\"Away a\"}},\"participants\":null,\"clock\":{\"halfDurationMs\":2700000},\"competitionRules\":null}",
+  "assignmentHash": "a4b20150fd24d1493c6b93978e0228c0298787d40e028ab36ac66a76ac464ced",
+  "memoryWitness": "{\"schema\":\"forref.empty-match-memory.v1\",\"memoryId\":\"df7f533f4ec1b18f62ca64513ac9786de892fcba69caf8edcc8cf3d755804680\"}",
+  "emptyFrontier": "{\"schema\":\"forref.empty-match-memory.v1\",\"identity\":{\"matchId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"assignmentHash\":\"a4b20150fd24d1493c6b93978e0228c0298787d40e028ab36ac66a76ac464ced\",\"writerInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"principalId\":\"referee-a-\\u0218\",\"generation\":1},\"frontier\":{\"originSequence\":0,\"recordCount\":0}}",
+  "expectedGoalsByTeam": {
+    "home-a": 0,
+    "away-a": 0
+  }
+}
