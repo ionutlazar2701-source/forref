@@ -182,7 +182,8 @@ void main() {
     );
     expect(connect.contains('_installation'), isFalse);
     expect(connect.contains('openWatchPairing'), isTrue);
-    expect(section.contains('resumePairing()'), isTrue);
+    final app = File('lib/app.dart').readAsStringSync();
+    expect(app.contains('sync.restore()'), isTrue);
   });
 }
 

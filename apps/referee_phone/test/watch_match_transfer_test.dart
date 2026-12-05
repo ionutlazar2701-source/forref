@@ -17,6 +17,8 @@ import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
+import 'package:referee_phone/officiate/watch_transport_gateway.dart'
+    show forrefWatchTransportPath;
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 import 'support/configuration_binding.dart';
@@ -60,6 +62,254 @@ void main() {
     await composition.close();
     await database.close();
     if (temp.existsSync()) temp.deleteSync(recursive: true);
+  });
+
+  test('HW-001 control: two standalone listeners compete for the same port',
+      () async {
+    final paired = await _pair(temp, database, composition, identity);
+    final a = _officiating();
+    await database.upsertMatch(a);
+    final pair = WatchProvisionDebugBridge(
+      boundary: composition.boundary,
+      phoneOriginDeviceId: identity.originDeviceId,
+      port: 0,
+      correlationFile: File('${temp.path}/$pairWatchCorrelationName'),
+    );
+    addTearDown(pair.stop);
+    final principal = identity.authorityPrincipalId;
+    expect(
+      await pair.listenForPairing(
+        match: (await database.getMatch(paired.pairMatchId))!,
+        principalId: principal,
+      ),
+      WatchProvisionBridgeDisposition.listening,
+    );
+    final endpoint = pair.loopbackEndpoint;
+    final transfer = WatchProvisionDebugBridge(
+      boundary: composition.boundary,
+      phoneOriginDeviceId: identity.originDeviceId,
+      port: int.parse(endpoint.split(':').last),
+      correlationFile: File('${temp.path}/$transferWatchCorrelationName'),
+    );
+    addTearDown(transfer.stop);
+    expect(
+      (await transfer.prepareSavedMatch(
+        match: a,
+        installationId: watchInstallation,
+        principalId: principal,
+      ))
+          .state,
+      WatchProvisionState.configPrepared,
+    );
+    expect(await transfer.listenForTransfer(a.matchId),
+        WatchProvisionBridgeDisposition.failed);
+    expect(
+        (await _postEndpoint(endpoint, {
+          'protocolVersion': 1,
+          'operation': 'configuration.pending',
+          'installationId': watchInstallation,
+          'requestId': watchRequest,
+          'generation': 1,
+        }))['reason'],
+        'path');
+    final genericPending = await _postEndpoint(
+        endpoint,
+        {
+          'operation': 'pending',
+          'installationId': watchInstallation,
+          'requestId': watchRequest,
+          'generation': 1,
+          'witness': _witness(),
+        },
+        path: forrefWatchProvisionPath);
+    expect(genericPending['matchId'], paired.pairMatchId);
+    expect(genericPending['assignment'], isNull);
+    stdout.writeln('HW-001 control: 2 socket owners, second bind refused; '
+        'ambiguous pending answered by pairing');
+    await pair.stop();
+    expect(await transfer.listenForTransfer(a.matchId),
+        WatchProvisionBridgeDisposition.listening);
+    expect(transfer.loopbackEndpoint, endpoint);
+    stdout.writeln(
+        'HW-001 control: switching to transfer required stop and rebind');
+  });
+
+  test('one gateway routes pairing and A45, refuses crossings and stale IDs',
+      () async {
+    final sync = WatchSyncCoordinator()..provisionPort = 0;
+    addTearDown(sync.close);
+    final principal = identity.authorityPrincipalId;
+    sync.bind(
+      storageRoot: temp,
+      boundary: composition.boundary,
+      database: database,
+      phoneOriginDeviceId: identity.originDeviceId,
+      principalId: principal,
+    );
+    final pair = sync.requirePairBridge();
+    Future<WatchPairingOpen> armPair() => openWatchPairing(
+          storageRoot: temp,
+          database: database,
+          boundary: composition.boundary,
+          phoneOriginDeviceId: identity.originDeviceId,
+          principalId: principal,
+          pairBridge: pair,
+        );
+    final pairing = await armPair();
+    expect(pairing.status, 'waiting');
+    var endpoint = sync.endpoint;
+    const configRequest = '55555555-5555-4555-8555-555555555555';
+    const stale = '66666666-6666-4666-8666-666666666666';
+    final base = {
+      'installationId': watchInstallation,
+      'generation': 1,
+      'witness': _witness(),
+    };
+    Future<Map<String, Object?>> post(String operation, String requestId,
+            [Map<String, Object?> extras = const {}]) =>
+        _postEndpoint(endpoint, {
+          ...base,
+          'protocolVersion': 1,
+          'operation': operation,
+          'requestId': requestId,
+          ...extras,
+        });
+
+    expect((await post('configuration.pending', configRequest))['reason'],
+        'missing');
+    expect(await _stage(composition, pairing.matchId), isNull);
+    final first = await post('pair.pending', watchRequest);
+    expect(first['matchId'], pairing.matchId);
+    expect(first['assignment'], isNull);
+    final savedPair = File('${temp.path}/$pairWatchCorrelationName');
+    final pairEvidence = savedPair.readAsStringSync();
+
+    final a = _officiating();
+    await database.upsertMatch(a);
+    final bridge = sync.requireTransferBridge();
+    final opened = await sendMatchToWatch(
+      storageRoot: temp,
+      database: database,
+      boundary: composition.boundary,
+      phoneOriginDeviceId: identity.originDeviceId,
+      principalId: principal,
+      match: a,
+      transferBridge: bridge,
+      pairBridge: pair,
+    );
+    expect(opened.status, 'waiting');
+    expect((await armPair()).matchId, pairing.matchId);
+    await Future.wait([sync.restore(), sync.restore()]);
+    expect(pair.loopbackEndpoint, endpoint);
+    expect(bridge.loopbackEndpoint, endpoint);
+    expect(sync.listenerBinds, 1);
+    expect(
+        (await post(
+            'pair.pending', configRequest, {'matchId': a.matchId}))['reason'],
+        'match');
+    expect(
+        (await post('configuration.pending', watchRequest,
+            {'matchId': pairing.matchId}))['reason'],
+        'match');
+    expect((await post('pair.verified', watchRequest))['reason'], 'operation');
+    expect(
+        (await post('pair.pending', watchRequest, {
+          'type': 'WATCH_PROVISION_VERIFIED_V1',
+          'readBack': true,
+        }))['reason'],
+        'message');
+    expect((await post('configuration.lock', configRequest))['reason'],
+        'operation');
+    expect(await sync.diagnosticBridge.start(a.matchId),
+        WatchProvisionBridgeDisposition.listening);
+    expect((await post('diagnostic.pending', configRequest))['reason'],
+        'historical-authority');
+    expect((await post('memory.return', configRequest))['reason'], 'disabled');
+    expect(
+        (await post('configuration.pending', configRequest,
+            {'protocolVersion': 2}))['reason'],
+        'protocol-version');
+    expect(
+        (await _postEndpoint(endpoint, {
+          ...base,
+          'operation': 'pending',
+          'requestId': configRequest,
+        }))['reason'],
+        'protocol-version');
+    expect(
+        (await _postEndpoint(
+            endpoint,
+            {
+              ...base,
+              'operation': 'pending',
+              'requestId': configRequest,
+            },
+            path: forrefWatchProvisionPath))['reason'],
+        'path');
+    expect(bridge.boundRequestId, isNull);
+    expect(savedPair.readAsStringSync(), pairEvidence);
+
+    final replies = await Future.wait([
+      post('pair.pending', watchRequest),
+      post('configuration.pending', configRequest),
+    ]);
+    expect(replies[0]['matchId'], pairing.matchId);
+    expect(replies[0]['assignment'], isNull);
+    final offer = replies[1];
+    expect(offer['matchId'], a.matchId);
+    expect(offer['assignment'], isNotNull);
+    expect(offer['genesis'], isNull);
+    expect(
+        (await post('configuration.pending', stale))['reason'], 'correlation');
+    expect((await post('pair.pending', stale))['reason'], 'correlation');
+    final receipt = {
+      'matchId': a.matchId,
+      'contentHash': offer['contentHash'],
+      'readBack': true,
+      'type': 'WATCH_PROVISION_VERIFIED_V1',
+      ..._assignmentReceipt(temp, a.matchId),
+    };
+    expect((await post('configuration.verified', stale, receipt))['reason'],
+        'correlation');
+    expect(sync.listenerBinds, 1);
+    stdout.writeln('Unified gateway: 1 socket bind, 0 rebinds; '
+        'concurrent pairing + A45 delivery, crosses and stale ACK refused');
+
+    await sync.close();
+    final restarted = WatchSyncCoordinator()..provisionPort = 0;
+    addTearDown(restarted.close);
+    restarted.bind(
+      storageRoot: temp,
+      boundary: composition.boundary,
+      database: database,
+      phoneOriginDeviceId: identity.originDeviceId,
+      principalId: principal,
+    );
+    await restarted.restore();
+    expect(restarted.link, 'ready');
+    expect(restarted.listenerBinds, 1);
+    endpoint = restarted.endpoint;
+    expect(
+        (await post('pair.pending', watchRequest))['matchId'], pairing.matchId);
+    expect((await post('configuration.verified', stale, receipt))['reason'],
+        'correlation');
+    expect(
+        (await post(
+            'configuration.verified', configRequest, receipt))['disposition'],
+        'verified');
+    expect(savedPair.readAsStringSync(), pairEvidence);
+    expect(restarted.phaseFor(a.matchId), 'verified');
+    expect(
+        await composition.boundary.durableStore
+            .readCommittedForMatch(a.matchId),
+        isEmpty);
+    expect(
+        await composition.boundary.durableStore
+            .readGenerationOneAuthorityRoot(a.matchId),
+        isNull);
+    expect(restarted.listenerBinds, 1);
+    stdout.writeln('Unified gateway restart: pairing retained and '
+        'only the exact in-flight A45 receipt accepted');
   });
 
   test('a saved 45-minute match is verified only after the watch read-back',
@@ -253,7 +503,8 @@ void main() {
     );
     expect(send.contains('_installation'), isFalse);
     expect(send.contains('sendMatchToWatch'), isTrue);
-    expect(section.contains('resumeTransfer()'), isTrue);
+    final app = File('lib/app.dart').readAsStringSync();
+    expect(app.contains('sync.restore()'), isTrue);
     expect(section.contains('SUBMIT_WATCH_LOCK_V1'), isFalse);
     expect(section.contains('_pairBridge?.stop()'), isFalse);
     expect(section.contains('_transferBridge?.stop()'), isFalse);
@@ -501,8 +752,9 @@ void main() {
     expect(await sync.openControlledActivation(), 'controlled');
     expect(sync.transferBridge?.disposition,
         WatchProvisionBridgeDisposition.listening);
-    expect(
-        sync.pairBridge?.disposition, WatchProvisionBridgeDisposition.stopped);
+    expect(sync.pairBridge?.disposition,
+        WatchProvisionBridgeDisposition.listening);
+    expect(sync.listenerBinds, 1);
     final answer = await _post(sync.transferBridge!, {
       'operation': 'selected-lock',
       'installationId': watchInstallation,
@@ -676,11 +928,34 @@ Map<String, Object?> _witness() {
 Future<Map<String, Object?>> _post(
   WatchProvisionDebugBridge bridge,
   Map<String, Object?> body,
-) async {
+) {
+  if (bridge.gateway != null) {
+    final operation = body['operation'] as String;
+    final family = operation.startsWith('selected-')
+        ? 'diagnostic'
+        : bridge.correlationNamespace == 'pair'
+            ? 'pair'
+            : 'configuration';
+    body = {...body, 'protocolVersion': 1, 'operation': '$family.$operation'};
+  }
+  return _postEndpoint(
+    bridge.loopbackEndpoint,
+    body,
+    path: bridge.gateway != null
+        ? forrefWatchTransportPath
+        : forrefWatchProvisionPath,
+  );
+}
+
+Future<Map<String, Object?>> _postEndpoint(
+  String endpoint,
+  Map<String, Object?> body, {
+  String path = forrefWatchTransportPath,
+}) async {
   final client = HttpClient();
   try {
     final request = await client.postUrl(
-      Uri.parse('http://${bridge.loopbackEndpoint}$forrefWatchProvisionPath'),
+      Uri.parse('http://$endpoint$path'),
     );
     request.headers.contentType = ContentType.json;
     request.add(utf8.encode(jsonEncode(body)));

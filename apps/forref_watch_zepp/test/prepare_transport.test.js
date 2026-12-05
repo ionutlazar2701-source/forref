@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 import { createMemoryProvisionStore, createWatchProvisionAdmission } from "../utils/watch_provision.js";
 import { createMemoryTextStore } from "../utils/provision_transport.js";
 import {
+  GET_WATCH_PROVISION_V1,
+  REPORT_WATCH_ACTIVATED_V1,
+  SUBMIT_WATCH_LOCK_V1,
   acceptPrepared,
   blockedDuringPrepare,
   classifyFetchFailure,
@@ -65,13 +68,13 @@ test("prepare checks the document bindings and does not lock or activate", async
   assert.equal(result.contentHash, fixture.contentHash);
   assert.equal(result.homeName, "North");
   assert.equal(result.awayName, "South");
-  assert.deepEqual(calls, ["GET_WATCH_PROVISION_V1"]);
+  assert.deepEqual(calls, [GET_WATCH_PROVISION_V1]);
   const again = await runPrepare(bridge);
   assert.equal(again.ok, true);
   assert.equal(again.requestId, requestId);
   assert.equal(again.matchId, document.matchId);
   assert.equal(again.contentHash, fixture.contentHash);
-  assert.deepEqual(calls, ["GET_WATCH_PROVISION_V1", "GET_WATCH_PROVISION_V1"]);
+  assert.deepEqual(calls, [GET_WATCH_PROVISION_V1, GET_WATCH_PROVISION_V1]);
 });
 
 test("a canonical document that disagrees with the watch is refused", async () => {
@@ -85,13 +88,13 @@ test("a canonical document that disagrees with the watch is refused", async () =
   assert.equal(result.ok, false);
   assert.equal(result.reason, "binding");
   assert.equal(result.durable, false);
-  assert.deepEqual(calls, ["GET_WATCH_PROVISION_V1"]);
+  assert.deepEqual(calls, [GET_WATCH_PROVISION_V1]);
 });
 
 test("the diagnostic build reads stored evidence and does not run the handshake", () => {
-  assert.equal(blockedDuringPrepare("SUBMIT_WATCH_LOCK_V1"), true);
-  assert.equal(blockedDuringPrepare("REPORT_WATCH_ACTIVATED_V1"), true);
-  assert.equal(blockedDuringPrepare("GET_WATCH_PROVISION_V1"), false);
+  assert.equal(blockedDuringPrepare(SUBMIT_WATCH_LOCK_V1), true);
+  assert.equal(blockedDuringPrepare(REPORT_WATCH_ACTIVATED_V1), true);
+  assert.equal(blockedDuringPrepare(GET_WATCH_PROVISION_V1), false);
   assert.equal(side.includes("blockedDuringPrepare"), true);
   assert.equal(side.includes("prepare-only"), true);
   assert.equal(side.indexOf("replyLink") < side.indexOf("GET_SIDE_BUILD_V1"), true);
@@ -140,7 +143,9 @@ test("side fetch names timeout, refusal, malformed payload, and connection refus
   assert.equal(classifyFetchFailure(new Error("permission denied")), "permission");
   assert.equal(classifyFetchFailure(new Error("socket hang up")), "transport");
   const request = {
-    method: "GET_WATCH_PROVISION_V1",
+    method: GET_WATCH_PROVISION_V1,
+    protocolVersion: 1,
+    route: "pair",
     params: { installationId: installationId, requestId: requestId, generation: 1 },
   };
   const refused = await dispatchSideRequest(request, () => Promise.resolve({

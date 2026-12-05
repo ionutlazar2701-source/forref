@@ -30,6 +30,7 @@ export function createSideSelectedTransport(options) {
       if (!options || typeof options.request !== "function") throw refused("transport");
       return options.request({
         method: SELECTED_MATCH_PROTOCOL_V1,
+        protocolVersion: 1,
         params: Object.assign({ controlled: true }, body),
       });
     },

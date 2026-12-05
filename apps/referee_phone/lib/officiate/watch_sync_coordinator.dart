@@ -4,18 +4,20 @@ import 'package:flutter/foundation.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
+import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
+import 'package:referee_phone/officiate/watch_transport_gateway.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
 /// Application-owned pairing and match sync.
 ///
-/// The Settings screen does not own these bridges. Leaving that screen does
-/// not close them. Closing the app process does.
+/// The application owns the gateway and its handlers. Leaving Settings or
+/// switching operations does not close the socket. Closing the app does.
 ///
-/// Paired is the stored installation. Ready means the debug listener is
-/// bound. Offline means the last bind failed and the installation was kept.
+/// Paired is the stored installation. Ready means the gateway is bound.
+/// Offline means the last bind failed and the installation was kept.
 /// Reconnecting is a bind in progress. This listener is loopback HTTP inside
 /// the debug process. It is not a Bluetooth socket, and an active match does
 /// not need it. Zepp reaches it only while the Zepp app is running. Android
@@ -24,6 +26,9 @@ import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 class WatchSyncCoordinator extends ChangeNotifier {
   WatchProvisionDebugBridge? _pair;
   WatchProvisionDebugBridge? _transfer;
+  WatchTransportGateway? _gateway;
+  Future<void> _serial = Future<void>.value();
+  bool _closed = false;
   String link = 'unpaired';
   Directory? _root;
   MatchApplicationBoundary? _boundary;
@@ -34,6 +39,9 @@ class WatchSyncCoordinator extends ChangeNotifier {
 
   WatchProvisionDebugBridge? get pairBridge => _pair;
   WatchProvisionDebugBridge? get transferBridge => _transfer;
+  String get endpoint => _gateway?.endpoint ?? '';
+  @visibleForTesting
+  int get listenerBinds => _gateway?.bindCount ?? 0;
 
   void bind({
     required Directory storageRoot,
@@ -49,35 +57,81 @@ class WatchSyncCoordinator extends ChangeNotifier {
     _principal = principalId;
   }
 
-  WatchProvisionDebugBridge requireTransferBridge() {
-    final root = _root;
-    final boundary = _boundary;
-    if (root == null || boundary == null) {
-      throw StateError('sync context');
-    }
-    return _transfer ??= WatchProvisionDebugBridge(
-      boundary: boundary,
-      phoneOriginDeviceId: _origin,
-      port: provisionPort,
-      storageRoot: root,
-      database: _database,
-      controlledSelectedActivation: controlledActivationGate(root),
-      correlationFile: File('${root.path}/$transferWatchCorrelationName'),
-    );
+  WatchProvisionDebugBridge requireTransferBridge() => _transfer ??= _register(
+      WatchTransportRoute.configuration, transferWatchCorrelationName);
+  WatchProvisionDebugBridge requirePairBridge() => _pair ??=
+      _register(WatchTransportRoute.pairing, pairWatchCorrelationName);
+  late final WatchProvisionDebugBridge diagnosticBridge =
+      _register(WatchTransportRoute.diagnostic, historicalWatchCorrelationName);
+  late final WatchProvisionDebugBridge enrollmentBridge =
+      _register(WatchTransportRoute.enrollment, enrollWatchCorrelationName);
+
+  WatchTransportGateway _createGateway() {
+    final gateway = WatchTransportGateway(port: provisionPort);
+    // Preserve the existing controlled debug admission path. It is not a
+    // configuration operation and cannot arm any handler or open its gate.
+    gateway.register(WatchTransportRoute.selectedDiagnostic, (body) async {
+      if (!controlledActivationGate(_root!)) {
+        return const {
+          'disposition': 'refused',
+          'reason': 'prepare-only',
+          'saved': false,
+          'd1Certified': false,
+        };
+      }
+      return _transfer?.handleRouted(body) ??
+          const {'disposition': 'refused', 'reason': 'missing'};
+    });
+    return gateway;
   }
 
-  WatchProvisionDebugBridge requirePairBridge() {
+  WatchProvisionDebugBridge _register(
+    WatchTransportRoute route,
+    String filename,
+  ) {
     final root = _root;
     final boundary = _boundary;
-    if (root == null || boundary == null) {
+    if (_closed || root == null || boundary == null) {
       throw StateError('sync context');
     }
-    return _pair ??= WatchProvisionDebugBridge(
+    final gateway = _gateway ??= _createGateway();
+    final bridge = WatchProvisionDebugBridge(
       boundary: boundary,
       phoneOriginDeviceId: _origin,
-      port: provisionPort,
-      correlationFile: File('${root.path}/$pairWatchCorrelationName'),
+      storageRoot: root,
+      database: route == WatchTransportRoute.configuration ? _database : null,
+      correlationFile: File('${root.path}/$filename'),
+      gateway: gateway,
     );
+    gateway.register(route, (body) async {
+      if (route == WatchTransportRoute.configuration) {
+        final hintedMatch = body?['matchId'];
+        if (hintedMatch is String && hintedMatch.isNotEmpty) {
+          final match = await _database?.getMatch(hintedMatch);
+          if (match != null &&
+              (match.teams.home.teamId == pairHomeTeamId ||
+                  match.teams.home.teamId == enrollHomeTeamId)) {
+            return const {
+              'disposition': 'refused',
+              'reason': 'match',
+              'saved': false,
+              'd1Certified': false,
+            };
+          }
+        }
+      }
+      return bridge.handleRouted(
+        body,
+        diagnostic: route == WatchTransportRoute.diagnostic,
+      );
+    });
+    return bridge;
+  }
+
+  Future<T> serializeSession<T>(Future<T> Function() action) {
+    final run = _serial.then((_) => action());
+    _serial = run.then((_) {}, onError: (Object _, StackTrace __) {});
+    return run;
   }
 
   WatchTransferEntry? entryFor(String? matchId) {
@@ -99,23 +153,22 @@ class WatchSyncCoordinator extends ChangeNotifier {
   /// Widget disposal. The bridges stay up.
   void detachUi() {}
 
-  Future<void> resumeTransfer() => restore();
+  Future<void> restore() => serializeSession(_restore);
 
-  Future<void> resumePairing() => restore();
-
-  Future<void> restore() async {
+  Future<void> _restore() async {
     final root = _root;
     final boundary = _boundary;
     final database = _database;
-    if (root == null || boundary == null || database == null) return;
+    if (_closed || root == null || boundary == null || database == null) return;
     if (!kDebugMode || _origin.isEmpty || _principal.isEmpty) return;
     final paired = await readPairedWatch(
       storageRoot: root,
       database: database,
       boundary: boundary,
     );
+    if (_closed) return;
     if (paired == null) {
-      noteLink('unpaired');
+      if (!(_pair?.isListening ?? false)) noteLink('unpaired');
       return;
     }
     final stored = WatchTransferRegistry(
@@ -134,51 +187,29 @@ class WatchSyncCoordinator extends ChangeNotifier {
     }
     final holdActivation =
         controlledActivationGate(root) && inflight == null && verified != null;
-    if (_transfer?.disposition == WatchProvisionBridgeDisposition.listening) {
-      if (holdActivation &&
-          _pair?.disposition == WatchProvisionBridgeDisposition.listening) {
-        await _pair?.stop();
+    if (endpoint.isEmpty) noteLink('reconnecting');
+    if (!(_pair?.isListening ?? false)) {
+      final match = await database.getMatch(paired.matchId);
+      if (_closed) return;
+      if (match != null) {
+        await requirePairBridge().listenForPairing(
+          match: match,
+          principalId: _principal,
+        );
       }
-      noteLink('ready');
-      return;
     }
-    if (!holdActivation &&
-        _pair?.disposition == WatchProvisionBridgeDisposition.listening) {
-      noteLink('ready');
-      return;
-    }
-    noteLink('reconnecting');
-    if (inflight != null || holdActivation) {
-      await _pair?.stop();
-      final started = await requireTransferBridge().listenForTransfer(
+    if (_closed) return;
+    if ((inflight != null || holdActivation) &&
+        !(_transfer?.isListening ?? false)) {
+      await requireTransferBridge().listenForTransfer(
         (inflight ?? verified)!.matchId,
       );
-      noteLink(
-        started == WatchProvisionBridgeDisposition.listening
-            ? 'ready'
-            : 'offline',
-      );
-      return;
     }
-    final match = await database.getMatch(paired.matchId);
-    if (match == null) {
-      noteLink('offline');
-      return;
-    }
-    await _transfer?.stop();
-    final started = await requirePairBridge().listenForPairing(
-      match: match,
-      principalId: _principal,
-    );
-    noteLink(
-      started == WatchProvisionBridgeDisposition.listening
-          ? 'ready'
-          : 'offline',
-    );
+    if (!_closed) noteLink(endpoint.isEmpty ? 'offline' : 'ready');
   }
 
   /// Debug-only. Writes the controlled-activation file, reads it back, and
-  /// rebinds the listener. Pairing files and transfer records are not deleted.
+  /// restores eligible handlers. Pairing files and transfer records are kept.
   /// A release build returns `closed` and writes nothing.
   Future<String> openControlledActivation() async {
     if (!kDebugMode) return 'closed';
@@ -197,7 +228,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
   }
 
   Future<void> close() async {
-    await _pair?.stop();
-    await _transfer?.stop();
+    _closed = true;
+    await _gateway?.close();
   }
 }

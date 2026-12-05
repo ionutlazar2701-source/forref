@@ -12,7 +12,7 @@ import {
   transferRootName,
 } from "../utils/match_registry.js";
 import { canonicalAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
-import { receiveMatch } from "../utils/provision_bridge.js";
+import { GET_WATCH_PROVISION_V1, receiveMatch } from "../utils/provision_bridge.js";
 import { canonicalWatchProvisionV1 } from "../utils/watch_provision.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import { platformFile, platformPaths, readFileSync as watchRead, resetPlatformFiles, statSync, writeFileSync } from "./platform/fs_backend.js";
@@ -123,7 +123,7 @@ test("successive receives keep A45, B35 and C30 memory and score isolated", asyn
       assignmentFs,
       registry: registry,
       request: (message) => {
-        if (message.method === "GET_WATCH_PROVISION_V1") {
+        if (message.method === GET_WATCH_PROVISION_V1) {
           return Promise.resolve({
             disposition: "prepared",
             schema: "forref.watch-provision.v1",
