@@ -143,6 +143,11 @@ test("a first verified assignment establishes durable metadata only and reopens 
     memoryFiles(a).map((name) => "data-" + name).sort());
   assert.deepEqual(box.init(a, box.transfer(a)), result);
   assertInitialScore(box.score(a), { [a.homeTeamId]: 0, [a.awayTeamId]: 0 });
+  const scopedScore = { fs: box.fs, matchId: a.matchId, assignmentHash: identity.assignmentHash };
+  assertInitialScore(readAssignedMatchScore(scopedScore), { [a.homeTeamId]: 0, [a.awayTeamId]: 0 });
+  assert.deepEqual(readAssignedMatchScore({
+    ...scopedScore, assignmentHash: sha256Hex(box.canonical(b)),
+  }), unavailableScore);
 
   const runtime = new URL("../utils/empty_match_memory.js", import.meta.url).href;
   const scoreRuntime = new URL("../utils/assigned_match_score.js", import.meta.url).href;

@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { canonicalAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
 import { assignmentDigestName, assignmentFileName } from "../utils/assignment_store.js";
+import { initializeEmptyMatchMemory, prepareEmptyMatchMemory } from "../utils/empty_match_memory.js";
 import { durablePath } from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { LIFECYCLE_OWNER_FILE } from "../utils/match_lifecycle.js";
 import { MATCH_REGISTRY_FILE, transferAdmissionName, transferRootName } from "../utils/match_registry.js";
 import { canonicalWatchProvisionV1, stageMarker } from "../utils/watch_provision.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
-import { platformFile, resetPlatformFiles, writeFileSync } from "./platform/fs_backend.js";
+import { platformFile, platformPaths, readFileSync, resetPlatformFiles, statSync, writeFileSync } from "./platform/fs_backend.js";
 import { liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
 
 const installation = "22222222-2222-4222-8222-222222222222";
@@ -65,16 +66,24 @@ function click(label) {
   node.props.click_func();
 }
 
-test("select and hub callbacks stay on the selected match", async () => {
+let pages;
+async function openPages() {
   resetPlatformFiles();
   pushes.splice(0, pushes.length);
   resetWidgets();
-  const pages = [];
-  globalThis.Page = (page) => { pages.push(page); };
-  globalThis.getApp = () => ({ globalData: {} });
-  await hook;
-  await import("../page/gt/select/index.page.js");
-  await import("../page/gt/hub/index.page.js");
+  if (!pages) {
+    pages = [];
+    globalThis.Page = (page) => { pages.push(page); };
+    globalThis.getApp = () => ({ globalData: {} });
+    await hook;
+    await import("../page/gt/select/index.page.js");
+    await import("../page/gt/hub/index.page.js");
+  }
+  return pages.map((page) => Object.create(page));
+}
+
+test("select and hub callbacks stay on the selected match", async () => {
+  const [select, hub] = await openPages();
   put(INSTALLATION_FILE, installation);
   put(MATCH_REGISTRY_FILE, "{");
   put(LIFECYCLE_OWNER_FILE, matchA.matchId);
@@ -84,7 +93,6 @@ test("select and hub callbacks stay on the selected match", async () => {
   const ownerBefore = platformFile(durablePath(LIFECYCLE_OWNER_FILE));
   const pathsBefore = new Set();
 
-  const select = pages[0];
   select.onInit();
   select.build();
   const listed = texts();
@@ -101,7 +109,6 @@ test("select and hub callbacks stay on the selected match", async () => {
   assert.equal(pushes.length, pushed);
   assert.equal(select._code, "assignment-corrupt");
 
-  const hub = pages[1];
   hub.onInit(JSON.stringify({ matchId: matchB.matchId }));
   hub.build();
   const hubText = texts();
@@ -115,8 +122,68 @@ test("select and hub callbacks stay on the selected match", async () => {
   click("PRE-GAME INCIDENT");
   click("KICK OFF");
   assert.equal(pushes.length, pushed);
-  assert.equal(texts().includes("SESSION ACTIONS ARE NOT OPEN ON THIS SCREEN."), true);
+  assert.equal(texts().some((label) => label.includes("SESSION ACTIONS ARE NOT OPEN ON THIS SCREEN.")), true);
   assert.equal(platformFile(durablePath(LIFECYCLE_OWNER_FILE)), ownerBefore);
   assert.equal(beforePaths, ownerBefore);
   assert.equal(platformFile(durablePath(LIFECYCLE_OWNER_FILE)), matchA.matchId);
+});
+
+test("Pre-Game callbacks reread only the selected match's verified score offline", async () => {
+  const [select, hub] = await openPages();
+  put(INSTALLATION_FILE, installation);
+  const fs = { readFileSync, statSync, writeFileSync };
+  const matches = [matchA, matchB, matchC];
+  const receipts = matches.map((match) => {
+    const assignment = envelope(match);
+    const prepared = prepareEmptyMatchMemory({ fs, canonicalAssignment: assignment });
+    assert.equal(prepared.status, "Prepared", prepared.reason);
+    seed(match, assignment);
+    return prepared.receipt;
+  });
+  const init = (match, index) => {
+    const result = initializeEmptyMatchMemory({ fs, matchId: match.matchId, receipt: receipts[index] });
+    assert.equal(result.status, "VerifiedEmpty", result.reason);
+  };
+  init(matchA, 0);
+  init(matchC, 2);
+
+  const snapshot = () => platformPaths().map((path) => [path, platformFile(path)]);
+  function open(match, expectedScore, freshPage = false) {
+    const before = snapshot();
+    select.onInit();
+    select.build();
+    click(match.homeName + "  ·  " + match.awayName);
+    click("OPEN MATCH");
+    const route = pushes[pushes.length - 1];
+    assert.equal(route.url, "page/gt/hub/index.page");
+    assert.equal(JSON.parse(route.params).matchId, match.matchId);
+    const page = freshPage ? Object.create(Object.getPrototypeOf(hub)) : hub;
+    page.onInit(route.params);
+    page.build();
+    const labels = texts();
+    assert.ok(labels.includes(match.homeName));
+    assert.ok(labels.includes(match.awayName));
+    const minutes = match.halfDurationMs / 60_000;
+    assert.ok(labels.some((label) => label.startsWith(minutes + " + " + minutes + " · ")));
+    assert.deepEqual(labels.filter((label) => /^\d+–\d+$/.test(label) || label === "SCORE UNAVAILABLE"),
+      [expectedScore]);
+    for (const other of matches.filter((item) => item !== match)) {
+      assert.ok(!labels.includes(other.homeName));
+      assert.ok(!labels.includes(other.awayName));
+    }
+    assert.deepEqual(snapshot(), before);
+  }
+
+  open(matchA, "0–0");
+  open(matchB, "SCORE UNAVAILABLE");
+  open(matchC, "0–0");
+  init(matchB, 1);
+  open(matchB, "0–0");
+  open(matchA, "0–0", true);
+  open(matchB, "0–0", true);
+  open(matchC, "0–0", true);
+
+  put("forref_watch_match_memory_v1." + matchC.matchId + ".frontier", "{");
+  open(matchC, "SCORE UNAVAILABLE");
+  open(matchA, "0–0");
 });

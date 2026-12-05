@@ -1,9 +1,12 @@
 import { readEmptyMatchMemory } from "./empty_match_memory.js";
 
-/** Projects the initial score from the verified empty sporting frontier. */
-export function readAssignedMatchScore({ fs, matchId }) {
+/** Projects the initial score, optionally bound to the assignment already open in the UI. */
+export function readAssignedMatchScore({ fs, matchId, assignmentHash }) {
   const memory = readEmptyMatchMemory({ fs, matchId });
-  if (memory.status !== "VerifiedEmpty") return { kind: "ScoreUnavailable" };
+  if (memory.status !== "VerifiedEmpty" ||
+      (assignmentHash !== undefined && memory.identity.assignmentHash !== assignmentHash)) {
+    return { kind: "ScoreUnavailable" };
+  }
 
   const { homeTeamId, awayTeamId } = memory.teamBindings;
   const goalsByTeam = Object.create(null);
