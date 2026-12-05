@@ -69,9 +69,12 @@ export function readVisualPairState(store, watchId) {
   const issued = new Set();
   let paired = null;
   let pending = null;
+  let tail = "";
   if (receiptFile.status !== "absent") {
-    if (receiptFile.status !== "ok" || !receiptsText.endsWith("\n")) return failed("pair-storage", "pair-kept");
-    for (const raw of receiptsText.slice(0, -1).split("\n")) {
+    if (receiptFile.status !== "ok") return failed("pair-storage", "pair-kept");
+    const records = receiptsText.split("\n");
+    tail = records.pop();
+    for (const raw of records) {
       const next = exactRecord(raw, false, watchId);
       if (!next || issued.has(next.sessionId) || !allowed(next, paired)) return failed("pair-storage", "pair-kept");
       issued.add(next.sessionId);
@@ -89,7 +92,16 @@ export function readVisualPairState(store, watchId) {
       pending = staged;
     }
   }
-  return { ok: true, stageText, receiptsText, issued, paired, pending };
+  if (tail) {
+    // Repair only a tail bound to the exact approved stage. An arbitrary
+    // prefix or a missing stage cannot establish what was being written.
+    const identity = pending && `{"sessionId":"${pending.sessionId}"`;
+    const expected = pending && JSON.stringify(record(pending, false));
+    if (!identity || !tail.startsWith(identity) || !expected.startsWith(tail)) {
+      return failed("pair-storage", "pair-kept");
+    }
+  }
+  return { ok: true, stageText, receiptsText, tail, issued, paired, pending };
 }
 
 function unchanged(left, right) {
@@ -132,6 +144,7 @@ export async function pollVisualPair({ store, watchId, request, comparison, isCu
     if (!current()) return failed("closed");
     if (!reply.ok) {
       if (existing && terminal.has(reply.reason)) {
+        if (state.tail) return failed("pair-storage", "pair-kept");
         // A terminal refusal for the exact staged tuple leaves any earlier
         // association in place and permits a fresh session on the next tap.
         if (!unchanged(state, readVisualPairState(store, watchId))) return failed("pair-storage", "pair-kept");
@@ -171,7 +184,7 @@ export async function pollVisualPair({ store, watchId, request, comparison, isCu
     if (!sameVisualTuple(ack, tuple)) return failed("ack-binding");
 
     if (!unchanged(readback, readVisualPairState(store, watchId))) return failed("pair-storage", "pair-kept");
-    const receipt = JSON.stringify(record(readback.pending, false)) + "\n";
+    const receipt = (JSON.stringify(record(readback.pending, false)) + "\n").slice(state.tail.length);
     if (!store.appendReceipt(receipt)) return failed("pair-storage", "pair-kept");
     const committed = readVisualPairState(store, watchId);
     if (!committed.ok || committed.receiptsText !== state.receiptsText + receipt ||

@@ -210,7 +210,7 @@ test("non-replace cannot change the prior phone; approved replacement retains ol
   assert.equal(readVisualPairState(store, watchId).paired.phoneInstallationId, otherPhone);
 });
 
-test("a short receipt write cannot report paired and retains the prior bytes", async (t) => {
+test("a bound short receipt write replays only the missing suffix after restart", async (t) => {
   const { adapter, read } = disk(t);
   const first = await pollVisualPair({ store: createVisualPairStore(adapter), watchId,
     request: async ({ method }) => method === VISUAL_PAIR_POLL ? offer() : confirmed() });
@@ -222,8 +222,30 @@ test("a short receipt write cannot report paired and retains the prior bytes", a
   const result = await pollVisualPair({ store: short, watchId,
     request: async ({ method }) => method === VISUAL_PAIR_POLL ? offer(newer, "approved", "upgrade") : confirmed(newer) });
   assert.equal(result.reason, "pair-storage");
-  assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE).startsWith(earlier), true);
-  assert.equal(readVisualPairState(createVisualPairStore(adapter), watchId).ok, false);
+  const interrupted = read(PAIR_VISUAL_RECEIPTS_FILE);
+  assert.equal(interrupted.startsWith(earlier), true);
+  const reopened = createVisualPairStore(adapter);
+  const before = readVisualPairState(reopened, watchId);
+  assert.equal(before.paired.sessionId, tuple.sessionId);
+  assert.equal(before.pending.sessionId, newer.sessionId);
+  const replay = await pollVisualPair({ store: reopened, watchId, request: async ({ method, params }) => {
+    assert.deepEqual(params, newer);
+    return method === VISUAL_PAIR_POLL ? offer(newer, "approved", "upgrade", 0) : confirmed(newer);
+  } });
+  assert.equal(replay.result, "paired");
+  assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE), interrupted + "\n");
+  assert.equal(readVisualPairState(reopened, watchId).paired.sessionId, newer.sessionId);
+});
+
+test("a torn confirmation without the staged identity stays quarantined", async (t) => {
+  const { adapter, read } = disk(t);
+  const store = createVisualPairStore(adapter);
+  store.writeStage(JSON.stringify({ ...tuple, mode: "pair" }));
+  const torn = '{"sessionId":"';
+  adapter.writeFileSync({ path: durablePath(PAIR_VISUAL_RECEIPTS_FILE), data: torn });
+  const result = await pollVisualPair({ store, watchId, request: async () => assert.fail("unbound tail must not replay") });
+  assert.equal(result.reason, "pair-storage");
+  assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE), torn);
 });
 
 register(new URL("./platform/zos_hooks.js", import.meta.url));
