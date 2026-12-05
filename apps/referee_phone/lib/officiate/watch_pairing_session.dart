@@ -30,7 +30,7 @@ class WatchPairingOpen {
       'FORREF_PAIR tx=open status=$status match=$matchId same=${historicalUnchanged ? 1 : 0}';
 }
 
-/// Starts a listener for a match that has no writer until the watch speaks.
+/// Arms the pairing handler for a fixture with no writer until the watch speaks.
 ///
 /// An existing pairing stage is left as stored. A different watch is refused
 /// later by the bridge. This function does not prepare, cancel, or delete.
@@ -111,9 +111,15 @@ Future<WatchPairingOpen> openWatchPairing({
   } else {
     match = await database.getMatch(matchId);
     if (match == null) return finish('pair-match-missing', matchId);
+    if (match.teams.home.teamId != pairHomeTeamId ||
+        match.teams.away.teamId != pairAwayTeamId) {
+      return finish('pair-match-missing', matchId);
+    }
   }
 
-  if (historicalBridge != null && !identical(historicalBridge, pairBridge)) {
+  if (pairBridge.gateway == null &&
+      historicalBridge != null &&
+      !identical(historicalBridge, pairBridge)) {
     await historicalBridge.stop();
   }
   final listening = await pairBridge.listenForPairing(

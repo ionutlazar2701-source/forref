@@ -1,0 +1,62 @@
+{
+  "issuerInstallationId": "11111111-1111-4111-8111-111111111111",
+  "recipientInstallationId": "22222222-2222-4222-8222-222222222222",
+  "vectors": [
+    {
+      "name": "MM-02 Unicode",
+      "genesisCanonical": "{\"schema\":\"forref.match-genesis.v1\",\"matchId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"assignmentHash\":\"a4b20150fd24d1493c6b93978e0228c0298787d40e028ab36ac66a76ac464ced\",\"principalId\":\"referee-a-Ș\",\"writerInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"generation\":1,\"originSequence\":0,\"recordCount\":0}",
+      "assignmentHash": "a4b20150fd24d1493c6b93978e0228c0298787d40e028ab36ac66a76ac464ced",
+      "genesisHash": "738371f29400684283e2b635723548aab92b572b85bd8a30b9af8dbc530f42ee",
+      "documentHash": "c3f6a72384a6996ee67798d4e291cf10d7c02209f96e9d1247877ad958cd1f80",
+      "receiptBindings": "{\"schema\":\"forref.configuration-receipt.v1\",\"matchId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"assignmentHash\":\"a4b20150fd24d1493c6b93978e0228c0298787d40e028ab36ac66a76ac464ced\",\"genesisHash\":\"738371f29400684283e2b635723548aab92b572b85bd8a30b9af8dbc530f42ee\",\"documentHash\":\"c3f6a72384a6996ee67798d4e291cf10d7c02209f96e9d1247877ad958cd1f80\",\"principalId\":\"referee-a-Ș\",\"writerInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"generation\":1,\"issuerInstallationId\":\"11111111-1111-4111-8111-111111111111\"}"
+    },
+    {
+      "name": "astral text, controls, escapes and supplied options",
+      "headerCanonical": "{\"schema\":\"forref.assignment.v2\",\"matchId\":\"match/🏟\",\"recipientInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"principalId\":\"referee-a-☎🏟\",\"generation\":1,\"teams\":{\"home\":{\"teamId\":\"home-a\",\"name\":\"N\\\"o\\\\r/t\\u000bh\\u001fS\u2028U\u2029T\"},\"away\":{\"teamId\":\"away-a\",\"name\":\"Away a\"}},\"participants\":[{\"participantId\":\"constructor\",\"teamId\":\"home-a\",\"name\":null,\"shirtNumber\":18,\"role\":\"starter\"}],\"clock\":{\"halfDurationMs\":2700000},\"competitionRules\":{\"rulesetId\":\"ifab\",\"additionalPlayingPhase\":\"NONE_REQUIRED\",\"penaltyShootOutAfterMatchEnd\":false}}",
+      "genesisCanonical": "{\"schema\":\"forref.match-genesis.v1\",\"matchId\":\"match/🏟\",\"assignmentHash\":\"48e921cd9db9b24b69d7aa8f2a36df89f5c90bc774d72b75aec52325e4d539bc\",\"principalId\":\"referee-a-☎🏟\",\"writerInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"generation\":1,\"originSequence\":0,\"recordCount\":0}",
+      "assignmentHash": "48e921cd9db9b24b69d7aa8f2a36df89f5c90bc774d72b75aec52325e4d539bc",
+      "genesisHash": "26a83a87b871271278f1bbe73bddd17105fbc612876971f7a4f4f2b8034e78d5",
+      "documentHash": "0f5c770c8a4805377ae3c5f927a945753d7915e334218dfd82f75315a4948f75",
+      "receiptBindings": "{\"schema\":\"forref.configuration-receipt.v1\",\"matchId\":\"match/🏟\",\"assignmentHash\":\"48e921cd9db9b24b69d7aa8f2a36df89f5c90bc774d72b75aec52325e4d539bc\",\"genesisHash\":\"26a83a87b871271278f1bbe73bddd17105fbc612876971f7a4f4f2b8034e78d5\",\"documentHash\":\"0f5c770c8a4805377ae3c5f927a945753d7915e334218dfd82f75315a4948f75\",\"principalId\":\"referee-a-☎🏟\",\"writerInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"generation\":1,\"issuerInstallationId\":\"11111111-1111-4111-8111-111111111111\"}"
+    },
+    {
+      "name": "explicit empty roster",
+      "headerCanonical": "{\"schema\":\"forref.assignment.v2\",\"matchId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"recipientInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"principalId\":\"referee-a-Ș\",\"generation\":1,\"teams\":{\"home\":{\"teamId\":\"home-a\",\"name\":\"Home a\"},\"away\":{\"teamId\":\"away-a\",\"name\":\"Away a\"}},\"participants\":[],\"clock\":{\"halfDurationMs\":2700000},\"competitionRules\":null}",
+      "genesisCanonical": "{\"schema\":\"forref.match-genesis.v1\",\"matchId\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"assignmentHash\":\"b0752baff5391b1aae8b3cfab4e11960a4527e2b9cfa0dbcc046b7fe111ece19\",\"principalId\":\"referee-a-Ș\",\"writerInstallationId\":\"22222222-2222-4222-8222-222222222222\",\"generation\":1,\"originSequence\":0,\"recordCount\":0}",
+      "assignmentHash": "b0752baff5391b1aae8b3cfab4e11960a4527e2b9cfa0dbcc046b7fe111ece19",
+      "genesisHash": "af9aef72df51428d6ec474ce797293425be71dedece33c861e5b4b362abb1dea",
+      "documentHash": "2fd5b3c59951494aa348261a1b759e376448ec3245c0636b9a883d63d190d8a6"
+    }
+  ],
+  "reject": [
+    ["header", "assignment schema", "forref.assignment.v2", "forref.assignment.v3"],
+    ["header", "outer whitespace inside Header string", "{\"schema\"", " {\"schema\""],
+    ["header", "duplicate nested key", "\"name\":\"Home a\"", "\"name\":\"Home a\",\"name\":\"Home a\""],
+    ["header", "escaped scalar", "Ș", "\\u0218"],
+    ["header", "unpaired high surrogate", "Home a", "Home\\ud800a"],
+    ["header", "unpaired low surrogate", "Home a", "Home\\udc00a"],
+    ["header", "runtime-dependent edge whitespace", "Home a", "\u0085Home a"],
+    ["genesis", "Genesis schema", "forref.match-genesis.v1", "forref.match-genesis.v2"],
+    ["genesis", "match", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "other-match"],
+    ["genesis", "principal", "referee-a-Ș", "other-principal"],
+    ["genesis", "writer", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"],
+    ["genesis", "assignment hash", "a4b20150", "b4b20150"],
+    ["genesis", "generation", "\"generation\":1", "\"generation\":2"],
+    ["genesis", "nonzero origin sequence", "\"originSequence\":0", "\"originSequence\":1"],
+    ["genesis", "nonzero record count", "\"recordCount\":0", "\"recordCount\":1"],
+    ["genesis", "alternate number encoding", "\"originSequence\":0", "\"originSequence\":0e0"],
+    ["genesis", "duplicate key", "\"recordCount\":0", "\"recordCount\":0,\"recordCount\":0"],
+    ["genesis", "missing key", ",\"recordCount\":0", ""],
+    ["genesis", "wrong key order", "\"originSequence\":0,\"recordCount\":0", "\"recordCount\":0,\"originSequence\":0"],
+    ["genesis", "malformed JSON", "{\"schema\"", "{schema\""],
+    ["document", "document schema", "forref.match-document.v1", "forref.match-document.v2"],
+    ["document", "nonempty records", "\"records\":[]", "\"records\":[{}]"],
+    ["document", "missing records", ",\"records\":[]", ""],
+    ["document", "non-array records", "\"records\":[]", "\"records\":null"],
+    ["document", "duplicate key", "\"records\":[]", "\"records\":[],\"records\":[]"],
+    ["document", "unspecified extension", "\"records\":[]", "\"records\":[],\"extra\":null"],
+    ["document", "escaped nested text", "Ș", "\\u0218"],
+    ["document", "BOM", "{\"schema\"", "\ufeff{\"schema\""],
+    ["document", "trailing linefeed", "\"records\":[]}", "\"records\":[]}\n"]
+  ]
+}

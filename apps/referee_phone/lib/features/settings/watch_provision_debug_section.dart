@@ -23,11 +23,12 @@ class WatchProvisionDebugSection extends StatefulWidget {
       _WatchProvisionDebugSectionState();
 }
 
-class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
-    with WidgetsBindingObserver {
+class _WatchProvisionDebugSectionState
+    extends State<WatchProvisionDebugSection> {
   final TextEditingController _installation = TextEditingController();
   WatchProvisionDebugBridge? _bridge;
-  WatchProvisionDebugBridge? _enrollBridge;
+  WatchProvisionDebugBridge? _observedPair;
+  WatchProvisionDebugBridge? _observedTransfer;
   WatchSyncCoordinator? _sync;
   String _transferStatus = '';
   List<Match> _matches = const [];
@@ -35,17 +36,10 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
   String _status = '';
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _installation.dispose();
-    _bridge?.stop();
-    _enrollBridge?.stop();
+    _observedPair?.removeListener(_onPairing);
+    _observedTransfer?.removeListener(_onTransfer);
     _sync?.removeListener(_onSync);
     _sync?.detachUi();
     super.dispose();
@@ -72,14 +66,6 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
         phoneOriginDeviceId: identity.originDeviceId,
         principalId: identity.authorityPrincipalId,
       );
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _sync?.resumePairing();
-      _sync?.resumeTransfer();
     }
   }
 
@@ -283,27 +269,20 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
       principalId: identity.authorityPrincipalId,
     );
     sync.noteLink('reconnecting');
-    await _bridge?.stop();
-    await _enrollBridge?.stop();
     final bridge = sync.requireTransferBridge();
-    bridge.removeListener(_onTransfer);
+    _observedTransfer?.removeListener(_onTransfer);
+    _observedTransfer = bridge;
     bridge.addListener(_onTransfer);
-    final opened = await sendMatchToWatch(
-      storageRoot: root,
-      database: database,
-      boundary: boundary,
-      phoneOriginDeviceId: identity.originDeviceId,
-      principalId: identity.authorityPrincipalId,
-      match: match,
-      transferBridge: bridge,
-      historicalBridge: _bridge,
-      pairBridge: sync.pairBridge,
-      enrollBridge: _enrollBridge,
-    );
-    final channel =
-        bridge.disposition == WatchProvisionBridgeDisposition.listening ||
-            sync.pairBridge?.disposition ==
-                WatchProvisionBridgeDisposition.listening;
+    final opened = await sync.serializeSession(() => sendMatchToWatch(
+          storageRoot: root,
+          database: database,
+          boundary: boundary,
+          phoneOriginDeviceId: identity.originDeviceId,
+          principalId: identity.authorityPrincipalId,
+          match: match,
+          transferBridge: bridge,
+        ));
+    final channel = sync.endpoint.isNotEmpty;
     if (opened.status == 'unpaired') {
       sync.noteLink('unpaired');
     } else if (channel) {
@@ -344,21 +323,18 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
       principalId: identity.authorityPrincipalId,
     );
     sync.noteLink('reconnecting');
-    await _bridge?.stop();
-    await _enrollBridge?.stop();
-    await sync.transferBridge?.stop();
     final bridge = sync.requirePairBridge();
-    bridge.removeListener(_onPairing);
+    _observedPair?.removeListener(_onPairing);
+    _observedPair = bridge;
     bridge.addListener(_onPairing);
-    final opened = await openWatchPairing(
-      storageRoot: root,
-      database: database,
-      boundary: boundary,
-      phoneOriginDeviceId: identity.originDeviceId,
-      principalId: identity.authorityPrincipalId,
-      pairBridge: bridge,
-      historicalBridge: _bridge,
-    );
+    final opened = await sync.serializeSession(() => openWatchPairing(
+          storageRoot: root,
+          database: database,
+          boundary: boundary,
+          phoneOriginDeviceId: identity.originDeviceId,
+          principalId: identity.authorityPrincipalId,
+          pairBridge: bridge,
+        ));
     sync.noteLink(
       bridge.disposition == WatchProvisionBridgeDisposition.listening
           ? 'ready'
@@ -383,16 +359,9 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
       if (item.matchId == _matchId) match = item;
     }
     final root = scope.storageRoot;
-    if (root == null || !mounted) return;
-    await _enrollBridge?.stop();
-    final bridge = _bridge ??
-        WatchProvisionDebugBridge(
-          boundary: boundary,
-          phoneOriginDeviceId: identity.originDeviceId,
-          correlationFile: File(
-            '${root.path}/forref_watch_provision_correlation_v1.json',
-          ),
-        );
+    final sync = _sync;
+    if (root == null || sync == null || !mounted) return;
+    final bridge = sync.diagnosticBridge;
     _bridge = bridge;
     if (match == null) {
       setState(() => _status = 'missing');
@@ -425,19 +394,16 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
     final identity = scope.captureIdentity;
     final root = scope.storageRoot;
     final match = _selectedMatch();
-    if (boundary == null || identity == null || root == null || match == null) {
+    final sync = _sync;
+    if (boundary == null ||
+        identity == null ||
+        root == null ||
+        match == null ||
+        sync == null) {
       setState(() => _status = 'missing');
       return;
     }
-    await _enrollBridge?.stop();
-    final bridge = _bridge ??
-        WatchProvisionDebugBridge(
-          boundary: boundary,
-          phoneOriginDeviceId: identity.originDeviceId,
-          correlationFile: File(
-            '${root.path}/forref_watch_provision_correlation_v1.json',
-          ),
-        );
+    final bridge = sync.diagnosticBridge;
     _bridge = bridge;
     final listening = await bridge.start(match.matchId);
     if (!mounted) return;
@@ -488,17 +454,12 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
     final identity = scope.captureIdentity;
     final root = scope.storageRoot;
     final database = scope.database;
-    if (boundary == null || identity == null || root == null) {
+    final sync = _sync;
+    if (boundary == null || identity == null || root == null || sync == null) {
       setState(() => _status = 'missing');
       return;
     }
-    final enroll = _enrollBridge ??
-        WatchProvisionDebugBridge(
-          boundary: boundary,
-          phoneOriginDeviceId: identity.originDeviceId,
-          correlationFile: File('${root.path}/$enrollWatchCorrelationName'),
-        );
-    _enrollBridge = enroll;
+    final enroll = sync.enrollmentBridge;
     final opened = await openWatchEnrollment(
       storageRoot: root,
       database: database,
@@ -507,7 +468,6 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
       principalId: identity.authorityPrincipalId,
       installationId: _installation.text.trim(),
       enrollBridge: enroll,
-      historicalBridge: _bridge,
     );
     if (!mounted) return;
     setState(() => _status = opened.line);

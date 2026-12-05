@@ -5,7 +5,13 @@ import { activateSelectedMatch } from "../utils/selected_activation.js";
 import { commitVerified, readPersistentRequestEvidence, transferRootName } from "../utils/match_registry.js";
 import { enableControlledActivation, readControlledActivation } from "../utils/selected_gate.js";
 import { createSelectedTransport } from "../utils/selected_transport.js";
-import { blockedDuringPrepare, dispatchSideRequest, SELECTED_MATCH_PROTOCOL_V1 } from "../utils/provision_bridge.js";
+import {
+  blockedDuringPrepare,
+  dispatchSideRequest,
+  REPORT_WATCH_ACTIVATED_V1,
+  SELECTED_MATCH_PROTOCOL_V1,
+  SUBMIT_WATCH_LOCK_V1,
+} from "../utils/provision_bridge.js";
 import { resolveSelectedMatch } from "../utils/selected_match.js";
 import { createMemoryTextStore } from "../utils/provision_transport.js";
 import {
@@ -170,8 +176,8 @@ test("the controlled activation path stays off the operational side service", ()
   assert.equal(source.includes("match_clock"), false);
   assert.equal(source.includes("positiveLimit"), false);
   assert.equal(source.includes('operation: "lock"'), false);
-  assert.equal(blockedDuringPrepare("SUBMIT_WATCH_LOCK_V1"), true);
-  assert.equal(blockedDuringPrepare("REPORT_WATCH_ACTIVATED_V1"), true);
+  assert.equal(blockedDuringPrepare(SUBMIT_WATCH_LOCK_V1), true);
+  assert.equal(blockedDuringPrepare(REPORT_WATCH_ACTIVATED_V1), true);
 });
 
 test("selecting B after C was transferred activates only B", async () => {
@@ -468,9 +474,9 @@ test("request evidence comes from the per-match registry", async () => {
   assert.equal(activated.stage, "reported");
   assert.equal(activated.requestId, requestB);
   assert.equal(box.phone.locks[0].requestId, requestB);
-  assert.equal(blockedDuringPrepare("SELECTED_MATCH_PROTOCOL_V1"), false);
-  assert.equal(blockedDuringPrepare("SUBMIT_WATCH_LOCK_V1"), true);
-  assert.equal(blockedDuringPrepare("REPORT_WATCH_ACTIVATED_V1"), true);
+  assert.equal(blockedDuringPrepare(SELECTED_MATCH_PROTOCOL_V1), false);
+  assert.equal(blockedDuringPrepare(SUBMIT_WATCH_LOCK_V1), true);
+  assert.equal(blockedDuringPrepare(REPORT_WATCH_ACTIVATED_V1), true);
   assert.equal(readControlledActivation(() => ({ status: "ok", text: "controlled\n" })), true);
   assert.equal(readControlledActivation(() => ({ status: "ok", text: "open" })), false);
   const selectPage = readFileSync(new URL("../page/gt/select/index.page.js", import.meta.url), "utf8");

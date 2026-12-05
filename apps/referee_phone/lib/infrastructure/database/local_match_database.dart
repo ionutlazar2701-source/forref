@@ -4,11 +4,16 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:forref_match_core/forref_match_core.dart' as core;
 import 'package:match_core/match_core.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
+import 'package:referee_phone/match/new_match.dart';
+import 'package:referee_phone/officiate/verified_assignment_store.dart';
 
 part 'local_match_database.g.dart';
+part 'match_document_storage.dart';
 
 /// Zone value for one database's current permission. The value is that
 /// database's configuration token or its schema token, never a shared depth.
@@ -156,7 +161,13 @@ class MatchHistory extends Table {
 }
 
 /// Drift + SQLite. One transaction writes match + events + history.
-@DriftDatabase(tables: [Matches, MatchEvents, MatchHistory])
+@DriftDatabase(tables: [
+  Matches,
+  MatchEvents,
+  MatchHistory,
+  MatchDocumentOrigins,
+  IssuedMatchDocuments,
+])
 class LocalMatchDatabase extends _$LocalMatchDatabase {
   LocalMatchDatabase([QueryExecutor? executor])
       : this._(executor ?? _openConnection(), Object(), Object());
@@ -187,11 +198,17 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) => _runSchema(() => m.createAll()),
+        onUpgrade: (m, from, to) => _runSchema(() => transaction(() async {
+              if (from < 2) {
+                await m.createTable(matchDocumentOrigins);
+                await m.createTable(issuedMatchDocuments);
+              }
+            })),
         beforeOpen: (details) => _runSchema(
           () => customStatement('PRAGMA foreign_keys = ON'),
         ),
@@ -211,6 +228,7 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   final MatchJson codec = const MatchJson();
   Future<void> Function(Match match, Future<void> Function() persist)?
       _configurationCommit;
+  MatchDocumentIssuanceGate? _documentIssuance;
 
   /// Runs at the start of an authorized match write. Tests use it as a barrier.
   Future<void> Function(Match match)? beforeMatchWriteForTest;
@@ -219,6 +237,9 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   ///
   /// A caller outside that zone still has no write permission.
   Future<void> Function()? duringAuthorizedWriteForTest;
+
+  /// Both seal writes have been read back, but the transaction has not committed.
+  Future<void> Function()? beforeDocumentSealCommitForTest;
 
   /// Installs the only authorization gate for [upsertMatch].
   ///
@@ -265,6 +286,11 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
     return _runConfiguration(() {
       return transaction(() async {
         final existing = await getMatch(match.matchId);
+        final origin = await _documentOrigin(match.matchId);
+        if (origin != null || await _issuedPayload(match.matchId) != null) {
+          if (existing == null) throw ConfigurationFrozen('document-origin');
+          await _requireEditableDocument(match.matchId, origin);
+        }
         if (!_legacySportingWriteAllowed(existing, match)) {
           throw ConfigurationFrozen('sporting-authoring-refused');
         }
@@ -319,6 +345,40 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
         }
       });
     });
+  }
+
+  /// New referee-created matches use the document route. Legacy pairing and
+  /// enrollment fixtures still use their original write path.
+  Future<Match> createMatchDraft(DateTime now) {
+    final match = newLocalMatch(now);
+    return _runConfiguration(() => transaction(() async {
+          if (!isMatchDocumentUuid(match.matchId) ||
+              await getMatch(match.matchId) != null ||
+              await hasMatchDocumentScope(match.matchId)) {
+            throw ConfigurationFrozen('document-match-id');
+          }
+          // Both writes join this Drift transaction; neither uses a separate
+          // rules file or the Match Memory database.
+          await _writeMatch(match);
+          const rules = MatchCompetitionRulesStore.unresolvedDefault;
+          await into(matchDocumentOrigins).insert(
+            MatchDocumentOriginsCompanion.insert(
+              matchId: match.matchId,
+              originSequence: 0,
+              sportingRecordCount: 0,
+              rulesetId: rules.rulesetId,
+              additionalPlayingPhase: rules.additionalPlayingPhase.wireValue,
+              penaltyShootOutAfterMatchEnd: rules.penaltyShootOutAfterMatchEnd,
+            ),
+          );
+          final origin = await _documentOrigin(match.matchId);
+          if (origin == null ||
+              !_hasEmptyOrigin(origin) ||
+              _documentRules(origin) != rules) {
+            throw ConfigurationFrozen('document-origin-readback');
+          }
+          return match;
+        }));
   }
 
   @override

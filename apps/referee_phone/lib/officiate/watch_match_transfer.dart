@@ -86,6 +86,10 @@ Future<WatchTransferOpen> sendMatchToWatch({
   }
 
   if (!kDebugMode) return finish('debug', '');
+  if (await database.hasMatchDocumentScope(match.matchId)) {
+    // MDL-03 has a local seal only; this route cannot deliver a Genesis.
+    return finish('match-document-local', match.matchId);
+  }
   if (principalId.isEmpty || phoneOriginDeviceId.isEmpty) {
     return finish('principal', '');
   }
@@ -189,15 +193,18 @@ Future<WatchTransferOpen> sendMatchToWatch({
     }
   }
 
-  if (historicalBridge != null &&
-      !identical(historicalBridge, transferBridge)) {
-    await historicalBridge.stop();
-  }
-  if (pairBridge != null && !identical(pairBridge, transferBridge)) {
-    await pairBridge.stop();
-  }
-  if (enrollBridge != null && !identical(enrollBridge, transferBridge)) {
-    await enrollBridge.stop();
+  // Only standalone legacy fixtures can have competing sockets.
+  if (transferBridge.gateway == null) {
+    if (historicalBridge != null &&
+        !identical(historicalBridge, transferBridge)) {
+      await historicalBridge.stop();
+    }
+    if (pairBridge != null && !identical(pairBridge, transferBridge)) {
+      await pairBridge.stop();
+    }
+    if (enrollBridge != null && !identical(enrollBridge, transferBridge)) {
+      await enrollBridge.stop();
+    }
   }
   final listening = await transferBridge.listenForTransfer(match.matchId);
   final opened = await finish(
@@ -375,6 +382,13 @@ Future<PairedWatch?> readPairedWatch({
     ];
     if (marked.length != 1) return null;
     matchId = marked.single.matchId;
+  } else {
+    final match = await database.getMatch(matchId);
+    if (match == null ||
+        match.teams.home.teamId != pairHomeTeamId ||
+        match.teams.away.teamId != pairAwayTeamId) {
+      return null;
+    }
   }
   final stage = await boundary.durableStore.readWatchProvisionStage(matchId);
   if (stage == null || stage.writerDeviceId.isEmpty) return null;

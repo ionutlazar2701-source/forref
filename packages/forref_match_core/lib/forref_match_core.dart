@@ -19,6 +19,7 @@ export 'match_record.dart';
 export 'payload.dart';
 export 'ports.dart';
 export 'provision/assignment_envelope_v2.dart';
+export 'provision/match_document_v1.dart';
 export 'provision/sha256_hex.dart';
 export 'provision/watch_goal_v1.dart';
 export 'provision/watch_provision_messages.dart';

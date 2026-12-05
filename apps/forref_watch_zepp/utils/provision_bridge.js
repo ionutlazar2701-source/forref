@@ -10,7 +10,7 @@ import { createFileProvisionStore } from "./provision_transport.js";
 import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evidence.js";
 import { createWatchProvisionAdmission, parseWatchProvisionV1 } from "./watch_provision.js";
 
-export const PROVISION_BRIDGE_URL = "http://127.0.0.1:47221/watch-provision/v1";
+export const PROVISION_BRIDGE_URL = "http://127.0.0.1:47221/watch-transport/v1";
 export const PROVISION_CORRELATION_FILE = "forref_watch_provision_correlation_v1.txt";
 export const ENROLL_CORRELATION_FILE = "forref_watch_enroll_correlation_v1.txt";
 export const ENROLL_ROOT_FILE = "forref_watch_enroll_v1.root";
@@ -22,11 +22,13 @@ export const TRANSFER_CORRELATION_FILE = "forref_watch_transfer_correlation_v1.t
 export const TRANSFER_ROOT_FILE = "forref_watch_transfer_v1.root";
 export const TRANSFER_ADMISSION_FILE = "forref_watch_transfer_v1.admission";
 
-export const GET_WATCH_PROVISION_V1 = "GET_WATCH_PROVISION_V1";
-export const ACK_WATCH_CONFIG_VERIFIED_V1 = "ACK_WATCH_CONFIG_VERIFIED_V1";
-export const SUBMIT_WATCH_LOCK_V1 = "SUBMIT_WATCH_LOCK_V1";
-export const REPORT_WATCH_ACTIVATED_V1 = "REPORT_WATCH_ACTIVATED_V1";
-export const SELECTED_MATCH_PROTOCOL_V1 = "SELECTED_MATCH_PROTOCOL_V1";
+// Distinct wire names keep a stale Side Service from silently treating an
+// explicit gateway request as an ambiguous legacy request.
+export const GET_WATCH_PROVISION_V1 = "WATCH_TRANSPORT_PENDING_V1";
+export const ACK_WATCH_CONFIG_VERIFIED_V1 = "WATCH_TRANSPORT_VERIFIED_V1";
+export const SUBMIT_WATCH_LOCK_V1 = "WATCH_TRANSPORT_DIAGNOSTIC_LOCK_V1";
+export const REPORT_WATCH_ACTIVATED_V1 = "WATCH_TRANSPORT_DIAGNOSTIC_ACTIVATION_V1";
+export const SELECTED_MATCH_PROTOCOL_V1 = "WATCH_TRANSPORT_SELECTED_DIAGNOSTIC_V1";
 export const GET_SIDE_BUILD_V1 = "GET_SIDE_BUILD_V1";
 export const PROBE_BRIDGE_V1 = "PROBE_BRIDGE_V1";
 export const PROBE_BODY = "{\"operation\":\"probe\"}";
@@ -674,7 +676,12 @@ async function ask(deps, method, params) {
   });
   let raw;
   try {
-    raw = await deps.request({ method: method, params: params });
+    raw = await deps.request({
+      method: method,
+      protocolVersion: 1,
+      route: deps.route || "diagnostic",
+      params: params,
+    });
   } catch (err) {
     const category = classifyFetchFailure(err);
     provisionLog(deps.log, {
@@ -804,7 +811,7 @@ async function runTransfer(deps) {
   const opened = openHandshake(deps);
   if (!opened.ok) return opened.result;
   try {
-    const transfer = { ...deps, transfer: true };
+    const transfer = { ...deps, transfer: true, route: "configuration" };
     const prepared = await runPrepareBody(transfer, opened.installation);
     if (!prepared.ok) return prepared;
     const acked = await ask(transfer, ACK_WATCH_CONFIG_VERIFIED_V1, prepared.receipt);
@@ -885,7 +892,7 @@ export async function confirmPairing(deps) {
   const limit = deps && deps.attempts ? deps.attempts : 3;
   let last = { ok: false, stage: "transport", reason: "transport", category: "transport", hop: "fetch" };
   for (let attempt = 1; attempt <= limit; attempt += 1) {
-    last = await runPrepare(deps);
+    last = await runPrepare({ ...deps, route: "pair" });
     const presented = pairingPresentation(last, attempt, limit);
     if (presented.done) return presented.view;
     if (deps && typeof deps.wait === "function") await deps.wait(attempt);
@@ -1215,6 +1222,20 @@ function selectedProtocolBody(source) {
   return body;
 }
 
+function gatewayOperation(route, operation) {
+  switch (route) {
+    case "pair":
+    case "enrollment":
+      return operation === "pending" ? route + ".pending" : "";
+    case "configuration":
+      return operation === "pending" || operation === "verified" ? route + "." + operation : "";
+    case "diagnostic":
+      return operation === "pending" || operation === "lock" || operation === "activation" ? route + "." + operation : "";
+    default:
+      return "";
+  }
+}
+
 export function dispatchSideRequest(req, fetchImpl, url) {
   const endpoint = url || PROVISION_BRIDGE_URL;
   const method = req && req.method ? req.method : "";
@@ -1223,6 +1244,9 @@ export function dispatchSideRequest(req, fetchImpl, url) {
   if (method === SELECTED_MATCH_PROTOCOL_V1 && params.controlled !== true) {
     provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "prepare-only" });
     return Promise.resolve({ disposition: "refused", reason: "prepare-only", hop: "side", category: "prepare-only", durable: false });
+  }
+  if (!req || req.protocolVersion !== 1) {
+    return Promise.resolve({ disposition: "refused", reason: "protocol-version", hop: "side", category: "transport", durable: false });
   }
   let body = null;
   if (method === SELECTED_MATCH_PROTOCOL_V1) {
@@ -1237,6 +1261,14 @@ export function dispatchSideRequest(req, fetchImpl, url) {
     provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "message" });
     return Promise.resolve({ disposition: "refused", reason: "message", hop: "side", category: "malformed", durable: false });
   }
+  const operation = method === SELECTED_MATCH_PROTOCOL_V1
+    ? "diagnostic." + body.operation
+    : gatewayOperation(req.route, body.operation);
+  if (!operation) {
+    provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "operation" });
+    return Promise.resolve({ disposition: "refused", reason: "operation", hop: "side", category: "transport", durable: false });
+  }
+  const packet = { ...body, protocolVersion: 1, operation: operation };
   const started = Date.now();
   provisionLog(null, {
     tx: "side",
@@ -1251,7 +1283,7 @@ export function dispatchSideRequest(req, fetchImpl, url) {
     url: endpoint,
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(packet),
   }), PROVISION_DEADLINE_MS).then((response) => {
     const elapsed = Date.now() - started;
     const phoneReason = phoneReasonCode(response);

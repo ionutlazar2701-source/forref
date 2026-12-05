@@ -197,6 +197,8 @@ test("the watch verifies empty memory before ACK, retries lost ACK and reopens a
   const box = fixture(t);
   const calls = [];
   const verified = await receive(box.fs, (message) => {
+    assert.equal(message.protocolVersion, 1);
+    assert.equal(message.route, "configuration");
     calls.push(message.method);
     assert.equal(message.params.requestId, requestId);
     if (calls.length === 1) return Promise.reject(new Error("socket hang up"));

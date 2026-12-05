@@ -22,6 +22,8 @@ Future<void> main() async {
     database: database,
     store: composition.boundary.durableStore,
     rulesStore: rulesStore,
+    storageRoot: storageRoot,
+    localIssuerInstallationId: identity.originDeviceId,
   ).bind();
   final matchCaptureContext = PhoneMatchCaptureContext(
     identity: identity,

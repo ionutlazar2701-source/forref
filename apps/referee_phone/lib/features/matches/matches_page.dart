@@ -3,7 +3,6 @@ import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
-import 'package:referee_phone/match/new_match.dart';
 import 'package:referee_phone/routing/app_router.dart';
 
 class MatchesPage extends StatefulWidget {
@@ -36,8 +35,7 @@ class _MatchesPageState extends State<MatchesPage> {
   Future<void> _newMatch() async {
     final scope = AppScope.of(context);
     final db = scope.database;
-    final match = newLocalMatch(DateTime.now());
-    await db.upsertMatch(match);
+    final match = await db.createMatchDraft(DateTime.now());
     if (!mounted) return;
     await Navigator.of(context).pushNamed(
       AppRouter.matchSetup,

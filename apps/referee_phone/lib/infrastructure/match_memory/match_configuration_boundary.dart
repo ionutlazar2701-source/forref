@@ -1,10 +1,16 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:forref_match_core/forref_match_core.dart';
 import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
+import 'package:referee_phone/officiate/verified_assignment_store.dart';
+import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
+import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
 export 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 
@@ -17,16 +23,104 @@ final class MatchConfigurationBoundary {
     required this.database,
     required this.store,
     required this.rulesStore,
+    this.storageRoot,
+    this.localIssuerInstallationId,
   });
 
   final LocalMatchDatabase database;
   final SqliteDurableMatchStore store;
   final MatchCompetitionRulesStore rulesStore;
+  final Directory? storageRoot;
+  final String? localIssuerInstallationId;
 
   void bind() {
     database.bindConfigurationCommit(commitMatch);
     rulesStore.bindConfigurationCommit(commitRules);
+    rulesStore.bindDocumentRulesReader(database.readDocumentRules);
+    database.bindMatchDocumentIssuance(_issueDocument);
+    store.bindLegacyWatchProvisionGate(
+      (matchId) async => !await database.hasMatchDocumentScope(matchId),
+    );
     store.observeConfiguration = _observeStored;
+  }
+
+  Future<MatchDocumentV1> _issueDocument({
+    required String matchId,
+    required String recipientInstallationId,
+    required String principalId,
+    required String issuerInstallationId,
+    required Future<MatchDocumentV1> Function() seal,
+  }) async {
+    final root = storageRoot;
+    if (root == null || issuerInstallationId != localIssuerInstallationId) {
+      throw ConfigurationFrozen('document-issuer');
+    }
+    if (!await database.hasMatchDocumentScope(matchId)) {
+      throw ConfigurationFrozen('document-origin');
+    }
+    final pair = await _pairingMatchId(root);
+    if (pair == null || pair == matchId) {
+      throw ConfigurationFrozen('document-pairing');
+    }
+    late MatchDocumentV1 document;
+    final refusal = await store.guardMatchDocumentIssuance(
+      matchId: matchId,
+      pairingMatchId: pair,
+      recipientInstallationId: recipientInstallationId,
+      principalId: principalId,
+      seal: () async {
+        if (await _pairingMatchId(root) != pair) {
+          throw ConfigurationFrozen('document-pairing');
+        }
+        _requireNoLegacyOffer(root, matchId);
+        document = await seal();
+      },
+    );
+    if (refusal != null) throw ConfigurationFrozen(refusal);
+    return document;
+  }
+
+  Future<String?> _pairingMatchId(Directory root) async {
+    final file = File('${root.path}/$pairWatchCorrelationName');
+    bool fixture(Match match) =>
+        match.teams.home.teamId == pairHomeTeamId &&
+        match.teams.away.teamId == pairAwayTeamId;
+    try {
+      final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+      if (type == FileSystemEntityType.notFound) {
+        final matches = (await database.listNewestFirst()).where(fixture);
+        return matches.length == 1 ? matches.single.matchId : null;
+      }
+      if (type != FileSystemEntityType.file) return null;
+      final decoded = jsonDecode(file.readAsStringSync());
+      final id = decoded is Map ? decoded['matchId'] : null;
+      if (id is! String || id.isEmpty) return null;
+      final match = await database.getMatch(id);
+      return match != null && fixture(match) ? id : null;
+    } on FormatException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  void _requireNoLegacyOffer(Directory root, String matchId) {
+    bool absent(String path) =>
+        FileSystemEntity.typeSync(path, followLinks: false) ==
+        FileSystemEntityType.notFound;
+    final assignment =
+        '${root.path}/${VerifiedAssignmentStore.fileNameFor(matchId)}';
+    if (!absent(assignment) || !absent('$assignment.tmp')) {
+      throw ConfigurationFrozen('document-legacy-evidence');
+    }
+    final registry = File('${root.path}/${WatchTransferRegistry.fileName}');
+    if (!absent(registry.path) &&
+        (FileSystemEntity.typeSync(registry.path, followLinks: false) !=
+                FileSystemEntityType.file ||
+            WatchTransferRegistry(registry).resolveUnique(matchId)
+                is! WatchTransferAbsent)) {
+      throw ConfigurationFrozen('document-legacy-evidence');
+    }
   }
 
   Future<void> commitMatch(Match match, Future<void> Function() persist) async {
@@ -50,6 +144,18 @@ final class MatchConfigurationBoundary {
       matchId: matchId,
       propose: (stage) async {
         final match = await database.getMatch(matchId);
+        final documentRules = await database.readDocumentRules(matchId);
+        if (documentRules is CompetitionRulesUncertain) {
+          return _uncertain(match, stage);
+        }
+        if (documentRules is CompetitionRulesFound) {
+          return _observation(
+            match,
+            stage,
+            ensureOnly ? documentRules.rules : rules,
+            rulesExplicit: true,
+          );
+        }
         final snapshot = await rulesStore.readFileSnapshot();
         if (snapshot is RulesFileUncertain) return _uncertain(match, stage);
         if (_protectedRulesMissing(snapshot)) return _uncertain(match, stage);
@@ -67,7 +173,15 @@ final class MatchConfigurationBoundary {
           rulesExplicit: evidence is CompetitionRulesFound,
         );
       },
-      apply: persist,
+      apply: () async {
+        if (!await database.updateDocumentRules(
+          matchId,
+          rules,
+          ensureOnly: ensureOnly,
+        )) {
+          await persist();
+        }
+      },
     );
     if (result is ConfigurationChangeRefused) {
       throw ConfigurationFrozen(result.reason);

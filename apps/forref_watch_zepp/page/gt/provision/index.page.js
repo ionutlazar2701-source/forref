@@ -356,6 +356,7 @@ Page({
       }),
     };
     const pending = transfer ? receiveMatch(deps) : pairing ? confirmPairing(deps) : runPrepare({
+      route: enroll ? "enrollment" : "diagnostic",
       loadInstallation: deps.loadInstallation,
       requestStore: deps.requestStore,
       admission: deps.admission,
