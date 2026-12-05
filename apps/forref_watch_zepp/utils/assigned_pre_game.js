@@ -1,5 +1,7 @@
 import { assignmentDigestName, readVerifiedAssignment } from "./assignment_store.js";
-import { inspectHistoricalEvidence } from "./historical_evidence.js";
+import {
+  inspectHistoricalEvidence, inspectHistoricalSportingEvidence,
+} from "./historical_evidence.js";
 import { readInstallationId } from "./installation_id.js";
 import { transferAdmissionName, transferRootName } from "./match_registry.js";
 import { createWatchProvisionAdmission, parseWatchProvisionV1 } from "./watch_provision.js";
@@ -84,9 +86,18 @@ function loadVerifiedRoot(deps, matchId) {
  * read the lifecycle owner, send a phone message, or write an activation marker.
  */
 export function openAssignedPreGame(deps) {
+  return readAssignedScope(deps, inspectHistoricalEvidence);
+}
+
+/** Reads the assigned identity for a sporting proof independently of the clock. */
+export function readAssignedSportingScope(deps) {
+  return readAssignedScope(deps, inspectHistoricalSportingEvidence);
+}
+
+function readAssignedScope(deps, inspectHistory) {
   const matchId = deps && typeof deps.matchId === "string" ? deps.matchId : "";
-  if (typeof deps.probe !== "function") return refuse("history-unreadable");
-  const history = inspectHistoricalEvidence(matchId, deps.probe);
+  if (typeof deps?.probe !== "function") return refuse("history-unreadable");
+  const history = inspectHistory(matchId, deps.probe);
   if (!history.ok) return refuse(history.reason || "history-unreadable");
   const root = loadVerifiedRoot(deps, matchId);
   if (typeof deps.readAssignment !== "function") return refuse("assignment-unreadable");

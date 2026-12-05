@@ -1,5 +1,5 @@
 import { getDeviceInfo } from "@zos/device";
-import { readFileSync, readdirSync, writeFileSync } from "@zos/fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, button, clear, logDevice, paintBase, textAt } from "../../../utils/chrome";
@@ -9,7 +9,7 @@ import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { createWatchProvisionAdmission } from "../../../utils/watch_provision";
 import { attachDeviceMessaging, nextLinkVisit, retireLinkVisit } from "../../../utils/device_messaging";
 import { deviceBuildLine } from "../../../utils/build_stamp";
-import { MATCH_REGISTRY_FILE, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
+import { MATCH_REGISTRY_FILE } from "../../../utils/match_registry";
 import { ENROLL_ADMISSION_FILE, ENROLL_CORRELATION_FILE, ENROLL_ROOT_FILE, PAIR_ADMISSION_FILE, PAIR_CORRELATION_FILE, PAIR_ROOT_FILE, PROVISION_CORRELATION_FILE, PROVISION_PAGE_TIMEOUT_MS, TRANSFER_ADMISSION_FILE, TRANSFER_CORRELATION_FILE, TRANSFER_ROOT_FILE, confirmPairing, readProvisionEvidence, receiveMatch, runPrepare } from "../../../utils/provision_bridge";
 import {
   installationLineSize,
@@ -17,7 +17,6 @@ import {
   splitInstallationId,
 } from "../../../utils/installation_label";
 import { witnessFromInfo } from "../../../utils/identity_witness";
-import { commitVerifiedAssignment, fileAssignmentStore } from "../../../utils/assignment_store";
 import { durablePath, readDurableText, resolveInstallation } from "../../../utils/installation_continuity";
 import { place } from "../../../utils/geometry";
 import { t } from "../../../utils/text";
@@ -116,6 +115,12 @@ function outcomeStatus(view) {
   if (view.durable === true && view.transport === "locked") return "locked";
   if ((view.ok && view.transport === "prepared") || view.stage === "verified" || view.stage === "prepared") return "prepared";
   return view.reason || "refused";
+}
+
+function diagnosticCode(value, fallback) {
+  return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9:-]{0,55}$/.test(value)
+    ? value
+    : fallback;
 }
 
 Page({
@@ -223,6 +228,13 @@ Page({
       textAt(card.line.x, card.line.y, card.line.w, card.line.h, view.summaryHome || "", 22, TEXT_PRIMARY);
       textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, view.summaryAway || "", 22, TEXT_PRIMARY);
       textAt(card.status.x, card.status.y, card.status.w, card.status.h, minutes + " + " + minutes + "  " + t("configVerified"), 18, TEXT_WARNING);
+    } else if (view.diagnostic) {
+      const { gate, reason } = view.diagnostic;
+      textAt(card.line.x, card.line.y, card.line.w, card.line.h, statusLabel(view.status), 20, TEXT_WARNING);
+      textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, gate, 18, TEXT_PRIMARY);
+      const code = gate === "memory" ? reason.replace(/^match-memory:/, "") : reason;
+      textAt(card.status.x, card.status.y, card.status.w, card.status.h, code,
+        Math.min(20, installationLineSize(card.status.w, card.status.h, code)), TEXT_WARNING);
     } else if (view.ok && view.id) {
       const lines = splitInstallationId(view.id);
       const size = installationLineSize(card.line.w, card.line.h, lines[0] || view.id);
@@ -299,7 +311,7 @@ Page({
     const isolated = enroll || pairing || transfer;
     const app = runningApp();
     if (!app || !app.globalData) {
-      this.finishPrepare(kept, { ok: false, reason: "app" });
+      this.finishPrepare(kept, { ok: false, reason: "app" }, transfer);
       return;
     }
     let messaging = null;
@@ -309,7 +321,7 @@ Page({
       console.log("FORREF_PROVISION tx=recover reason=init detail=" + detail(err) + " installation=" + kept);
     }
     if (!messaging) {
-      this.finishPrepare(kept, { ok: false, reason: "device:messaging", hop: "device", category: "messaging" });
+      this.finishPrepare(kept, { ok: false, reason: "device:messaging", hop: "device", category: "messaging" }, transfer);
       return;
     }
     const namespace = transfer ? "transfer" : pairing ? "pair" : enroll ? "enroll" : "historical";
@@ -330,18 +342,8 @@ Page({
         createFileProvisionStore(provisionFiles(), rootFile, admissionFile),
       ),
       request: (message) => messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS }),
-      admissionFor: (matchId) => {
-        const root = transferRootName(matchId);
-        const marker = transferAdmissionName(matchId);
-        if (!root || !marker) return null;
-        return createWatchProvisionAdmission(createFileProvisionStore(provisionFiles(), root, marker));
-      },
+      assignmentFs: { readFileSync, statSync, writeFileSync },
       registry: fileStore(MATCH_REGISTRY_FILE),
-      commitAssignment: (canonical, installationId) => commitVerifiedAssignment(
-        fileAssignmentStore({ readFileSync: readFileSync, writeFileSync: writeFileSync }),
-        canonical,
-        installationId,
-      ),
       readWitness: () => {
         const read = currentWitness();
         console.log(read.line);
@@ -362,7 +364,7 @@ Page({
     });
     pending.then((view) => {
       if (isolated) logEnrollmentCompare(this._historicalText);
-      this.finishPrepare(kept, view);
+      this.finishPrepare(kept, view, transfer);
     }).catch((err) => {
       const text = detail(err).toLowerCase();
       const category = text.indexOf("timeout") >= 0 || text.indexOf("timed out") >= 0
@@ -372,10 +374,10 @@ Page({
           : "transport";
       console.log("FORREF_PROVISION tx=recover hop=device category=" + category + " reason=" + category + " installation=" + kept);
       if (isolated) logEnrollmentCompare(this._historicalText);
-      this.finishPrepare(kept, { ok: false, reason: "device:" + category, hop: "device", category: category });
+      this.finishPrepare(kept, { ok: false, reason: "device:" + category, hop: "device", category: category }, transfer);
     });
   },
-  finishPrepare(kept, view) {
+  finishPrepare(kept, view, transfer) {
     this._busy = false;
     const id = kept || (view && view.installationId) || "";
     const status = outcomeStatus(view);
@@ -389,6 +391,10 @@ Page({
       id: id,
       reason: view && view.reason ? view.reason : "",
       status: status,
+      diagnostic: transfer && (!view || !view.ok) ? {
+        gate: diagnosticCode(view && (view.gate || view.stage), "transfer"),
+        reason: diagnosticCode(view && view.reason, "unavailable"),
+      } : null,
       summaryHome: view && view.summaryHome ? view.summaryHome : "",
       summaryAway: view && view.summaryAway ? view.summaryAway : "",
       minutes: view && view.minutes ? view.minutes : 0,
@@ -404,6 +410,7 @@ Page({
         " canonical=" + (named ? "accepted" : "rejected") +
         " hop=" + ((view && view.hop) || "") +
         " category=" + ((view && view.category) || "") +
+        " gate=" + ((this._view.diagnostic && this._view.diagnostic.gate) || "") +
         " reason=" + ((view && view.reason) || "") +
         " detail=" + ((view && view.detail) || ""),
     );

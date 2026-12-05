@@ -14,7 +14,7 @@ import 'score_projection.dart';
 import '../match_team.dart';
 import '../semantics/v1_semantic_payload.dart';
 
-/// Rebuilds [MatchProjectionState] from committed records only.
+/// Rebuilds [MatchProjectionState] from committed records and explicit proof.
 ///
 /// Ordering authority: `(originDeviceId, originSequence, recordId)`.
 /// Never uses transport order, database row order, or [MatchRecord.recordedAt].
@@ -159,7 +159,10 @@ final class DeterministicMatchProjector {
     };
 
     final scoreCauses = facetCauses[ProjectionFacet.score] ?? {};
+    final hasVerifiedEmptyEvidence =
+        sorted.isEmpty && context.verifiedEmptyScoreEvidence != null;
     final appliesProductionScore = context.scoreCompletenessProof != null ||
+        hasVerifiedEmptyEvidence ||
         sorted.any((record) => record.payload is GoalPayload);
     final scoreProjection = appliesProductionScore
         ? _deriveScoreProjection(
@@ -187,6 +190,8 @@ final class DeterministicMatchProjector {
         ScoreUnavailable() => ProjectionTrust.untrusted,
       };
       final scoreReason = switch (scoreProjection) {
+        KnownScore() when hasVerifiedEmptyEvidence =>
+          'verified empty Match Memory frontier',
         KnownScore() =>
           'explicit semantic support with complete non-conflicted evidence',
         ScoreConflicted() => 'contradictory authoritative corrections',
@@ -230,6 +235,17 @@ final class DeterministicMatchProjector {
   }) {
     if (!context.trackedFacets.contains(ProjectionFacet.score)) {
       return const ScoreUnavailable();
+    }
+
+    final empty = context.verifiedEmptyScoreEvidence;
+    if (sortedRecords.isEmpty && empty != null) {
+      final historyProof = context.scoreCompletenessProof;
+      if (empty.root.matchId != matchId ||
+          empty.root.generation != context.evaluatedAuthorityGeneration ||
+          (historyProof != null && !empty.agreesWith(historyProof))) {
+        return const ScoreUnavailable();
+      }
+      return KnownScore({empty.homeTeamId: 0, empty.awayTeamId: 0});
     }
 
     final effective = resolveEffectiveGoals(recordsById: recordsById);

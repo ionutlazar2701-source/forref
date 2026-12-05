@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 46,
-      "name": "1.0.46"
+      "code": 48,
+      "name": "1.0.48"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF SSR-001B-R2"
+    "description": "FORREF HW-001 Transfer Diagnostic"
   },
   "permissions": [
     "data:os.device.info",

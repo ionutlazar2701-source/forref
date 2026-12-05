@@ -32,6 +32,7 @@ export 'projection/effective_yellow_resolver.dart';
 export 'projection/match_projection_state.dart';
 export 'projection/score_completeness_proof.dart';
 export 'projection/score_projection.dart';
+export 'projection/verified_empty_score_evidence.dart';
 export 'projection/foundation_payload_semantics_resolver.dart';
 export 'projection/projection_context.dart';
 export 'projection/projection_semantics_resolver.dart';

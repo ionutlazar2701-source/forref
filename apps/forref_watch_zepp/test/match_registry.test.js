@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readAssignedMatchScore } from "../utils/assigned_match_score.js";
+import { readEmptyMatchMemory } from "../utils/empty_match_memory.js";
+import { durablePath } from "../utils/installation_continuity.js";
+import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { createMemoryTextStore } from "../utils/provision_transport.js";
 import {
   commitVerified,
@@ -8,14 +12,10 @@ import {
   transferRootName,
 } from "../utils/match_registry.js";
 import { canonicalAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
-import { commitVerifiedAssignment } from "../utils/assignment_store.js";
 import { receiveMatch } from "../utils/provision_bridge.js";
-import {
-  canonicalWatchProvisionV1,
-  createMemoryProvisionStore,
-  createWatchProvisionAdmission,
-} from "../utils/watch_provision.js";
+import { canonicalWatchProvisionV1 } from "../utils/watch_provision.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
+import { platformFile, platformPaths, readFileSync as watchRead, resetPlatformFiles, statSync, writeFileSync } from "./platform/fs_backend.js";
 
 const installation = "22222222-2222-4222-8222-222222222222";
 const requestA = "44444444-4444-4444-8444-444444444444";
@@ -36,7 +36,7 @@ function entry(name, matchId, hash) {
   };
 }
 
-function document(matchId, home, away) {
+function document(matchId, home, away, minutes) {
   return {
     matchId: matchId,
     principalId: "ref-1",
@@ -45,7 +45,7 @@ function document(matchId, home, away) {
     homeName: home,
     awayTeamId: "team-" + away.toLowerCase(),
     awayName: away,
-    halfDurationMs: 2700000,
+    halfDurationMs: minutes * 60000,
     provisionVersion: 1,
   };
 }
@@ -85,43 +85,21 @@ test("a verified match is kept and a second match does not replace it", () => {
   assert.equal(transferRootName("../etc"), "");
 });
 
-test("successive receives keep separate roots and the registry", async () => {
+test("successive receives keep A45, B35 and C30 memory and score isolated", async () => {
+  resetPlatformFiles();
+  const assignmentFs = { readFileSync: watchRead, statSync, writeFileSync };
+  writeFileSync({ path: durablePath(INSTALLATION_FILE), data: installation });
   const registry = createMemoryTextStore();
-  const roots = {};
-  function admissionFor(matchId) {
-    if (!roots[matchId]) {
-      const store = createMemoryProvisionStore();
-      store.writes = 0;
-      const writeRoot = store.writeRoot.bind(store);
-      store.writeRoot = (text) => {
-        store.writes += 1;
-        return writeRoot(text);
-      };
-      roots[matchId] = store;
-    }
-    return createWatchProvisionAdmission(roots[matchId]);
-  }
   const requestStore = createMemoryTextStore();
-  const assignmentFiles = {};
-  function commitAssignment(canonical, installationId) {
-    return commitVerifiedAssignment({
-      read(name) {
-        return Object.prototype.hasOwnProperty.call(assignmentFiles, name)
-          ? { status: "ok", text: assignmentFiles[name] }
-          : { status: "absent", text: "" };
-      },
-      write(name, text) {
-        assignmentFiles[name] = text;
-        return { ok: true };
-      },
-    }, canonical, installationId);
-  }
   const ids = ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "cccccccc-cccc-4ccc-8ccc-cccccccccccc"];
   const names = ["Alpha", "Beta", "Gamma"];
+  const awayNames = ["South", "North", "West"];
+  const minutes = [45, 35, 30];
+  const received = [];
   let fresh = 0;
   const freshIds = [requestA, requestB, "66666666-6666-4666-8666-666666666666"];
   for (let i = 0; i < ids.length; i += 1) {
-    const doc = document(ids[i], names[i], "South");
+    const doc = document(ids[i], names[i], awayNames[i], minutes[i]);
     const canonical = canonicalWatchProvisionV1(doc);
     const hash = sha256Hex(canonical);
     const assignment = canonicalAssignmentEnvelopeV2({
@@ -141,10 +119,9 @@ test("successive receives keep separate roots and the registry", async () => {
       attempts: 1,
       loadInstallation: () => ({ ok: true, id: installation, reason: "" }),
       requestStore: requestStore,
-      allocate: () => freshIds[fresh += 1] || requestB,
-      admissionFor: admissionFor,
+      allocate: () => freshIds[fresh++],
+      assignmentFs,
       registry: registry,
-      commitAssignment: commitAssignment,
       request: (message) => {
         if (message.method === "GET_WATCH_PROVISION_V1") {
           return Promise.resolve({
@@ -157,7 +134,7 @@ test("successive receives keep separate roots and the registry", async () => {
             generation: 1,
             canonical: canonical,
             homeName: names[i],
-            awayName: "South",
+            awayName: awayNames[i],
             saved: false,
             d1Certified: false,
             assignment: assignment,
@@ -185,15 +162,28 @@ test("successive receives keep separate roots and the registry", async () => {
     });
     assert.equal(verified.result, "config-verified");
     assert.equal(verified.homeName, names[i]);
+    assert.equal(verified.minutes, minutes[i]);
     assert.equal(verified.durable, false);
-    assert.equal(roots[ids[i]].writes, 1);
+    assert.equal(verified.matchMemory.status, "VerifiedEmpty");
+    assert.deepEqual(verified.matchMemory.identity, {
+      matchId: ids[i], assignmentHash, writerInstallationId: installation, principalId: doc.principalId, generation: 1,
+    });
+    assert.deepEqual(verified.matchMemory.frontier, { originSequence: 0, recordCount: 0 });
+    assert.equal(verified.score.kind, "KnownScore");
+    assert.deepEqual({ ...verified.score.goalsByTeam }, { [doc.homeTeamId]: 0, [doc.awayTeamId]: 0 });
+    received.push(verified);
   }
   const listed = readMatchRegistry(registry);
   assert.equal(listed.ok, true);
   assert.equal(listed.matches.length, 3);
-  assert.equal(roots[ids[0]].readRoot().text.includes("Alpha"), true);
-  assert.equal(roots[ids[1]].readRoot().text.includes("Beta"), true);
-  assert.equal(roots[ids[2]].readRoot().text.includes("Gamma"), true);
+  assert.equal(new Set(received.map(({ matchMemory }) => matchMemory.memoryId)).size, 3);
+  for (let i = 0; i < ids.length; i += 1) {
+    const scope = { fs: assignmentFs, matchId: ids[i] };
+    assert.equal(platformFile(durablePath(transferRootName(ids[i]))).includes(names[i]), true);
+    assert.deepEqual(readEmptyMatchMemory(scope), received[i].matchMemory);
+    assert.deepEqual(readAssignedMatchScore(scope), received[i].score);
+  }
+  assert.equal(platformPaths().some((path) => path.endsWith(".journal")), false);
   const page = readFileSync(new URL("../page/gt/select/index.page.js", import.meta.url), "utf8");
   assert.equal(page.includes("readOperationalCatalogue"), true);
   assert.equal(page.includes("readMatchRegistry"), false);

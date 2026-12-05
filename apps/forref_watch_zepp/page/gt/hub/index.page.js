@@ -1,5 +1,6 @@
-import { readFileSync, statSync, writeFileSync } from "@zos/fs";
+import { readFileSync, statSync } from "@zos/fs";
 import { back } from "@zos/router";
+import { readAssignedMatchScore } from "../../../utils/assigned_match_score";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
 import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { probeHistoricalFile } from "../../../utils/historical_evidence";
@@ -10,6 +11,8 @@ import { transferAdmissionName, transferRootName } from "../../../utils/match_re
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
+
+const fs = { readFileSync, statSync };
 
 function minutes(view) {
   return Math.round(view.halfDurationMs / 60000);
@@ -28,14 +31,14 @@ function parse(params) {
 }
 
 function assignedDeps(matchId) {
-  const store = fileAssignmentStore({ readFileSync: readFileSync, writeFileSync: writeFileSync });
+  const store = fileAssignmentStore(fs);
   return {
     matchId: matchId,
-    installation: { read: () => readDurableText({ readFileSync: readFileSync }, INSTALLATION_FILE) },
+    installation: { read: () => readDurableText(fs, INSTALLATION_FILE) },
     openProvision: (rootName, admissionName) => {
       if (rootName !== transferRootName(matchId) || admissionName !== transferAdmissionName(matchId)) return null;
       return createFileProvisionStore(
-        { readFileSync: readFileSync, writeFileSync: writeFileSync },
+        fs,
         durablePath(rootName),
         durablePath(admissionName),
       );
@@ -46,7 +49,7 @@ function assignedDeps(matchId) {
       }
       return store.read(name);
     },
-    probe: (name) => probeHistoricalFile({ readFileSync: readFileSync, statSync: statSync }, name),
+    probe: (name) => probeHistoricalFile(fs, name),
   };
 }
 
@@ -54,6 +57,23 @@ function rosterLabel(view) {
   if (!view.participantsSupplied) return t("participantsUnavailable");
   if (!view.participants || !view.participants.length) return t("participantsNone");
   return t("participantFields");
+}
+
+function scoreRow(view) {
+  const score = readAssignedMatchScore({
+    fs, matchId: view.matchId, assignmentHash: view.assignmentHash,
+  });
+  if (score.kind === "KnownScore") {
+    const home = score.goalsByTeam[view.homeTeamId];
+    const away = score.goalsByTeam[view.awayTeamId];
+    if (Number.isInteger(home) && Number.isInteger(away)) {
+      return { label: home + "–" + away };
+    }
+  }
+  return {
+    label: t(score.kind === "ScoreConflicted" ? "scoreConflict" : "scoreUnavailable"),
+    color: TEXT_WARNING,
+  };
 }
 
 Page({
@@ -89,10 +109,10 @@ Page({
     const span = minutes(view);
     const rows = [
       { label: view.awayName },
-      { label: span + " + " + span },
+      scoreRow(view),
       { label: rosterLabel(view) },
       { label: view.rulesSupplied ? t("rulesSupplied") : t("rulesUnavailable") },
-      { label: this._notice || t("clockStopped"), color: TEXT_WARNING },
+      { label: span + " + " + span + " · " + (this._notice || t("clockStopped")), color: TEXT_WARNING, fitText: true },
       { label: t("warmup"), name: "hub-warmup", action: () => this.holdSession() },
       { label: t("incident"), name: "hub-incident", action: () => this.holdSession() },
       { label: t("kickOff"), name: "hub-kickoff", action: () => this.holdSession() },
