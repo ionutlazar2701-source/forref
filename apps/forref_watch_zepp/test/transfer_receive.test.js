@@ -23,6 +23,7 @@ import {
   transferPresentation,
 } from "../utils/provision_bridge.js";
 import { readFileSync as watchRead, resetPlatformFiles, statSync as watchStat, writeFileSync as watchWrite } from "./platform/fs_backend.js";
+import { liveWidgets } from "./platform/zos_bundle.js";
 
 const installation = "22222222-2222-4222-8222-222222222222";
 const requestId = "44444444-4444-4444-8444-444444444444";
@@ -338,21 +339,36 @@ test("retransfer never recreates missing established memory", async (t) => {
   assert.deepEqual(box.writes.filter((path) => path.includes(matchId)), scopeFiles);
 });
 
-test("the Watch provision page callback supplies filesystem evidence to the receiver", { timeout: 5000 }, async (t) => {
+test("the Watch provision callback verifies A45 and displays the actual failure gate", { timeout: 5000 }, async (t) => {
   resetPlatformFiles();
   watchWrite({ path: durablePath(INSTALLATION_FILE), data: installation });
   const scope = { fs: { readFileSync: watchRead, statSync: watchStat }, matchId };
   const calls = [];
+  let mode = "fresh";
   const globalData = {
     messaging: {
       onCall() {},
       request(message) {
         calls.push(message.method);
         const offer = preparedBody();
-        if (message.method === GET_WATCH_PROVISION_V1) return { ...offer, requestId: message.params.requestId };
+        if (message.method === GET_WATCH_PROVISION_V1) {
+          offer.requestId = message.params.requestId;
+          if (mode === "retained") offer.contentHash = "a".repeat(64);
+          if (mode === "missing") delete offer.assignment;
+          if (mode === "binding") delete offer.assignmentHash;
+          if (mode === "incomplete") {
+            const parsed = JSON.parse(offer.assignment);
+            parsed.participants = [{ participantId: "p1", teamId: "team-north", name: null }];
+            offer.assignment = JSON.stringify(parsed);
+            offer.assignmentHash = sha256Hex(offer.assignment);
+          }
+          return offer;
+        }
         assert.equal(message.method, ACK_WATCH_CONFIG_VERIFIED_V1);
         assert.equal(readEmptyMatchMemory(scope).status, "VerifiedEmpty");
-        return { ...verifiedBody(offer.contentHash, message), requestId: message.params.requestId };
+        const reply = { ...verifiedBody(offer.contentHash, message), requestId: message.params.requestId };
+        if (mode === "ack") delete reply.recipientInstallationId;
+        return reply;
       },
     },
   };
@@ -370,14 +386,44 @@ test("the Watch provision page callback supplies filesystem evidence to the rece
   globalData.linkSocketVisit = globalData.linkVisit;
   page.build();
   const finish = page.finishPrepare.bind(page);
-  const result = await new Promise((resolve) => {
-    page.finishPrepare = (kept, view) => {
-      finish(kept, view);
+  const receive = () => new Promise((resolve) => {
+    calls.length = 0;
+    page.finishPrepare = (kept, view, transfer) => {
+      finish(kept, view, transfer);
       resolve(view);
     };
     page.receiveMatch();
   });
+  const result = await receive();
   assert.equal(result.result, "config-verified");
   assertKnownZero(readAssignedMatchScore(scope));
   assert.deepEqual(calls, [GET_WATCH_PROVISION_V1, ACK_WATCH_CONFIG_VERIFIED_V1]);
+
+  const originalScope = scopeFiles.map((path) => watchRead({ path }));
+  for (const [failure, gate, reason, ack] of [
+    ["retained", "retained", "binding", false],
+    ["missing", "pending-v2", "assignment-missing", false],
+    ["binding", "pending-v2", "assignment-binding", false],
+    ["incomplete", "pending-v2", "participants", false],
+    ["ack", "ack-v2", "binding", true],
+  ]) {
+    mode = failure;
+    const refused = await receive();
+    assert.equal(refused.ok, false, failure);
+    assert.equal(refused.gate, gate, failure);
+    assert.equal(refused.reason, reason, failure);
+    const labels = liveWidgets().map((node) => node.props.text);
+    assert.ok(labels.includes(gate), failure);
+    assert.ok(labels.includes(reason), failure);
+    if (failure !== "incomplete") {
+      assert.equal(refused.result, "conflict");
+      assert.ok(labels.includes("Stored match kept"));
+    }
+    assert.equal(calls.includes(ACK_WATCH_CONFIG_VERIFIED_V1), ack);
+    assert.deepEqual(scopeFiles.map((path) => watchRead({ path })), originalScope);
+  }
+  mode = "replay";
+  assert.equal((await receive()).result, "config-verified");
+  assert.equal(page._view.diagnostic, null);
+  assert.deepEqual(scopeFiles.map((path) => watchRead({ path })), originalScope);
 });

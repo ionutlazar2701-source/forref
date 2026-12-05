@@ -435,41 +435,41 @@ function provisionLog(log, fields) {
 }
 
 export function acceptPrepared(body, installationId, requestId) {
-  if (!body || typeof body !== "object") return { ok: false, reason: "unavailable" };
+  if (!body || typeof body !== "object") return transferRefusal("pending-reply", "unavailable");
   if (body.disposition !== "prepared") {
     const detail = body.reason && body.reason !== body.disposition ? body.reason : body.disposition;
-    return { ok: false, reason: detail || "unavailable" };
+    return transferRefusal("pending-reply", detail || "unavailable");
   }
-  if (Object.prototype.hasOwnProperty.call(body, "payloadVersion")) return { ok: false, reason: "payload" };
-  if (body.schema !== "forref.watch-provision.v1") return { ok: false, reason: "schema" };
+  if (Object.prototype.hasOwnProperty.call(body, "payloadVersion")) return transferRefusal("pending-v1", "payload");
+  if (body.schema !== "forref.watch-provision.v1") return transferRefusal("pending-v1", "schema");
   if (body.installationId !== installationId || body.requestId !== requestId || body.generation !== 1) {
-    return { ok: false, reason: "binding" };
+    return transferRefusal("pending-reply", "binding");
   }
-  if (typeof body.canonical !== "string") return { ok: false, reason: "canonical" };
+  if (typeof body.canonical !== "string") return transferRefusal("pending-v1", "canonical");
   const parsed = parseWatchProvisionV1(body.canonical);
   const document = parsed.document;
-  if (!document) return { ok: false, reason: parsed.reason || "canonical" };
+  if (!document) return transferRefusal("pending-v1", parsed.reason || "canonical");
   if (document.writerDeviceId !== installationId || document.matchId !== body.matchId || document.contentHash !== body.contentHash) {
-    return { ok: false, reason: "binding" };
+    return transferRefusal("pending-v1", "binding");
   }
   let assignment = "";
   let assignmentHash = "";
   let principalId = "";
   if (Object.prototype.hasOwnProperty.call(body, "assignment")) {
-    if (typeof body.assignment !== "string") return { ok: false, reason: "assignment" };
+    if (typeof body.assignment !== "string") return transferRefusal("pending-v2", "assignment");
     const parsedAssignment = parseAssignmentEnvelopeV2(body.assignment);
     const assigned = parsedAssignment.document;
-    if (!assigned) return { ok: false, reason: parsedAssignment.reason || "assignment" };
-    if (assigned.recipientInstallationId !== installationId) return { ok: false, reason: "recipient" };
-    if (assigned.principalId !== document.principalId) return { ok: false, reason: "conflict" };
+    if (!assigned) return transferRefusal("pending-v2", parsedAssignment.reason || "assignment");
+    if (assigned.recipientInstallationId !== installationId) return transferRefusal("pending-v2", "recipient");
+    if (assigned.principalId !== document.principalId) return transferRefusal("pending-v2", "conflict");
     if (assigned.matchId !== document.matchId || assigned.halfDurationMs !== document.halfDurationMs) {
-      return { ok: false, reason: "conflict" };
+      return transferRefusal("pending-v2", "conflict");
     }
     if (assigned.homeTeamId !== document.homeTeamId || assigned.awayTeamId !== document.awayTeamId || assigned.homeName !== document.homeName || assigned.awayName !== document.awayName) {
-      return { ok: false, reason: "conflict" };
+      return transferRefusal("pending-v2", "conflict");
     }
     if (body.assignmentHash !== assigned.contentHash || body.principalId !== assigned.principalId || body.recipientInstallationId !== installationId) {
-      return { ok: false, reason: "assignment-binding" };
+      return transferRefusal("pending-v2", "assignment-binding");
     }
     assignment = assigned.canonical;
     assignmentHash = assigned.contentHash;
@@ -491,6 +491,11 @@ export function acceptPrepared(body, installationId, requestId) {
     principalId: principalId,
     recipientInstallationId: assignment ? installationId : "",
   };
+}
+
+// Gate names are diagnostic only. Keep the existing reason and retry semantics.
+function transferRefusal(gate, reason) {
+  return { ok: false, gate, reason };
 }
 
 export function applyPrepared(admission, body, installationId, requestId) {
@@ -542,10 +547,10 @@ function applyTransferAssignment({ assignmentFs: fs, registry }, body, installat
   const { requestId } = correlation;
   const prepared = acceptPrepared(body, installationId, requestId);
   if (!prepared.ok) return prepared;
-  if (!prepared.assignment) return { ok: false, reason: "assignment-missing" };
+  if (!prepared.assignment) return transferRefusal("pending-v2", "assignment-missing");
   const matchId = prepared.matchId;
   const root = transferRootName(matchId);
-  if (!root) return { ok: false, reason: "registry" };
+  if (!root) return transferRefusal("local-root", "registry");
 
   const preparation = prepareEmptyMatchMemory({ fs, canonicalAssignment: prepared.assignment });
   const scope = { fs, matchId };
@@ -554,15 +559,15 @@ function applyTransferAssignment({ assignmentFs: fs, registry }, body, installat
     // Transfer receipts can outlive the scoped assignment and frontier files.
     const listed = registry ? readMatchRegistry(registry) : { ok: true, matches: [] };
     if (!listed.ok || correlation.matchId === matchId || listed.matches.some((entry) => entry.matchId === matchId)) {
-      return { ok: false, reason: "match-memory:scope-not-proven-new" };
+      return transferRefusal("memory", "match-memory:scope-not-proven-new");
     }
   } else {
     matchMemory = readEmptyMatchMemory(scope);
     if (matchMemory.status !== "VerifiedEmpty") {
-      return { ok: false, reason: "match-memory:" + matchMemory.reason };
+      return transferRefusal("memory", "match-memory:" + matchMemory.reason);
     }
     if (matchMemory.identity.assignmentHash !== prepared.assignmentHash) {
-      return { ok: false, reason: "assignment-binding" };
+      return transferRefusal("local-v2", "assignment-binding");
     }
   }
 
@@ -584,18 +589,18 @@ function applyTransferAssignment({ assignmentFs: fs, registry }, body, installat
     createFileProvisionStore(files, root, transferAdmissionName(matchId)),
   );
   const verified = persistPrepared(admission, prepared, installationId, requestId);
-  if (!verified.ok) return verified;
+  if (!verified.ok) return transferRefusal("local-root", verified.reason);
   const stored = commitVerifiedAssignment(fileAssignmentStore(files), verified.assignment, installationId);
-  if (!stored.ok) return { ok: false, reason: stored.reason || "assignment" };
+  if (!stored.ok) return transferRefusal("local-v2", stored.reason || "assignment");
 
   if (preparation.status === "Prepared") {
     matchMemory = initializeEmptyMatchMemory({ ...scope, receipt: preparation.receipt });
     if (matchMemory.status !== "VerifiedEmpty") {
-      return { ok: false, reason: "match-memory:" + matchMemory.reason };
+      return transferRefusal("memory", "match-memory:" + matchMemory.reason);
     }
   }
   const score = readAssignedMatchScore(scope);
-  if (score.kind !== "KnownScore") return { ok: false, reason: "match-memory:score-unavailable" };
+  if (score.kind !== "KnownScore") return transferRefusal("memory", "match-memory:score-unavailable");
   return { ...verified, matchMemory, score };
 }
 
@@ -686,6 +691,9 @@ async function ask(deps, method, params) {
   const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const hop = typeof source.hop === "string" && source.hop ? source.hop : "watch";
   const category = typeof source.category === "string" && source.category ? source.category : normalized.reason || "";
+  const transferReply = deps.transfer && (method === GET_WATCH_PROVISION_V1 || method === ACK_WATCH_CONFIG_VERIFIED_V1)
+    ? normalized.body || {}
+    : null;
   provisionLog(deps.log, {
     tx: "response",
     hop: normalized.ok ? "bridge" : hop,
@@ -695,6 +703,10 @@ async function ask(deps, method, params) {
     disposition: normalized.disposition,
     reason: normalized.reason || "",
     request: params.requestId,
+    ...(transferReply ? {
+      v2: ["assignment", "assignmentHash", "principalId", "recipientInstallationId"]
+        .map((key) => Object.prototype.hasOwnProperty.call(transferReply, key) ? "1" : "0").join(""),
+    } : {}),
   });
   if (!normalized.ok) {
     return {
@@ -743,20 +755,20 @@ export function pairingPresentation(view, attempt, limit) {
 }
 
 export function acceptVerified(body, receipt) {
-  if (!body || typeof body !== "object") return { ok: false, reason: "unavailable" };
-  if (body.disposition !== "verified") return { ok: false, reason: body.reason || body.disposition || "verified" };
+  if (!body || typeof body !== "object") return transferRefusal("ack-reply", "unavailable");
+  if (body.disposition !== "verified") return transferRefusal("ack-reply", body.reason || body.disposition || "verified");
   if (body.durable === true || body.saved === true || body.d1Certified === true) {
-    return { ok: false, reason: "authority" };
+    return transferRefusal("ack-reply", "authority");
   }
   if (!receipt || body.matchId !== receipt.matchId || body.contentHash !== receipt.contentHash || body.requestId !== receipt.requestId) {
-    return { ok: false, reason: "binding" };
+    return transferRefusal("ack-v1", "binding");
   }
   if (body.installationId !== receipt.installationId || body.generation !== 1) {
-    return { ok: false, reason: "binding" };
+    return transferRefusal("ack-v1", "binding");
   }
   if (receipt.assignmentHash) {
     if (body.assignmentHash !== receipt.assignmentHash || body.principalId !== receipt.principalId || body.recipientInstallationId !== receipt.recipientInstallationId) {
-      return { ok: false, reason: "binding" };
+      return transferRefusal("ack-v2", "binding");
     }
   }
   return { ok: true, reason: body.reason || "" };
@@ -792,15 +804,17 @@ async function runTransfer(deps) {
   const opened = openHandshake(deps);
   if (!opened.ok) return opened.result;
   try {
-    const prepared = await runPrepareBody({ ...deps, transfer: true }, opened.installation);
+    const transfer = { ...deps, transfer: true };
+    const prepared = await runPrepareBody(transfer, opened.installation);
     if (!prepared.ok) return prepared;
-    const acked = await ask(deps, ACK_WATCH_CONFIG_VERIFIED_V1, prepared.receipt);
+    const acked = await ask(transfer, ACK_WATCH_CONFIG_VERIFIED_V1, prepared.receipt);
     const accepted = acceptVerified(acked, prepared.receipt);
     if (!accepted.ok) {
       const category = acked && acked.category ? acked.category : accepted.reason;
       return {
         ok: false,
         stage: acked && acked.hop === "device" ? "transport" : "verified",
+        gate: accepted.gate,
         reason: accepted.reason,
         hop: (acked && acked.hop) || "bridge",
         category: category,
@@ -830,6 +844,7 @@ async function runTransfer(deps) {
         return {
           ok: false,
           stage: "verified",
+          gate: "catalogue",
           reason: committed.reason || "registry-write",
           installationId: prepared.installationId,
           requestId: prepared.requestId,
@@ -935,6 +950,7 @@ async function runPrepareBody(deps, installation) {
     return {
       ok: false,
       stage: "verified",
+      ...(deps.transfer ? { gate: "retained" } : {}),
       reason: "binding",
       installationId: installation.id,
       requestId: correlation.requestId,
@@ -990,6 +1006,7 @@ async function runPrepareBody(deps, installation) {
     return {
       ok: false,
       stage: local ? "prepared" : "transport",
+      ...(deps.transfer ? { gate: verified.gate } : {}),
       reason: local ? detail : hop + ":" + detail,
       hop: hop,
       category: category,
