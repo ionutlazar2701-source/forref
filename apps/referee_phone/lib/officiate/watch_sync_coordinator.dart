@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
+import 'package:referee_phone/officiate/visual_watch_pairing.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
@@ -27,6 +28,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
   WatchProvisionDebugBridge? _pair;
   WatchProvisionDebugBridge? _transfer;
   WatchTransportGateway? _gateway;
+  VisualWatchPairing? visualPairing;
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
   String link = 'unpaired';
@@ -55,7 +57,30 @@ class WatchSyncCoordinator extends ChangeNotifier {
     _database = database;
     _origin = phoneOriginDeviceId;
     _principal = principalId;
+    if (kDebugMode && !_closed && visualPairing == null) {
+      visualPairing = VisualWatchPairing(
+        phoneInstallationId: phoneOriginDeviceId,
+        store: VisualPairStore(storageRoot),
+      )..addListener(_visualChanged);
+    }
   }
+
+  void _visualChanged() {
+    if (!_closed) notifyListeners();
+  }
+
+  Future<bool> startVisualPairing({bool replace = false}) =>
+      serializeSession(() async {
+        final visual = visualPairing;
+        if (_closed || visual == null) return false;
+        await _readLegacyPairing();
+        if (_closed) return false;
+        if (!await (_gateway ??= _createGateway()).start() || _closed) {
+          if (!_closed) visual.markUnavailable();
+          return false;
+        }
+        return visual.start(replace: replace);
+      });
 
   WatchProvisionDebugBridge requireTransferBridge() => _transfer ??= _register(
       WatchTransportRoute.configuration, transferWatchCorrelationName);
@@ -68,6 +93,12 @@ class WatchSyncCoordinator extends ChangeNotifier {
 
   WatchTransportGateway _createGateway() {
     final gateway = WatchTransportGateway(port: provisionPort);
+    gateway.register(WatchTransportRoute.visualPairing, (body) async {
+      if (_closed || !kDebugMode || visualPairing == null) {
+        return const {'disposition': 'refused', 'reason': 'disabled'};
+      }
+      return visualPairing!.handle(body);
+    });
     // Preserve the existing controlled debug admission path. It is not a
     // configuration operation and cannot arm any handler or open its gate.
     gateway.register(WatchTransportRoute.selectedDiagnostic, (body) async {
@@ -155,18 +186,48 @@ class WatchSyncCoordinator extends ChangeNotifier {
 
   Future<void> restore() => serializeSession(_restore);
 
+  Future<PairedWatch?> _readLegacyPairing() async {
+    final root = _root!;
+    final database = _database!;
+    PairedWatch? paired;
+    var uncertain = false;
+    try {
+      paired = await readPairedWatch(
+        storageRoot: root,
+        database: database,
+        boundary: _boundary!,
+      );
+      if (paired == null) {
+        uncertain =
+            File('${root.path}/$pairWatchCorrelationName').existsSync() ||
+                (await database.listNewestFirst()).any((m) =>
+                    m.teams.home.teamId == pairHomeTeamId &&
+                    m.teams.away.teamId == pairAwayTeamId);
+      }
+    } on Object {
+      uncertain = true;
+    }
+    if (!_closed) {
+      visualPairing?.restore(
+        legacyWatch: paired?.installationId,
+        legacyUncertain: uncertain,
+      );
+    }
+    return paired;
+  }
+
   Future<void> _restore() async {
     final root = _root;
     final boundary = _boundary;
     final database = _database;
     if (_closed || root == null || boundary == null || database == null) return;
     if (!kDebugMode || _origin.isEmpty || _principal.isEmpty) return;
-    final paired = await readPairedWatch(
-      storageRoot: root,
-      database: database,
-      boundary: boundary,
-    );
+    final paired = await _readLegacyPairing();
     if (_closed) return;
+    if (visualPairing?.verified ?? false) {
+      await (_gateway ??= _createGateway()).start();
+      if (_closed) return;
+    }
     if (paired == null) {
       if (!(_pair?.isListening ?? false)) noteLink('unpaired');
       return;
@@ -228,7 +289,9 @@ class WatchSyncCoordinator extends ChangeNotifier {
   }
 
   Future<void> close() async {
+    if (_closed) return;
     _closed = true;
+    visualPairing?.dispose();
     await _gateway?.close();
   }
 }

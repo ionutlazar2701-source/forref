@@ -8,6 +8,7 @@ import { durablePath } from "./installation_continuity.js";
 import { commitVerified, readMatchRegistry, transferAdmissionName, transferRootName } from "./match_registry.js";
 import { createFileProvisionStore } from "./provision_transport.js";
 import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evidence.js";
+import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL, readVisualReply, refusalCode, visualGatewayPacket } from "./visual_pair_wire.js";
 import { createWatchProvisionAdmission, parseWatchProvisionV1 } from "./watch_provision.js";
 
 export const PROVISION_BRIDGE_URL = "http://127.0.0.1:47221/watch-transport/v1";
@@ -1236,6 +1237,27 @@ function gatewayOperation(route, operation) {
   }
 }
 
+function dispatchVisualPair(req, fetchImpl, endpoint) {
+  if (req.route !== "pair") return Promise.resolve({ ok: false, reason: "operation" });
+  const packet = visualGatewayPacket(req.method, req.params);
+  if (!packet) return Promise.resolve({ ok: false, reason: "message" });
+  return fetchWithDeadline(async () => {
+    const response = await fetchImpl({
+      url: endpoint,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(packet),
+    });
+    const status = response && (response.status ?? response.statusCode);
+    let body = response && (typeof response.text === "function" ? await response.text() : response.body);
+    if (typeof body === "string") body = parseJson(body);
+    if (status === 200) return readVisualReply(req.method, body) || { ok: false, reason: "visual-response" };
+    const reason = body && (body.ok === false || body.disposition === "refused" || body.disposition === "unavailable")
+      ? refusalCode(body.reason, "http-refusal") : "http-refusal";
+    return { ok: false, reason };
+  }, PROVISION_DEADLINE_MS).catch((err) => ({ ok: false, reason: classifyFetchFailure(err) }));
+}
+
 export function dispatchSideRequest(req, fetchImpl, url) {
   const endpoint = url || PROVISION_BRIDGE_URL;
   const method = req && req.method ? req.method : "";
@@ -1248,6 +1270,7 @@ export function dispatchSideRequest(req, fetchImpl, url) {
   if (!req || req.protocolVersion !== 1) {
     return Promise.resolve({ disposition: "refused", reason: "protocol-version", hop: "side", category: "transport", durable: false });
   }
+  if (method === VISUAL_PAIR_POLL || method === VISUAL_PAIR_ACK) return dispatchVisualPair(req, fetchImpl, endpoint);
   let body = null;
   if (method === SELECTED_MATCH_PROTOCOL_V1) {
     body = selectedProtocolBody(params);

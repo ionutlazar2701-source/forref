@@ -173,15 +173,6 @@ void main() {
     });
     expect(verified['disposition'], 'prepared');
     expect(opened.bridge.pairingResult?.code, 'verified');
-    final section = File(
-      'lib/features/settings/watch_provision_debug_section.dart',
-    ).readAsStringSync();
-    final connect = section.substring(
-      section.indexOf('Future<void> _connectWatch()'),
-      section.indexOf('void _onPairing()'),
-    );
-    expect(connect.contains('_installation'), isFalse);
-    expect(connect.contains('openWatchPairing'), isTrue);
     final app = File('lib/app.dart').readAsStringSync();
     expect(app.contains('sync.restore()'), isTrue);
   });

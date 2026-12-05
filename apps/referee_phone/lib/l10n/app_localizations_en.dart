@@ -407,6 +407,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchPairConnect => 'Connect Watch';
 
   @override
+  String get watchVisualOpen => 'Open Visual pairing on your watch.';
+
+  @override
+  String get watchVisualQuestion =>
+      'Is this the same code displayed on your watch?';
+
+  @override
+  String get watchVisualYes => 'Yes, connect.';
+
+  @override
+  String get watchVisualNo => 'No, cancel.';
+
+  @override
+  String get watchVisualSaving =>
+      'Waiting for the watch to confirm it saved the pairing.';
+
+  @override
+  String get watchVisualPaired => 'Visual pairing verified.';
+
+  @override
+  String get watchVisualVerify => 'Verify this watch visually';
+
+  @override
+  String get watchVisualLegacy =>
+      'Existing pairing kept. Confirm it visually to upgrade.';
+
+  @override
+  String get watchVisualReplace => 'Replace associated watch';
+
+  @override
+  String get watchVisualReplaceExplanation =>
+      'This changes the associated watch only. It does not change the authorized watch for any issued match.';
+
+  @override
+  String get watchVisualExpired => 'Pairing expired. Start a new session.';
+
+  @override
+  String get watchVisualCancelled => 'Pairing cancelled.';
+
+  @override
+  String get watchVisualStorage =>
+      'Pairing evidence could not be verified. No new pairing confirmed.';
+
+  @override
   String get watchPairHint => 'Then confirm pairing on the watch.';
 
   @override

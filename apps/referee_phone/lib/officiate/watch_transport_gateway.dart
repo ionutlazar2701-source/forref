@@ -10,6 +10,7 @@ const String forrefWatchTransportPath = '/watch-transport/v1';
 
 enum WatchTransportRoute {
   pairing,
+  visualPairing,
   configuration,
   enrollment,
   diagnostic,
@@ -47,6 +48,14 @@ final class WatchTransportGateway {
     final operation = body['operation'];
     final (route, legacyOperation) = switch (operation) {
       'pair.pending' => (WatchTransportRoute.pairing, 'pending'),
+      'pair.visual.poll' => (
+          WatchTransportRoute.visualPairing,
+          'pair.visual.poll'
+        ),
+      'pair.visual.ack' => (
+          WatchTransportRoute.visualPairing,
+          'pair.visual.ack'
+        ),
       'configuration.pending' => (WatchTransportRoute.configuration, 'pending'),
       'configuration.verified' => (
           WatchTransportRoute.configuration,

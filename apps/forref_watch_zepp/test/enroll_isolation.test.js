@@ -93,7 +93,7 @@ test("enrollment prepare writes the enroll files and leaves the historical corre
   assert.notEqual(ENROLL_ADMISSION_FILE, "forref_watch_provision_v1.admission");
 });
 
-test("the provision page keeps the historical button and confirms pairing", () => {
+test("the provision page keeps historical provision and opens visual pairing", () => {
   const page = readFileSync(new URL("../page/gt/provision/index.page.js", import.meta.url), "utf8");
   const bip6 = { width: 390, height: 450, round: false };
   const card = resolveInstallationCard(bip6);
@@ -101,9 +101,10 @@ test("the provision page keeps the historical button and confirms pairing", () =
   assert.equal(card.ok, true);
   assert.equal(confirm.ok, true);
   assert.equal(page.includes("fileStore(PROVISION_CORRELATION_FILE)"), true);
-  assert.equal(page.includes("PAIR_CORRELATION_FILE"), true);
-  assert.equal(page.includes("PAIR_ROOT_FILE"), true);
-  assert.equal(page.includes("PAIR_ADMISSION_FILE"), true);
+  assert.equal(page.includes("pollVisualPair({"), true);
+  assert.equal(page.includes("PAIR_CORRELATION_FILE"), false);
+  assert.equal(page.includes("PAIR_ROOT_FILE"), false);
+  assert.equal(page.includes("PAIR_ADMISSION_FILE"), false);
   assert.equal(page.includes('"provision-confirm"'), true);
   assert.equal(page.includes("FORREF_PAIR tx=preflight"), true);
   assert.equal(page.includes("historical-same="), true);

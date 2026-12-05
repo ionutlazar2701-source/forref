@@ -297,6 +297,37 @@ void main() {
         (await post(
             'configuration.verified', configRequest, receipt))['disposition'],
         'verified');
+    final stageBeforeReplacement = await _stage(composition, a.matchId);
+    final visual = restarted.visualPairing!;
+    expect(await restarted.startVisualPairing(), isTrue);
+    expect(visual.associatedWatch, watchInstallation);
+    expect(visual.cancel(visual.sessionId!), isTrue);
+    expect(await restarted.startVisualPairing(replace: true), isTrue);
+    const newWatch = '77777777-7777-4777-8777-777777777777';
+    final preview = await _postEndpoint(endpoint, {
+      'protocolVersion': 1,
+      'operation': 'pair.visual.poll',
+      'watchInstallationId': newWatch,
+    });
+    final approval =
+        Map<String, Object?>.of(preview['visual']! as Map<String, Object?>)
+          ..remove('mode')
+          ..remove('phase')
+          ..remove('remainingMs');
+    expect(visual.confirm(visual.sessionId!), isTrue);
+    expect(
+        (await _postEndpoint(endpoint, {
+          'protocolVersion': 1,
+          'operation': 'pair.visual.ack',
+          ...approval,
+        }))['disposition'],
+        'verified');
+    expect(visual.associatedWatch, newWatch);
+    final stageAfterReplacement = await _stage(composition, a.matchId);
+    expect(stageAfterReplacement?.writerDeviceId, watchInstallation);
+    expect(stageAfterReplacement?.contentHash,
+        stageBeforeReplacement?.contentHash);
+    expect(stageAfterReplacement?.canonical, stageBeforeReplacement?.canonical);
     expect(savedPair.readAsStringSync(), pairEvidence);
     expect(restarted.phaseFor(a.matchId), 'verified');
     expect(

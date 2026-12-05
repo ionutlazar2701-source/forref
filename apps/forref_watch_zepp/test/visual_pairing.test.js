@@ -1,0 +1,285 @@
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import { register } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { durablePath, PAIR_VISUAL_RECEIPTS_FILE, PAIR_VISUAL_STAGE_FILE, resolveInstallation } from "../utils/installation_continuity.js";
+import { INSTALLATION_FILE } from "../utils/installation_id.js";
+import { dispatchSideRequest, PAIR_ADMISSION_FILE, PAIR_CORRELATION_FILE, PAIR_ROOT_FILE, PROVISION_BRIDGE_URL } from "../utils/provision_bridge.js";
+import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL } from "../utils/visual_pair_wire.js";
+import { createVisualPairStore, pollVisualPair, readVisualPairState } from "../utils/visual_pairing.js";
+import { platformFile, resetPlatformFiles, writeFileSync } from "./platform/fs_backend.js";
+import { liveWidgets, resetWidgets } from "./platform/zos_bundle.js";
+
+const watchId = "11111111-1111-4111-8111-111111111111";
+const phoneId = "22222222-2222-4222-8222-222222222222";
+const otherPhone = "55555555-5555-4555-8555-555555555555";
+const tuple = {
+  sessionId: "33333333-3333-4333-8333-333333333333",
+  phoneInstallationId: phoneId,
+  watchInstallationId: watchId,
+  code: "W9Z2A",
+};
+const newer = {
+  ...tuple, sessionId: "44444444-4444-4444-8444-444444444444", code: "BR8TV",
+};
+
+function offer(binding = tuple, phase = "approved", mode = "pair", remainingMs = 60000) {
+  return { ok: true, visual: { ...binding, phase, mode, remainingMs } };
+}
+
+function confirmed(binding = tuple) {
+  return { ok: true, ...binding };
+}
+
+function disk(t) {
+  const dir = fs.mkdtempSync(join(tmpdir(), "forref-visual-pair-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const path = (value) => join(dir, value.replace(/^data:\/\//, ""));
+  const adapter = {
+    O_WRONLY: fs.constants.O_WRONLY, O_CREAT: fs.constants.O_CREAT, O_APPEND: fs.constants.O_APPEND,
+    openSync({ path: name, flag }) { return fs.openSync(path(name), flag); },
+    writeSync({ fd, buffer }) { return fs.writeSync(fd, new Uint8Array(buffer)); },
+    closeSync({ fd }) { fs.closeSync(fd); return 0; },
+    readFileSync({ path: name }) { return fs.readFileSync(path(name), "utf8"); },
+    statSync({ path: name }) { return fs.statSync(path(name)); },
+    rmSync({ path: name }) { fs.rmSync(path(name)); },
+    writeFileSync({ path: name, data }) { fs.writeFileSync(path(name), data); },
+    readdirSync() { return fs.readdirSync(dir); },
+  };
+  return { adapter, read: (name) => fs.readFileSync(path(name), "utf8"), files: () => fs.readdirSync(dir).sort() };
+}
+
+test("the side forwards only versioned and explicitly paired poll/ACK packets", async () => {
+  const posts = [];
+  const request = (method, params, extra) => ({ method, params, route: "pair", protocolVersion: 1, ...extra });
+  let response = { status: 200, text: async () => JSON.stringify(offer(tuple, "compare")) };
+  const fetch = async (options) => {
+    assert.equal(options.url, PROVISION_BRIDGE_URL);
+    assert.equal(options.method, "POST");
+    posts.push(JSON.parse(options.body));
+    return response;
+  };
+  const poll = request(VISUAL_PAIR_POLL, { watchInstallationId: watchId });
+  assert.deepEqual(await dispatchSideRequest(poll, fetch), offer(tuple, "compare"));
+  response = { status: 200, body: JSON.stringify(confirmed()) };
+  assert.deepEqual(await dispatchSideRequest(request(VISUAL_PAIR_ACK, tuple), fetch), confirmed());
+  response = { status: 409, body: { disposition: "refused", ok: false, reason: "session-expired" } };
+  assert.deepEqual(await dispatchSideRequest(request(VISUAL_PAIR_POLL, tuple), fetch), { ok: false, reason: "session-expired" });
+  assert.equal((await dispatchSideRequest({ ...poll, route: "configuration" }, fetch)).reason, "operation");
+  assert.equal((await dispatchSideRequest({ ...poll, protocolVersion: 2 }, fetch)).reason, "protocol-version");
+  assert.equal((await dispatchSideRequest(request(VISUAL_PAIR_ACK, { ...tuple, generation: 1 }), fetch)).reason, "message");
+  assert.equal((await dispatchSideRequest(request(VISUAL_PAIR_POLL, { ...tuple, code: "BIO04" }), fetch)).reason, "message");
+  assert.equal((await dispatchSideRequest(request(VISUAL_PAIR_ACK, { ...tuple, code: "W9Z2A\n" }), fetch)).reason, "message");
+  assert.deepEqual(posts, [
+    { protocolVersion: 1, operation: "pair.visual.poll", watchInstallationId: watchId },
+    { protocolVersion: 1, operation: "pair.visual.ack", ...tuple },
+    { protocolVersion: 1, operation: "pair.visual.poll", ...tuple },
+  ]);
+  response = { status: 200, body: { disposition: "prepared", canonical: "legacy" } };
+  assert.equal((await dispatchSideRequest(poll, fetch)).reason, "visual-response");
+});
+
+test("compare never writes; ACK follows exact file read-back and restart replays lost reply", async (t) => {
+  const { adapter, read, files } = disk(t);
+  const store = createVisualPairStore(adapter);
+  const at = { store, watchId, now: () => 10 };
+  for (const name of [PAIR_CORRELATION_FILE, PAIR_ROOT_FILE, PAIR_ADMISSION_FILE, INSTALLATION_FILE]) {
+    adapter.writeFileSync({ path: durablePath(name), data: name === INSTALLATION_FILE ? watchId : "legacy-" + name });
+  }
+  const comparison = await pollVisualPair({ ...at, request: async ({ method, params }) => {
+    assert.equal(method, VISUAL_PAIR_POLL);
+    assert.deepEqual(params, { watchInstallationId: watchId });
+    return offer(tuple, "compare", "upgrade");
+  } });
+  assert.equal(comparison.result, "pair-compare");
+  assert.equal(files().length, 4);
+  let sends = 0;
+  const lost = await pollVisualPair({ ...at, comparison: comparison.comparison, request: async ({ method, params }) => {
+    if (method === VISUAL_PAIR_POLL) return offer(tuple, "approved", "upgrade");
+    sends += 1;
+    assert.deepEqual(params, tuple);
+    assert.equal(read(PAIR_VISUAL_STAGE_FILE), JSON.stringify({ ...tuple, mode: "upgrade" }));
+    assert.equal(readVisualPairState(createVisualPairStore(adapter), watchId).paired, null);
+    throw new Error("RPC reply lost");
+  } });
+  assert.equal(lost.result, "phone-unreachable");
+  assert.equal(sends, 1);
+  // A fresh store simulates restart: no in-memory comparison or deadline.
+  const resumedStore = createVisualPairStore({ ...adapter, writeFileSync: () => assert.fail("stage must not be rewritten") });
+  const resumed = await pollVisualPair({ ...at, store: resumedStore, request: async ({ method, params }) => {
+    assert.deepEqual(params, tuple);
+    return method === VISUAL_PAIR_POLL ? offer(tuple, "approved", "upgrade", 0) : confirmed();
+  } });
+  assert.equal(resumed.result, "paired");
+  const durable = readVisualPairState(createVisualPairStore(adapter), watchId);
+  assert.equal(durable.paired.phoneInstallationId, phoneId);
+  assert.equal(durable.pending, null);
+  assert.equal(files().includes(PAIR_VISUAL_STAGE_FILE), false);
+  assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE).includes(tuple.code), false);
+  for (const name of [PAIR_CORRELATION_FILE, PAIR_ROOT_FILE, PAIR_ADMISSION_FILE]) assert.equal(read(name), "legacy-" + name);
+  assert.equal(resolveInstallation(adapter).id, watchId);
+  const confirmedBytes = read(PAIR_VISUAL_RECEIPTS_FILE);
+  const duplicate = await pollVisualPair({ ...at, request: async ({ method }) => {
+    assert.equal(method, VISUAL_PAIR_POLL);
+    return offer(tuple, "approved", "upgrade");
+  } });
+  assert.equal(duplicate.reason, "visual-replay");
+  assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE), confirmedBytes);
+});
+
+test("mismatch, expiry, cancellation and non-exact stage/ACK do not pair", async (t) => {
+  const { adapter, files } = disk(t);
+  const store = createVisualPairStore(adapter);
+  let time = 10;
+  const at = { store, watchId, now: () => time };
+  const comparison = await pollVisualPair({ ...at, request: async () => offer(tuple, "compare", "pair", 20) });
+  const step = (reply) => pollVisualPair({ ...at, comparison: comparison.comparison, request: async ({ method }) => {
+    assert.equal(method, VISUAL_PAIR_POLL);
+    return reply;
+  } });
+  assert.equal((await step(offer({ ...tuple, code: newer.code }))).reason, "visual-binding");
+  assert.equal((await step(offer(tuple, "approved", "replace"))).reason, "visual-binding");
+  assert.equal((await step({ ok: false, reason: "candidate" })).result, "pair-failed");
+  assert.equal((await step({ ok: false, reason: "cancelled" })).result, "pair-expired");
+  time = 30;
+  assert.equal((await pollVisualPair({ ...at, comparison: comparison.comparison, request: async () => assert.fail("expired") })).reason, "expired");
+  assert.equal((await pollVisualPair({ ...at, request: async () => offer(tuple, "approved", "pair", 0) })).reason, "expired");
+  assert.deepEqual(files(), []);
+  const torn = createVisualPairStore({ ...adapter, writeFileSync(request) {
+    adapter.writeFileSync({ ...request, data: request.data.slice(0, -2) });
+  } });
+  const failed = await pollVisualPair({ ...at, store: torn, request: async ({ method }) => {
+    assert.equal(method, VISUAL_PAIR_POLL);
+    return offer();
+  } });
+  assert.equal(failed.reason, "pair-storage");
+  assert.equal(readVisualPairState(store, watchId).ok, false);
+
+  adapter.rmSync({ path: durablePath(PAIR_VISUAL_STAGE_FILE) });
+  const badAck = await pollVisualPair({ ...at, request: async ({ method }) => method === VISUAL_PAIR_POLL ? offer() : confirmed(newer) });
+  assert.equal(badAck.reason, "ack-binding");
+  assert.equal(readVisualPairState(store, watchId).paired, null);
+  const expiredStage = await pollVisualPair({ ...at, request: async ({ method, params }) => {
+    assert.equal(method, VISUAL_PAIR_POLL);
+    assert.deepEqual(params, tuple);
+    return { ok: false, reason: "session-expired" };
+  } });
+  assert.equal(expiredStage.result, "pair-expired");
+  assert.equal(readVisualPairState(store, watchId).pending, null);
+});
+
+test("restart after receipt and before stage cleanup does not re-ACK or mint identity", async (t) => {
+  const { adapter, files } = disk(t);
+  const interrupted = createVisualPairStore({ ...adapter, rmSync: () => { throw new Error("interrupted"); } });
+  const result = await pollVisualPair({ store: interrupted, watchId,
+    request: async ({ method }) => method === VISUAL_PAIR_POLL ? offer() : confirmed() });
+  assert.equal(result.result, "paired");
+  assert.equal(files().includes(PAIR_VISUAL_STAGE_FILE), true);
+  const readback = readVisualPairState(createVisualPairStore(adapter), watchId);
+  assert.equal(readback.pending, null);
+  assert.equal(readback.paired.sessionId, tuple.sessionId);
+  assert.equal(resolveInstallation(adapter).reason, "lost-identity-state");
+  assert.equal(files().includes(INSTALLATION_FILE), false);
+});
+
+test("non-replace cannot change the prior phone; approved replacement retains old association bytes", async (t) => {
+  const { adapter, read } = disk(t);
+  const store = createVisualPairStore(adapter);
+  const at = { store, watchId };
+  const next = { ...newer, phoneInstallationId: otherPhone };
+  const first = await pollVisualPair({ ...at, request: async ({ method }) => method === VISUAL_PAIR_POLL ? offer() : confirmed() });
+  assert.equal(first.result, "paired");
+  const earlier = read(PAIR_VISUAL_RECEIPTS_FILE);
+  for (const mode of ["pair", "upgrade"]) {
+    assert.equal((await pollVisualPair({ ...at, request: async ({ method }) => {
+      assert.equal(method, VISUAL_PAIR_POLL);
+      return offer(next, "approved", mode);
+    } })).reason, "replace-required");
+  }
+  const waiting = await pollVisualPair({ ...at, request: async () => offer(next, "compare", "replace") });
+  assert.equal(waiting.result, "pair-compare");
+  assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE), earlier);
+  const replacement = await pollVisualPair({ ...at, comparison: waiting.comparison, request: async ({ method }) => {
+    assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE), earlier);
+    return method === VISUAL_PAIR_POLL ? offer(next, "approved", "replace") : confirmed(next);
+  } });
+  assert.equal(replacement.result, "paired");
+  assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE).startsWith(earlier), true);
+  assert.equal(readVisualPairState(store, watchId).paired.phoneInstallationId, otherPhone);
+});
+
+test("a short receipt write cannot report paired and retains the prior bytes", async (t) => {
+  const { adapter, read } = disk(t);
+  const first = await pollVisualPair({ store: createVisualPairStore(adapter), watchId,
+    request: async ({ method }) => method === VISUAL_PAIR_POLL ? offer() : confirmed() });
+  assert.equal(first.result, "paired");
+  const earlier = read(PAIR_VISUAL_RECEIPTS_FILE);
+  const short = createVisualPairStore({ ...adapter, writeSync({ fd, buffer }) {
+    return fs.writeSync(fd, new Uint8Array(buffer).subarray(0, buffer.byteLength - 1));
+  } });
+  const result = await pollVisualPair({ store: short, watchId,
+    request: async ({ method }) => method === VISUAL_PAIR_POLL ? offer(newer, "approved", "upgrade") : confirmed(newer) });
+  assert.equal(result.reason, "pair-storage");
+  assert.equal(read(PAIR_VISUAL_RECEIPTS_FILE).startsWith(earlier), true);
+  assert.equal(readVisualPairState(createVisualPairStore(adapter), watchId).ok, false);
+});
+
+register(new URL("./platform/zos_hooks.js", import.meta.url));
+
+test("provision button shows compare only, then paired after ACK; a late poll on exit cannot stage", async () => {
+  let page;
+  globalThis.Page = (spec) => { page = spec; };
+  const app = { globalData: {} };
+  globalThis.getApp = () => app;
+  await import("../page/gt/provision/index.page.js");
+  const labels = () => liveWidgets().map(({ props }) => props && props.text);
+  const press = () => liveWidgets().find(({ props }) => props?.text === "PAIR WATCH").props.click_func();
+  const drain = () => new Promise((resolve) => setImmediate(resolve));
+  const methods = [];
+  function open(request, seed) {
+    if (seed) {
+      resetPlatformFiles();
+      writeFileSync({ path: durablePath(INSTALLATION_FILE), data: watchId });
+      writeFileSync({ path: durablePath(PAIR_CORRELATION_FILE), data: "legacy" });
+    }
+    resetWidgets();
+    const visit = { ...page };
+    visit.onInit();
+    visit.build();
+    app.globalData.linkSocketVisit = visit._visit;
+    app.globalData.messaging = { onCall() {}, request };
+    return visit;
+  }
+  let pollCount = 0;
+  const visit = open(async ({ method }) => {
+    methods.push(method);
+    if (method === VISUAL_PAIR_POLL) return offer(tuple, ++pollCount === 1 ? "compare" : "approved");
+    assert.equal(labels().includes("Watch paired"), false);
+    return confirmed();
+  }, true);
+  press();
+  await drain();
+  assert.ok(labels().includes(tuple.code));
+  assert.ok(labels().includes("Confirm on phone"));
+  assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), null);
+  press();
+  await drain();
+  assert.ok(labels().includes("Watch paired"));
+  assert.equal(labels().includes(tuple.code), false);
+  assert.equal(platformFile(durablePath(PAIR_CORRELATION_FILE)), "legacy");
+  assert.deepEqual(methods, [VISUAL_PAIR_POLL, VISUAL_PAIR_POLL, VISUAL_PAIR_ACK]);
+  visit.onDestroy();
+  const restarted = open(() => assert.fail("loading paired state must not call the phone"), false);
+  assert.ok(labels().includes("Watch paired"));
+  restarted.onDestroy();
+
+  let reply;
+  const closed = open(() => new Promise((resolve) => { reply = resolve; }), true);
+  press();
+  closed.onDestroy();
+  reply(offer());
+  await drain();
+  assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), null);
+});

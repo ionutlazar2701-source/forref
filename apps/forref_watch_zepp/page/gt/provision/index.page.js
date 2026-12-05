@@ -1,5 +1,5 @@
 import { getDeviceInfo } from "@zos/device";
-import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
+import { closeSync, openSync, O_APPEND, O_CREAT, O_WRONLY, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from "@zos/fs";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, button, clear, logDevice, paintBase, textAt } from "../../../utils/chrome";
@@ -10,17 +10,23 @@ import { createWatchProvisionAdmission } from "../../../utils/watch_provision";
 import { attachDeviceMessaging, nextLinkVisit, retireLinkVisit } from "../../../utils/device_messaging";
 import { deviceBuildLine } from "../../../utils/build_stamp";
 import { MATCH_REGISTRY_FILE } from "../../../utils/match_registry";
-import { ENROLL_ADMISSION_FILE, ENROLL_CORRELATION_FILE, ENROLL_ROOT_FILE, PAIR_ADMISSION_FILE, PAIR_CORRELATION_FILE, PAIR_ROOT_FILE, PROVISION_CORRELATION_FILE, PROVISION_PAGE_TIMEOUT_MS, TRANSFER_ADMISSION_FILE, TRANSFER_CORRELATION_FILE, TRANSFER_ROOT_FILE, confirmPairing, readProvisionEvidence, receiveMatch, runPrepare } from "../../../utils/provision_bridge";
+import { ENROLL_ADMISSION_FILE, ENROLL_CORRELATION_FILE, ENROLL_ROOT_FILE, PROVISION_CORRELATION_FILE, PROVISION_PAGE_TIMEOUT_MS, TRANSFER_ADMISSION_FILE, TRANSFER_CORRELATION_FILE, TRANSFER_ROOT_FILE, readProvisionEvidence, receiveMatch, runPrepare } from "../../../utils/provision_bridge";
 import {
   installationLineSize,
   resolveInstallationCard,
   splitInstallationId,
 } from "../../../utils/installation_label";
 import { witnessFromInfo } from "../../../utils/identity_witness";
-import { durablePath, readDurableText, resolveInstallation } from "../../../utils/installation_continuity";
+import { durablePath, readDurableInstallation, readDurableText, resolveInstallation } from "../../../utils/installation_continuity";
 import { place } from "../../../utils/geometry";
 import { t } from "../../../utils/text";
 import { ACCENT, TEXT_PRIMARY, TEXT_WARNING } from "../../../utils/theme";
+import { createVisualPairStore, pollVisualPair, readVisualPairState } from "../../../utils/visual_pairing";
+
+const pairStore = createVisualPairStore({
+  closeSync, openSync, O_APPEND, O_CREAT, O_WRONLY, readFileSync, rmSync, statSync, writeFileSync, writeSync,
+});
+const PAIR_POLL_MS = 1000;
 
 function fileStore(name) {
   const path = durablePath(name);
@@ -78,6 +84,12 @@ function statusLabel(status) {
   if (status === "conflict") return t("configKept");
   if (status === "phone-unreachable") return t("pairUnreachable");
   if (status === "writer-kept") return t("pairWriterKept");
+  if (status === "pair-checking") return t("pairChecking");
+  if (status === "pair-retry") return t("pairRetry");
+  if (status === "pair-failed") return t("pairFailed");
+  if (status === "pair-expired") return t("pairExpired");
+  if (status === "pair-kept") return t("pairKept");
+  if (status === "paired") return t("paired");
   if (status === "locked") return t("stageLocked");
   if (status === "activated") return t("stageActivated");
   if (status === "recovery-required") return t("recoveryRequired");
@@ -128,6 +140,9 @@ Page({
     this._view = { ok: false, id: "", reason: "", status: "" };
     this._busy = false;
     this._closed = false;
+    this._comparison = null;
+    this._pairPoll = null;
+    this._pairExpiry = null;
     this._visit = 0;
     try {
       this._visit = nextLinkVisit(runningApp());
@@ -138,6 +153,7 @@ Page({
   },
   onDestroy() {
     this._closed = true;
+    this.clearPairComparison();
     console.log("FORREF_PROVISION page=destroy visit=" + this._visit);
     try {
       const retired = retireLinkVisit(runningApp(), this._visit);
@@ -174,6 +190,10 @@ Page({
         console.log(evidence.line);
         if (evidence.phase === "verified") status = "prepared";
         if (evidence.phase === "activated" || evidence.phase === "reported") status = "activated";
+        const pairing = readVisualPairState(pairStore, identified.id);
+        if (!pairing.ok) status = pairing.result;
+        else if (pairing.pending) status = "pair-retry";
+        else if (pairing.paired) status = "paired";
       }
       this._view = {
         ok: identified.ok,
@@ -223,7 +243,10 @@ Page({
         card.line.w,
     );
     textAt(card.title.x, card.title.y, card.title.w, card.title.h, t("provision"), Math.round(m.width * 0.045), ACCENT);
-    if (view.ok && view.status === "config-verified") {
+    if (this._comparison && Date.now() < this._comparison.deadline) {
+      textAt(card.line.x, card.line.y, card.line.w, card.line.h, this._comparison.code, 32, TEXT_PRIMARY);
+      textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, t("pairCompare"), 20, TEXT_WARNING);
+    } else if (view.ok && view.status === "config-verified") {
       const minutes = view.minutes || 0;
       textAt(card.line.x, card.line.y, card.line.w, card.line.h, view.summaryHome || "", 22, TEXT_PRIMARY);
       textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, view.summaryAway || "", 22, TEXT_PRIMARY);
@@ -279,10 +302,77 @@ Page({
     this.begin("historical");
   },
   confirmPairing() {
-    const before = historicalCorrelationSnapshot();
-    this._historicalText = before.text;
-    console.log("FORREF_PAIR tx=preflight historical=" + before.status + " bytes=" + before.bytes);
-    this.begin("pair");
+    if (this._busy || this._closed || !this._view.ok) return;
+    const watchId = this._view.id;
+    const comparison = this._comparison;
+    const ownsIdentity = () => {
+      if (this._closed) return false;
+      const current = readDurableInstallation({ readFileSync });
+      return current.ok && current.id === watchId;
+    };
+    if (!ownsIdentity()) {
+      this.finishVisualPair("pair-kept");
+      return;
+    }
+    if (!comparison) {
+      const before = historicalCorrelationSnapshot();
+      console.log("FORREF_PAIR tx=preflight historical=" + before.status + " bytes=" + before.bytes);
+      this._view.status = "pair-checking";
+      this.paint();
+    }
+    this._busy = true;
+    let messaging = null;
+    try {
+      messaging = attachDeviceMessaging(runningApp(), appPlugin, this._visit);
+    } catch (err) {
+      // The next explicit attempt can reconnect via the existing link owner.
+    }
+    if (!messaging) {
+      this.finishVisualPair("phone-unreachable");
+      return;
+    }
+    pollVisualPair({
+      store: pairStore, watchId, comparison, isCurrent: ownsIdentity,
+      request: (message) => messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS }),
+    }).then((view) => {
+      if (this._closed) return;
+      if (!ownsIdentity()) {
+        this.finishVisualPair("pair-kept");
+        return;
+      }
+      this.clearPairComparison();
+      if (view.comparison && Date.now() < view.comparison.deadline) {
+        this._comparison = view.comparison;
+        const remaining = view.comparison.deadline - Date.now();
+        this._pairExpiry = setTimeout(() => {
+          this.clearPairComparison();
+          if (!this._closed) {
+            this._view.status = "pair-expired";
+            this.paint();
+          }
+        }, Math.min(remaining, 2147483647));
+        if (remaining > PAIR_POLL_MS) this._pairPoll = setTimeout(() => this.confirmPairing(), PAIR_POLL_MS);
+        this._busy = false;
+        this._view.status = "pair-expired";
+        this.paint();
+        return;
+      }
+      this.finishVisualPair(view.comparison ? "pair-expired" : view.result);
+    }).catch(() => this.finishVisualPair("pair-failed"));
+  },
+  clearPairComparison() {
+    if (this._pairPoll != null) clearTimeout(this._pairPoll);
+    if (this._pairExpiry != null) clearTimeout(this._pairExpiry);
+    this._pairPoll = null;
+    this._pairExpiry = null;
+    this._comparison = null;
+  },
+  finishVisualPair(status) {
+    this._busy = false;
+    this.clearPairComparison();
+    if (this._closed) return;
+    this._view = { ok: true, id: this._view.id, status };
+    this.paint();
   },
   receiveMatch() {
     const before = historicalCorrelationSnapshot();
@@ -298,6 +388,7 @@ Page({
   },
   begin(kind) {
     if (this._busy || this._closed) return;
+    this.clearPairComparison();
     this._busy = true;
     const kept = this._view && this._view.ok && this._view.id ? this._view.id : "";
     if (!kept) {
@@ -306,9 +397,8 @@ Page({
       return;
     }
     const enroll = kind === "enroll";
-    const pairing = kind === "pair";
     const transfer = kind === "transfer";
-    const isolated = enroll || pairing || transfer;
+    const isolated = enroll || transfer;
     const app = runningApp();
     if (!app || !app.globalData) {
       this.finishPrepare(kept, { ok: false, reason: "app" }, transfer);
@@ -324,17 +414,15 @@ Page({
       this.finishPrepare(kept, { ok: false, reason: "device:messaging", hop: "device", category: "messaging" }, transfer);
       return;
     }
-    const namespace = transfer ? "transfer" : pairing ? "pair" : enroll ? "enroll" : "historical";
+    const namespace = transfer ? "transfer" : enroll ? "enroll" : "historical";
     console.log("FORREF_PROVISION messaging=ready visit=" + this._visit + " installation=" + kept + " namespace=" + namespace);
     const requestStore = transfer
       ? fileStore(TRANSFER_CORRELATION_FILE)
-      : pairing
-        ? fileStore(PAIR_CORRELATION_FILE)
-        : enroll
-          ? fileStore(ENROLL_CORRELATION_FILE)
-          : fileStore(PROVISION_CORRELATION_FILE);
-    const rootFile = transfer ? TRANSFER_ROOT_FILE : pairing ? PAIR_ROOT_FILE : enroll ? ENROLL_ROOT_FILE : PROVISION_ROOT_FILE;
-    const admissionFile = transfer ? TRANSFER_ADMISSION_FILE : pairing ? PAIR_ADMISSION_FILE : enroll ? ENROLL_ADMISSION_FILE : PROVISION_ADMISSION_FILE;
+      : enroll
+        ? fileStore(ENROLL_CORRELATION_FILE)
+        : fileStore(PROVISION_CORRELATION_FILE);
+    const rootFile = transfer ? TRANSFER_ROOT_FILE : enroll ? ENROLL_ROOT_FILE : PROVISION_ROOT_FILE;
+    const admissionFile = transfer ? TRANSFER_ADMISSION_FILE : enroll ? ENROLL_ADMISSION_FILE : PROVISION_ADMISSION_FILE;
     const deps = {
       loadInstallation: () => ({ ok: true, id: kept, reason: "" }),
       requestStore: requestStore,
@@ -355,7 +443,7 @@ Page({
         else resolve();
       }),
     };
-    const pending = transfer ? receiveMatch(deps) : pairing ? confirmPairing(deps) : runPrepare({
+    const pending = transfer ? receiveMatch(deps) : runPrepare({
       route: enroll ? "enrollment" : "diagnostic",
       loadInstallation: deps.loadInstallation,
       requestStore: deps.requestStore,

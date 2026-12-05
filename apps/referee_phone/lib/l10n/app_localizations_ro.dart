@@ -411,6 +411,50 @@ class AppLocalizationsRo extends AppLocalizations {
   String get watchPairConnect => 'Conectează ceasul';
 
   @override
+  String get watchVisualOpen => 'Deschide Asociere vizuală pe ceas.';
+
+  @override
+  String get watchVisualQuestion => 'Este același cod afișat pe ceas?';
+
+  @override
+  String get watchVisualYes => 'Da, conectează.';
+
+  @override
+  String get watchVisualNo => 'Nu, anulează.';
+
+  @override
+  String get watchVisualSaving =>
+      'Se așteaptă confirmarea salvării asocierii pe ceas.';
+
+  @override
+  String get watchVisualPaired => 'Asociere vizuală verificată.';
+
+  @override
+  String get watchVisualVerify => 'Verifică vizual acest ceas';
+
+  @override
+  String get watchVisualLegacy =>
+      'Asocierea existentă este păstrată. Confirm-o vizual pentru actualizare.';
+
+  @override
+  String get watchVisualReplace => 'Înlocuiește ceasul asociat';
+
+  @override
+  String get watchVisualReplaceExplanation =>
+      'Se schimbă doar ceasul asociat. Ceasul autorizat pentru meciurile deja emise nu se schimbă.';
+
+  @override
+  String get watchVisualExpired =>
+      'Asocierea a expirat. Începe o sesiune nouă.';
+
+  @override
+  String get watchVisualCancelled => 'Asociere anulată.';
+
+  @override
+  String get watchVisualStorage =>
+      'Dovada asocierii nu a putut fi verificată. Nicio asociere nouă nu a fost confirmată.';
+
+  @override
   String get watchPairHint => 'Apoi confirmă asocierea pe ceas.';
 
   @override

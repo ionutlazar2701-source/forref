@@ -58,6 +58,10 @@ export function statSync(request) {
   return { size: files.get(request.path).length };
 }
 
+export function rmSync(request) {
+  return files.delete(request.path) ? 0 : -1;
+}
+
 export function openSync(request) {
   if (failJournal && String(request.path).endsWith(".journal")) throw new Error("interrupted");
   const fd = nextFd;
