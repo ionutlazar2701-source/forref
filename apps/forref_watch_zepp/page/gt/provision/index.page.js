@@ -1,5 +1,5 @@
 import { getDeviceInfo } from "@zos/device";
-import { readFileSync, readdirSync, writeFileSync } from "@zos/fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, button, clear, logDevice, paintBase, textAt } from "../../../utils/chrome";
@@ -9,7 +9,7 @@ import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { createWatchProvisionAdmission } from "../../../utils/watch_provision";
 import { attachDeviceMessaging, nextLinkVisit, retireLinkVisit } from "../../../utils/device_messaging";
 import { deviceBuildLine } from "../../../utils/build_stamp";
-import { MATCH_REGISTRY_FILE, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
+import { MATCH_REGISTRY_FILE } from "../../../utils/match_registry";
 import { ENROLL_ADMISSION_FILE, ENROLL_CORRELATION_FILE, ENROLL_ROOT_FILE, PAIR_ADMISSION_FILE, PAIR_CORRELATION_FILE, PAIR_ROOT_FILE, PROVISION_CORRELATION_FILE, PROVISION_PAGE_TIMEOUT_MS, TRANSFER_ADMISSION_FILE, TRANSFER_CORRELATION_FILE, TRANSFER_ROOT_FILE, confirmPairing, readProvisionEvidence, receiveMatch, runPrepare } from "../../../utils/provision_bridge";
 import {
   installationLineSize,
@@ -17,7 +17,6 @@ import {
   splitInstallationId,
 } from "../../../utils/installation_label";
 import { witnessFromInfo } from "../../../utils/identity_witness";
-import { commitVerifiedAssignment, fileAssignmentStore } from "../../../utils/assignment_store";
 import { durablePath, readDurableText, resolveInstallation } from "../../../utils/installation_continuity";
 import { place } from "../../../utils/geometry";
 import { t } from "../../../utils/text";
@@ -330,18 +329,8 @@ Page({
         createFileProvisionStore(provisionFiles(), rootFile, admissionFile),
       ),
       request: (message) => messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS }),
-      admissionFor: (matchId) => {
-        const root = transferRootName(matchId);
-        const marker = transferAdmissionName(matchId);
-        if (!root || !marker) return null;
-        return createWatchProvisionAdmission(createFileProvisionStore(provisionFiles(), root, marker));
-      },
+      assignmentFs: { readFileSync, statSync, writeFileSync },
       registry: fileStore(MATCH_REGISTRY_FILE),
-      commitAssignment: (canonical, installationId) => commitVerifiedAssignment(
-        fileAssignmentStore({ readFileSync: readFileSync, writeFileSync: writeFileSync }),
-        canonical,
-        installationId,
-      ),
       readWitness: () => {
         const read = currentWitness();
         console.log(read.line);

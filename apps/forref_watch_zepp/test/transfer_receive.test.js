@@ -1,23 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { register } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readAssignedMatchScore } from "../utils/assigned_match_score.js";
+import { assignmentDigestName, assignmentFileName } from "../utils/assignment_store.js";
+import { readEmptyMatchMemory } from "../utils/empty_match_memory.js";
+import { durablePath } from "../utils/installation_continuity.js";
+import { INSTALLATION_FILE } from "../utils/installation_id.js";
+import { MATCH_REGISTRY_FILE, transferAdmissionName, transferRootName } from "../utils/match_registry.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
-import { createMemoryTextStore } from "../utils/provision_transport.js";
-import {
-  canonicalWatchProvisionV1,
-  createMemoryProvisionStore,
-  createWatchProvisionAdmission,
-} from "../utils/watch_provision.js";
+import { canonicalWatchProvisionV1 } from "../utils/watch_provision.js";
 import { canonicalAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
-import { commitVerifiedAssignment } from "../utils/assignment_store.js";
 import {
   acceptVerified,
+  ACK_WATCH_CONFIG_VERIFIED_V1,
+  GET_WATCH_PROVISION_V1,
   receiveMatch,
+  TRANSFER_CORRELATION_FILE,
   transferPresentation,
 } from "../utils/provision_bridge.js";
+import { readFileSync as watchRead, resetPlatformFiles, statSync as watchStat, writeFileSync as watchWrite } from "./platform/fs_backend.js";
 
 const installation = "22222222-2222-4222-8222-222222222222";
 const requestId = "44444444-4444-4444-8444-444444444444";
 const matchId = "77777777-7777-4777-8777-777777777777";
+const anchorName = "forref_assignment_v2." + matchId + ".memory";
+const frontierName = "forref_watch_match_memory_v1." + matchId + ".frontier";
+const scopeFiles = [transferRootName(matchId), transferAdmissionName(matchId), assignmentFileName(matchId),
+  assignmentDigestName(matchId), anchorName, frontierName].map(durablePath);
 
 function document() {
   return {
@@ -91,22 +104,68 @@ function verifiedBody(hash, message) {
   };
 }
 
-function rememberAssignment() {
-  const files = {};
-  return (canonical, installationId) => commitVerifiedAssignment({
-    read(name) {
-      return Object.prototype.hasOwnProperty.call(files, name)
-        ? { status: "ok", text: files[name] }
-        : { status: "absent", text: "" };
-    },
-    write(name, text) {
-      files[name] = text;
-      return { ok: true };
-    },
-  }, canonical, installationId);
+function diskPath(dir, path) {
+  return path.startsWith("data://") ? join(dir, "data-" + path.slice(7)) : join(dir, "legacy-" + path);
 }
 
-test("the watch verifies a saved match and retries a dropped acknowledgement", async () => {
+function disk(dir) {
+  return {
+    readFileSync: ({ path }) => readFileSync(diskPath(dir, path), "utf8"),
+    statSync: ({ path }) => statSync(diskPath(dir, path)),
+    writeFileSync: ({ path, data }) => writeFileSync(diskPath(dir, path), data, { encoding: "utf8", flush: true }),
+  };
+}
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), "forref-mm03a-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const writes = [];
+  const fs = disk(dir);
+  fs.writeFileSync({ path: durablePath(INSTALLATION_FILE), data: installation });
+  const write = fs.writeFileSync;
+  fs.writeFileSync = (request) => {
+    writes.push(request.path);
+    return write(request);
+  };
+  return { dir, fs, writes, scope: { fs, matchId } };
+}
+
+function textStore(fs, name) {
+  const path = durablePath(name);
+  return {
+    read() {
+      try {
+        return { status: "ok", text: fs.readFileSync({ path }) };
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        return { status: "absent" };
+      }
+    },
+    write(text) {
+      fs.writeFileSync({ path, data: text });
+      return this.read();
+    },
+  };
+}
+
+function receive(fs, request, attempts = 1) {
+  return receiveMatch({
+    attempts,
+    loadInstallation: () => ({ ok: true, id: installation, reason: "" }),
+    requestStore: textStore(fs, TRANSFER_CORRELATION_FILE),
+    registry: textStore(fs, MATCH_REGISTRY_FILE),
+    allocate: () => requestId,
+    assignmentFs: fs,
+    request,
+  });
+}
+
+function assertKnownZero(score) {
+  assert.equal(score.kind, "KnownScore");
+  assert.deepEqual({ ...score.goalsByTeam }, { "team-north": 0, "team-south": 0 });
+}
+
+test("the watch verifies empty memory before ACK, retries lost ACK and reopens after process restart", async (t) => {
   const hash = sha256Hex(canonicalWatchProvisionV1(document()));
   assert.equal(transferPresentation({
     ok: false,
@@ -134,72 +193,191 @@ test("the watch verifies a saved match and retries a dropped acknowledgement", a
     requestId: requestId,
   }).reason, "binding");
 
-  const store = createMemoryProvisionStore();
-  let rootWrites = 0;
-  const writeRoot = store.writeRoot.bind(store);
-  store.writeRoot = (text) => {
-    rootWrites += 1;
-    return writeRoot(text);
-  };
+  const box = fixture(t);
   const calls = [];
-  const requestStore = createMemoryTextStore();
-  const verified = await receiveMatch({
-    attempts: 3,
-    wait: () => Promise.resolve(),
-    loadInstallation: () => ({ ok: true, id: installation, reason: "" }),
-    requestStore: requestStore,
-    allocate: () => requestId,
-    admission: createWatchProvisionAdmission(store),
-    commitAssignment: rememberAssignment(),
-    request: (message) => {
-      calls.push(message.method);
-      const n = calls.length;
-      if (n === 1 || n === 3) return Promise.reject(new Error("socket hang up"));
-      if (message.method === "GET_WATCH_PROVISION_V1") return Promise.resolve(preparedBody());
-      return Promise.resolve(verifiedBody(hash, message));
-    },
-  });
+  const verified = await receive(box.fs, (message) => {
+    calls.push(message.method);
+    assert.equal(message.params.requestId, requestId);
+    if (calls.length === 1) return Promise.reject(new Error("socket hang up"));
+    if (message.method === GET_WATCH_PROVISION_V1) return preparedBody();
+    assert.equal(message.method, ACK_WATCH_CONFIG_VERIFIED_V1);
+    assert.equal(readEmptyMatchMemory(box.scope).status, "VerifiedEmpty");
+    assertKnownZero(readAssignedMatchScore(box.scope));
+    if (calls.length === 3) return Promise.reject(new Error("socket hang up"));
+    return verifiedBody(hash, message);
+  }, 3);
   assert.equal(verified.result, "config-verified");
   assert.equal(verified.homeName, "North");
   assert.equal(verified.awayName, "South");
   assert.equal(verified.minutes, 45);
   assert.equal(verified.contentHash, hash);
   assert.equal(verified.durable, false);
-  assert.equal(rootWrites, 1);
-  assert.equal(calls.filter((method) => method === "ACK_WATCH_CONFIG_VERIFIED_V1").length >= 1, true);
-  assert.equal(calls.includes("SUBMIT_WATCH_LOCK_V1"), false);
+  assert.deepEqual(verified.matchMemory.frontier, { originSequence: 0, recordCount: 0 });
+  assertKnownZero(verified.score);
+  assert.deepEqual(box.writes.filter((path) => path.includes(matchId)), scopeFiles);
+  assert.deepEqual(calls, [
+    GET_WATCH_PROVISION_V1, GET_WATCH_PROVISION_V1, ACK_WATCH_CONFIG_VERIFIED_V1,
+    GET_WATCH_PROVISION_V1, ACK_WATCH_CONFIG_VERIFIED_V1,
+  ]);
+  const expectedFiles = [...scopeFiles, ...[INSTALLATION_FILE, TRANSFER_CORRELATION_FILE, MATCH_REGISTRY_FILE].map(durablePath)];
+  assert.deepEqual(readdirSync(box.dir).sort(), expectedFiles.map((path) => "data-" + path.slice(7)).sort());
 
-  const again = await receiveMatch({
-    attempts: 3,
-    wait: () => Promise.resolve(),
-    loadInstallation: () => ({ ok: true, id: installation, reason: "" }),
-    requestStore: requestStore,
-    allocate: () => "88888888-8888-4888-8888-888888888888",
-    admission: createWatchProvisionAdmission(store),
-    commitAssignment: rememberAssignment(),
-    request: (message) => {
-      calls.push(message.method);
-      if (message.method === "GET_WATCH_PROVISION_V1") return Promise.resolve(preparedBody());
-      return Promise.resolve(verifiedBody(hash, message));
-    },
+  const memoryModule = new URL("../utils/empty_match_memory.js", import.meta.url).href;
+  const scoreModule = new URL("../utils/assigned_match_score.js", import.meta.url).href;
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { readFileSync, statSync } from "node:fs";
+    import { join } from "node:path";
+    import { readEmptyMatchMemory } from ${JSON.stringify(memoryModule)};
+    import { readAssignedMatchScore } from ${JSON.stringify(scoreModule)};
+    const diskPath = ${diskPath};
+    const disk = ${disk};
+    const [dir, matchId] = process.argv.slice(1);
+    const scope = { fs: disk(dir), matchId };
+    process.stdout.write(JSON.stringify({
+      memory: readEmptyMatchMemory(scope),
+      score: readAssignedMatchScore(scope),
+    }));
+  `, box.dir, matchId], { encoding: "utf8" });
+  assert.equal(child.status, 0, child.stderr);
+  const reopened = JSON.parse(child.stdout);
+  assert.deepEqual(reopened.memory, verified.matchMemory);
+  assertKnownZero(reopened.score);
+
+  const again = await receive(box.fs, (message) => {
+    assert.equal(message.params.requestId, requestId);
+    return message.method === GET_WATCH_PROVISION_V1 ? preparedBody() : verifiedBody(hash, message);
   });
   assert.equal(again.result, "config-verified");
   assert.equal(again.requestId, requestId);
-  assert.equal(rootWrites, 1);
+  assert.deepEqual(again.matchMemory, verified.matchMemory);
+  assert.deepEqual(box.writes.filter((path) => path.includes(matchId)), scopeFiles);
 
-  const conflict = await receiveMatch({
-    attempts: 3,
-    wait: () => Promise.resolve(),
-    loadInstallation: () => ({ ok: true, id: installation, reason: "" }),
-    requestStore: createMemoryTextStore(),
-    allocate: () => "99999999-9999-4999-8999-999999999999",
-    admission: createWatchProvisionAdmission(store),
-    commitAssignment: rememberAssignment(),
-    request: (message) => {
-      if (message.method === "GET_WATCH_PROVISION_V1") return Promise.resolve(preparedBody());
-      return Promise.resolve(verifiedBody("deadbeef", message));
-    },
-  });
+  const conflict = await receive(box.fs, (message) =>
+    message.method === GET_WATCH_PROVISION_V1 ? preparedBody() : verifiedBody("deadbeef", message));
   assert.equal(conflict.result, "conflict");
-  assert.equal(rootWrites, 1);
+  assert.deepEqual(box.writes.filter((path) => path.includes(matchId)), scopeFiles);
+});
+
+test("interrupted memory initialization refuses ACK and leaves the torn frontier for recovery", async (t) => {
+  const box = fixture(t);
+  const write = box.fs.writeFileSync;
+  box.fs.writeFileSync = (request) => {
+    if (request.path !== durablePath(frontierName)) return write(request);
+    write({ ...request, data: request.data.slice(0, 24) });
+    return -1;
+  };
+  const offer = (message) => {
+    assert.equal(message.method, GET_WATCH_PROVISION_V1);
+    return preparedBody();
+  };
+  const first = await receive(box.fs, offer);
+  assert.equal(first.ok, false);
+  assert.equal(first.reason, "match-memory:memory-write");
+  assert.equal(first.result, "storage");
+  assert.equal(readEmptyMatchMemory(box.scope).status, "OutcomeUnknown");
+  assert.deepEqual(readAssignedMatchScore(box.scope), { kind: "ScoreUnavailable" });
+  assert.equal(readFileSync(diskPath(box.dir, durablePath(assignmentFileName(matchId))), "utf8"), assignmentCanonical());
+
+  const restartedFs = disk(box.dir);
+  restartedFs.writeFileSync = () => assert.fail("interrupted scope must remain untouched");
+  const again = await receive(restartedFs, offer);
+  assert.equal(again.ok, false);
+  assert.equal(again.reason, "match-memory:memory-evidence-missing-or-conflicting");
+});
+
+test("read-only recovery verifies a complete frontier after a lost write result", async (t) => {
+  const box = fixture(t);
+  const write = box.fs.writeFileSync;
+  box.fs.writeFileSync = (request) => {
+    write(request);
+    if (request.path === durablePath(frontierName)) throw new Error("write result lost");
+  };
+  const first = await receive(box.fs, (message) => {
+    assert.equal(message.method, GET_WATCH_PROVISION_V1);
+    return preparedBody();
+  });
+  assert.equal(first.ok, false);
+  assert.equal(first.reason, "match-memory:memory-write");
+
+  const restartedFs = disk(box.dir);
+  const resumedWrite = restartedFs.writeFileSync;
+  restartedFs.writeFileSync = (request) => {
+    assert.equal(scopeFiles.includes(request.path), false);
+    return resumedWrite(request);
+  };
+  const replay = await receive(restartedFs, (message) => {
+    assert.equal(message.params.requestId, requestId);
+    return message.method === GET_WATCH_PROVISION_V1 ? preparedBody() : verifiedBody(preparedBody().contentHash, message);
+  });
+  assert.equal(replay.ok, true);
+  assert.equal(replay.matchMemory.status, "VerifiedEmpty");
+  assertKnownZero(replay.score);
+});
+
+test("retransfer never recreates missing established memory", async (t) => {
+  const box = fixture(t);
+  const offer = preparedBody();
+  const first = await receive(box.fs, (message) =>
+    message.method === GET_WATCH_PROVISION_V1 ? offer : verifiedBody(offer.contentHash, message));
+  assert.equal(first.ok, true);
+
+  const retryOffer = (message) => {
+    assert.equal(message.method, GET_WATCH_PROVISION_V1);
+    return offer;
+  };
+  for (const name of [anchorName, frontierName]) rmSync(diskPath(box.dir, durablePath(name)));
+  const lostMemory = await receive(box.fs, retryOffer);
+  assert.equal(lostMemory.reason, "match-memory:memory-unestablished");
+  assert.deepEqual(readAssignedMatchScore(box.scope), { kind: "ScoreUnavailable" });
+  assert.deepEqual(box.writes.filter((path) => path.includes(matchId)), scopeFiles);
+
+  for (const path of scopeFiles.slice(0, 4)) rmSync(diskPath(box.dir, path));
+  rmSync(diskPath(box.dir, durablePath(TRANSFER_CORRELATION_FILE)));
+  const retainedRegistry = await receive(box.fs, retryOffer);
+  assert.equal(retainedRegistry.reason, "match-memory:scope-not-proven-new");
+  assert.deepEqual(box.writes.filter((path) => path.includes(matchId)), scopeFiles);
+});
+
+test("the Watch provision page callback supplies filesystem evidence to the receiver", { timeout: 5000 }, async (t) => {
+  resetPlatformFiles();
+  watchWrite({ path: durablePath(INSTALLATION_FILE), data: installation });
+  const scope = { fs: { readFileSync: watchRead, statSync: watchStat }, matchId };
+  const calls = [];
+  const globalData = {
+    messaging: {
+      onCall() {},
+      request(message) {
+        calls.push(message.method);
+        const offer = preparedBody();
+        if (message.method === GET_WATCH_PROVISION_V1) return { ...offer, requestId: message.params.requestId };
+        assert.equal(message.method, ACK_WATCH_CONFIG_VERIFIED_V1);
+        assert.equal(readEmptyMatchMemory(scope).status, "VerifiedEmpty");
+        return { ...verifiedBody(offer.contentHash, message), requestId: message.params.requestId };
+      },
+    },
+  };
+  const pages = [];
+  globalThis.Page = (page) => pages.push(page);
+  globalThis.getApp = () => ({ globalData });
+  t.after(() => {
+    delete globalThis.Page;
+    delete globalThis.getApp;
+  });
+  register(new URL("./platform/zos_hooks.js", import.meta.url));
+  await import("../page/gt/provision/index.page.js");
+  const page = pages[0];
+  page.onInit();
+  globalData.linkSocketVisit = globalData.linkVisit;
+  page.build();
+  const finish = page.finishPrepare.bind(page);
+  const result = await new Promise((resolve) => {
+    page.finishPrepare = (kept, view) => {
+      finish(kept, view);
+      resolve(view);
+    };
+    page.receiveMatch();
+  });
+  assert.equal(result.result, "config-verified");
+  assertKnownZero(readAssignedMatchScore(scope));
+  assert.deepEqual(calls, [GET_WATCH_PROVISION_V1, ACK_WATCH_CONFIG_VERIFIED_V1]);
 });
