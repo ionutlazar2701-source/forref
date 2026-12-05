@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 48,
-      "name": "1.0.48"
+      "code": 107,
+      "name": "1.0.107"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF HW-001 Transfer Diagnostic"
+    "description": "FORREF HW-003 Visual Pairing Qualification"
   },
   "permissions": [
     "data:os.device.info",
