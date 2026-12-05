@@ -32,7 +32,7 @@ function fixtureCrypto() {
       return {
         encrypt(message) {
           const mac = createHmac("sha256", opts.key_encrypt ? publicKey : key)
-            .update(message).digest();
+            .update(Buffer.from(message)).digest();
           return { length: mac.length, md_content: buffer(mac) };
         },
       };
