@@ -4,10 +4,10 @@
     "appId": 29566049,
     "appName": "FORREF Trust Lab",
     "appType": "app",
-    "version": { "code": 49, "name": "1.0.49" },
+    "version": { "code": 50, "name": "1.0.50" },
     "icon": "icon.png",
     "vender": "FORREF",
-    "description": "SSR-002B.2B public-fixture capability probe"
+    "description": "HW-002 R1 public-fixture capability probe"
   },
   "permissions": ["device:os.local_storage"],
   "runtime": { "apiVersion": { "compatible": "4.0", "target": "4.0", "minVersion": "4.0" } },

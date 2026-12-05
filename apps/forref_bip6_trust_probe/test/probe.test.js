@@ -25,7 +25,7 @@ function fixtureCrypto() {
     },
     createCrypto(algorithm, opts) {
       if (algorithm === "aes") {
-        return { createChiper: () => ({ private_key: new ArrayBuffer(16) }) };
+        return { createChiper: () => ({ private_key: new ArrayBuffer(16), private_key_length: 16 }) };
       }
       const key = Buffer.from(opts.private_key);
       if (opts.key_encrypt && !key.equals(opaqueTestHandle)) return undefined;
@@ -47,23 +47,101 @@ test("API_LEVEL 4.2 never borrows Zepp OS 5.0 entropy capabilities", () => {
   assert.equal(entropyStatus(undefined), UNVERIFIED);
   assert.equal(entropyStatus("not reported"), UNVERIFIED);
   const result = inspectProbe({ crypto: fixtureCrypto(), level: "4.2" });
-  assert.equal(result.aesKeyApi, SUPPORTED);
+  assert.equal(result.aesGenerated.status, SUPPORTED);
   assert.equal(result.entropy, UNSUPPORTED);
 });
 
 test("native HMAC matches RFC vectors; PUF result uses exact known HMAC", () => {
   const crypto = fixtureCrypto();
-  assert.equal(inspectProbe({ crypto }).hmac, SUPPORTED);
-  assert.equal(inspectProbe({ crypto }).puf, SUPPORTED);
-  assert.equal(inspectProbe({ crypto: {} }).hmac, UNSUPPORTED);
-  assert.equal(inspectProbe({ crypto: { ...crypto, encryptKey: undefined } }).puf, UNSUPPORTED);
-  assert.equal(inspectProbe({ crypto: { ...crypto, encryptKey: () => buffer(publicKey) } }).puf,
-    UNVERIFIED);
+  const result = inspectProbe({ crypto });
+  assert.deepEqual(result.hmac.one.digest, { status: SUPPORTED, code: "OK", detail: "AB:32 L:32 M:Y" });
+  assert.equal(result.hmac.two.digest.status, SUPPORTED);
+  assert.equal(result.hmac.omit.digest.status, SUPPORTED);
+  assert.equal(result.hmac.sdk.digest.status, SUPPORTED);
+  assert.equal(result.puf.status, SUPPORTED);
+  assert.equal(result.interoperability.digest.status, SUPPORTED);
+  assert.equal(inspectProbe({ crypto: {} }).hmac.one.create.status, UNSUPPORTED);
+  assert.equal(inspectProbe({ crypto: { ...crypto, encryptKey: undefined } }).puf.code, "NO-API");
+  assert.equal(inspectProbe({ crypto: { ...crypto, encryptKey: () => buffer(publicKey) } }).puf.code,
+    "UNCHANGED");
   const badMac = { ...crypto, createCrypto: () => ({
     encrypt: () => ({ md_content: new ArrayBuffer(32), length: 32 }),
   }) };
-  assert.equal(inspectProbe({ crypto: badMac }).hmac, UNVERIFIED);
-  assert.equal(inspectProbe({ crypto: badMac }).puf, UNVERIFIED);
+  const failed = inspectProbe({ crypto: badMac });
+  assert.equal(failed.hmac.one.digest.code, "KAT");
+  assert.equal(failed.puf.status, SUPPORTED);
+  assert.equal(failed.interoperability.digest.code, "KAT");
+});
+
+test("sanitizes staged results and detects missing, thrown, alternate and short crypto outputs", () => {
+  const crypto = fixtureCrypto();
+  const withAes = (create) => inspectProbe({ crypto: { ...crypto,
+    createCrypto: (alg, opts) => alg === "aes" ? create() : crypto.createCrypto(alg, opts),
+  } });
+  assert.equal(withAes(() => undefined).aes.detail, "UNDEF");
+  assert.equal(withAes(() => undefined).aesGenerated.code, "BLOCKED");
+  assert.equal(withAes(() => ({})).aesGenerated.code, "NO-METHOD");
+  assert.equal(withAes(() => ({ createChiper: () => null })).aesGenerated.detail, "NULL");
+  assert.deepEqual(withAes(() => ({ createChiper() { throw new RangeError("NEVER SHOW"); } }))
+    .aesGenerated, { status: UNVERIFIED, code: "THROW", detail: "RANGE" });
+  const key = new Uint8Array(16).fill(42);
+  assert.deepEqual(withAes(() => ({ createChiper: () => ({
+    private_key: key, private_key_length: "NEVER SHOW",
+  }) })).aesGenerated, { status: UNVERIFIED, code: "SHAPE", detail: "U8:16 L:STR" });
+  assert.equal(key.some((byte) => byte !== 0), false);
+  assert.equal(withAes(() => ({ createChiper: () => ({
+    private_key: new ArrayBuffer(15), private_key_length: 15,
+  }) })).aesGenerated.code, "SIZE");
+  assert.equal(withAes(() => ({ createChiper: () => ({
+    private_key: new ArrayBuffer(16),
+  }) })).aesGenerated.code, "LENGTH");
+  const puf = (encryptKey) => inspectProbe({ crypto: { ...crypto, encryptKey } }).puf;
+  assert.equal(puf(() => undefined).code, "RETURN");
+  assert.equal(puf(() => new Uint8Array(32)).detail, "U8:32");
+  assert.equal(puf(() => new ArrayBuffer(8)).code, "SIZE");
+  assert.equal(puf(() => { throw "NEVER SHOW"; }).detail, "OTHER");
+});
+
+test("HMAC options and input types are distinct; vector two and PUF survive vector one failure", () => {
+  const crypto = fixtureCrypto();
+  const seen = [];
+  const result = inspectProbe({ crypto: { ...crypto, createCrypto(id, opts) {
+    if (id === "aes") return crypto.createCrypto(id, opts);
+    seen.push([opts.private_key.length, Array.isArray(opts.private_key), opts.key_encrypt]);
+    if (opts.private_key.length === 20 && opts.key_encrypt === 0) {
+      throw new TypeError("NEVER SHOW");
+    }
+    return crypto.createCrypto(id, opts);
+  } } });
+  assert.deepEqual(seen, [
+    [20, false, 0], [4, false, 0], [20, false, undefined], [20, true, undefined], [32, false, 1],
+  ]);
+  assert.equal(result.hmac.one.create.detail, "TYPE");
+  assert.equal(result.hmac.one.digest.code, "BLOCKED");
+  assert.equal(result.hmac.two.digest.status, SUPPORTED);
+  assert.equal(result.hmac.omit.digest.status, SUPPORTED);
+  assert.equal(result.hmac.sdk.digest.status, SUPPORTED);
+  assert.equal(result.puf.status, SUPPORTED);
+  assert.equal(result.interoperability.digest.status, SUPPORTED);
+  const noFactory = inspectProbe({ crypto: { encryptKey: crypto.encryptKey } });
+  assert.equal(noFactory.factory.status, UNSUPPORTED);
+  assert.equal(noFactory.puf.status, SUPPORTED);
+  assert.equal(noFactory.interoperability.create.code, "NO-API");
+});
+
+test("a correct digest in an undocumented view or with false metadata is visible but not accepted", () => {
+  const crypto = fixtureCrypto();
+  const examine = (mutate) => inspectProbe({ crypto: { ...crypto, createCrypto(id, opts) {
+    const original = crypto.createCrypto(id, opts);
+    return id === "hmac" ? { encrypt: (msg) => mutate(original.encrypt(msg)) } : original;
+  } } }).hmac.one.digest;
+  assert.deepEqual(examine(({ md_content, length }) => ({
+    md_content: new Uint8Array(md_content), length,
+  })), { status: UNVERIFIED, code: "SHAPE", detail: "U8:32 L:32 M:Y" });
+  assert.deepEqual(examine((digest) => ({ ...digest, length: 256 })),
+    { status: UNVERIFIED, code: "LENGTH", detail: "AB:32 L:256 M:Y" });
+  assert.equal(examine(() => undefined).detail, "UNDEF");
+  assert.equal(examine(() => { throw new TypeError("NEVER SHOW"); }).detail, "TYPE");
 });
 
 test("restart evidence is explicit, read-only on inspection, and never auto-repaired", (t) => {
@@ -87,19 +165,19 @@ test("restart evidence is explicit, read-only on inspection, and never auto-repa
     };
   };
   const probe = { crypto: fixtureCrypto(), openStorage, level: "4.2" };
-  assert.equal(inspectProbe(probe).reopen, UNVERIFIED);
+  assert.equal(inspectProbe(probe).reopen.code, "EMPTY");
   assert.equal(inspectProbe(probe).canSeed, true);
   assert.equal(writes, 0);
   assert.equal(seedRestartFixture(probe), SUPPORTED);
   const persisted = readFileSync(path, "utf8");
   assert.equal(persisted.includes(publicKey.toString("hex")), false);
   const reopened = { ...probe, crypto: fixtureCrypto() };
-  assert.equal(inspectProbe(reopened).reopen, SUPPORTED);
+  assert.equal(inspectProbe(reopened).reopen.status, SUPPORTED);
   assert.equal(inspectProbe(reopened).canSeed, false);
   assert.equal(seedRestartFixture(reopened), UNVERIFIED);
   for (const raw of ["truncated", "aa".repeat(32), publicKey.toString("hex")]) {
     writeFileSync(path, JSON.stringify({ [RESTART_SLOT]: raw }));
-    assert.equal(inspectProbe(reopened).reopen, UNVERIFIED);
+    assert.equal(inspectProbe(reopened).reopen.status, UNVERIFIED);
     assert.equal(inspectProbe(reopened).canSeed, false);
     assert.equal(seedRestartFixture(reopened), UNVERIFIED);
     assert.equal(readFileSync(path, "utf8"), JSON.stringify({ [RESTART_SLOT]: raw }));
@@ -112,7 +190,7 @@ test("read-back failure does not certify the fixture", () => {
   assert.equal(seedRestartFixture({ crypto: fixtureCrypto(), openStorage }), UNVERIFIED);
   assert.equal(inspectProbe({
     crypto: fixtureCrypto(), openStorage: () => { throw new Error("storage"); },
-  }).reopen, UNVERIFIED);
+  }).reopen.status, UNVERIFIED);
 });
 
 test("QR renders only the immutable public fixture; widget absence/failure is explicit", () => {
@@ -134,7 +212,8 @@ test("diagnostic manifest is separate from FORREF and has no service, camera, or
   const operational = readManifest("../../forref_watch_zepp/app.json");
   assert.notEqual(probe.app.appId, operational.app.appId);
   assert.notEqual(probe.app.version.name, operational.app.version.name);
-  assert.deepEqual(probe.app.version, { code: 49, name: "1.0.49" });
+  assert.equal(probe.app.appId, 29566049);
+  assert.deepEqual(probe.app.version, { code: 50, name: "1.0.50" });
   assert.deepEqual(probe.permissions, ["device:os.local_storage"]);
   assert.deepEqual(Object.keys(probe.targets.bip.module), ["page"]);
   assert.equal(probe.runtime.apiVersion.target, "4.0");
@@ -185,8 +264,12 @@ test("actual page callbacks distinguish widget creation, offline scan and post-s
   const text = () => mounted.filter((x) => x.type === "text").map((x) => x.text);
   assert.ok(text().includes("OS 5.0 / API 4.2 / FW 1.2.3"));
   assert.ok(text().includes("entropy: UNSUPPORTED"));
-  assert.ok(text().includes("wrapped: SUPPORTED"));
-  assert.ok(text().includes("reopen: UNVERIFIED"));
+  assert.ok(text().includes("crypto_factory: OK FN"));
+  assert.ok(text().includes("aes_key: OK AB:16 L:16"));
+  assert.ok(text().includes("hmac_1: C:OK OK AB:32 L:32 M:Y"));
+  assert.ok(text().includes("puf_wrap: OK AB:32"));
+  assert.ok(text().includes("wrapped: C:OK OK AB:32 L:32 M:Y"));
+  assert.ok(text().includes("reopen: EMPTY"));
   assert.equal(store.size, 0);
   const seed = mounted.find((x) => x.text === "seed");
   seed.click_func();
@@ -194,7 +277,7 @@ test("actual page callbacks distinguish widget creation, offline scan and post-s
   assert.equal(seed.removed, true);
   assert.equal(store.size, 1);
   assert.ok(text().includes("staged"));
-  assert.ok(!text().includes("reopen: SUPPORTED"));
+  assert.ok(!text().some((x) => x.startsWith("reopen: OK")));
   mounted.find((x) => x.text === "qr_button").click_func();
   assert.deepEqual(destinations, ["page/qr"]);
   views[1].build();
@@ -204,6 +287,6 @@ test("actual page callbacks distinguish widget creation, offline scan and post-s
   assert.equal(text().some((x) => x.includes(opaqueTestHandle.toString("hex"))), false);
   mounted.length = 0;
   views[0].build();
-  assert.ok(text().includes("reopen: SUPPORTED"));
+  assert.ok(text().includes("reopen: OK AB:32 L:32 M:Y"));
   assert.ok(!mounted.some((x) => x.text === "seed"));
 });

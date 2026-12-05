@@ -1,23 +1,35 @@
-msgid "channel"
-msgstr "Canal între aplicații"
-
 msgid "entropy"
 msgstr "Generator hardware"
 
-msgid "key_api"
-msgstr "API cheie AES"
+msgid "crypto_factory"
+msgstr "API cripto"
 
-msgid "hmac"
-msgstr "HMAC-SHA-256"
+msgid "aes_create"
+msgstr "Instanță AES"
+
+msgid "aes_key"
+msgstr "Cheie AES"
+
+msgid "hmac_1"
+msgstr "HMAC 1"
+
+msgid "hmac_2"
+msgstr "HMAC 2"
+
+msgid "hmac_omit"
+msgstr "HMAC fără opț."
+
+msgid "hmac_sdk"
+msgstr "HMAC tablou"
+
+msgid "puf_wrap"
+msgstr "Încapsulare PUF"
 
 msgid "wrapped"
 msgstr "PUF → HMAC"
 
 msgid "reopen"
-msgstr "Probă stocată"
-
-msgid "freshness"
-msgstr "Protecție la reluare"
+msgstr "Stocare"
 
 msgid "seed"
 msgstr "Pregătește testul de repornire"

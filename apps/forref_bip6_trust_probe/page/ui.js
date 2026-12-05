@@ -2,7 +2,7 @@ import { getText } from "@zos/i18n";
 import { align, createWidget, widget } from "@zos/ui";
 
 export { getText };
-export const BUILD = "SSR-002B.2B / 1.0.49 (49)";
+export const BUILD = "HW-002 R1 / 1.0.50 (50)";
 const background = 0x152934;
 
 export function text(value, y, { x = 25, w = 340, size = 21, centered = false } = {}) {

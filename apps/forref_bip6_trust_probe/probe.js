@@ -12,10 +12,6 @@ const fixtureKey = () => Uint8Array.from({ length: 32 }, (_, i) => i);
 const fixtureMessage = () => ascii("FORREF public PUF test");
 const fixtureMac = "a8217d511e0d7edc20cc83d0a7dfb622298e5cdd8120580f1cbe98ecfd36611d";
 
-function bytes(value) {
-  return value instanceof ArrayBuffer ? new Uint8Array(value) : null;
-}
-
 function available(fn) {
   return typeof fn === "function";
 }
@@ -35,40 +31,115 @@ export function entropyStatus(level) {
   return parsed && Number(parsed[1]) < 5 ? UNSUPPORTED : UNVERIFIED;
 }
 
-function matchingHmac(crypto, key, message, expected, wrapped = false) {
-  const result = crypto.createCrypto(crypto.alg.HMAC_SHA_256, {
-    private_key: key,
-    key_encrypt: wrapped ? 1 : 0,
-  })?.encrypt(message);
-  const data = bytes(result?.md_content);
-  return result?.length === 32 && data?.byteLength === 32 && hex(data) === expected;
+const report = (status, code, detail = "") => ({ status, code, detail });
+const ok = (detail) => report(SUPPORTED, "OK", detail);
+const unavailable = (code) => report(UNSUPPORTED, code);
+const unverified = (code, detail) => report(UNVERIFIED, code, detail);
+
+function exception(error) {
+  // Never read a native exception's message, name, stack, or thrown value.
+  return unverified("THROW", error instanceof TypeError ? "TYPE"
+    : error instanceof RangeError ? "RANGE"
+      : error instanceof ReferenceError ? "REF" : "OTHER");
 }
 
-function canHmac(crypto) {
-  return available(crypto?.createCrypto) && crypto?.alg?.HMAC_SHA_256 != null;
+function kind(value) {
+  if (value === null) return "NULL";
+  if (value === undefined) return "UNDEF";
+  if (value instanceof ArrayBuffer) return "AB";
+  if (value instanceof Uint8Array) return "U8";
+  if (ArrayBuffer.isView(value)) return "VIEW";
+  if (Array.isArray(value)) return "ARR";
+  return { object: "OBJ", number: "NUM", string: "STR", boolean: "BOOL",
+    function: "FN" }[typeof value] || "OTHER";
 }
 
-function hmacSelfTest(crypto) {
-  if (!canHmac(crypto)) return UNSUPPORTED;
-  // RFC 4231 cases 1 and 2, both full 256-bit results.
-  return test(() => matchingHmac(crypto, new Uint8Array(20).fill(0x0b), ascii("Hi There"),
-    "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7") &&
-    matchingHmac(crypto, ascii("Jefe"), ascii("what do ya want for nothing?"),
-      "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"));
+function shape(value) {
+  const type = kind(value);
+  if (type === "AB" || type === "U8" || type === "VIEW") return `${type}:${lengthField(value.byteLength)}`;
+  if (type === "ARR") return `ARR:n${lengthField(value.length)}`;
+  return type;
 }
 
-function aesKeyApi(crypto) {
-  if (!available(crypto?.createCrypto) || crypto?.alg?.AES_CBC == null) return UNSUPPORTED;
-  // API shape only. A 16-byte result is not evidence of secure generation.
-  return test(() => {
-    const output = crypto.createCrypto(crypto.alg.AES_CBC, { key_bit_length: 128 })
-      ?.createChiper();
-    const key = bytes(output?.private_key);
-    if (key == null) return false;
-    const correctSize = key.byteLength === 16;
-    key.fill(0);
-    return correctSize;
-  });
+// Only report length metadata, never serialized runtime objects or byte contents.
+const lengthField = (n) => Number.isInteger(n) && n >= 0 && n <= 65535 ? n : kind(n);
+const algorithm = (value) => typeof value === "number" || typeof value === "string";
+
+function createInstance(crypto, name, options) {
+  try {
+    if (!available(crypto?.createCrypto)) return { result: unavailable("NO-API") };
+    const id = crypto.alg?.[name];
+    if (!algorithm(id)) return { result: unavailable("NO-ALG") };
+    const instance = crypto.createCrypto(id, options);
+    if (kind(instance) !== "OBJ") return { result: unverified("RETURN", kind(instance)) };
+    return { instance, result: ok("OBJ") };
+  } catch (error) {
+    return { result: exception(error) };
+  }
+}
+
+function aesKey(creation) {
+  if (!creation.instance) return unverified("BLOCKED");
+  try {
+    if (!available(creation.instance.createChiper)) return unavailable("NO-METHOD");
+    const output = creation.instance.createChiper();
+    if (kind(output) !== "OBJ") return unverified("RETURN", kind(output));
+    const key = output.private_key;
+    const type = kind(key);
+    const detail = `${shape(key)} L:${lengthField(output.private_key_length)}`;
+    // Drop generated material. Shape success is not a secure-entropy claim.
+    if (type === "AB" || type === "U8") {
+      const view = type === "AB" ? new Uint8Array(key) : key;
+      const size = view.byteLength;
+      view.fill(0);
+      if (type === "AB" && size === 16) {
+        return typeof output.private_key_length === "number" ? ok(detail) : unverified("LENGTH", detail);
+      }
+    }
+    return unverified(type === "AB" ? "SIZE" : "SHAPE", detail);
+  } catch (error) {
+    return exception(error);
+  }
+}
+
+function digestAnswer(creation, message, expected) {
+  if (!creation.instance) return unverified("BLOCKED");
+  try {
+    if (!available(creation.instance.encrypt)) return unavailable("NO-METHOD");
+    const output = creation.instance.encrypt(message);
+    if (kind(output) !== "OBJ") return unverified("RETURN", kind(output));
+    const data = output.md_content;
+    const type = kind(data);
+    const view = type === "AB" ? new Uint8Array(data) : type === "U8" ? data : null;
+    const match = view?.byteLength === 32 && hex(view) === expected;
+    const detail = `${shape(data)} L:${lengthField(output.length)} M:${match ? "Y" : "N"}`;
+    if (type !== "AB") return unverified("SHAPE", detail);
+    if (view.byteLength !== 32) return unverified("SIZE", detail);
+    if (output.length !== 32) return unverified("LENGTH", detail);
+    return match ? ok(detail) : unverified("KAT", detail);
+  } catch (error) {
+    return exception(error);
+  }
+}
+
+function hmacTrial(crypto, key, message, expected, keyEncrypt) {
+  const options = { private_key: key };
+  if (keyEncrypt !== undefined) options.key_encrypt = keyEncrypt;
+  const creation = createInstance(crypto, "HMAC_SHA_256", options);
+  return { create: creation.result, digest: digestAnswer(creation, message, expected) };
+}
+
+function hmacTrials(crypto) {
+  const message = "Hi There";
+  const expected = "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7";
+  // Run independently, even when the first RFC 4231 vector fails.
+  const one = hmacTrial(crypto, new Uint8Array(20).fill(0x0b), ascii(message), expected, 0);
+  const two = hmacTrial(crypto, ascii("Jefe"), ascii("what do ya want for nothing?"),
+    "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", 0);
+  // Change one input factor at a time relative to case 1.
+  const omit = hmacTrial(crypto, new Uint8Array(20).fill(0x0b), ascii(message), expected);
+  const sdk = hmacTrial(crypto, Array(20).fill(0x0b), Array.from(ascii(message)), expected);
+  return { one, two, omit, sdk };
 }
 
 function decodeFixture(raw) {
@@ -79,31 +150,60 @@ function decodeFixture(raw) {
 }
 
 function wrappedFixture(crypto) {
-  const wrapped = bytes(crypto.encryptKey(fixtureKey()));
-  if (wrapped == null || wrapped.byteLength < 16 || wrapped.byteLength > 256) return null;
-  const encoded = hex(wrapped);
-  return decodeFixture(encoded) == null ? null : encoded;
+  try {
+    if (!available(crypto?.encryptKey)) return { result: unavailable("NO-API") };
+    const output = crypto.encryptKey(fixtureKey());
+    const detail = shape(output);
+    if (kind(output) !== "AB") {
+      return { result: unverified(output == null ? "RETURN" : "SHAPE", detail) };
+    }
+    const bytes = new Uint8Array(output);
+    if (bytes.byteLength < 16 || bytes.byteLength > 256) return { result: unverified("SIZE", detail) };
+    const encoded = hex(bytes);
+    if (encoded === hex(fixtureKey())) return { result: unverified("UNCHANGED", detail) };
+    return { encoded, result: ok(detail) };
+  } catch (error) {
+    return { result: exception(error) };
+  }
 }
 
-function validWrappedHmac(crypto, raw) {
+function wrappedHmac(crypto, raw) {
   const key = decodeFixture(raw);
-  return key != null && matchingHmac(crypto, key, fixtureMessage(), fixtureMac, true);
+  if (key == null) return { create: unverified("BLOCKED"), digest: unverified("BLOCKED") };
+  return hmacTrial(crypto, key, fixtureMessage(), fixtureMac, 1);
 }
 
 export function inspectProbe({ crypto, openStorage, level }) {
-  const hmac = hmacSelfTest(crypto);
-  const puf = !available(crypto?.encryptKey) ? UNSUPPORTED
-    : hmac !== SUPPORTED ? UNVERIFIED : test(() => {
-      const wrapped = wrappedFixture(crypto);
-      return wrapped != null && validWrappedHmac(crypto, wrapped);
-    });
+  let factory;
+  try {
+    factory = available(crypto?.createCrypto) ? ok("FN") : unavailable("NO-API");
+  } catch (error) {
+    factory = exception(error);
+  }
+  const aes = createInstance(crypto, "AES_CBC", { key_bit_length: 128 });
+  const aesGenerated = aesKey(aes);
+  const hmac = hmacTrials(crypto);
+  const puf = wrappedFixture(crypto);
+  const interoperability = wrappedHmac(crypto, puf.encoded);
+  const plainVerified = hmac.one.digest.status === SUPPORTED && hmac.two.digest.status === SUPPORTED;
   let canSeed = false;
-  const reopen = !available(openStorage) ? UNSUPPORTED : test(() => {
-    const stored = openStorage().getItem(RESTART_SLOT);
-    canSeed = stored === undefined && puf === SUPPORTED;
-    return hmac === SUPPORTED && stored !== undefined && validWrappedHmac(crypto, stored);
-  });
-  return { entropy: entropyStatus(level), aesKeyApi: aesKeyApi(crypto), hmac, puf, reopen, canSeed };
+  let reopen = unavailable("NO-API");
+  if (available(openStorage)) {
+    try {
+      const stored = openStorage().getItem(RESTART_SLOT);
+      canSeed = stored === undefined && plainVerified && interoperability.digest.status === SUPPORTED;
+      reopen = stored === undefined ? unverified("EMPTY")
+        : !plainVerified ? unverified("BLOCKED")
+          : decodeFixture(stored) == null ? unverified("FIXTURE")
+            : wrappedHmac(crypto, stored).digest;
+    } catch (error) {
+      reopen = exception(error);
+    }
+  }
+  return {
+    entropy: entropyStatus(level), factory, aes: aes.result, aesGenerated, hmac,
+    puf: puf.result, interoperability, reopen, canSeed,
+  };
 }
 
 // Only an explicit button press stages one wrapped PUBLIC fixture. A later
@@ -111,11 +211,13 @@ export function inspectProbe({ crypto, openStorage, level }) {
 export function seedRestartFixture({ crypto, openStorage }) {
   return test(() => {
     const storage = openStorage();
-    if (storage.getItem(RESTART_SLOT) !== undefined || hmacSelfTest(crypto) !== SUPPORTED) {
+    if (storage.getItem(RESTART_SLOT) !== undefined) return false;
+    const hmac = hmacTrials(crypto);
+    if (hmac.one.digest.status !== SUPPORTED || hmac.two.digest.status !== SUPPORTED) {
       return false;
     }
-    const wrapped = wrappedFixture(crypto);
-    if (wrapped == null || !validWrappedHmac(crypto, wrapped)) return false;
+    const { encoded: wrapped } = wrappedFixture(crypto);
+    if (wrappedHmac(crypto, wrapped).digest.status !== SUPPORTED) return false;
     storage.setItem(RESTART_SLOT, wrapped);
     return openStorage().getItem(RESTART_SLOT) === wrapped;
   });

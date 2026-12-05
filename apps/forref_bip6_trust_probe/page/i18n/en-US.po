@@ -1,23 +1,35 @@
-msgid "channel"
-msgstr "App channel"
-
 msgid "entropy"
 msgstr "Hardware RNG"
 
-msgid "key_api"
-msgstr "AES key API"
+msgid "crypto_factory"
+msgstr "Crypto API"
 
-msgid "hmac"
-msgstr "HMAC-SHA-256"
+msgid "aes_create"
+msgstr "AES create"
+
+msgid "aes_key"
+msgstr "AES key"
+
+msgid "hmac_1"
+msgstr "HMAC 1"
+
+msgid "hmac_2"
+msgstr "HMAC 2"
+
+msgid "hmac_omit"
+msgstr "HMAC omit"
+
+msgid "hmac_sdk"
+msgstr "HMAC arr"
+
+msgid "puf_wrap"
+msgstr "PUF wrap"
 
 msgid "wrapped"
 msgstr "PUF → HMAC"
 
 msgid "reopen"
-msgstr "Stored fixture"
-
-msgid "freshness"
-msgstr "Replay freshness"
+msgstr "Stored"
 
 msgid "seed"
 msgstr "Stage restart fixture"

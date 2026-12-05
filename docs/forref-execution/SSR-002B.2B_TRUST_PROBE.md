@@ -2,6 +2,8 @@
 
 **Disposition: LOCAL GATE REQUIRED.** SSR-002B.2A is accepted at `769af0708f9debcdcb6e66432f6fb7c39d8cfe50`. No authentication mechanism is approved for rollout. This probe ships as a separate app with no Side Service, network code, pairing access, Match Document/Memory access or production dependency.
 
+**1.0.49 physical follow-up:** public QR rendering and exact phone decode passed. The crypto results were inconclusive. Use [HW-002 R1](HW-002_R1_TRUST_DIAGNOSTIC.md) for the refined probe and diagnostic codes; the 1.0.49 procedure below is retained as historical evidence.
+
 ## What the public SDK establishes
 
 | Capability | Evidence and result before the physical run |
