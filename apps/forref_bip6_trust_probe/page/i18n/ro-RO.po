@@ -1,44 +1,44 @@
-msgid "entropy"
-msgstr "Generator hardware"
+msgid "idle"
+msgstr "Fără operații cripto la pornire"
 
-msgid "crypto_factory"
-msgstr "API cripto"
+msgid "manual"
+msgstr "Teste cripto manuale"
 
-msgid "aes_create"
-msgstr "Instanță AES"
+msgid "marker_empty"
+msgstr "Nicio încercare înregistrată"
 
-msgid "aes_key"
-msgstr "Cheie AES"
+msgid "marker_uncertain"
+msgstr "Marcajul nu poate fi citit"
 
-msgid "hmac_1"
-msgstr "HMAC 1"
+msgid "marker_interrupted"
+msgstr "Incomplet"
 
-msgid "hmac_2"
-msgstr "HMAC 2"
+msgid "marker_recorded"
+msgstr "Înregistrat"
 
-msgid "hmac_omit"
-msgstr "HMAC fără opț."
+msgid "api"
+msgstr "Verifică API-ul cripto"
 
-msgid "hmac_sdk"
-msgstr "HMAC tablou"
+msgid "aes-create"
+msgstr "Creează instanța AES"
 
-msgid "puf_wrap"
-msgstr "Încapsulare PUF"
+msgid "aes-key"
+msgstr "Generează cheia AES"
 
-msgid "wrapped"
-msgstr "PUF → HMAC"
+msgid "hmac-create"
+msgstr "Creează instanța HMAC"
 
-msgid "reopen"
-msgstr "Stocare"
+msgid "hmac-compute"
+msgstr "Calculează HMAC"
 
-msgid "seed"
-msgstr "Pregătește testul de repornire"
+msgid "puf-wrap"
+msgstr "Încapsulează prin PUF"
 
-msgid "staged"
-msgstr "Salvat · Repornește și redeschide"
+msgid "puf-hmac-create"
+msgstr "Creează HMAC pentru PUF"
 
-msgid "not_staged"
-msgstr "Pregătire UNVERIFIED"
+msgid "puf-hmac-compute"
+msgstr "Calculează HMAC pentru PUF"
 
 msgid "qr_button"
 msgstr "Arată codul QR de test"

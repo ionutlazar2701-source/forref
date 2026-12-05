@@ -4,17 +4,17 @@
     "appId": 29566049,
     "appName": "FORREF Trust Lab",
     "appType": "app",
-    "version": { "code": 50, "name": "1.0.50" },
+    "version": { "code": 51, "name": "1.0.51" },
     "icon": "icon.png",
     "vender": "FORREF",
-    "description": "HW-002 R1 public-fixture capability probe"
+    "description": "HW-002 R2 isolated runtime probes"
   },
   "permissions": ["device:os.local_storage"],
   "runtime": { "apiVersion": { "compatible": "4.0", "target": "4.0", "minVersion": "4.0" } },
   "debug": false,
   "targets": {
     "bip": {
-      "module": { "page": { "pages": ["page/index", "page/qr"] } },
+      "module": { "page": { "pages": ["page/index", "page/qr", "page/crypto"] } },
       "platforms": [{ "st": "s" }],
       "designWidth": 390
     }

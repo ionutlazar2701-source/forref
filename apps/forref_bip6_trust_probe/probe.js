@@ -2,7 +2,6 @@
 export const SUPPORTED = "SUPPORTED";
 export const UNSUPPORTED = "UNSUPPORTED";
 export const UNVERIFIED = "UNVERIFIED";
-export const RESTART_SLOT = "ssr002b2b.public-wrapped-fixture.v1";
 export const QR_FIXTURE =
   "FORREF-TRUST-PROBE-V1:PUBLIC-ONLY:0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
@@ -122,33 +121,6 @@ function digestAnswer(creation, message, expected) {
   }
 }
 
-function hmacTrial(crypto, key, message, expected, keyEncrypt) {
-  const options = { private_key: key };
-  if (keyEncrypt !== undefined) options.key_encrypt = keyEncrypt;
-  const creation = createInstance(crypto, "HMAC_SHA_256", options);
-  return { create: creation.result, digest: digestAnswer(creation, message, expected) };
-}
-
-function hmacTrials(crypto) {
-  const message = "Hi There";
-  const expected = "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7";
-  // Run independently, even when the first RFC 4231 vector fails.
-  const one = hmacTrial(crypto, new Uint8Array(20).fill(0x0b), ascii(message), expected, 0);
-  const two = hmacTrial(crypto, ascii("Jefe"), ascii("what do ya want for nothing?"),
-    "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", 0);
-  // Change one input factor at a time relative to case 1.
-  const omit = hmacTrial(crypto, new Uint8Array(20).fill(0x0b), ascii(message), expected);
-  const sdk = hmacTrial(crypto, Array(20).fill(0x0b), Array.from(ascii(message)), expected);
-  return { one, two, omit, sdk };
-}
-
-function decodeFixture(raw) {
-  if (typeof raw !== "string" || raw.length < 32 || raw.length > 512 ||
-      raw.length % 2 !== 0 || /[^0-9a-f]/.test(raw) ||
-      raw === hex(fixtureKey())) return null;
-  return Uint8Array.from(raw.match(/../g), (pair) => Number.parseInt(pair, 16));
-}
-
 function wrappedFixture(crypto) {
   try {
     if (!available(crypto?.encryptKey)) return { result: unavailable("NO-API") };
@@ -159,68 +131,69 @@ function wrappedFixture(crypto) {
     }
     const bytes = new Uint8Array(output);
     if (bytes.byteLength < 16 || bytes.byteLength > 256) return { result: unverified("SIZE", detail) };
-    const encoded = hex(bytes);
-    if (encoded === hex(fixtureKey())) return { result: unverified("UNCHANGED", detail) };
-    return { encoded, result: ok(detail) };
+    if (hex(bytes) === hex(fixtureKey())) return { result: unverified("UNCHANGED", detail) };
+    return { bytes, result: ok(detail) };
   } catch (error) {
     return { result: exception(error) };
   }
 }
 
-function wrappedHmac(crypto, raw) {
-  const key = decodeFixture(raw);
-  if (key == null) return { create: unverified("BLOCKED"), digest: unverified("BLOCKED") };
-  return hmacTrial(crypto, key, fixtureMessage(), fixtureMac, 1);
-}
+const rfcOne = "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7";
 
-export function inspectProbe({ crypto, openStorage, level }) {
-  let factory;
-  try {
-    factory = available(crypto?.createCrypto) ? ok("FN") : unavailable("NO-API");
-  } catch (error) {
-    factory = exception(error);
-  }
-  const aes = createInstance(crypto, "AES_CBC", { key_bit_length: 128 });
-  const aesGenerated = aesKey(aes);
-  const hmac = hmacTrials(crypto);
-  const puf = wrappedFixture(crypto);
-  const interoperability = wrappedHmac(crypto, puf.encoded);
-  const plainVerified = hmac.one.digest.status === SUPPORTED && hmac.two.digest.status === SUPPORTED;
-  let canSeed = false;
-  let reopen = unavailable("NO-API");
-  if (available(openStorage)) {
-    try {
-      const stored = openStorage().getItem(RESTART_SLOT);
-      canSeed = stored === undefined && plainVerified && interoperability.digest.status === SUPPORTED;
-      reopen = stored === undefined ? unverified("EMPTY")
-        : !plainVerified ? unverified("BLOCKED")
-          : decodeFixture(stored) == null ? unverified("FIXTURE")
-            : wrappedHmac(crypto, stored).digest;
-    } catch (error) {
-      reopen = exception(error);
-    }
-  }
+// Nothing runs at construction. Each fixed operation performs at most one
+// native crypto call. Handles and the wrapped public input are session-only.
+export function manualOperations(crypto) {
+  let aes, hmac, wrapped, wrappedHmac;
   return {
-    entropy: entropyStatus(level), factory, aes: aes.result, aesGenerated, hmac,
-    puf: puf.result, interoperability, reopen, canSeed,
+    api() {
+      try {
+        return ok(`C:${available(crypto?.createCrypto) ? "Y" : "N"} ` +
+          `A:${algorithm(crypto?.alg?.AES_CBC) ? "Y" : "N"} ` +
+          `H:${algorithm(crypto?.alg?.HMAC_SHA_256) ? "Y" : "N"} ` +
+          `P:${available(crypto?.encryptKey) ? "Y" : "N"}`);
+      } catch (error) {
+        return exception(error);
+      }
+    },
+    "aes-create"() {
+      aes = createInstance(crypto, "AES_CBC", { key_bit_length: 128 });
+      return aes.result;
+    },
+    "aes-key"() {
+      const handle = aes;
+      aes = undefined;
+      return aesKey(handle ?? {});
+    },
+    "hmac-create"() {
+      hmac = createInstance(crypto, "HMAC_SHA_256", {
+        private_key: new Uint8Array(20).fill(0x0b), key_encrypt: 0,
+      });
+      return hmac.result;
+    },
+    "hmac-compute"() {
+      const handle = hmac;
+      hmac = undefined;
+      return digestAnswer(handle ?? {}, ascii("Hi There"), rfcOne);
+    },
+    "puf-wrap"() {
+      wrappedHmac = undefined;
+      const attempt = wrappedFixture(crypto);
+      wrapped = attempt.bytes;
+      return attempt.result;
+    },
+    "puf-hmac-create"() {
+      const key = wrapped;
+      wrapped = undefined;
+      wrappedHmac = key === undefined ? undefined
+        : createInstance(crypto, "HMAC_SHA_256", { private_key: key, key_encrypt: 1 });
+      return wrappedHmac?.result ?? unverified("BLOCKED");
+    },
+    "puf-hmac-compute"() {
+      const handle = wrappedHmac;
+      wrappedHmac = undefined;
+      return digestAnswer(handle ?? {}, fixtureMessage(), fixtureMac);
+    },
   };
-}
-
-// Only an explicit button press stages one wrapped PUBLIC fixture. A later
-// app launch only reads it. It never silently re-seeds or repairs an artifact.
-export function seedRestartFixture({ crypto, openStorage }) {
-  return test(() => {
-    const storage = openStorage();
-    if (storage.getItem(RESTART_SLOT) !== undefined) return false;
-    const hmac = hmacTrials(crypto);
-    if (hmac.one.digest.status !== SUPPORTED || hmac.two.digest.status !== SUPPORTED) {
-      return false;
-    }
-    const { encoded: wrapped } = wrappedFixture(crypto);
-    if (wrappedHmac(crypto, wrapped).digest.status !== SUPPORTED) return false;
-    storage.setItem(RESTART_SLOT, wrapped);
-    return openStorage().getItem(RESTART_SLOT) === wrapped;
-  });
 }
 
 // Tests widget creation only. Phone camera decode is a separate local check.

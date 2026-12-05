@@ -1,44 +1,44 @@
-msgid "entropy"
-msgstr "Hardware RNG"
+msgid "idle"
+msgstr "No crypto runs on launch"
 
-msgid "crypto_factory"
-msgstr "Crypto API"
+msgid "manual"
+msgstr "Manual crypto tests"
 
-msgid "aes_create"
-msgstr "AES create"
+msgid "marker_empty"
+msgstr "No attempt recorded"
 
-msgid "aes_key"
-msgstr "AES key"
+msgid "marker_uncertain"
+msgstr "Marker unreadable"
 
-msgid "hmac_1"
-msgstr "HMAC 1"
+msgid "marker_interrupted"
+msgstr "Incomplete"
 
-msgid "hmac_2"
-msgstr "HMAC 2"
+msgid "marker_recorded"
+msgstr "Recorded"
 
-msgid "hmac_omit"
-msgstr "HMAC omit"
+msgid "api"
+msgstr "Crypto API check"
 
-msgid "hmac_sdk"
-msgstr "HMAC arr"
+msgid "aes-create"
+msgstr "Create AES instance"
 
-msgid "puf_wrap"
+msgid "aes-key"
+msgstr "Generate AES key"
+
+msgid "hmac-create"
+msgstr "Create HMAC instance"
+
+msgid "hmac-compute"
+msgstr "Compute HMAC"
+
+msgid "puf-wrap"
 msgstr "PUF wrap"
 
-msgid "wrapped"
-msgstr "PUF → HMAC"
+msgid "puf-hmac-create"
+msgstr "Create PUF HMAC"
 
-msgid "reopen"
-msgstr "Stored"
-
-msgid "seed"
-msgstr "Stage restart fixture"
-
-msgid "staged"
-msgstr "Staged · Reboot and reopen"
-
-msgid "not_staged"
-msgstr "Staging UNVERIFIED"
+msgid "puf-hmac-compute"
+msgstr "Compute PUF HMAC"
 
 msgid "qr_button"
 msgstr "Show public test QR"

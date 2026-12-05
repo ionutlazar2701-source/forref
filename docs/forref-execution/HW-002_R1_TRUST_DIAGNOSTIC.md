@@ -1,5 +1,7 @@
 # HW-002 R1 · Bip 6 trust diagnostic
 
+**Physical failure:** 1.0.50 reboots the Bip 6 on app opening. Do not reopen it for testing. Use [HW-002 R2](HW-002_R2_CRASH_ISOLATION.md) for individually armed manual steps; the R1 procedure below is historical.
+
 Baseline `d233746bf1b2ab1b87d9b97db0bf59d8de95b1f4`. The physical 1.0.49 run confirmed public QR rendering and exact offline phone decode. Cryptographic indicators returned `UNVERIFIED`; that version discarded return-shape and exception evidence and did not call `encryptKey` when the HMAC check failed. The physical crypto cause remains **LOCAL GATE REQUIRED**.
 
 Release: standalone **FORREF Trust Lab 1.0.50 (50)**, diagnostic app ID `29566049` unchanged, Amazfit Bip 6; version checked against available repository history. No operational FORREF change, authentication, pairing access, Match Memory access, or new dependency. Reuse the existing diagnostic storage slot; no automatic write or repair.
