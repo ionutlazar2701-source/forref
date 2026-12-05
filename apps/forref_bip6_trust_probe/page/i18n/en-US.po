@@ -1,0 +1,41 @@
+msgid "channel"
+msgstr "App channel"
+
+msgid "entropy"
+msgstr "Hardware RNG"
+
+msgid "key_api"
+msgstr "AES key API"
+
+msgid "hmac"
+msgstr "HMAC-SHA-256"
+
+msgid "wrapped"
+msgstr "PUF → HMAC"
+
+msgid "reopen"
+msgstr "Stored fixture"
+
+msgid "freshness"
+msgstr "Replay freshness"
+
+msgid "seed"
+msgstr "Stage restart fixture"
+
+msgid "staged"
+msgstr "Staged · Reboot and reopen"
+
+msgid "not_staged"
+msgstr "Staging UNVERIFIED"
+
+msgid "qr_button"
+msgstr "Show public test QR"
+
+msgid "qr_title"
+msgstr "Public fixture · no secret"
+
+msgid "qr_widget"
+msgstr "QR widget"
+
+msgid "phone_scan"
+msgstr "Phone scan"

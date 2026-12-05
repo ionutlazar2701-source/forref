@@ -1,0 +1,41 @@
+msgid "channel"
+msgstr "Canal între aplicații"
+
+msgid "entropy"
+msgstr "Generator hardware"
+
+msgid "key_api"
+msgstr "API cheie AES"
+
+msgid "hmac"
+msgstr "HMAC-SHA-256"
+
+msgid "wrapped"
+msgstr "PUF → HMAC"
+
+msgid "reopen"
+msgstr "Probă stocată"
+
+msgid "freshness"
+msgstr "Protecție la reluare"
+
+msgid "seed"
+msgstr "Pregătește testul de repornire"
+
+msgid "staged"
+msgstr "Salvat · Repornește și redeschide"
+
+msgid "not_staged"
+msgstr "Pregătire UNVERIFIED"
+
+msgid "qr_button"
+msgstr "Arată codul QR de test"
+
+msgid "qr_title"
+msgstr "Probă publică · fără secrete"
+
+msgid "qr_widget"
+msgstr "Widget QR"
+
+msgid "phone_scan"
+msgstr "Scanare pe telefon"

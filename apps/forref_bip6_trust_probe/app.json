@@ -1,0 +1,27 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 29566049,
+    "appName": "FORREF Trust Lab",
+    "appType": "app",
+    "version": { "code": 49, "name": "1.0.49" },
+    "icon": "icon.png",
+    "vender": "FORREF",
+    "description": "SSR-002B.2B public-fixture capability probe"
+  },
+  "permissions": ["device:os.local_storage"],
+  "runtime": { "apiVersion": { "compatible": "4.0", "target": "4.0", "minVersion": "4.0" } },
+  "debug": false,
+  "targets": {
+    "bip": {
+      "module": { "page": { "pages": ["page/index", "page/qr"] } },
+      "platforms": [{ "st": "s" }],
+      "designWidth": 390
+    }
+  },
+  "i18n": {
+    "en-US": { "appName": "FORREF Trust Lab" },
+    "ro-RO": { "appName": "FORREF Trust Lab" }
+  },
+  "defaultLanguage": "en-US"
+}

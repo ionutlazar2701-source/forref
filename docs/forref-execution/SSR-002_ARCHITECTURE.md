@@ -1,6 +1,6 @@
 # SSR-002A / MDL-01 · Match Document and bidirectional transport
 
-**Status:** SSR-002A / MDL-01 architecture direction, MDL-02 wire contract, MDL-03 local issuance and SSR-002B.1 debug routing accepted. SSR-002B.2A exercises request lifecycle and receipt replay in isolation. Match Document delivery, Watch import and replica return remain on hold.
+**Status:** SSR-002A / MDL-01 architecture direction, MDL-02 wire contract, MDL-03 local issuance, SSR-002B.1 debug routing and SSR-002B.2A controlled receipt lifecycle accepted. SSR-002B.2B prepares the isolated [Bip 6 trust capability probe](SSR-002B.2B_TRUST_PROBE.md); physical qualification and AR-70 approval are still open. Match Document delivery, Watch import and replica return remain on hold.
 
 **Architecture evidence pin:** [PR #117](https://github.com/ionutlazar2701-source/forref/pull/117), [`c1148e28fe28dd295e83c93b80988a40daadb47c`](https://github.com/ionutlazar2701-source/forref/tree/c1148e28fe28dd295e83c93b80988a40daadb47c). **MDL-02 parent:** [PR #118](https://github.com/ionutlazar2701-source/forref/pull/118), [`0d4d82bc30ba100a90707fbc8352a36910971794`](https://github.com/ionutlazar2701-source/forref/commit/0d4d82bc30ba100a90707fbc8352a36910971794).
 
@@ -94,6 +94,8 @@ One application-owned listener/router, one shared envelope validator and one ret
 - No HTTP/RPC route, gateway wiring, production adapter, schema migration or legacy guard change. No document offer, Watch import, Match Memory initialization, activation or sporting write. A complete new route still requires approved trust, continuity and persistence adapters.
 
 ### AR-70 · Bootstrap feasibility (not implemented)
+
+SSR-002B.2B records the exact public SDK boundary, packages a public-fixture-only probe, and proposes bounded exchange and verifier cleanup requirements in the [capability report](SSR-002B.2B_TRUST_PROBE.md). The probe is not part of this transport.
 
 The current path is Watch app → Zepp BLE/ZML RPC → Side Service in the Zepp phone app → cleartext debug loopback HTTP → FMobile. Matching UUIDs, witness digests, canonical hashes, RPC request IDs, and a loopback address verify scope/integrity or correlate a reply; none proves possession of a paired application's credential. Zepp's [Messaging API](https://docs.zepp.com/docs/reference/side-service-api/messaging/) exposes binary peer messages; its [Fetch API](https://docs.zepp.com/docs/reference/side-service-api/fetch/) exposes URL/method/headers/body, not an end-to-end FMobile ↔ Watch app identity. The pinned ZML 0.0.38 library serializes the whole RPC object and reassembles chunks; it also has a generic HTTP RPC before app dispatch. Neither reaching app dispatch nor a successful local fetch constitutes peer authentication. Enforce future authentication at FMobile and the Watch app, not just in the Side Service.
 

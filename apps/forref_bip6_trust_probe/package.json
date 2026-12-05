@@ -1,0 +1,8 @@
+{
+  "name": "forref-bip6-trust-probe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
