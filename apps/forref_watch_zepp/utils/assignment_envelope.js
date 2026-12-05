@@ -50,7 +50,12 @@ export function canonicalAssignmentEnvelopeV2(document) {
   });
 }
 
-export function parseAssignmentEnvelopeV2(raw) {
+// Match Documents require exact, portable Header bytes. Standalone readers
+// retain their original compatibility behavior.
+export function parseAssignmentEnvelopeV2(raw, requirePortableCanonical = false) {
+  if (requirePortableCanonical && typeof raw !== "string") {
+    return { document: null, reason: "schema" };
+  }
   let map;
   try {
     map = JSON.parse(raw);
@@ -79,7 +84,7 @@ export function parseAssignmentEnvelopeV2(raw) {
   const home = teamOk(teams.home);
   const away = teamOk(teams.away);
   if (!home || !away || home.teamId === away.teamId) return { document: null, reason: "teamId" };
-  const participants = readParticipants(map.participants, home.teamId, away.teamId);
+  const participants = readParticipants(map.participants, home.teamId, away.teamId, requirePortableCanonical);
   if (participants === undefined) return { document: null, reason: "participants" };
   const clock = map.clock;
   if (!clock || typeof clock !== "object" || Array.isArray(clock) || Object.keys(clock).length !== 1 || !Object.prototype.hasOwnProperty.call(clock, "halfDurationMs")) {
@@ -103,19 +108,42 @@ export function parseAssignmentEnvelopeV2(raw) {
     participants: participants,
     competitionRules: rules,
   };
-  if (canonicalAssignmentEnvelopeV2(document) !== String(raw).trim()) {
+  const canonical = canonicalAssignmentEnvelopeV2(document);
+  if (requirePortableCanonical
+    ? canonical !== raw || !portableHeaderStrings(map)
+    : canonical !== String(raw).trim()) {
     return { document: null, reason: "canonical" };
   }
-  document.canonical = canonicalAssignmentEnvelopeV2(document);
+  document.canonical = canonical;
   document.contentHash = sha256Hex(document.canonical);
   return { document: document, reason: "" };
 }
 
-function readParticipants(value, homeTeamId, awayTeamId) {
+// Called only after byte equality with the typed v2 encoder; depth and types
+// are bounded by that schema. Dart and JS trim U+0085 differently.
+function portableHeaderStrings(value) {
+  if (value && typeof value === "object") {
+    return Object.keys(value).every((key) => portableHeaderStrings(value[key]));
+  }
+  if (typeof value !== "string") return true;
+  if (value.startsWith("\u0085") || value.endsWith("\u0085")) return false;
+  for (let i = 0; i < value.length; i += 1) {
+    const unit = value.charCodeAt(i);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = value.charCodeAt(++i);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+    } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function readParticipants(value, homeTeamId, awayTeamId, requirePortableCanonical) {
   if (value === null) return null;
   if (!Array.isArray(value)) return undefined;
   const participants = [];
-  const seen = {};
+  const seen = requirePortableCanonical ? Object.create(null) : {};
   for (let i = 0; i < value.length; i += 1) {
     const item = value[i];
     if (!item || typeof item !== "object" || Array.isArray(item)) return undefined;

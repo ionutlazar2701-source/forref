@@ -15,6 +15,7 @@ import {
 } from "../utils/empty_match_memory.js";
 import { durablePath, resolveInstallation } from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
+import { buildMatchDocumentV1, parseMatchDocumentV1 } from "../utils/match_document_v1.js";
 import {
   chooseKickoffTeam, openActivatedLifecycle, resetMatchLifecycleForTests,
   sampleControlledClock, startControlledPreview,
@@ -107,6 +108,31 @@ function fixture(t) {
   put(INSTALLATION_FILE, writerDeviceId);
   return { dir, fs, put, remove, canonical, setRoot, transfer, prepare, assign, init, read, score, withFault };
 }
+
+test("parsing or replaying a document cannot replace missing Watch continuity", (t) => {
+  const box = fixture(t);
+  const receipt = box.assign(a);
+  assert.equal(box.init(a, receipt).status, "VerifiedEmpty");
+  const document = buildMatchDocumentV1(box.canonical(a));
+  const [, frontier] = memoryFiles(a);
+  const replay = () => parseMatchDocumentV1(document.canonical, {
+    expectedRecipientInstallationId: writerDeviceId,
+  });
+  box.remove(frontier);
+  assert.ok(replay());
+  assert.notEqual(box.read(a).status, "VerifiedEmpty");
+  assert.deepEqual(box.score(a), unavailableScore);
+  assert.notEqual(box.prepare(a).status, "Prepared");
+  assert.throws(() => box.fs.statSync({ path: durablePath(frontier) }), { code: "ENOENT" });
+
+  // The issuer's Genesis is not a replacement for the missing frontier.
+  box.put(frontier, document.genesis.canonical);
+  assert.ok(replay());
+  assert.equal(box.read(a).status, "OutcomeUnknown");
+  assert.deepEqual(box.score(a), unavailableScore);
+  assert.notEqual(box.prepare(a).status, "Prepared");
+  assert.equal(box.fs.readFileSync({ path: durablePath(frontier) }), document.genesis.canonical);
+});
 
 test("a first verified assignment establishes durable metadata only and reopens after process restart", (t) => {
   const box = fixture(t);

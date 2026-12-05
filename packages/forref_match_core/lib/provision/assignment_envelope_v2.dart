@@ -118,7 +118,12 @@ String canonicalAssignmentEnvelopeV2(AssignmentEnvelopeV2 document) {
   });
 }
 
-AssignmentEnvelopeParse parseAssignmentEnvelopeV2(String raw) {
+/// The Match Document opts into byte-exact, portable Header validation.
+/// Standalone assignment readers retain their original compatibility behavior.
+AssignmentEnvelopeParse parseAssignmentEnvelopeV2(
+  String raw, {
+  bool requirePortableCanonical = false,
+}) {
   Object? decoded;
   try {
     decoded = jsonDecode(raw);
@@ -206,10 +211,33 @@ AssignmentEnvelopeParse parseAssignmentEnvelopeV2(String raw) {
     participants: participants,
     competitionRules: rules,
   );
-  if (canonicalAssignmentEnvelopeV2(document) != raw.trim()) {
+  final expected = canonicalAssignmentEnvelopeV2(document);
+  if (requirePortableCanonical
+      ? expected != raw || !_portableHeaderStrings(map)
+      : expected != raw.trim()) {
     return const AssignmentEnvelopeParse.invalid('canonical');
   }
   return AssignmentEnvelopeParse.ok(document);
+}
+
+// Called only after byte equality with the typed v2 encoder; depth and types
+// are bounded by that schema. Dart and JS trim U+0085 differently.
+bool _portableHeaderStrings(Object? value) {
+  if (value is Map) return value.values.every(_portableHeaderStrings);
+  if (value is List) return value.every(_portableHeaderStrings);
+  if (value is! String) return true;
+  if (value.startsWith('\u0085') || value.endsWith('\u0085')) return false;
+  for (var i = 0; i < value.length; i++) {
+    final unit = value.codeUnitAt(i);
+    if (unit >= 0xD800 && unit <= 0xDBFF) {
+      if (++i == value.length) return false;
+      final next = value.codeUnitAt(i);
+      if (next < 0xDC00 || next > 0xDFFF) return false;
+    } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
+      return false;
+    }
+  }
+  return true;
 }
 
 final _installationUuid = RegExp(
