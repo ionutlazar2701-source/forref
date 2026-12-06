@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_core/match_core.dart';
-import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
