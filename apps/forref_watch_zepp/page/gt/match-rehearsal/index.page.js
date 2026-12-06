@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
-import { onKey, KEY_BACK, KEY_EVENT_CLICK } from "@zos/interaction";
+import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { clear, logDevice, setWidgetText, stack } from "../../../utils/chrome";
@@ -23,10 +23,14 @@ const rehearsal = createMatchRehearsal({ fs, documents,
 const labels = {
   START_GAME: "startGame", PAUSE: "pause", RESUME: "resume",
   END_FIRST_HALF: "endFirst", START_SECOND_HALF: "startSecond", FULL_TIME: "fullTime", FINISH: "finish",
+  SUSPEND_GAME: "suspendGame", RESUME_GAME: "resumeGame",
 };
+const confirmActions = { END_FIRST_HALF: true, FULL_TIME: true, FINISH: true, SUSPEND_GAME: true };
+const controlOrder = ["START_GAME", "PAUSE", "RESUME", "END_FIRST_HALF", "START_SECOND_HALF", "FULL_TIME", "SUSPEND_GAME", "RESUME_GAME", "FINISH"];
 const phases = {
   READY: "clockReady", FIRST_HALF_RUNNING: "period1", FIRST_HALF_PAUSED: "paused",
-  HALF_TIME: "halfTime", SECOND_HALF_RUNNING: "period2", SECOND_HALF_PAUSED: "paused", FULL_TIME: "fullTimeState",
+  FIRST_HALF_SUSPENDED: "matchSuspended", HALF_TIME: "halfTime", SECOND_HALF_RUNNING: "period2",
+  SECOND_HALF_PAUSED: "paused", SECOND_HALF_SUSPENDED: "matchSuspended", FULL_TIME: "fullTimeState",
 };
 
 function line(current) {
@@ -83,6 +87,8 @@ Page({
   onInit(params) {
     try { this.matchId = JSON.parse(params)?.matchId; } catch { this.matchId = null; }
     this.conditionBooted = false;
+    this.sheet = 1;
+    this.carousel = false;
   },
   build() {
     this.metrics = logDevice("match-rehearsal");
@@ -90,6 +96,14 @@ Page({
       if (key !== KEY_BACK || event !== KEY_EVENT_CLICK || !this.exit) return false;
       this.exit();
       return true;
+    } });
+    // Bip 6 treats swipe-left as Back. Consume both horizontal swipes only
+    // while the live carousel is showing, so the rest of the app keeps Back.
+    onGesture({ callback: (event) => {
+      if (!this.carousel) return false;
+      if (event === GESTURE_LEFT) return this.moveSheet(1);
+      if (event === GESTURE_RIGHT) return this.moveSheet(-1);
+      return false;
     } });
     this.open();
   },
@@ -152,6 +166,15 @@ Page({
       this.conditionTick = setTimeout(refresh, 1000);
     };
     this.conditionTick = setTimeout(refresh, 1000);
+  },
+  moveSheet(delta) {
+    if (!this.carousel) return false;
+    const next = Math.min(2, Math.max(0, this.sheet + delta));
+    if (next !== this.sheet) {
+      this.sheet = next;
+      this.paint();
+    }
+    return true;
   },
   open() {
     this.choice = null;
@@ -317,8 +340,66 @@ Page({
       }), "rehearsal-reason-" + code));
     return t("cardReason");
   },
+  paintCarousel(shown, rows, button, warning, lineText, halfTime) {
+    const { header, current } = shown;
+    const actions = rehearsalActions(current, Date.now());
+    const sheet = this.sheet;
+    if (halfTime) rows.push({ label: t("breakRemaining") + " · " + (rehearsalBreakFace(current, Date.now()) || t("timeUnverified")),
+      onText: (widget) => { this.breakNode = widget; } });
+    if (sheet === 0) {
+      rows.push({ label: lineText, onText: (widget) => { this.clockNode = widget; } });
+      for (const action of controlOrder) {
+        if (!actions.includes(action)) continue;
+        button(t(labels[action]), () => {
+          if (confirmActions[action]) {
+            this.choice = action;
+            this.paint();
+          } else this.commit(shown, action);
+        }, "rehearsal-" + action, action === "SUSPEND_GAME" ? "caution" : ["START_GAME", "START_SECOND_HALF", "RESUME_GAME"].includes(action) ? "primary" : undefined);
+      }
+      if (halfTime) button(t("breakTimeline"), () => this.breakReview({}), "rehearsal-break-timeline");
+      return t("matchControls");
+    }
+    if (sheet === 2) {
+      const cards = Array.isArray(current.cards) ? current.cards : [];
+      const record = actions.includes("DISCIPLINE") || actions.includes("GOAL");
+      const recent = current.lastDiscipline?.discipline;
+      const reserve = (halfTime ? 1 : 0) + (record ? 2 : 0) + (recent && !halfTime ? 1 : 0);
+      const limit = Math.max(1, 7 - reserve);
+      if (recent && !halfTime) rows.push({ label: t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code), fitText: true });
+      if (!cards.length) rows.push({ label: t("sanctionsNone"), fitText: true });
+      else {
+        const newest = cards.slice().reverse();
+        const shownCards = newest.slice(0, cards.length > limit ? limit - 1 : limit);
+        if (cards.length > limit) rows.push({ label: t("sanctionsCount").replace("{n}", String(cards.length)), fitText: true });
+        for (const card of shownCards) {
+          const teamName = card.teamId === header.homeTeamId ? header.homeName : header.awayName;
+          rows.push({ label: (card.time || t("timeUnverified")) + " · " + teamName + " · " + cardLabel(card.discipline.sanction) + " · " + t(card.discipline.code), fitText: true });
+        }
+      }
+      if (record) {
+        const sameName = header.homeName === header.awayName;
+        const teamButton = (key, teamName, id) => button(sameName ? t(key) + " · " + teamName : teamName,
+          () => this.teamEvent({ team: id, page: 0 }), "rehearsal-events-" + key);
+        teamButton("home", header.homeName, header.homeTeamId);
+        teamButton("away", header.awayName, header.awayTeamId);
+      }
+      return t("sanctions");
+    }
+    const ready = current.clock.phase === "READY";
+    if (ready) rows.push({ label: header.homeName + " – " + header.awayName, fitText: true });
+    rows.push({ label: ready ? current.home + "–" + current.away
+      : header.homeName + " " + current.home + " – " + current.away + " " + header.awayName, fitText: true });
+    rows.push({ label: halfTime ? t("breakMatchClock") + " · " + (rehearsalFace(current, current.at) || t("timeUnverified")) : lineText,
+      onText: (widget) => { this.clockNode = widget; } });
+    rows.push({ label: t(warning || "rehearsalOnly"), color: TEXT_WARNING, fitText: true });
+    return halfTime ? t("halfTime") : t("liveMatch");
+  },
   paint(warning) {
     this.stopTick();
+    this.carousel = false;
+    this.breakNode = null;
+    this.clockNode = null;
     clear();
     const shown = this.view;
     const choice = this.choice;
@@ -373,7 +454,7 @@ Page({
     const breakLine = (face) => t("breakRemaining") + " · " + (face || t("timeUnverified"));
     const breakFace = halfTime ? rehearsalBreakFace(current, Date.now()) : null;
     let previousBreak = halfTime ? breakLine(breakFace) : null;
-    const showBreak = () => rows.push({ label: previousBreak, onText: (widget) => { breakNode = widget; } });
+    const showBreak = () => rows.push({ label: previousBreak, onText: (widget) => { breakNode = widget; this.breakNode = widget; } });
     if (choice === "TOSS") {
       title = t("coin");
       rows.push({ label: t("kickoffAsk"), fitText: true });
@@ -415,42 +496,23 @@ Page({
     } else if (choice) {
       rows.push({ label: t("confirmStep") + " " + t(labels[choice]), fitText: true });
       button(t(labels[choice]), () => this.commit(shown, choice), "rehearsal-confirm-" + choice, "red");
+    } else if (!current.finished) {
+      this.carousel = true;
+      title = this.paintCarousel(shown, rows, button, warning, previous, halfTime);
     } else {
-      const ready = current.clock.phase === "READY";
-      if (ready) rows.push({ label: teams, fitText: true });
-      rows.push({ label: ready ? current.home + "–" + current.away
-        : header.homeName + " " + current.home + " – " + current.away + " " + header.awayName, fitText: true });
-      rows.push({ label: halfTime ? t("breakMatchClock") + " · " + (rehearsalFace(current, current.at) || t("timeUnverified")) : previous,
-        onText: (widget) => { node = widget; } });
-      if (halfTime) showBreak();
+      rows.push({ label: header.homeName + " " + current.home + " – " + current.away + " " + header.awayName, fitText: true });
+      rows.push({ label: previous, onText: (widget) => { node = widget; } });
       rows.push({ label: t(warning || "rehearsalOnly"), color: TEXT_WARNING, fitText: true });
-      const recent = current.lastDiscipline?.discipline;
-      if (recent && !halfTime) rows.push({ label: t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code), fitText: true });
-      if (halfTime) button(t("breakTimeline"), () => this.breakReview({}), "rehearsal-break-timeline");
-      const actions = rehearsalActions(current, Date.now());
-      if (current.finished) {
-        if (this.returnJob) rows.push({ label: t("rehearsalSending"), fitText: true });
-        else button(t("rehearsalSync"), () => this.syncFinished(false), "rehearsal-sync", "primary");
-      }
-      if (actions.includes("DISCIPLINE")) {
-        const sameName = header.homeName === header.awayName;
-        const teamButton = (key, teamName, id) => button(sameName ? t(key) + " · " + teamName : teamName,
-          () => this.teamEvent({ team: id, page: 0 }), "rehearsal-events-" + key);
-        teamButton("home", header.homeName, header.homeTeamId);
-        teamButton("away", header.awayName, header.awayTeamId);
-      }
-      for (const action of actions.filter((entry) => entry !== "DISCIPLINE" && entry !== "GOAL")) {
-        button(t(labels[action]), () => {
-          if (["END_FIRST_HALF", "FULL_TIME", "FINISH"].includes(action)) {
-            this.choice = action;
-            this.paint();
-          } else this.commit(shown, action);
-        }, "rehearsal-" + action, ["START_GAME", "START_SECOND_HALF"].includes(action) ? "primary" : undefined);
-      }
+      if (this.returnJob) rows.push({ label: t("rehearsalSending"), fitText: true });
+      else button(t("rehearsalSync"), () => this.syncFinished(false), "rehearsal-sync", "primary");
     }
     button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT", "BREAK_REVIEW"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
     followRehearsal(this, shown);
     stack(this.metrics, this.attachCondition(rows, title), rows);
+    if (this.carousel) {
+      breakNode = this.breakNode;
+      node = this.clockNode;
+    }
     if (breakNode && breakFace !== "00:00") {
       this.tick = setInterval(() => {
         if (!active()) return;

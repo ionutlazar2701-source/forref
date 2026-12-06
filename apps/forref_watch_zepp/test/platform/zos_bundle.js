@@ -17,6 +17,8 @@ const live = [];
 
 export function resetWidgets() {
   live.splice(0, live.length);
+  gestureHandler = null;
+  backs.splice(0, backs.length);
 }
 
 export function liveWidgets() {
@@ -55,6 +57,20 @@ export const prop = { TEXT: "text" };
 export const SCREEN_SHAPE_ROUND = 1;
 export const KEY_BACK = 1;
 export const KEY_EVENT_CLICK = 1;
+export const GESTURE_UP = "up";
+export const GESTURE_DOWN = "down";
+export const GESTURE_LEFT = "left";
+export const GESTURE_RIGHT = "right";
+
+let gestureHandler = null;
+
+export function onGesture(options) {
+  gestureHandler = options && options.callback ? options.callback : null;
+}
+
+export function emitGesture(event) {
+  return gestureHandler ? gestureHandler(event) === true : false;
+}
 
 export function getDeviceInfo() {
   return {
@@ -96,12 +112,15 @@ export function appPlugin() {
 }
 
 export const pushes = [];
+export const backs = [];
 
 export function push(url) {
   pushes.push(url);
 }
 
-export function back() {}
+export function back() {
+  backs.push(true);
+}
 
 export {
   closeSync,

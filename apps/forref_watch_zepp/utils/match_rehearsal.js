@@ -24,11 +24,13 @@ function actions(state) {
   if (state.finished) return [];
   switch (state.clock.phase) {
     case Phase.READY: return state.kickoffTeamId ? ["START_GAME"] : ["SELECT_KICKOFF"];
-    case Phase.FIRST_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "PAUSE", "END_FIRST_HALF"];
-    case Phase.FIRST_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "RESUME", "END_FIRST_HALF"];
+    case Phase.FIRST_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "PAUSE", "END_FIRST_HALF", "SUSPEND_GAME"];
+    case Phase.FIRST_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "RESUME", "END_FIRST_HALF", "SUSPEND_GAME"];
+    case Phase.FIRST_HALF_SUSPENDED: return ["GOAL", "DISCIPLINE", "RESUME_GAME"];
     case Phase.HALF_TIME: return ["DISCIPLINE", "START_SECOND_HALF"];
-    case Phase.SECOND_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "PAUSE", "FULL_TIME"];
-    case Phase.SECOND_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "RESUME", "FULL_TIME"];
+    case Phase.SECOND_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "PAUSE", "FULL_TIME", "SUSPEND_GAME"];
+    case Phase.SECOND_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "RESUME", "FULL_TIME", "SUSPEND_GAME"];
+    case Phase.SECOND_HALF_SUSPENDED: return ["GOAL", "DISCIPLINE", "RESUME_GAME"];
     case Phase.FULL_TIME: return ["DISCIPLINE", "FINISH"];
     default: return [];
   }
@@ -48,7 +50,8 @@ function reduce(current, step, header, replay = false) {
   if (!clock || (!legacyStart && !actions(current).includes(step.action))) return null;
   if (step.action !== "DISCIPLINE" && step.discipline !== undefined) return null;
   const next = { ...current, clock, at: step.at };
-  const firstHalf = clock.phase === Phase.FIRST_HALF_RUNNING || clock.phase === Phase.FIRST_HALF_PAUSED;
+  const firstHalf = clock.phase === Phase.FIRST_HALF_RUNNING || clock.phase === Phase.FIRST_HALF_PAUSED ||
+    clock.phase === Phase.FIRST_HALF_SUSPENDED;
   const addFirstHalfEvent = (kind, discipline) => {
     if (!firstHalf) return;
     next.firstHalfEvents = [...current.firstHalfEvents, {
@@ -67,6 +70,9 @@ function reduce(current, step, header, replay = false) {
     const discipline = validateDiscipline(header, step.team, step.discipline);
     if (!discipline) return null;
     next.lastDiscipline = { discipline, teamId: step.team, at: step.at };
+    next.cards = [...(current.cards || []), {
+      discipline, teamId: step.team, time: displayText(present(clock, step.at)) || "",
+    }];
     addFirstHalfEvent("CARD", discipline);
   } else {
     if (step.team !== null) return null;
@@ -119,7 +125,7 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       let current = {
         clock: { ...freshSession(), engine: "utc_segment", halfLimitMs: header.halfDurationMs },
         home: 0, away: 0, at: 0, finished: false, kickoffTeamId: null, lastDiscipline: null,
-        firstHalfEvents: [], breakStartedAt: null,
+        cards: [], firstHalfEvents: [], breakStartedAt: null,
       };
       for (let index = 0; index < matches.length; index++) {
         const seq = index + 1;
