@@ -2,12 +2,15 @@
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath } from "./installation_continuity.js";
 import { applyIntent, displayText, freshSession, gateSegment, isRunning, Phase, present } from "./match_clock.js";
+import { validateDiscipline } from "./rehearsal_discipline.js";
 import { sha256Hex } from "./sha256_hex.js";
 import { validVisualId } from "./visual_pair_wire.js";
 
 const SCHEMA = "forref.rehearsal-step.v1";
-// Header team IDs permit 128 UTF-16 units (up to 768 escaped ASCII bytes).
-const FILE_LIMIT = 1280;
+// Header team and participant IDs each permit up to 768 escaped ASCII bytes.
+const STANDARD_LIMIT = 1280;
+const FILE_LIMIT = 2304;
+const stepLimit = (action) => action === "DISCIPLINE" ? FILE_LIMIT : STANDARD_LIMIT;
 const MAX_STEPS = 256;
 const ordinal = (n) => String(n).padStart(3, "0");
 const prefix = (id) => "forref_rehearsal_v1." + id + ".";
@@ -21,12 +24,12 @@ function actions(state) {
   if (state.finished) return [];
   switch (state.clock.phase) {
     case Phase.READY: return state.kickoffTeamId ? ["START_GAME"] : ["SELECT_KICKOFF"];
-    case Phase.FIRST_HALF_RUNNING: return ["GOAL", "PAUSE", "END_FIRST_HALF"];
-    case Phase.FIRST_HALF_PAUSED: return ["GOAL", "RESUME", "END_FIRST_HALF"];
-    case Phase.HALF_TIME: return ["START_SECOND_HALF"];
-    case Phase.SECOND_HALF_RUNNING: return ["GOAL", "PAUSE", "FULL_TIME"];
-    case Phase.SECOND_HALF_PAUSED: return ["GOAL", "RESUME", "FULL_TIME"];
-    case Phase.FULL_TIME: return ["FINISH"];
+    case Phase.FIRST_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "PAUSE", "END_FIRST_HALF"];
+    case Phase.FIRST_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "RESUME", "END_FIRST_HALF"];
+    case Phase.HALF_TIME: return ["DISCIPLINE", "START_SECOND_HALF"];
+    case Phase.SECOND_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "PAUSE", "FULL_TIME"];
+    case Phase.SECOND_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "RESUME", "FULL_TIME"];
+    case Phase.FULL_TIME: return ["DISCIPLINE", "FINISH"];
     default: return [];
   }
 }
@@ -43,6 +46,7 @@ function reduce(current, step, header, replay = false) {
   // as recorded, but never let a new action skip the team choice.
   const legacyStart = replay && step.seq === 1 && step.action === "KICK_OFF" && current.clock.phase === Phase.READY;
   if (!clock || (!legacyStart && !actions(current).includes(step.action))) return null;
+  if (step.action !== "DISCIPLINE" && step.discipline !== undefined) return null;
   const next = { ...current, clock, at: step.at };
   if (step.action === "SELECT_KICKOFF") {
     if (step.team !== header.homeTeamId && step.team !== header.awayTeamId) return null;
@@ -51,6 +55,10 @@ function reduce(current, step, header, replay = false) {
     if (step.team === header.homeTeamId) next.home++;
     else if (step.team === header.awayTeamId) next.away++;
     else return null;
+  } else if (step.action === "DISCIPLINE") {
+    const discipline = validateDiscipline(header, step.team, step.discipline);
+    if (!discipline) return null;
+    next.lastDiscipline = { discipline, teamId: step.team, at: step.at };
   } else {
     if (step.team !== null) return null;
     if (step.action === "FINISH") next.finished = true;
@@ -64,10 +72,10 @@ function reduce(current, step, header, replay = false) {
   return next;
 }
 
-function encode(binding, seq, previous, action, at, team) {
+function encode(binding, seq, previous, action, at, team, discipline) {
   const body = JSON.stringify({
     schema: SCHEMA, matchId: binding.matchId, watchId: binding.watchId, documentHash: binding.documentHash,
-    seq, previous, action, at, team,
+    seq, previous, action, at, team, discipline,
   }).replace(/[^\x00-\x7f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
   return body.slice(0, -1) + ',"digest":"' + sha256Hex(body) + '"}';
 }
@@ -98,7 +106,7 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       let previous = binding.documentHash;
       let current = {
         clock: { ...freshSession(), engine: "utc_segment", halfLimitMs: header.halfDurationMs },
-        home: 0, away: 0, at: 0, finished: false, kickoffTeamId: null,
+        home: 0, away: 0, at: 0, finished: false, kickoffTeamId: null, lastDiscipline: null,
       };
       for (let index = 0; index < matches.length; index++) {
         const seq = index + 1;
@@ -106,9 +114,10 @@ export function createMatchRehearsal({ fs, documents, installation }) {
         const raw = readExchangeFile(fs, durablePath(matches[index]), FILE_LIMIT);
         if (raw.status !== "read") return refused("storage");
         const step = JSON.parse(raw.text);
-        if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team)) return refused("storage");
         current = reduce(current, step, header, true);
-        if (!current) return refused("storage");
+        if (!current || raw.text.length > stepLimit(step.action)) return refused("storage");
+        const discipline = step.action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
+        if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team, discipline)) return refused("storage");
         previous = sha256Hex(raw.text);
       }
       return { ...good(current, previous, matches.length), binding, header };
@@ -118,19 +127,20 @@ export function createMatchRehearsal({ fs, documents, installation }) {
   }
   return {
     load,
-    perform(matchId, expected, action, at, team = null) {
+    perform(matchId, expected, action, at, team = null, discipline) {
       const actual = load(matchId);
       if (!actual.ok) return actual;
       if (actual.seq !== expected?.seq || actual.key !== expected?.key ||
           expected.binding?.matchId !== matchId) return refused("stale");
       if (actual.seq >= MAX_STEPS) return refused("storage");
       const seq = actual.seq + 1;
-      const current = reduce(actual.current, { action, at, team, seq }, actual.header);
+      const current = reduce(actual.current, { action, at, team, seq, discipline }, actual.header);
       if (!current) return refused("action");
       const path = durablePath(name(matchId, seq));
-      const encoded = encode(actual.binding, seq, actual.key, action, at, team);
-      if (readExchangeFile(fs, path, FILE_LIMIT).status !== "absent" ||
-          !writeExchangeFile(fs, path, encoded, FILE_LIMIT)) return refused("storage");
+      const normalized = action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
+      const encoded = encode(actual.binding, seq, actual.key, action, at, team, normalized);
+      if (readExchangeFile(fs, path, stepLimit(action)).status !== "absent" ||
+          !writeExchangeFile(fs, path, encoded, stepLimit(action))) return refused("storage");
       return { ...actual, ...good(current, sha256Hex(encoded), seq) };
     },
   };

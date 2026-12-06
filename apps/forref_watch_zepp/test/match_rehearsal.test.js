@@ -8,6 +8,7 @@ import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
 import { createMatchRehearsal, rehearsalFace } from "../utils/match_rehearsal.js";
 import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
+import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, YELLOW } from "../utils/rehearsal_discipline.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import * as fs from "./platform/fs_backend.js";
 import { liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
@@ -21,10 +22,10 @@ const min = 60000;
 const file = (matchId, seq) => durablePath(`forref_rehearsal_v1.${matchId}.${String(seq).padStart(3, "0")}.json`);
 const write = (path, data) => fs.writeFileSync({ path, data });
 
-function received(digit, duration = 30, homeName = "Știința", awayName = "Oaspeți") {
+function received(digit, duration = 30, homeName = "Știința", awayName = "Oaspeți", participants) {
   const matchId = `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
   const header = { ...parseAssignmentEnvelopeV2(canonical, true).document, matchId, halfDurationMs: duration * min,
-    homeName, awayName };
+    homeName, awayName, ...(participants ? { participants } : {}) };
   const document = buildMatchDocumentV1(canonicalAssignmentEnvelopeV2(header));
   assert.ok(docs.retain({ matchId, document, phoneInstallationId: phone, watchInstallationId: watch }));
   return matchId;
@@ -135,28 +136,39 @@ test("legacy KICK_OFF entries reopen played history without a new toss or score 
 
 register(new URL("./platform/zos_hooks.js", import.meta.url));
 
+let pages;
+async function loadPages() {
+  if (!pages) {
+    pages = [];
+    globalThis.Page = (spec) => pages.push(spec);
+    await import("../page/gt/select/index.page.js");
+    await import("../page/gt/match-rehearsal/index.page.js");
+  }
+  resetWidgets();
+  pushes.splice(0, pushes.length);
+  return pages;
+}
+
+const app = { globalData: {} };
+globalThis.getApp = () => app;
+
+const labels = () => liveWidgets().map(({ props }) => props?.text);
+function callback(label) {
+  const widget = liveWidgets().find(({ props }) => props?.text === label && props?.click_func);
+  assert.ok(widget, `missing ${label} in ${labels().join(" | ")}`);
+  return widget.props.click_func;
+}
+const tap = (label) => callback(label)();
+
 test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; offline Finish reopens 1–1", async (t) => {
   const id = start();
   const b35 = received("b", 35, "B35", "Iași");
   const a45 = received("c", 45, "A45", "Brașov");
   const extra = received("d", 30, "Alba", "Târgu Mureș");
-  const pages = [];
-  globalThis.Page = (spec) => pages.push(spec);
-  globalThis.getApp = () => ({ globalData: {} });
-  await import("../page/gt/select/index.page.js");
-  await import("../page/gt/match-rehearsal/index.page.js");
-  resetWidgets();
-  pushes.splice(0, pushes.length);
+  const [selectSpec, rehearsalSpec] = await loadPages();
   t.mock.method(Date, "now", () => now);
   let now = t0;
-  const labels = () => liveWidgets().map(({ props }) => props?.text);
-  const callback = (label) => {
-    const widget = liveWidgets().find(({ props }) => props?.text === label && props?.click_func);
-    assert.ok(widget, `missing ${label} in ${labels().join(" | ")}`);
-    return widget.props.click_func;
-  };
-  const tap = (label) => callback(label)();
-  const selector = { ...pages[0] };
+  const selector = { ...selectSpec };
   selector.onInit();
   selector.build();
   assert.ok(labels().includes("MATCHES LIST"));
@@ -170,7 +182,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId: id }),
   });
   const open = () => {
-    const page = { ...pages[1] };
+    const page = { ...rehearsalSpec };
     page.onInit(pushes.at(-1).params);
     page.build();
     return page;
@@ -216,16 +228,16 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     assert.ok(labels().includes("Practice only · not an official match"));
     assert.ok(!labels().includes("START GAME"));
     now += min;
-    tap("GOAL");
     tap("Știința");
+    tap("GOAL");
     tap("END 1ST HALF");
     tap("END 1ST HALF");
     page.onDestroy();
     page = open();
     tap("START 2ND HALF");
     now += min;
-    tap("GOAL");
     tap("Oaspeți");
+    tap("GOAL");
     tap("FULL TIME");
     tap("FULL TIME");
     assert.ok(labels().some((label) => label?.startsWith("FULL TIME ·")));
@@ -238,4 +250,137 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     assert.equal(labels().includes("KICK OFF"), false);
     for (const other of [b35, a45, extra]) assert.equal(store().load(other).seq, 0);
   } finally { page.onDestroy(); }
+});
+
+const player = (participantId, teamId, name, shirtNumber) => ({
+  participantId, teamId, name, shirtNumber, role: "starter",
+});
+const reason = (sanction, kind, participantId, code) => ({
+  sanction, kind, participantId, code, catalogueVersion: REHEARSAL_LAW12_VERSION,
+});
+
+test("Law 12 flow is team → card → recipient → reason; commits once and reopens offline", async (t) => {
+  start();
+  const id = received("b", 35, "Știința", "Oaspeți", [
+    player("h4", homeTeamId, "Bălan", 4),
+    player("h8", homeTeamId, "Mîndru", 8),
+    player("h10", homeTeamId, "Lupu", 10),
+    player("h15", homeTeamId, "Fănică", 15),
+    player("a4", awayTeamId, "Marin", 4),
+  ]);
+  const [, spec] = await loadPages();
+  const open = () => {
+    const page = { ...spec };
+    page.onInit(JSON.stringify({ matchId: id }));
+    page.build();
+    return page;
+  };
+  let now = t0;
+  t.mock.method(Date, "now", () => now);
+  let page = open();
+  try {
+    tap("KICK OFF");
+    tap("Știința");
+    assert.ok(!liveWidgets().some(({ props }) => props?.text === "Știința" && props.click_func));
+    tap("START GAME");
+    tap("Știința");
+    assert.ok(labels().includes("TEAM EVENTS"));
+    tap("YELLOW CARD");
+    assert.ok(labels().includes("SELECT RECIPIENT"));
+    assert.ok(!labels().includes("#4 Marin"));
+    tap("NEXT");
+    tap("#15 Fănică");
+    assert.ok(labels().includes("SELECT LAW 12 REASON"));
+    assert.ok(!labels().includes("Serious foul play"));
+    const staleReason = callback("Dissent by word or action");
+    tap("BACK");
+    assert.ok(labels().includes("#15 Fănică"));
+    staleReason();
+    assert.equal(store().load(id).seq, 2);
+    tap("#15 Fănică");
+    now += 5 * min;
+    const commit = callback("Dissent by word or action");
+    commit();
+    commit();
+    assert.ok(labels().includes("LIVE MATCH"));
+    assert.ok(labels().includes("Last practice card: YELLOW CARD · Dissent by word or action"));
+    tap("Oaspeți");
+    tap("RED CARD");
+    assert.ok(!labels().includes("#15 Fănică"));
+    tap("TEAM OFFICIAL · NOT LISTED");
+    assert.ok(labels().includes("Delaying opponents' restart"));
+    assert.ok(!labels().includes("Serious foul play"));
+    tap("NEXT");
+    tap("Physical or aggressive behaviour");
+    page.onDestroy();
+    page = open();
+    assert.ok(labels().includes("Știința 0 – 0 Oaspeți"));
+    assert.ok(labels().includes("1ST HALF · 05:00"));
+    assert.ok(labels().includes("Last practice card: RED CARD · Physical or aggressive behaviour"));
+    const state = store().load(id);
+    assert.equal(state.seq, 4);
+    assert.deepEqual(JSON.parse(fs.platformFile(file(id, 3))).discipline, reason(YELLOW, PARTICIPANT, "h15", "P_DISSENT"));
+    assert.deepEqual(state.current.lastDiscipline, {
+      discipline: reason(RED, TEAM_OFFICIAL, null, "O_PHYSICAL"), teamId: awayTeamId, at: now,
+    });
+  } finally { page.onDestroy(); }
+});
+
+test("Romanian red-card reason screen is localized for a listed player", async (t) => {
+  start();
+  const id = received("b", 35, "Știința", "Oaspeți", [player("a4", awayTeamId, "Bălan", 4)]);
+  const [, spec] = await loadPages();
+  const s = store();
+  const ready = s.perform(id, s.load(id), "SELECT_KICKOFF", t0, awayTeamId);
+  assert.ok(s.perform(id, ready, "START_GAME", t0).ok);
+  t.mock.method(Date, "now", () => t0 + min);
+  app.globalData = { display: "A", localeTest: "ro-RO" };
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    tap("Oaspeți");
+    tap("CARTONAȘ ROȘU");
+    tap("#4 Bălan");
+    assert.ok(labels().includes("ALEGE MOTIVUL · LEGEA 12"));
+    tap("Fault grosolan");
+    assert.equal(s.load(id).current.lastDiscipline.discipline.code, "P_SERIOUS_FOUL");
+  } finally {
+    page.onDestroy();
+    app.globalData = {};
+  }
+});
+
+test("discipline rejects wrong-team recipients and reason scopes; second caution never manufactures red", () => {
+  const other = start();
+  const id = received("b", 35, "Știința", "Oaspeți", [player("a4", awayTeamId, "Marin", 4)]);
+  const s = store();
+  let state = s.load(id);
+  const yellow = reason(YELLOW, PARTICIPANT, "a4", "P_DISSENT");
+  assert.equal(s.perform(id, state, "DISCIPLINE", t0, awayTeamId, yellow).reason, "action");
+  state = s.perform(id, state, "SELECT_KICKOFF", t0, awayTeamId);
+  state = s.perform(id, state, "START_GAME", t0);
+  for (const [team, invalid] of [
+    [homeTeamId, yellow],
+    [awayTeamId, { ...yellow, code: "O_DISSENT" }],
+    [awayTeamId, { ...yellow, sanction: RED }],
+    [awayTeamId, { ...yellow, kind: TEAM_OFFICIAL, code: "O_DISSENT" }],
+    [awayTeamId, { ...yellow, catalogueVersion: "other" }],
+    [awayTeamId, { ...yellow, extra: true }],
+  ]) assert.equal(s.perform(id, state, "DISCIPLINE", t0, team, invalid).reason, "action");
+  state = s.perform(id, state, "PAUSE", t0 + min);
+  for (const at of [t0 + 2 * min, t0 + 3 * min]) {
+    state = s.perform(id, state, "DISCIPLINE", at, awayTeamId, yellow);
+    assert.equal(state.current.lastDiscipline.discipline.sanction, YELLOW);
+  }
+  assert.equal(state.seq, 5);
+  assert.equal(rehearsalFace(state.current, t0 + 3 * min), "01:00");
+  assert.ok(disciplineReasons(RED, PARTICIPANT).includes("SECOND_CAUTION"));
+  const red = reason(RED, PARTICIPANT, "a4", "SECOND_CAUTION");
+  state = s.perform(id, state, "DISCIPLINE", t0 + 3 * min, awayTeamId, red);
+  assert.equal(state.current.lastDiscipline.discipline.code, "SECOND_CAUTION");
+  assert.equal(s.load(other).current.lastDiscipline, null);
+  const stored = fs.platformFile(file(id, 6));
+  write(file(id, 6), stored.replace("SECOND_CAUTION", "P_VIOLENT_CONDUCT"));
+  assert.equal(s.load(id).reason, "storage");
 });

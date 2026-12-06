@@ -5,6 +5,7 @@ import { clear, logDevice, setWidgetText, stack } from "../../../utils/chrome";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
 import { createMatchRehearsal, rehearsalActions, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
+import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "../../../utils/rehearsal_discipline";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
 
@@ -12,7 +13,7 @@ const fs = { readFileSync, readdirSync, statSync, writeFileSync };
 const rehearsal = createMatchRehearsal({ fs, documents: createReceivedMatchDocuments(fs),
   installation: () => readDurableInstallation(fs) });
 const labels = {
-  START_GAME: "startGame", GOAL: "goal", PAUSE: "pause", RESUME: "resume",
+  START_GAME: "startGame", PAUSE: "pause", RESUME: "resume",
   END_FIRST_HALF: "endFirst", START_SECOND_HALF: "startSecond", FULL_TIME: "fullTime", FINISH: "finish",
 };
 const phases = {
@@ -28,6 +29,15 @@ function line(current) {
 function warmupFace(ms) {
   const seconds = Math.floor(ms / 1000);
   return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+function cardLabel(sanction) {
+  return t(sanction === YELLOW ? "yellowCard" : "redCard");
+}
+
+function participantLabel(participant) {
+  const shirt = participant.shirtNumber == null ? "" : "#" + participant.shirtNumber;
+  return [shirt, participant.name].filter(Boolean).join(" ");
 }
 
 Page({
@@ -52,6 +62,7 @@ Page({
     this.stopTick();
     this.view = null;
     this.choice = null;
+    this.event = null;
     this.exit = null;
     this.warmupStarted = null;
     this.warmupElapsed = 0;
@@ -62,17 +73,63 @@ Page({
   },
   open() {
     this.choice = null;
+    this.event = null;
     this.view = rehearsal.load(this.matchId);
     this.warmupStarted = null;
     this.warmupElapsed = 0;
     this.paint();
   },
-  commit(expected, action, team) {
+  commit(expected, action, team, discipline) {
     if (expected !== this.view) return;
     this.choice = null;
-    const outcome = rehearsal.perform(this.matchId, expected, action, Date.now(), team);
+    this.event = null;
+    const outcome = rehearsal.perform(this.matchId, expected, action, Date.now(), team, discipline);
     this.view = outcome.ok ? outcome : rehearsal.load(this.matchId);
     this.paint(outcome.ok ? null : "rehearsalNotRecorded");
+  },
+  teamEvent(event) {
+    this.event = event;
+    this.choice = event ? "TEAM_EVENT" : null;
+    this.paint();
+  },
+  paintTeamEvent(shown, rows, button) {
+    const event = this.event;
+    const { header, current } = shown;
+    const teamName = event.team === header.homeTeamId ? header.homeName : header.awayName;
+    rows.push({ label: event.sanction ? teamName + " · " + cardLabel(event.sanction) : teamName, fitText: true });
+    const pageRows = (items, size, render) => {
+      const start = event.page * size;
+      items.slice(start, start + size).forEach(render);
+      if (start > 0) button(t("receivedPrevious"), () => this.teamEvent({ ...event, page: event.page - 1 }));
+      if (start + size < items.length) button(t("receivedNext"), () => this.teamEvent({ ...event, page: event.page + 1 }));
+    };
+    if (!event.sanction) {
+      if (rehearsalActions(current, Date.now()).includes("GOAL")) {
+        button(t("goal"), () => this.commit(shown, "GOAL", event.team), "rehearsal-goal", "primary");
+      }
+      button(cardLabel(YELLOW), () => this.teamEvent({ ...event, sanction: YELLOW }), "rehearsal-yellow", "yellow");
+      button(cardLabel(RED), () => this.teamEvent({ ...event, sanction: RED }), "rehearsal-red", "red");
+      return t("teamEvents");
+    }
+    if (!event.subject) {
+      const select = (kind, participantId = null) =>
+        this.teamEvent({ ...event, recipientPage: event.page, page: 0, subject: { kind, participantId } });
+      button(t("unnamedOfficial"), () => select(TEAM_OFFICIAL), "rehearsal-unnamed-official");
+      const roster = teamParticipants(header, event.team).filter(participantLabel);
+      pageRows(roster, 3, (entry, i) => button(participantLabel(entry),
+        () => select(PARTICIPANT, entry.participantId), "rehearsal-participant-" + i));
+      button(t("unlistedPlayer"), () => select(PARTICIPANT), "rehearsal-unlisted-player");
+      return t("cardRecipient");
+    }
+    const { kind, participantId } = event.subject;
+    const selected = teamParticipants(header, event.team).find((entry) => entry.participantId === participantId);
+    rows.push({ label: selected ? participantLabel(selected) : t(kind === TEAM_OFFICIAL ? "unnamedOfficial" : "unlistedPlayer"),
+      fitText: true });
+    pageRows(disciplineReasons(event.sanction, kind), 4, (code) => button(t(code),
+      () => this.commit(shown, "DISCIPLINE", event.team, {
+        ...event.subject, sanction: event.sanction, code, catalogueVersion: REHEARSAL_LAW12_VERSION,
+      }), "rehearsal-reason-" + code));
+    return t("cardReason");
   },
   paint(warning) {
     this.stopTick();
@@ -83,6 +140,13 @@ Page({
     const active = () => this.exit === exit;
     const exit = this.exit = () => {
       if (!active()) return;
+      if (choice === "TEAM_EVENT") {
+        const event = this.event;
+        if (event.subject) this.teamEvent({ ...event, subject: null, page: event.recipientPage });
+        else if (event.sanction) this.teamEvent({ team: event.team, page: 0 });
+        else this.teamEvent(null);
+        return;
+      }
       if (choice) {
         this.choice = null;
         this.warmupStarted = null;
@@ -141,10 +205,8 @@ Page({
       button(t("warmup"), () => choose("WARMUP"), "rehearsal-warmup");
       button(t("preGameIncidents"), () => choose("INCIDENTS"), "rehearsal-incidents");
       button(t("kickOff"), () => choose("TOSS"), "rehearsal-toss");
-    } else if (choice === "GOAL") {
-      rows.push({ label: t("rehearsalGoalTeam"), fitText: true });
-      button(header.homeName, () => this.commit(shown, "GOAL", header.homeTeamId), "rehearsal-goal-home");
-      button(header.awayName, () => this.commit(shown, "GOAL", header.awayTeamId), "rehearsal-goal-away");
+    } else if (choice === "TEAM_EVENT") {
+      title = this.paintTeamEvent(shown, rows, button);
     } else if (choice) {
       rows.push({ label: t("confirmStep") + " " + t(labels[choice]), fitText: true });
       button(t(labels[choice]), () => this.commit(shown, choice), "rehearsal-confirm-" + choice, "red");
@@ -155,16 +217,26 @@ Page({
         : header.homeName + " " + current.home + " – " + current.away + " " + header.awayName, fitText: true });
       rows.push({ label: previous, onText: (widget) => { node = widget; } });
       rows.push({ label: t(warning || "rehearsalOnly"), color: TEXT_WARNING, fitText: true });
-      for (const action of rehearsalActions(current, Date.now())) {
+      const recent = current.lastDiscipline?.discipline;
+      if (recent) rows.push({ label: t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code), fitText: true });
+      const actions = rehearsalActions(current, Date.now());
+      if (actions.includes("DISCIPLINE")) {
+        const sameName = header.homeName === header.awayName;
+        const teamButton = (key, teamName, id) => button(sameName ? t(key) + " · " + teamName : teamName,
+          () => this.teamEvent({ team: id, page: 0 }), "rehearsal-events-" + key);
+        teamButton("home", header.homeName, header.homeTeamId);
+        teamButton("away", header.awayName, header.awayTeamId);
+      }
+      for (const action of actions.filter((entry) => entry !== "DISCIPLINE" && entry !== "GOAL")) {
         button(t(labels[action]), () => {
-          if (["GOAL", "END_FIRST_HALF", "FULL_TIME", "FINISH"].includes(action)) {
+          if (["END_FIRST_HALF", "FULL_TIME", "FINISH"].includes(action)) {
             this.choice = action;
             this.paint();
           } else this.commit(shown, action);
         }, "rehearsal-" + action, action === "START_GAME" ? "primary" : undefined);
       }
     }
-    button(t(choice && choice !== "WARMUP" && choice !== "INCIDENTS" ? "cancel" : "back"), exit, "rehearsal-back");
+    button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
     stack(this.metrics, title, rows);
     if (!choice && node && rehearsalRunning(current)) {
       const actionable = rehearsalActions(current, Date.now()).length > 0;
