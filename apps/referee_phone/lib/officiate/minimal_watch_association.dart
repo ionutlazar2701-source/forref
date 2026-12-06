@@ -286,6 +286,11 @@ final class MinimalWatchAssociation extends ChangeNotifier
 
   void markUnavailable() => _change('offline');
 
+  /// A bound listener is not proof that the Watch can reach it.
+  void markListenerReady() {
+    if (status == 'offline') _change('idle');
+  }
+
   void verify() {
     final view = _read();
     if (view.paired || view.revoked) _change('checking');

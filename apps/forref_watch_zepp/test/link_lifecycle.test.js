@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { attachDeviceMessaging, nextLinkVisit, releaseDeviceMessaging, retireLinkVisit } from "../utils/device_messaging.js";
+import {
+  attachDeviceMessaging, nextLinkVisit, releaseDeviceMessaging, requestWithLinkRecovery, retireLinkVisit,
+} from "../utils/device_messaging.js";
 import { messagingAlive, messagingUsable } from "../utils/provision_identity.js";
 
 const helper = readFileSync(new URL("../utils/device_messaging.js", import.meta.url), "utf8");
@@ -136,6 +138,77 @@ test("retiring a visit does not drop a newer socket and release is idempotent", 
   assert.equal(again.ok, true);
   assert.equal(again.empty, true);
   assert.equal(socket.closed, 1);
+});
+
+test("a stale RPC socket is replaced and the exact operation is retried once", async () => {
+  const app = { globalData: {} };
+  const visit = nextLinkVisit(app);
+  const plugin = pluginFactory();
+  const stale = attachDeviceMessaging(app, plugin, visit);
+  const message = { method: "CONFIGURATION_FETCH", params: { requestId: "original" } };
+  const packets = [];
+  stale.request = async (packet) => {
+    packets.push(packet);
+    throw new Error("transport");
+  };
+  const reply = await requestWithLinkRecovery({
+    app, visit, message, isCurrent: () => true, timeout: 8000, wait: async () => {},
+    plugin: (...args) => {
+      const mixin = plugin(...args);
+      plugin.sockets.at(-1).request = async (packet) => {
+        packets.push(packet);
+        return { ok: true };
+      };
+      return mixin;
+    },
+  });
+  assert.deepEqual(reply, { ok: true });
+  assert.deepEqual(packets, [message, message]);
+  assert.equal(stale.closed, 1);
+  assert.equal(plugin.calls(), 2);
+});
+
+test("phone startup failures reuse healthy BLE; exact refusal never re-pairs", async () => {
+  const app = { globalData: {} };
+  const visit = nextLinkVisit(app);
+  const plugin = pluginFactory();
+  const socket = attachDeviceMessaging(app, plugin, visit);
+  let calls = 0;
+  const request = () => requestWithLinkRecovery({
+    app, plugin, visit, message: {}, isCurrent: () => true, timeout: 8000,
+    wait: async () => {},
+  });
+  socket.request = async () => ++calls === 1 ? { ok: false, reason: "connection-refused" } : { ok: true };
+  assert.deepEqual(await request(), { ok: true });
+  assert.equal(calls, 2);
+  assert.equal(socket.closed, 0);
+  socket.request = async () => { calls++; return { ok: false, reason: "association-revoked" }; };
+  assert.deepEqual(await request(), { ok: false, reason: "association-revoked" });
+  assert.equal(calls, 3);
+  assert.equal(plugin.calls(), 1);
+});
+
+test("an invalidated page or association cannot resend or accept a stale response", async () => {
+  const app = { globalData: {} };
+  const visit = nextLinkVisit(app);
+  const plugin = pluginFactory();
+  const socket = attachDeviceMessaging(app, plugin, visit);
+  let calls = 0;
+  let current = true;
+  socket.request = async () => {
+    calls++;
+    return { ok: false, reason: "timeout" };
+  };
+  const base = { app, plugin, visit, message: {}, isCurrent: () => current, timeout: 8000 };
+  assert.equal((await requestWithLinkRecovery({ ...base, wait: async () => { current = false; } })).reason, "stale");
+  assert.equal(calls, 1);
+  current = true;
+  socket.request = async () => {
+    nextLinkVisit(app);
+    return { ok: true };
+  };
+  assert.equal((await requestWithLinkRecovery(base)).reason, "stale");
+  assert.equal(plugin.calls(), 1);
 });
 
 test("LINK destruction retires ownership and PROVISION will not send on that object", () => {

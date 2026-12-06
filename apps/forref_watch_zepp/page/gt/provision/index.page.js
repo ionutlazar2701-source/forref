@@ -9,7 +9,9 @@ import { PROVISION_ADMISSION_FILE, PROVISION_ROOT_FILE } from "../../../utils/go
 import { readStoredText } from "../../../utils/goal_journal";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { createWatchProvisionAdmission } from "../../../utils/watch_provision";
-import { attachDeviceMessaging, nextLinkVisit, retireLinkVisit } from "../../../utils/device_messaging";
+import {
+  attachDeviceMessaging, isTemporaryLinkFailure, nextLinkVisit, requestWithLinkRecovery, retireLinkVisit,
+} from "../../../utils/device_messaging";
 import { deviceBuildLine } from "../../../utils/build_stamp";
 import { MATCH_REGISTRY_FILE } from "../../../utils/match_registry";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
@@ -469,11 +471,16 @@ Page({
     const options = {
       watchId,
       isCurrent,
-      request: (message) => {
-        const messaging = attachDeviceMessaging(app, appPlugin, this._visit);
-        if (!messaging) throw new Error("transport");
-        return messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS });
-      },
+      request: (message) => requestWithLinkRecovery({
+        app, plugin: appPlugin, visit: this._visit, message, timeout: PROVISION_PAGE_TIMEOUT_MS,
+        isCurrent: () => {
+          if (!isCurrent()) return false;
+          const current = watchAssociation(watchId).peer;
+          return !!current && current.associationId === message.params.associationId &&
+            current.phoneInstallationId === message.params.phoneInstallationId &&
+            current.watchInstallationId === message.params.watchInstallationId;
+        },
+      }),
     };
     let result;
     try {
@@ -501,6 +508,8 @@ Page({
       at.status = "documentListAgain";
     } else if (result.reason === "legacy-scope" || result.reason === "legacy-evidence") {
       at.status = "documentLegacyKept";
+    } else if (isTemporaryLinkFailure(result.reason)) {
+      at.status = "documentLinkUnavailable";
     } else {
       at.status = "documentNotVerified";
     }
@@ -674,6 +683,17 @@ Page({
     const options = {
       store: pairStore, watchId: at.watchId, isCurrent,
       request: (message) => {
+        if (verify) return requestWithLinkRecovery({
+          app, plugin: appPlugin, visit: this._visit, message, timeout: PROVISION_PAGE_TIMEOUT_MS,
+          isCurrent: () => {
+            if (!isCurrent()) return false;
+            const current = pairStore.read(at.watchId);
+            return current.tuple?.sessionId === message.params.sessionId &&
+              current.tuple.phoneInstallationId === message.params.phoneInstallationId &&
+              current.tuple.watchInstallationId === message.params.watchInstallationId &&
+              (current.status === "revoked") === message.params.revoked;
+          },
+        });
         const messaging = attachDeviceMessaging(app, appPlugin, this._visit);
         if (!messaging) throw new Error("transport");
         return messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS });

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { createControlledDocumentFetch } from "../utils/controlled_document_fetch.js";
 import { checkDevice, connectDevice, createDeviceAssociation } from "../utils/device_association.js";
+import { nextLinkVisit, requestWithLinkRecovery } from "../utils/device_messaging.js";
 import { createMatchRehearsal } from "../utils/match_rehearsal.js";
 import { dispatchSideRequest } from "../utils/provision_bridge.js";
 import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
@@ -56,29 +57,33 @@ if (endpoint === "offline") {
   try {
     const store = createDeviceAssociation(fs);
     const options = { store, watchId, request, isCurrent: () => true };
-    const { comparison } = await connectDevice(options);
-    assert.ok(comparison);
-    console.log(`COMPARE ${comparison.tuple.code}`);
-    await waitFor("approve");
-    let discardedAck = false;
-    const lost = await connectDevice({
-      ...options,
-      comparison,
-      request: async message => {
-        const reply = await request(message);
-        if (message.method === VISUAL_PAIR_ACK && reply.ok) {
-          discardedAck = true;
-          throw new Error("simulate lost reply after commit");
-        }
-        return reply;
-      },
-    });
-    assert.equal(discardedAck, true);
-    assert.equal(lost.comparison.approved, true);
-    assert.equal((await connectDevice({ ...options, comparison: lost.comparison })).result, "paired");
-    assert.equal((await checkDevice({ ...options, store: createDeviceAssociation(fs) })).result, "pair-verified");
-    console.log("PAIRED");
-    await waitFor("offered");
+    if (!matchIdOnRestart) {
+      const { comparison } = await connectDevice(options);
+      assert.ok(comparison);
+      console.log(`COMPARE ${comparison.tuple.code}`);
+      await waitFor("approve");
+      let discardedAck = false;
+      const lost = await connectDevice({
+        ...options,
+        comparison,
+        request: async message => {
+          const reply = await request(message);
+          if (message.method === VISUAL_PAIR_ACK && reply.ok) {
+            discardedAck = true;
+            throw new Error("simulate lost reply after commit");
+          }
+          return reply;
+        },
+      });
+      assert.equal(discardedAck, true);
+      assert.equal(lost.comparison.approved, true);
+      assert.equal((await connectDevice({ ...options, comparison: lost.comparison })).result, "paired");
+      assert.equal((await checkDevice({ ...options, store: createDeviceAssociation(fs) })).result, "pair-verified");
+      console.log("PAIRED");
+      await waitFor("offered");
+    } else {
+      assert.equal(store.read(watchId).status, "paired");
+    }
     const client = createControlledDocumentFetch({
       fs,
       association: id => {
@@ -88,13 +93,39 @@ if (endpoint === "offline") {
         return { peer: { associationId: sessionId, phoneInstallationId, watchInstallationId } };
       },
     });
-    const listed = await client.list(options);
+    const app = { globalData: {} };
+    const visit = nextLinkVisit(app);
+    let dropped;
+    let sockets = 0;
+    const requestDocuments = (message) => requestWithLinkRecovery({
+      app, visit, message, isCurrent: options.isCurrent, timeout: 8000, wait: async () => {},
+      plugin: () => ({
+        onCreate() {
+          sockets++;
+          this.globalData.messaging = {
+            onCall() {},
+            disConnect() {},
+            async request(packet) {
+              const reply = await request(packet);
+              if (matchIdOnRestart && packet.params.matchId && !dropped) {
+                assert.equal(reply.ok, true);
+                dropped = packet.params.requestId;
+                throw new Error("simulate lost configuration reply");
+              }
+              return reply;
+            },
+          };
+        },
+      }),
+    });
+    const documentOptions = { ...options, request: requestDocuments };
+    const listed = await client.list(documentOptions);
     assert.equal(listed.ok, true, JSON.stringify(listed));
     const [{ matchId }] = listed.catalogue.matches;
     const copied = createReceivedMatchDocuments(fs);
     let first;
     for (let i = 0; i < 2; i++) {
-      const received = await client.fetch({ ...options, matchId, offers: listed.catalogue });
+      const received = await client.fetch({ ...documentOptions, matchId, offers: listed.catalogue });
       assert.equal(received.ok, true, JSON.stringify(received));
       assert.ok(copied.retain(received.verified));
       first ??= received.verified.document.canonical;
@@ -103,9 +134,17 @@ if (endpoint === "offline") {
     const reread = createReceivedMatchDocuments(fs);
     assert.deepEqual(reread.ids(), [matchId]);
     assert.equal(reread.read(watchId, matchId).document.canonical, first);
-    assert.ok(store.revoke(watchId, store.read(watchId).tuple));
-    assert.equal((await checkDevice(options)).result, "pair-unpaired");
-    console.log("VERIFIED: Watch JS and Side Service interoperated with Flutter HTTP, including a lost ACK, exact Unicode replay, one file and revocation");
+    if (matchIdOnRestart) {
+      assert.equal(matchId, matchIdOnRestart);
+      assert.equal(reread.read(watchId, matchId).document.documentHash, hashOnRestart);
+      assert.ok(dropped);
+      assert.equal(sockets, 2);
+      console.log("VERIFIED: reopened phone and Watch client; original association reused, lost fetch retried, one exact document kept");
+      assert.ok(store.revoke(watchId, store.read(watchId).tuple));
+      assert.equal((await checkDevice(options)).result, "pair-unpaired");
+    } else {
+      console.log("VERIFIED: Watch JS and Side Service interoperated with Flutter HTTP, including a lost pairing ACK and one exact Unicode copy");
+    }
   } finally {
     lines.close();
   }

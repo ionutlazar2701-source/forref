@@ -416,10 +416,8 @@ test("Provision ignores old pairing, stores exact selected bytes once, and opens
     assert.ok(action("2. B35 🏟"));
     assert.ok(action("3. ABCDEFGHIJKLMNOPQRST…· cccccc"));
     await action("1. A45 · Șoimii")();
-    assert.ok(labels().includes("Not verified · retry manually"));
-    await action("1. A45 · Șoimii")();
     assert.ok(labels().includes("Configuration stored on Watch"));
-    assert.notEqual(requests[1].params.requestId, requests[2].params.requestId);
+    assert.deepEqual(requests[1], requests[2], "retry is the exact scoped request");
     assert.deepEqual(requests.map(({ method }) => method), [CONFIGURATION_LIST, CONFIGURATION_FETCH, CONFIGURATION_FETCH]);
     const storedPath = durablePath(RECEIVED_DOCUMENT_PREFIX + matchId + ".json");
     const stored = fs.platformFile(storedPath);

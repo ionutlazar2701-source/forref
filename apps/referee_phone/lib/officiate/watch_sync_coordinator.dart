@@ -46,6 +46,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
   String get endpoint => _gateway?.endpoint ?? '';
   @visibleForTesting
   int get listenerBinds => _gateway?.bindCount ?? 0;
+  static const _restoreRetryDelay = Duration(milliseconds: 250);
 
   void bind({
     required Directory storageRoot,
@@ -76,6 +77,27 @@ class WatchSyncCoordinator extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
+  Future<bool> _startVisualListener({bool retry = false}) async {
+    final visual = visualPairing;
+    if (_closed || visual == null) return false;
+    final gateway = _gateway ??= _createGateway();
+    var started = await gateway.start();
+    if (!started && !_closed) {
+      visual.markUnavailable();
+      if (retry) {
+        await Future<void>.delayed(_restoreRetryDelay);
+        if (_closed) return false;
+        // Don't reopen for an association discarded or corrupted meanwhile.
+        final state = visual.associationState;
+        if (state != 'associated' && state != 'revoked') return false;
+        started = await gateway.start();
+      }
+    }
+    if (_closed) return false;
+    if (started) visual.markListenerReady();
+    return started;
+  }
+
   Future<bool> startVisualPairing(
           {bool replace = false, bool recover = false}) =>
       serializeSession(() async {
@@ -83,20 +105,15 @@ class WatchSyncCoordinator extends ChangeNotifier {
         if (_closed || visual == null) return false;
         visual.restore();
         if (_closed) return false;
-        if (!await (_gateway ??= _createGateway()).start() || _closed) {
-          if (!_closed) visual.markUnavailable();
-          return false;
-        }
+        if (!await _startVisualListener() || _closed) return false;
         return visual.start(replace: replace, recover: recover);
       });
 
   Future<void> verifyVisualConnection() => serializeSession(() async {
         final visual = visualPairing;
         if (_closed || visual == null) return;
-        if (await (_gateway ??= _createGateway()).start() && !_closed) {
+        if (await _startVisualListener() && !_closed) {
           visual.verify();
-        } else if (!_closed) {
-          visual.markUnavailable();
         }
       });
 
@@ -110,9 +127,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
         if (_closed || delivery == null) return 'disabled';
         final status = await delivery.offer(matchId);
         if (status != 'offered' || _closed) return status;
-        return await (_gateway ??= _createGateway()).start()
-            ? 'offered'
-            : 'offline';
+        return await _startVisualListener() ? 'offered' : 'offline';
       });
 
   WatchProvisionDebugBridge requireTransferBridge() => _transfer ??= _register(
@@ -260,13 +275,15 @@ class WatchSyncCoordinator extends ChangeNotifier {
     if (_closed || root == null || boundary == null || database == null) return;
     visualPairing?.restore();
     if (!kDebugMode || _origin.isEmpty || _principal.isEmpty) return;
-    final paired = await _readLegacyPairing();
-    if (_closed) return;
     final visualState = visualPairing?.associationState;
     if (visualState == 'associated' || visualState == 'revoked') {
-      await (_gateway ??= _createGateway()).start();
+      // Start the current association's listener before unrelated legacy I/O.
+      // Brief port contention on startup must not require opening Settings.
+      await _startVisualListener(retry: true);
       if (_closed) return;
     }
+    final paired = await _readLegacyPairing();
+    if (_closed) return;
     if (paired == null) {
       if (!(_pair?.isListening ?? false)) noteLink('unpaired');
       return;

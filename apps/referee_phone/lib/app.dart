@@ -47,9 +47,7 @@ class _RefereeAppState extends State<RefereeApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _restoreSync();
-    });
+    _restoreSync();
   }
 
   @override

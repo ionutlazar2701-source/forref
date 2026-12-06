@@ -30,8 +30,11 @@ void main() {
   late WatchSyncCoordinator sync;
   late HttpClient http;
 
-  Future<void> start() async {
-    sync = WatchSyncCoordinator()..provisionPort = 0;
+  Future<void> start({
+    int port = 0,
+    void Function()? beforeRestore,
+  }) async {
+    sync = WatchSyncCoordinator()..provisionPort = port;
     sync.bind(
       storageRoot: root,
       database: db,
@@ -39,6 +42,7 @@ void main() {
       phoneOriginDeviceId: phone,
       principalId: principal,
     );
+    beforeRestore?.call();
     await sync.restore();
   }
 
@@ -187,6 +191,63 @@ void main() {
     expect(results.where((result) => result == 'offered'), hasLength(3));
     expect(results.where((result) => result == 'capacity'), hasLength(1));
     expect((await post(packet()))['matches'], hasLength(3));
+  });
+
+  test('phone restart binds the same endpoint and syncs without pairing',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final match = await draft('C30', 30);
+    final endpoint = Uri.parse('http://${sync.endpoint}');
+    final associationFile = DeviceAssociationStore(root).file;
+    final originalAssociation = associationFile.readAsStringSync();
+    expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    final original = await post(packet(matchId: match.matchId));
+    await sync.close();
+    http.close(force: true);
+    http = HttpClient();
+    await start(port: endpoint.port);
+
+    expect(sync.endpoint, endpoint.authority);
+    expect(sync.visualPairing!.sessionId, isNull);
+    expect(sync.visualPairing!.activeSessionId, association);
+    // Temporary offers expire across process restart; the pairing and issued
+    // document do not. Selecting the match again must replay the same bytes.
+    expect((await post(packet()))['matches'], isEmpty);
+    expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    final replay = await post(packet(matchId: match.matchId));
+    expect(replay['canonical'], original['canonical']);
+    expect(replay['documentHash'], original['documentHash']);
+    expect(associationFile.readAsStringSync(), originalAssociation);
+    expect(sync.listenerBinds, 1);
+  });
+
+  test('a temporarily busy startup port recovers without opening Settings',
+      () async {
+    storeAssociation();
+    await sync.close();
+    final blocker = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final port = blocker.port;
+    Future<void>? release;
+    try {
+      await start(
+        port: port,
+        beforeRestore: () => sync.visualPairing!.addListener(() {
+          if (sync.visualPairing!.status == 'offline') {
+            release ??= blocker.close(force: true);
+          }
+        }),
+      );
+      expect(release, isNotNull);
+      await release;
+      expect(sync.visualPairing!.activeSessionId, association);
+      expect(sync.visualPairing!.sessionId, isNull);
+      expect(sync.visualPairing!.status, 'idle');
+      expect(sync.listenerBinds, 1);
+      expect((await post(packet()))['disposition'], 'prepared');
+    } finally {
+      await (release ?? blocker.close(force: true));
+    }
   });
 
   test(

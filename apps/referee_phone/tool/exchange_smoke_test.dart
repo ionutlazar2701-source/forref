@@ -26,7 +26,18 @@ void main() {
     final db = LocalMatchDatabase(NativeDatabase(File('${root.path}/db')));
     final composition =
         await MatchApplicationComposition.open(storageRoot: root);
-    final sync = WatchSyncCoordinator()..provisionPort = 0;
+    var sync = WatchSyncCoordinator()..provisionPort = 0;
+    Future<void> start() async {
+      sync.bind(
+        storageRoot: root,
+        database: db,
+        boundary: composition.boundary,
+        phoneOriginDeviceId: _phone,
+        principalId: _principal,
+      );
+      await sync.restore();
+    }
+
     Process? child;
     StreamIterator<String>? output;
     try {
@@ -38,14 +49,7 @@ void main() {
         localIssuerInstallationId: _phone,
         localPrincipalId: _principal,
       ).bind();
-      sync.bind(
-        storageRoot: root,
-        database: db,
-        boundary: composition.boundary,
-        phoneOriginDeviceId: _phone,
-        principalId: _principal,
-      );
-      await sync.restore();
+      await start();
       expect(await sync.startVisualPairing(), isTrue);
       child = await Process.start('node', [
         _driver,
@@ -95,8 +99,27 @@ void main() {
           await composition.boundary.durableStore
               .readCommittedForMatch(match.matchId),
           isEmpty);
+      final association = pairing.activeSessionId;
+      final port = Uri.parse('http://${sync.endpoint}').port;
+      await sync.close();
+      sync = WatchSyncCoordinator()..provisionPort = port;
+      await start();
+      expect(sync.visualPairing!.activeSessionId, association);
+      expect(sync.visualPairing!.sessionId, isNull);
+      expect(await sync.offerMatchDocument(match.matchId), 'offered');
+      final hash = issued!.documentHash;
+      final replay = await Process.run('node', [
+        _driver,
+        sync.endpoint,
+        watchDir.path,
+        _watch,
+        match.matchId,
+        hash,
+      ]);
+      expect(replay.exitCode, 0, reason: replay.stderr.toString());
+      stdout.writeln(replay.stdout.toString().trim());
       expect(await sync.offerMatchDocument(match.matchId), 'association');
-      // The second process is intentionally disconnected: no live receiver.
+      // Rehearsal needs neither the listener nor a valid association.
       await sync.close();
       final offline = await Process.run('node', [
         _driver,
@@ -104,7 +127,7 @@ void main() {
         watchDir.path,
         _watch,
         match.matchId,
-        issued!.documentHash,
+        hash,
       ]);
       expect(offline.exitCode, 0, reason: offline.stderr.toString());
       stdout.writeln(offline.stdout.toString().trim());

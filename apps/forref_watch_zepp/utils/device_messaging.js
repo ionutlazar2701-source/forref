@@ -152,3 +152,35 @@ export function attachDeviceMessaging(app, plugin, visit) {
   logLink("connect", messaging, "");
   return messaging;
 }
+
+export function isTemporaryLinkFailure(reason) {
+  return reason === "transport" || reason === "timeout" || reason === "connection-refused";
+}
+
+// Use only for exact, replayable operations on an existing association.
+// One retry per user action; no connection loop or persistent session.
+export async function requestWithLinkRecovery({
+  app, plugin, visit, message, isCurrent, timeout,
+  wait = () => new Promise((resolve) => setTimeout(resolve, 350)),
+}) {
+  const owned = () => isCurrent() && dataBags(app)[0]?.linkVisit === visit;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!owned()) return { ok: false, disposition: "refused", reason: "stale" };
+    const messaging = attachDeviceMessaging(app, plugin, visit);
+    if (messaging) {
+      try {
+        const reply = await messaging.request(message, { timeout });
+        if (!owned()) return { ok: false, disposition: "refused", reason: "stale" };
+        // A refusal from the phone is final. A Side Service transport error
+        // can mean the phone listener is starting, so keep a healthy BLE link.
+        if (attempt || reply?.ok !== false || !isTemporaryLinkFailure(reply.reason)) return reply;
+      } catch {
+        const bags = dataBags(app);
+        if (!attempt && owned() && bags[0]?.linkSocketVisit === visit &&
+            currentMessaging(bags) === messaging && !releaseDeviceMessaging(app, "rpc").ok) break;
+      }
+    }
+    if (!attempt && owned()) await wait();
+  }
+  return { ok: false, disposition: "refused", reason: "transport" };
+}

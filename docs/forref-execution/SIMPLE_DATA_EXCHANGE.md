@@ -43,6 +43,8 @@ To meet the full product definition, the same issued configuration must open a s
 
 ## Physical validation
 
+See [connection recovery](ASSOCIATION_RECONNECT.md) for the later no-repair restart procedure; the original validation packages below are historical.
+
 1. Use the matched validation packages. Install both **in place**; do not uninstall, clear storage, or change the Watch App ID `29566`. Verify the installed Android signing certificate before `adb install -r`, and use the original signer if it differs. Reopen Zepp to load the updated Side Service. The transport is Android debug loopback, not a public release transport.
 2. On FWatch, use **Settings → Provision → Phone Connection → File Record**. Follow the [FES whole-file sequence](FES-001_ASSOCIATION_SIMPLIFICATION.md#physical-procedure): absent → long → shorter exact replacement → app reopen → watch restart → intentional malformed fixture. Stop if exact read-back or retention fails. A prior run may already have left the scratch record in place; in that case, the long write tests replacement. The first transfer of a fresh Match ID tests creation. This is not a power-loss test.
 3. On FMobile, open the Watch section in Settings and tap **Connect**. On FWatch, open **Phone Connection → Pair Phone**, compare the five characters, and confirm on FMobile. Check the same association after reopening both apps, with **Verify Connection**. Repeat once with an interrupted/lost response; a lost session requires a fresh comparison if the exact association can't be verified. Power off/disconnect the peer and explicitly unpair locally; after restoring the link the retired tuple must not admit a document operation. Confirm again to pair with a new association ID.
