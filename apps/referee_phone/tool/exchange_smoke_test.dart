@@ -160,6 +160,11 @@ void main() {
       await watch('return-staged');
       expect(await sync.hasReceivedRehearsal(match.matchId), isFalse);
       await restart();
+      final replicaPath = '${root.path}/forref_rehearsal_replica_v1.sqlite';
+      final blocked = await Directory(replicaPath).create();
+      await watch('return-storage-failure');
+      expect(await sync.hasReceivedRehearsal(match.matchId), isFalse);
+      await blocked.delete();
       await watch('return-drop-ack');
       expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
       expect(await sync.hasReceivedRehearsal(other.matchId), isFalse);
@@ -169,8 +174,7 @@ void main() {
       await watch('return-cleanup');
       expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
       expect(sync.rehearsalReceipts.value, 0, reason: 'duplicate insert');
-      final replica =
-          sqlite3.open('${root.path}/forref_rehearsal_replica_v1.sqlite');
+      final replica = sqlite3.open(replicaPath);
       try {
         expect(
             replica
@@ -193,6 +197,14 @@ void main() {
           isEmpty);
       stdout.writeln(
           'VERIFIED: one exact rehearsal replica on FMobile after restart and cleanup; unrelated match, issued bytes, and sporting memory unchanged');
+      final corrupted = sqlite3.open(replicaPath);
+      try {
+        corrupted.execute('UPDATE rehearsal_exports SET head = ?', ['0' * 64]);
+      } finally {
+        corrupted.close();
+      }
+      expect(await sync.hasReceivedRehearsal(match.matchId), isFalse);
+      stdout.writeln('VERIFIED: invalid replica no longer shows a receipt');
     } finally {
       child?.kill();
       await output?.cancel();

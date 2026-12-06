@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import test from "node:test";
 import { canonicalAssignmentEnvelopeV2, parseAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
+import { createDeviceAssociation } from "../utils/device_association.js";
 import { durablePath, PAIR_VISUAL_STAGE_FILE, readDurableInstallation } from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
@@ -159,6 +160,93 @@ function callback(label) {
   return widget.props.click_func;
 }
 const tap = (label) => callback(label)();
+
+test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped cleanup", async (t) => {
+  const id = start();
+  const other = received("b");
+  const s = store();
+  let state = s.load(id);
+  for (const [at, action] of ["SELECT_KICKOFF", "START_GAME", "END_FIRST_HALF", "START_SECOND_HALF", "FULL_TIME"].entries()) {
+    state = s.perform(id, state, action, t0 + at, action === "SELECT_KICKOFF" ? homeTeamId : null);
+    assert.ok(state.ok, state.reason);
+  }
+  const [selectSpec, pageSpec] = await loadPages();
+  t.mock.method(Date, "now", () => t0 + 100);
+  const sessionId = "99999999-9999-4999-8999-999999999999";
+  assert.ok(createDeviceAssociation(fs).commit(watch, { sessionId, phoneInstallationId: phone, watchInstallationId: watch }));
+  let connected = 0;
+  let requests = 0;
+  let replyMode = "mismatch";
+  const oldData = app.globalData;
+  app.globalData = {};
+  globalThis.testAppPlugin = () => ({
+    onCreate() {
+      connected++;
+      this.globalData.messaging = {
+        onCall() {},
+        disConnect() {},
+        async request({ params }) {
+          requests++;
+          const { steps: _, offset: __, ...binding } = params;
+          if (replyMode === "offline") return { ok: false, reason: "unavailable" };
+          return {
+            ...binding, ok: true, disposition: "received", next: params.count,
+            ...(replyMode === "mismatch" ? { head: "0".repeat(64) } : {}),
+          };
+        },
+      };
+    },
+  });
+  const page = { ...pageSpec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  try {
+    assert.ok(!labels().includes("Sync Rehearsal"));
+    tap("FINISH");
+    tap("FINISH");
+    assert.ok(labels().includes("Sync Rehearsal"));
+    assert.ok(!labels().includes("Remove from Watch"));
+    assert.equal(connected, 0, "offline finish never opens the link");
+    tap("Sync Rehearsal");
+    await settle();
+    assert.ok(!labels().includes("Finished & synchronized"));
+    assert.ok(!labels().includes("Remove from Watch"));
+    replyMode = "received";
+    tap("Sync Rehearsal");
+    await settle();
+    assert.ok(labels().includes("Finished & synchronized"));
+    page.onHide();
+    page.onShow();
+    assert.ok(labels().includes("Finished & synchronized"));
+    tap("Remove from Watch");
+    const beforeCancel = requests;
+    tap("cancel");
+    assert.equal(requests, beforeCancel);
+    assert.equal(docs.read(watch, id).status, "read");
+    replyMode = "offline";
+    tap("Remove from Watch");
+    tap("Remove from Watch");
+    await settle();
+    assert.equal(docs.read(watch, id).status, "read");
+    replyMode = "received";
+    tap("Remove from Watch");
+    tap("Remove from Watch");
+    await settle();
+    assert.ok(labels().includes("Removed from Watch"));
+    const selector = { ...selectSpec };
+    selector.onInit();
+    selector.build();
+    assert.deepEqual(docs.ids(), [other]);
+    assert.equal(docs.read(watch, other).status, "read");
+    assert.equal(readDurableInstallation(fs).id, watch);
+    assert.equal(createDeviceAssociation(fs).read(watch).tuple.sessionId, sessionId);
+  } finally {
+    page.onDestroy();
+    delete globalThis.testAppPlugin;
+    app.globalData = oldData;
+  }
+});
 
 test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; offline Finish reopens 1–1", async (t) => {
   const id = start();

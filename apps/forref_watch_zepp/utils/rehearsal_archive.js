@@ -1,6 +1,7 @@
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath, RECEIVED_DOCUMENT_PREFIX } from "./installation_continuity.js";
 import { MAX_RETURN_BATCH, MAX_RETURN_STEPS, REHEARSAL_RETURN, rehearsalDigest, rehearsalReturnPacket, rehearsalReturnReply } from "./rehearsal_return_wire.js";
+import { sha256Hex } from "./sha256_hex.js";
 import { validVisualId } from "./visual_pair_wire.js";
 
 const marker = (id) => durablePath("forref_rehearsal_receipt_v1." + id + ".json");
@@ -16,13 +17,17 @@ function stableReceipt(value) {
   return { schema: "forref.rehearsal-receipt.v1", matchId, watchInstallationId, phoneInstallationId, documentHash, head, count };
 }
 
+function receiptText(receipt) {
+  return JSON.stringify({ ...receipt, digest: sha256Hex(JSON.stringify(receipt)) });
+}
+
 export function readRehearsalReceipt(fs, id) {
   if (!validVisualId(id)) return { status: "uncertain" };
   const raw = readExchangeFile(fs, marker(id), limit);
   if (raw.status !== "read") return raw;
   try {
     const receipt = stableReceipt(JSON.parse(raw.text));
-    if (receipt?.matchId === id && JSON.stringify(receipt) === raw.text) return { status: "verified", receipt };
+    if (receipt?.matchId === id && receiptText(receipt) === raw.text) return { status: "verified", receipt };
   } catch { /* Leave uncertain evidence untouched. */ }
   return { status: "uncertain" };
 }
@@ -76,7 +81,7 @@ export async function exchangeRehearsal({ fs, info, ...exchange }) {
       const before = readRehearsalReceipt(fs, expected.matchId);
       if (before.status === "verified") return JSON.stringify(before.receipt) === JSON.stringify(expected);
       return before.status === "absent" &&
-        writeExchangeFile(fs, marker(expected.matchId), JSON.stringify(expected), limit);
+        writeExchangeFile(fs, marker(expected.matchId), receiptText(expected), limit);
     }
   }
   return false;
@@ -121,6 +126,9 @@ export async function removeRehearsalFromWatch({ fs, documents, receipt, ...exch
     fs.rmSync({ path });
     if (readExchangeFile(fs, path, 2304).status !== "absent") return false;
   }
+  const beforeRemoval = documents.read(watchInstallationId, matchId);
+  if (beforeRemoval.status !== "read" || beforeRemoval.document.canonical !== stored.document.canonical ||
+      beforeRemoval.phoneInstallationId !== phoneInstallationId) return false;
   fs.rmSync({ path: documentPath });
   return documents.read(watchInstallationId, matchId).status === "absent";
 }

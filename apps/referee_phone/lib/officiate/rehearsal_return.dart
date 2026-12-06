@@ -366,7 +366,7 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
             discipline['catalogueVersion'] != 'forref.rehearsal-law12.v1' ||
             (discipline['participantId'] != null &&
                 (discipline['kind'] != 'PARTICIPANT' ||
-                    !header.participants.any((entry) =>
+                    !(header.participants ?? const []).any((entry) =>
                         entry.teamId == team &&
                         entry.participantId ==
                             discipline['participantId']))))) {

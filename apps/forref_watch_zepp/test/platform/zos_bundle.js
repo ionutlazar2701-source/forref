@@ -92,7 +92,7 @@ export class LocalStorage {
 export function onKey() {}
 
 export function appPlugin() {
-  return null;
+  return globalThis.testAppPlugin?.() ?? null;
 }
 
 export const pushes = [];

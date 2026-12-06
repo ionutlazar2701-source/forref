@@ -51,7 +51,7 @@ if (endpoint === "offline") {
   assert.deepEqual([reopened.current.home, reopened.current.away, reopened.current.finished], [1, 1, true]);
   assert.equal(received.read(watchId, matchIdOnRestart).document.documentHash, hashOnRestart);
   console.log("VERIFIED: completed and reopened a 1–1 rehearsal from the exact phone-issued document, with the receiver offline");
-} else if (["return-staged", "return-drop-ack", "return-cleanup", "revoke"].includes(mode)) {
+} else if (["return-staged", "return-storage-failure", "return-drop-ack", "return-cleanup", "revoke"].includes(mode)) {
   const request = message => dispatchSideRequest(message, async ({ body }) => {
     const res = await fetch(`http://${endpoint}/watch-transport/v1`, { method: "POST", body });
     return { status: res.status, body: await res.json() };
@@ -76,6 +76,17 @@ if (endpoint === "offline") {
     assert.equal((await direct({ steps: [info.steps[1]] })).reason, "batch-conflict");
     assert.equal((await direct({})).reason, "replica-missing");
     console.log("VERIFIED: exact staged retry is safe; partial upload is not a receipt");
+  } else if (mode === "return-storage-failure") {
+    let reason;
+    assert.equal(await exchangeRehearsal({ ...base, info, request: async message => {
+      const reply = await request(message);
+      reason = reply.reason;
+      return reply;
+    } }), false);
+    assert.equal(reason, "storage");
+    assert.equal(readRehearsalReceipt(fs, matchIdOnRestart).status, "absent");
+    assert.equal(documents.read(watchId, matchIdOnRestart).status, "read");
+    console.log("VERIFIED: FMobile replica write failure withheld the receipt and kept Watch files");
   } else if (mode === "return-drop-ack") {
     assert.equal((await direct({ offset: 1, steps: [info.steps[1]] })).reason, "restart-transfer");
     assert.equal((await direct({ associationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" })).reason, "association");

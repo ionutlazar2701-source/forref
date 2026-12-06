@@ -12,6 +12,7 @@ import { INSTALLATION_FILE } from "../../../utils/installation_id";
 import { MATCH_REGISTRY_FILE, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
+import { readRehearsalReceipt } from "../../../utils/rehearsal_archive";
 import { CONTROLLED_ACTIVATION_FILE, readControlledActivation } from "../../../utils/selected_gate";
 import { startControlledActivation } from "../../../utils/selected_entry";
 import { t } from "../../../utils/text";
@@ -62,6 +63,9 @@ Page({
     bindBack(false);
     this.paint();
   },
+  onShow() {
+    if (this._metrics && !this._matchId && !this._busy) this.paint();
+  },
   paint() {
     clear();
     const selected = this._matchId ? this.assignment(this._matchId) : null;
@@ -102,7 +106,8 @@ Page({
     } else if (!matches.length) rows.push({ label: t("noVerifiedMatch") });
     matches.slice(first, first + MATCHES_PER_PAGE).forEach(({ entry, received }, index) => {
       rows.push({
-        label: entry.homeName + "  ·  " + entry.awayName + (received ? " · " + t("practiceMatch") : ""),
+        label: entry.homeName + "  ·  " + entry.awayName +
+          (received ? " · " + t(entry.synchronized ? "rehearsalSynchronized" : "practiceMatch") : ""),
         name: (received ? "select-received-" : "select-match-") + (first + index),
         action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
       });
@@ -127,8 +132,11 @@ Page({
     let uncertain = false;
     for (const id of ids) {
       const result = receivedDocuments.read(watch.id, id);
-      if (result.status === "read") matches.push(result.header);
-      else uncertain = true;
+      if (result.status !== "read") { uncertain = true; continue; }
+      const { receipt } = readRehearsalReceipt(receivedFiles, id);
+      const synchronized = receipt?.documentHash === result.document.documentHash &&
+        receipt.watchInstallationId === watch.id && receipt.phoneInstallationId === result.phoneInstallationId;
+      matches.push({ ...result.header, synchronized });
     }
     return { matches, uncertain };
   },
