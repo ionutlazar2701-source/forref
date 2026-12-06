@@ -13,6 +13,7 @@ import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL, VISUAL_PAIR_RECONCILE, visualIdentit
 import {
   createVisualPairStore, pollVisualPair, readVisualPairState, recoverVisualPair, revokeVisualPair, verifyVisualPair,
 } from "../utils/visual_pairing.js";
+import { createVpcDiagnostic } from "../utils/vpc_diagnostic.js";
 import { platformFile, resetPlatformFiles, writeFileSync } from "./platform/fs_backend.js";
 import { liveWidgets, resetWidgets } from "./platform/zos_bundle.js";
 
@@ -434,6 +435,147 @@ test("confirmed recovery quarantines old bytes and an interrupted recovery, then
   assert.equal(resolveInstallation(adapter).reason, "lost-identity-state");
 });
 
+test("staged diagnostic preserves exact RPCs, filesystem operations, parser results and return status", async (t) => {
+  const stagePath = durablePath(PAIR_VISUAL_STAGE_FILE);
+  const receiptPath = durablePath(PAIR_VISUAL_RECEIPTS_FILE);
+  const initialStage = JSON.stringify({ ...tuple, mode: "upgrade" });
+  const expectedReceipt = JSON.stringify({ ...visualIdentity(tuple), mode: "upgrade" }) + "\n";
+  const torn = expectedReceipt.slice(0, 70);
+  const privateError = "must-not-log-" + tuple.code;
+  const cases = [
+    ["success", "-", "-"],
+    ["torn", "-", "-"],
+    ["busy-owner", "D01", "closed"],
+    ["ownership-changed", "D01", "closed"],
+    ["stage-unreadable", "D02", "conflict"],
+    ["transport-down", "D05", "transport"],
+    ["mode-mismatch", "D05", "visual-binding"],
+    ["terminal", "D05", "session-expired"],
+    ["terminal-torn", "D05", "session-expired"],
+    ["unknown", "D05", "peer-refusal"],
+    ["ack-mismatch", "D06", "ack-binding"],
+    ["concurrent-edit", "D07", "evidence-changed"],
+    ["open-throws", "D08", "open-exception"],
+    ["open-invalid", "D08", "descriptor-invalid"],
+    ["write-throws", "D09", "write-exception"],
+    ["short-write", "D09", "write-count"],
+    ["close-result", "D10", "close-result"],
+    ["array-read", "D11", "append-read-shape"],
+    ["typed-read", "D11", "append-read-shape"],
+    ["read-throws", "D11", "append-read-shape"],
+    ["plain-object-read", "D11", "append-read-shape"],
+    ["stale-read", "D12", "append-read-suffix"],
+    ["prefix-overwrite", "D12", "receipt-exactness"],
+    ["stage-torn-after-write", "D13", "parsed-association"],
+    ["cleanup-throws", "D14", "remove-exception"],
+  ];
+  async function attempt(scenario, trace) {
+    const { adapter, read, files } = disk(t);
+    adapter.writeFileSync({ path: stagePath, data: scenario === "stage-unreadable" ? "??" : initialStage });
+    if (scenario === "torn" || scenario === "terminal-torn") adapter.writeFileSync({ path: receiptPath, data: torn });
+    adapter.writeFileSync({ path: durablePath(PAIR_CORRELATION_FILE), data: "historical" });
+    const transcript = [];
+    let writing = false;
+    let readsAfter = 0;
+    let owns = scenario !== "busy-owner";
+    const fs = {
+      ...adapter,
+      readFileSync(args) {
+        transcript.push(["read", args]);
+        if (writing && args.path === receiptPath && ++readsAfter === 1) {
+          if (scenario === "array-read") return new TextEncoder().encode(expectedReceipt).buffer;
+          if (scenario === "typed-read") return new TextEncoder().encode(expectedReceipt);
+          if (scenario === "plain-object-read") return { data: expectedReceipt };
+          if (scenario === "stale-read") return "";
+          if (scenario === "read-throws") throw new Error(privateError);
+        }
+        return adapter.readFileSync(args);
+      },
+      statSync(args) { transcript.push(["stat", args]); return adapter.statSync(args); },
+      writeFileSync(args) { transcript.push(["stage-write", args]); return adapter.writeFileSync(args); },
+      openSync(args) {
+        transcript.push(["open", args]);
+        if (scenario === "open-throws") throw new Error(privateError);
+        if (scenario === "open-invalid") return { descriptor: privateError };
+        return adapter.openSync(args);
+      },
+      writeSync(args) {
+        const content = Buffer.from(args.buffer).toString();
+        transcript.push(["write", args.options, content]);
+        writing = true;
+        if (scenario === "write-throws") throw new Error(privateError);
+        if (scenario === "short-write") {
+          const short = args.buffer.slice(0, 70);
+          return adapter.writeSync({ ...args, buffer: short });
+        }
+        return adapter.writeSync(args);
+      },
+      closeSync(args) {
+        transcript.push(["close"]);
+        const code = adapter.closeSync(args);
+        if (scenario === "close-result") return undefined;
+        if (scenario === "prefix-overwrite") adapter.writeFileSync({ path: receiptPath, data: "{}\n" + expectedReceipt });
+        if (scenario === "stage-torn-after-write") adapter.writeFileSync({ path: stagePath, data: "??" });
+        return code;
+      },
+      rmSync(args) {
+        transcript.push(["rm", args]);
+        if (scenario === "cleanup-throws") throw new Error(privateError);
+        return adapter.rmSync(args);
+      },
+    };
+    const request = async (packet) => {
+      transcript.push(["rpc", packet]);
+      if (packet.method === VISUAL_PAIR_POLL) {
+        if (scenario === "ownership-changed") owns = false;
+        if (scenario === "transport-down") throw new Error(privateError);
+        if (scenario === "terminal" || scenario === "terminal-torn") return { ok: false, reason: "session-expired" };
+        if (scenario === "unknown") return { ok: false, reason: "private-reason-never-log" };
+        return offer(tuple, "approved", scenario === "mode-mismatch" ? "replace" : "upgrade", 0);
+      }
+      if (scenario === "concurrent-edit") adapter.writeFileSync({ path: stagePath, data: "changed" });
+      return confirmed(scenario === "ack-mismatch" ? newer : tuple);
+    };
+    const result = await verifyVisualPair({ store: createVisualPairStore(fs), watchId, request, isCurrent: () => owns, trace });
+    return { result, transcript, files: Object.fromEntries(files().map((name) => [name, read(name)])) };
+  }
+  for (const [scenario, stage, reason] of cases) {
+    const log = [];
+    const trace = createVpcDiagnostic((line) => log.push(line));
+    const without = await attempt(scenario);
+    const withTrace = await attempt(scenario, trace);
+    assert.deepEqual(withTrace, without, scenario);
+    const summary = trace.summary();
+    assert.equal(summary.failed, stage, scenario);
+    assert.equal(summary.reason, reason, scenario);
+    assert.ok(log.length > 0 && log.every((line) => line.startsWith("FORREF_VPC_DIAG ")), scenario);
+    for (const value of [...Object.values(tuple), "private-reason-never-log", stagePath, receiptPath]) {
+      assert.ok(!log.join("\n").includes(value), scenario);
+    }
+    if (scenario === "short-write") {
+      assert.equal(summary.requested, expectedReceipt.length);
+      assert.equal(summary.written, 70);
+      assert.equal(withTrace.files[PAIR_VISUAL_RECEIPTS_FILE], torn);
+    }
+    if (scenario === "success" || scenario === "torn") {
+      assert.equal(summary.final, "paired");
+      assert.equal(withTrace.files[PAIR_VISUAL_RECEIPTS_FILE], expectedReceipt);
+      assert.equal(withTrace.files[PAIR_VISUAL_STAGE_FILE], undefined);
+      assert.equal(withTrace.transcript.filter(([op]) => op === "rpc").length, 2);
+      assert.equal(withTrace.transcript.filter(([op]) => op === "write").length, 1);
+      assert.equal(withTrace.transcript.filter(([op]) => op === "stage-write").length, 0);
+    }
+    if (scenario === "terminal-torn" || scenario === "transport-down") {
+      assert.equal(withTrace.files[PAIR_VISUAL_STAGE_FILE], initialStage);
+      assert.equal(withTrace.files[PAIR_VISUAL_RECEIPTS_FILE], scenario === "terminal-torn" ? torn : undefined);
+      assert.equal(withTrace.transcript.filter(([op]) => op === "rpc").length, 1);
+      assert.ok(!withTrace.transcript.some(([op]) => op === "rm" || op === "write" || op === "stage-write"));
+    }
+    assert.equal(withTrace.files[PAIR_CORRELATION_FILE], "historical");
+  }
+  assert.deepEqual(await attempt("success", createVpcDiagnostic(() => { throw new Error(privateError); })), await attempt("success"));
+});
+
 register(new URL("./platform/zos_hooks.js", import.meta.url));
 
 test("provision button shows compare only, then paired after ACK; a late poll on exit cannot stage", async () => {
@@ -558,4 +700,23 @@ test("provision button shows compare only, then paired after ACK; a late poll on
   reply(offer());
   await drain();
   assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), null);
+
+  const diagnosticRequests = [];
+  writeFileSync({ path: durablePath(PAIR_VISUAL_STAGE_FILE), data: JSON.stringify({ ...tuple, mode: "upgrade" }) });
+  const pending = open(async ({ method }) => {
+    diagnosticRequests.push(method);
+    return offer(tuple, "approved", "replace", 0);
+  }, false);
+  await press("VERIFY CONNECTION");
+  press("VPC DIAGNOSTIC");
+  assert.ok(labels().includes("Last pass: D03"));
+  assert.ok(labels().includes("First failure: D05"));
+  assert.ok(labels().includes("visual-binding"));
+  assert.ok(labels().includes("Bytes: requested / written: - / -"));
+  assert.ok(labels().includes("Final pairing: pending"));
+  assert.ok(!labels().includes(tuple.code));
+  assert.deepEqual(diagnosticRequests, [VISUAL_PAIR_POLL]);
+  assert.equal(platformFile(durablePath(PAIR_VISUAL_RECEIPTS_FILE)), null);
+  assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), JSON.stringify({ ...tuple, mode: "upgrade" }));
+  pending.onDestroy();
 });

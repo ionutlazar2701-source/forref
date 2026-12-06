@@ -25,6 +25,7 @@ import { ACCENT, TEXT_PRIMARY, TEXT_WARNING } from "../../../utils/theme";
 import {
   createVisualPairStore, pollVisualPair, readVisualPairState, recoverVisualPair, revokeVisualPair, verifyVisualPair,
 } from "../../../utils/visual_pairing";
+import { createVpcDiagnostic, diagnosticPairState } from "../../../utils/vpc_diagnostic";
 
 const pairStore = createVisualPairStore({
   closeSync, openSync, O_APPEND, O_CREAT, O_WRONLY, readFileSync, rmSync, statSync, writeFileSync, writeSync,
@@ -445,15 +446,42 @@ Page({
     if (at.documents) this.openConfiguration();
     else this.paint();
   },
-  ownsPairInstallation(at) {
-    if (this._closed || this._pairing !== at) return false;
+  ownsPairInstallation(at, trace) {
+    if (this._closed || this._pairing !== at) {
+      trace?.step("D01", "fail", "page-ownership");
+      return false;
+    }
     const current = readDurableInstallation({ readFileSync });
-    return current.ok && current.id === at.watchId;
+    const same = current.ok && current.id === at.watchId;
+    trace?.step("D01", same ? "info" : "fail", same ? "installation-matched" :
+      current.ok ? "installation-mismatch" : current.reason);
+    return same;
   },
   paintPhoneConnection(m) {
     const at = this._pairing;
+    if (at.diagnosticOpen && at.diagnostic) {
+      const { passed, failed, reason, requested, written, final } = at.diagnostic.summary();
+      stack(m, t("pairDiagnostic"), [
+        { label: t("pairDiagnosticPassed") + ": " + passed },
+        { label: t("pairDiagnosticFailed") + ": " + failed, color: TEXT_WARNING },
+        { label: reason, fitText: true },
+        { label: t("pairDiagnosticBytes") + ": " + (requested ?? "-") + " / " + (written ?? "-") },
+        { label: t("pairDiagnosticState") + ": " + final },
+        { label: t("back"), action: () => { at.diagnosticOpen = false; this.paint(); }, name: "provision-phone-diagnostic-back" },
+      ]);
+      return;
+    }
     const installed = this.ownsPairInstallation(at);
     const state = installed && readVisualPairState(pairStore, at.watchId);
+    if (at.diagnosticFinal) {
+      const kind = diagnosticPairState(state);
+      if (at.status === "paired" && state?.stageStatus !== "absent") {
+        at.diagnosticFinal.step("D14", "fail", "stage-retained");
+      }
+      at.diagnosticFinal.step("D14", at.diagnosticFinal.summary().failed === "-" ? "ok" : "info", "ui-final",
+        { state: kind, stage: state?.stageStatus ?? "-", disposition: at.status });
+      at.diagnosticFinal = null;
+    }
     const stateLabel = !state ? "installationUnavailable" : !state.ok
       ? (state.evidence === "unreadable" ? "documentPairUnreadable" : "documentPairConflict")
       : state.pending ? "documentPairPending" : state.paired ? "paired" : state.revoked ? "pairUnpaired" : "documentPairAbsent";
@@ -490,6 +518,11 @@ Page({
       if (comparison) action("pairCancelComparison", () => {
         if (this._comparison === comparison) this.finishVisualPair(at, "pair-cancelled");
       }, "cancel-comparison");
+      if (!this._busy && at.diagnostic) action("pairDiagnostic", () => {
+        if (this._pairing !== at || this._busy) return;
+        at.diagnosticOpen = true;
+        this.paint();
+      }, "diagnostic");
       action("back", () => this.closePhoneConnection(at), "back");
     }
     stack(m, t("phoneConnection"), rows);
@@ -510,18 +543,42 @@ Page({
     this.finishVisualPair(at, state.result);
   },
   async confirmPairing(at, verify = false) {
-    if (this._busy || !this.ownsPairInstallation(at) || at.intent) return;
+    const trace = verify ? createVpcDiagnostic() : null;
+    if (this._busy || !this.ownsPairInstallation(at, trace) || at.intent) {
+      if (trace) {
+        if (trace.summary().failed === "-") trace.step("D01", "fail", this._busy ? "busy" : "pair-intent");
+        trace.step("D14", "info", "attempt-not-started");
+        if (!this._busy && !this._closed && this._pairing === at) {
+          at.diagnostic = trace;
+          at.diagnosticFinal = trace;
+          this.paint();
+        }
+      }
+      return;
+    }
     const app = runningApp();
     const operation = {};
     at.operation = operation;
-    const isCurrent = () => at.operation === operation && this.ownsPairInstallation(at) &&
-      runningApp() === app && app?.globalData?.linkVisit === this._visit;
+    const isCurrent = () => {
+      if (at.operation !== operation) {
+        trace?.step("D01", "fail", "operation-ownership");
+        return false;
+      }
+      if (!this.ownsPairInstallation(at, trace)) return false;
+      const owns = runningApp() === app && app?.globalData?.linkVisit === this._visit;
+      if (!owns) trace?.step("D01", "fail", "visit-ownership");
+      return owns;
+    };
+    if (trace) {
+      at.diagnostic = trace;
+      trace.step("D01", "ok", "operation-started");
+    }
     this._busy = true;
     const comparison = this._comparison;
     at.status = "pair-checking";
     this.paint();
     const options = {
-      store: pairStore, watchId: at.watchId, isCurrent,
+      store: pairStore, watchId: at.watchId, isCurrent, trace,
       request: (message) => {
         const messaging = attachDeviceMessaging(app, appPlugin, this._visit);
         if (!messaging) throw new Error("transport");
@@ -532,9 +589,15 @@ Page({
     try {
       view = await (verify ? verifyVisualPair(options) : pollVisualPair({ ...options, comparison }));
     } catch (err) {
+      trace?.step("D14", "fail", "attempt-exception");
       view = { result: "pair-failed" };
     }
-    if (this._closed || this._pairing !== at || at.operation !== operation) return;
+    if (this._closed || this._pairing !== at || at.operation !== operation) {
+      trace?.step("D01", "fail", "completion-ownership");
+      trace?.step("D14", "info", "ui-not-owned");
+      return;
+    }
+    at.diagnosticFinal = trace;
     if (!isCurrent()) return this.finishVisualPair(at, "pair-kept");
     this.clearPairComparison();
     if (view.comparison && Date.now() < view.comparison.deadline) {

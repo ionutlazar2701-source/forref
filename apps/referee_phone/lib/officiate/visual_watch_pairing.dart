@@ -22,6 +22,63 @@ bool _uuid(Object? value) =>
 
 enum VisualPairMode { pair, upgrade, replace }
 
+enum _PairOperation { poll, ack, reconcile, unpair, unknown }
+
+enum _PairTrace { stagedPoll, refusal, ackReplay, ackCommit, ownership }
+
+enum _PairDiskCheck { matched, failed, notRun }
+
+enum _CommittedTuple { match, mismatch, absent, invalid }
+
+enum _PollCheck { preflight, replay }
+
+enum _PairOwnership { current, retired, unmatched }
+
+enum _PairRefusal {
+  message('message'),
+  operation('operation'),
+  storage('storage'),
+  identity('identity'),
+  sessionExpired('session-expired'),
+  session('session'),
+  candidate('candidate'),
+  associationStorage('association-storage'),
+  associationMismatch('association-mismatch');
+
+  const _PairRefusal(this.wire);
+  final String wire;
+}
+
+void _traceVPC(
+  _PairOperation operation,
+  _PairTrace stage, {
+  _CommittedTuple? committed,
+  _PairDiskCheck? readBack,
+  _PollCheck? check,
+  _PairRefusal? reason,
+  _PairOwnership? ownership,
+  bool? revoked,
+}) {
+  if (!kDebugMode) return;
+  // Only closed-vocabulary facts enter the log. No packet, tuple, record,
+  // exception, or filesystem path can be passed to the diagnostic sink.
+  try {
+    debugPrint([
+      'FORREF_VPC_DIAG',
+      if (stage == _PairTrace.stagedPoll) 'D04',
+      'hop=phone op=${operation.name} stage=${stage.name}',
+      if (committed != null) 'committed=${committed.name}',
+      if (check != null) 'check=${check.name}',
+      if (readBack != null) 'readback=${readBack.name}',
+      if (reason != null) 'reason=${reason.wire}',
+      if (ownership != null) 'ownership=${ownership.name}',
+      if (revoked != null) 'revoked=$revoked',
+    ].join(' '));
+  } on Object {
+    // Diagnostics must not change the protocol or persistence outcome.
+  }
+}
+
 typedef VisualPairTuple = ({
   String sessionId,
   String phoneInstallationId,
@@ -233,12 +290,17 @@ final class VisualWatchPairing extends ChangeNotifier {
 
   bool get verified => associationState == 'associated';
   String get associationState {
-    if (!_uuid(phoneInstallationId) || _storageUncertain || !_matchesDisk()) {
-      return 'uncertain';
-    }
+    if (_associationDiskCheck() != _PairDiskCheck.matched) return 'uncertain';
     if (_retained?.revoked == true) return 'revoked';
     if (_committed != null) return 'associated';
     return _legacyWatch == null ? 'unpaired' : 'legacy';
+  }
+
+  _PairDiskCheck _associationDiskCheck() {
+    if (!_uuid(phoneInstallationId) || _storageUncertain) {
+      return _PairDiskCheck.notRun;
+    }
+    return _matchesDisk() ? _PairDiskCheck.matched : _PairDiskCheck.failed;
   }
 
   String? get code => _pending?.code;
@@ -374,9 +436,16 @@ final class VisualWatchPairing extends ChangeNotifier {
   bool unpair({required String sessionId}) {
     final current = _retained;
     if (current == null || current.pair.tuple.sessionId != sessionId) {
+      _traceVPC(_PairOperation.unpair, _PairTrace.refusal,
+          ownership: _PairOwnership.unmatched,
+          reason: _PairRefusal.associationMismatch);
       return false;
     }
-    if (!_readBack()) return false;
+    if (!_readBack()) {
+      _traceVPC(_PairOperation.unpair, _PairTrace.refusal,
+          ownership: _PairOwnership.current, reason: _PairRefusal.storage);
+      return false;
+    }
     if (current.revoked) return true;
     final revoked = (pair: current.pair, revoked: true);
     try {
@@ -387,10 +456,14 @@ final class VisualWatchPairing extends ChangeNotifier {
     } on Object {
       _storageUncertain = true;
       _end('storage');
+      _traceVPC(_PairOperation.unpair, _PairTrace.refusal,
+          ownership: _PairOwnership.current, reason: _PairRefusal.storage);
       return false;
     }
     _retained = revoked;
     _end('unpaired');
+    _traceVPC(_PairOperation.unpair, _PairTrace.ownership,
+        ownership: _PairOwnership.current, revoked: true);
     return true;
   }
 
@@ -398,24 +471,42 @@ final class VisualWatchPairing extends ChangeNotifier {
 
   Map<String, Object?> handle(Map<String, Object?>? body) {
     _expire();
-    if (body == null) return _refuse('message');
+    if (body == null) {
+      return _refuse(_PairOperation.unknown, _PairRefusal.message);
+    }
     final fields = {...body}
       ..remove('protocolVersion')
       ..remove('operation');
-    if (body['operation'] == 'pair.visual.reconcile') {
+    final operation = switch (body['operation']) {
+      'pair.visual.poll' => _PairOperation.poll,
+      'pair.visual.ack' => _PairOperation.ack,
+      'pair.visual.reconcile' => _PairOperation.reconcile,
+      _ => _PairOperation.unknown,
+    };
+    if (operation == _PairOperation.reconcile) {
       return _reconcile(fields);
     }
-    if (associationState == 'uncertain' && _pending?.recovering != true) {
-      return _refuse('storage');
+    final preflight = _associationDiskCheck();
+    if (preflight != _PairDiskCheck.matched && _pending?.recovering != true) {
+      if (kDebugMode &&
+          operation == _PairOperation.poll &&
+          _hasTupleFields(fields)) {
+        _traceVPC(operation, _PairTrace.stagedPoll,
+            committed: _committedMatch(_tuple(fields), _committed),
+            check: _PollCheck.preflight,
+            readBack: preflight);
+      }
+      return _refuse(operation, _PairRefusal.storage);
     }
-    return switch (body['operation']) {
-      'pair.visual.poll' => _poll(fields),
-      'pair.visual.ack' => _ack(fields),
-      _ => _refuse('operation'),
+    return switch (operation) {
+      _PairOperation.poll => _poll(fields),
+      _PairOperation.ack => _ack(fields),
+      _ => _refuse(operation, _PairRefusal.operation),
     };
   }
 
   Map<String, Object?> _reconcile(Map<String, Object?> fields) {
+    const operation = _PairOperation.reconcile;
     if (fields.length != 4 ||
         !fields.keys
             .every((key) => _identityKeys.contains(key) || key == 'revoked') ||
@@ -423,9 +514,11 @@ final class VisualWatchPairing extends ChangeNotifier {
         fields['phoneInstallationId'] != phoneInstallationId ||
         fields['watchInstallationId'] == phoneInstallationId ||
         fields['revoked'] is! bool) {
-      return _refuse('message');
+      return _refuse(operation, _PairRefusal.message);
     }
-    if (associationState == 'uncertain') return _refuse('association-storage');
+    if (associationState == 'uncertain') {
+      return _refuse(operation, _PairRefusal.associationStorage);
+    }
     final session = fields['sessionId'] as String;
     final current = _retained;
     try {
@@ -436,15 +529,21 @@ final class VisualWatchPairing extends ChangeNotifier {
           !_identity(evidence.pair.tuple)
               .entries
               .every((entry) => fields[entry.key] == entry.value)) {
-        return _refuse('association-mismatch');
+        return _refuse(operation, _PairRefusal.associationMismatch,
+            ownership: _PairOwnership.unmatched);
       }
       if (isCurrent &&
           fields['revoked'] == true &&
           !unpair(sessionId: session)) {
-        return _refuse('association-storage');
+        return _refuse(operation, _PairRefusal.associationStorage,
+            ownership: _PairOwnership.current);
       }
       final revoked = !isCurrent || _retained?.revoked == true;
       if (!revoked && status == 'checking') _change('verified');
+      _traceVPC(operation, _PairTrace.ownership,
+          ownership:
+              isCurrent ? _PairOwnership.current : _PairOwnership.retired,
+          revoked: revoked);
       return {
         'ok': true,
         'disposition': 'verified',
@@ -452,37 +551,70 @@ final class VisualWatchPairing extends ChangeNotifier {
         'revoked': revoked,
       };
     } on Object {
-      return _refuse('association-storage');
+      return _refuse(operation, _PairRefusal.associationStorage);
     }
   }
 
+  static bool _hasTupleFields(Map<String, Object?> fields) =>
+      fields.length == 4 && fields.keys.every(_tupleKeys.contains);
+
+  static _CommittedTuple _committedMatch(
+      VisualPairTuple? sent, VisualPairCommitted? committed) {
+    if (sent == null) return _CommittedTuple.invalid;
+    if (committed == null) return _CommittedTuple.absent;
+    return sent == committed.tuple
+        ? _CommittedTuple.match
+        : _CommittedTuple.mismatch;
+  }
+
   Map<String, Object?> _poll(Map<String, Object?> fields) {
+    const operation = _PairOperation.poll;
+    _CommittedTuple? stagedMatch;
+    void traceStaged([_PairDiskCheck check = _PairDiskCheck.notRun]) {
+      if (stagedMatch == null) return;
+      _traceVPC(operation, _PairTrace.stagedPoll,
+          committed: stagedMatch, check: _PollCheck.replay, readBack: check);
+    }
+
+    Map<String, Object?> refuse(_PairRefusal reason) {
+      traceStaged();
+      return _refuse(operation, reason);
+    }
+
     final watch = fields['watchInstallationId'];
     if (!_uuid(watch) || watch == phoneInstallationId) {
-      return _refuse('identity');
+      return refuse(_PairRefusal.identity);
     }
     final pending = _pending;
-    if (fields.length == 4 && fields.keys.every(_tupleKeys.contains)) {
+    if (_hasTupleFields(fields)) {
       final sent = _tuple(fields);
-      if (sent == null) return _refuse('message');
+      if (sent == null) {
+        stagedMatch = _CommittedTuple.invalid;
+        return refuse(_PairRefusal.message);
+      }
       final committed = _committed;
       if (committed != null && sent == committed.tuple) {
-        if (!_readBack()) return _refuse('storage');
+        stagedMatch = _CommittedTuple.match;
+        final readBack = _readBack();
+        traceStaged(readBack ? _PairDiskCheck.matched : _PairDiskCheck.failed);
+        if (!readBack) return _refuse(operation, _PairRefusal.storage);
         return _offer(sent, committed.mode, 0, 'approved');
       }
+      stagedMatch =
+          committed == null ? _CommittedTuple.absent : _CommittedTuple.mismatch;
       if (pending == null || !pending.approved || sent != _binding(pending)) {
-        return _refuse('session-expired');
+        return refuse(_PairRefusal.sessionExpired);
       }
     } else if (fields.length != 1) {
-      return _refuse('message');
+      return refuse(_PairRefusal.message);
     }
-    if (pending == null) return _refuse('session-expired');
+    if (pending == null) return refuse(_PairRefusal.sessionExpired);
     if ((pending.watch != null && pending.watch != watch) ||
         (pending.mode == VisualPairMode.upgrade &&
             pending.expectedWatch != watch) ||
         (pending.mode == VisualPairMode.replace &&
             pending.expectedWatch == watch)) {
-      return _refuse('candidate');
+      return refuse(_PairRefusal.candidate);
     }
     if (pending.watch == null) {
       pending.watch = watch as String;
@@ -491,27 +623,35 @@ final class VisualWatchPairing extends ChangeNotifier {
     final remaining = (pending.deadline - _elapsed()).inMilliseconds;
     if (remaining <= 0) {
       _end('expired');
-      return _refuse('session-expired');
+      return refuse(_PairRefusal.sessionExpired);
     }
+    traceStaged();
     return _offer(_binding(pending), pending.mode, remaining,
         pending.approved ? 'approved' : 'compare');
   }
 
   Map<String, Object?> _ack(Map<String, Object?> fields) {
-    if (fields.length != 4 || !fields.keys.every(_tupleKeys.contains)) {
-      return _refuse('message');
+    const operation = _PairOperation.ack;
+    Map<String, Object?> refuse(_PairRefusal reason) =>
+        _refuse(operation, reason);
+
+    if (!_hasTupleFields(fields)) {
+      return refuse(_PairRefusal.message);
     }
     final sent = _tuple(fields);
-    if (sent == null) return _refuse('identity');
+    if (sent == null) return refuse(_PairRefusal.identity);
     if (_committed?.tuple == sent) {
-      return _readBack() ? _confirmed(sent) : _refuse('storage');
+      final readBack = _readBack();
+      _traceVPC(operation, _PairTrace.ackReplay,
+          readBack: readBack ? _PairDiskCheck.matched : _PairDiskCheck.failed);
+      return readBack ? _confirmed(sent) : refuse(_PairRefusal.storage);
     }
     final pending = _pending;
     if (pending == null || sent.sessionId != pending.id) {
-      return _refuse('session-expired');
+      return refuse(_PairRefusal.sessionExpired);
     }
     if (!pending.approved || sent != _binding(pending)) {
-      return _refuse('session');
+      return refuse(_PairRefusal.session);
     }
     try {
       if (pending.recovering) {
@@ -522,18 +662,20 @@ final class VisualWatchPairing extends ChangeNotifier {
             (raw != null && !_store._keepUncertain(pending.id, raw)) ||
             (staged != null &&
                 !_store._keepUncertain(pending.id, staged, pending: true))) {
-          return _refuse('storage');
+          return refuse(_PairRefusal.storage);
         }
       } else {
-        if (!_readBack()) return _refuse('storage');
+        if (!_readBack()) return refuse(_PairRefusal.storage);
         final prior = _retained;
-        if (prior != null && !_store._keep(prior)) return _refuse('storage');
+        if (prior != null && !_store._keep(prior)) {
+          return refuse(_PairRefusal.storage);
+        }
       }
     } on Object {
-      return _refuse('storage');
+      return refuse(_PairRefusal.storage);
     }
     _expire();
-    if (_pending != pending) return _refuse('session-expired');
+    if (_pending != pending) return refuse(_PairRefusal.sessionExpired);
     final saved = (tuple: sent, mode: pending.mode);
     final committed = pending.recovering
         ? _store._commit((pair: saved, revoked: false), recovery: true)
@@ -544,17 +686,23 @@ final class VisualWatchPairing extends ChangeNotifier {
       try {
         if (_store.read() != saved) {
           if (_readBack()) _change('storage');
-          return _refuse('storage');
+          _traceVPC(operation, _PairTrace.ackCommit,
+              readBack: _PairDiskCheck.failed);
+          return refuse(_PairRefusal.storage);
         }
       } on Object {
         _storageUncertain = true;
         _change('storage');
-        return _refuse('storage');
+        _traceVPC(operation, _PairTrace.ackCommit,
+            readBack: _PairDiskCheck.failed);
+        return refuse(_PairRefusal.storage);
       }
     }
     _retained = (pair: saved, revoked: false);
     _storageUncertain = false;
     _end('verified');
+    _traceVPC(operation, _PairTrace.ackCommit,
+        readBack: _PairDiskCheck.matched);
     return _confirmed(sent);
   }
 
@@ -604,11 +752,16 @@ final class VisualWatchPairing extends ChangeNotifier {
         ..._json(tuple),
       };
 
-  Map<String, Object?> _refuse(String reason) => {
-        'disposition': 'refused',
-        'ok': false,
-        'reason': reason,
-      };
+  Map<String, Object?> _refuse(_PairOperation operation, _PairRefusal reason,
+      {_PairOwnership? ownership}) {
+    _traceVPC(operation, _PairTrace.refusal,
+        reason: reason, ownership: ownership);
+    return {
+      'disposition': 'refused',
+      'ok': false,
+      'reason': reason.wire,
+    };
+  }
 
   void _expire() {
     final pending = _pending;
