@@ -38,6 +38,21 @@ The rehearsal derives its clock from the existing non-official UTC segment engin
 
 Each action creates one bounded file in the separate `data://forref_rehearsal_v1.*` namespace. The files bind to the original document digest, Match ID and Watch ID. A reopen verifies and replays contiguous entries, and a stale action cannot overwrite an existing entry. Missing middle entries, altered bytes or a partial write fail closed. Loss of a suffix or all files is not distinguishable from an earlier rehearsal, and the adapter does not prove cross-runtime exclusion or power-loss durability. The rehearsal is capped at 256 actions per match. No legacy association, sporting journal, issued document, or installation identity is changed.
 
+## Build 121: three-page live match
+
+Install this Watch update **in place**. Keep Android `0.0.1` (119), the existing association and app data. Do not uninstall or clear storage. Reopen Zepp after the Watch install so the Side Service updates. The phone protocol is unchanged.
+
+- **Amazfit Bip 6:** App ID `29566`, version `1.0.121` (121), Watch and Side Service stamp `rehearsal-carousel-121`, functional revision `ff3ac46bbac832b2880d082fc8af7f60c4a083c8`, package source `39db1f43e743503d4af10bb030d998e4d5461bc1`. [ZAB](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2F29566-FORREF-1.0.121-20261206231809.zab), SHA-256 `ad98bad48d9c9a6abbf205146fa6561518dd0590cb4f1fb8d32e8583c54b0094`. Scan the [install QR](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2FFORREF-1.0.121-Bip6-install.png) in **Zepp → Profile → Amazfit Bip 6 → Developer Mode**. It expires **14 December 2026 at 01:18:12 EET (Europe/Bucharest)**.
+
+On a disposable received match, with the phone disconnected:
+
+1. After the coin toss the match opens on the clock: teams, `0–0`, and the condition line.
+2. Swipe right for **Match controls** (Start Game, then Pause, End 1st Half, and Suspend Game). Swipe left for **Sanctions**. On this screen, swipe left does not leave the match. The Back button and the physical key still do. Pre-Game, coin toss, card selection, and the finished screen keep swipe left as Back.
+3. Confirm **Suspend Game**. The clock stays frozen, and a team can still be opened from **Sanctions**. **Resume Game** continues the half.
+4. At half-time the break countdown stays visible on all three pages. **First-half events** stay on **Match controls**.
+
+Accept the swipe only after using it on the physical Bip 6. A cloud package check does not certify the gesture, heart rate, GPS, or distance.
+
 ## Build 120: referee condition on the live match
 
 Install this Watch update **in place**. Keep Android `0.0.1` (119), the existing association and app data. Do not uninstall or clear storage. Reopen Zepp after the Watch install so the Side Service updates. The phone protocol is unchanged.
