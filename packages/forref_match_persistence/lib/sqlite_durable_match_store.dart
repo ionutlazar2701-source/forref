@@ -905,14 +905,11 @@ final class SqliteDurableMatchStore
     return allows == null || await allows(matchId);
   }
 
-  /// Fences the local seal against legacy provision/authority and rechecks the
-  /// intended paired installation under the existing writer lock. This
-  /// transaction does not write: the callback's setup DB owns the atomic seal.
+  /// Fences the local seal against legacy provision/authority. The phone
+  /// callback verifies association under this fence. This transaction does not
+  /// write: the callback's setup DB owns the atomic seal.
   Future<String?> guardMatchDocumentIssuance({
     required String matchId,
-    required String pairingMatchId,
-    required String recipientInstallationId,
-    required String principalId,
     required Future<void> Function() seal,
   }) {
     return _serialized(() async {
@@ -924,26 +921,6 @@ final class SqliteDurableMatchStore
             _matchHasCommittedRecordsLocked(matchId) ||
             _readIdentityEventsLocked(matchId).isNotEmpty) {
           return 'document-legacy-evidence';
-        }
-        final pair = _readWatchProvisionStageLocked(pairingMatchId);
-        if (pair == null ||
-            pair.stage != 'CONFIG_PREPARED' ||
-            pair.writerDeviceId != recipientInstallationId ||
-            pair.principalId != principalId ||
-            !_canonicalMatchesLock(
-              stage: pair,
-              matchId: pairingMatchId,
-              contentHash: pair.contentHash,
-              writerDeviceId: recipientInstallationId,
-              principalId: principalId,
-            ) ||
-            projectIdentity(
-                  stagePresent: true,
-                  stageWriterId: pair.writerDeviceId,
-                  events: _readIdentityEventsLocked(pairingMatchId),
-                ).eligibleDigest ==
-                null) {
-          return 'document-pairing';
         }
         await seal();
         return null;

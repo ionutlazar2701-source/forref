@@ -411,6 +411,33 @@ class AppLocalizationsRo extends AppLocalizations {
   String get watchPairConnect => 'Conectează ceasul';
 
   @override
+  String get watchDocumentOffer => 'Oferă documentul meciului';
+
+  @override
+  String get watchDocumentChoose =>
+      'Selectează mai jos un meci salvat pentru a oferi configurația.';
+
+  @override
+  String get watchDocumentOffered =>
+      'Oferta este deschisă timp de cinci minute. Importul pe ceas este dezactivat.';
+
+  @override
+  String get watchDocumentAssociation =>
+      'Este necesară o asociere vizuală verificată.';
+
+  @override
+  String get watchDocumentCapacity =>
+      'Sunt deja trei oferte deschise. Încearcă din nou după ce expiră una.';
+
+  @override
+  String get watchDocumentRecipient =>
+      'Acest document a fost emis pentru alt ceas.';
+
+  @override
+  String get watchDocumentUnavailable =>
+      'Acest meci nu poate fi oferit ca document de meci.';
+
+  @override
   String get watchVisualOpen => 'Deschide Asociere vizuală pe ceas.';
 
   @override

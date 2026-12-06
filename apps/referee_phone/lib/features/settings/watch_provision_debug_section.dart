@@ -29,6 +29,7 @@ class _WatchProvisionDebugSectionState
   WatchProvisionDebugBridge? _observedTransfer;
   WatchSyncCoordinator? _sync;
   String _transferStatus = '';
+  ({String matchId, String status})? _documentOffer;
   List<Match> _matches = const [];
   String? _matchId;
   String _status = '';
@@ -128,6 +129,21 @@ class _WatchProvisionDebugSectionState
             title: Text(l10n.watchTransferSend),
             subtitle: Text(_transferSubtitle(l10n)),
             onTap: _sendToWatch,
+          ),
+          ListTile(
+            title: Text(l10n.watchDocumentOffer),
+            subtitle: Text(
+                _documentOffer == null || _documentOffer?.matchId != _matchId
+                    ? l10n.watchDocumentChoose
+                    : switch (_documentOffer?.status) {
+                        'offered' => l10n.watchDocumentOffered,
+                        'association' => l10n.watchDocumentAssociation,
+                        'capacity' => l10n.watchDocumentCapacity,
+                        'offline' => l10n.watchLinkOffline,
+                        'recipient' => l10n.watchDocumentRecipient,
+                        _ => l10n.watchDocumentUnavailable,
+                      }),
+            onTap: _matchId == null ? null : _offerDocument,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -320,6 +336,16 @@ class _WatchProvisionDebugSectionState
 
   Future<void> _startVisual({bool replace = false}) async {
     await _sync?.startVisualPairing(replace: replace);
+  }
+
+  Future<void> _offerDocument() async {
+    final sync = _sync;
+    final matchId = _matchId;
+    if (sync == null || matchId == null) return;
+    final status = await sync.offerMatchDocument(matchId);
+    if (mounted) {
+      setState(() => _documentOffer = (matchId: matchId, status: status));
+    }
   }
 
   Future<void> _authorizeReplacement() async {

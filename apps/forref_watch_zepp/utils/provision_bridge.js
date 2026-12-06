@@ -2,6 +2,7 @@ import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { commitVerifiedAssignment, fileAssignmentStore } from "./assignment_store.js";
 import { readAssignedMatchScore } from "./assigned_match_score.js";
 import { BUILD_CODE, BUILD_NAME, BUILD_REV, BUILD_VERSION } from "./build_stamp.js";
+import { configurationGatewayPacket, configurationRefusal, isControlledConfiguration, readConfigurationHttpBody, readConfigurationReply } from "./controlled_document_wire.js";
 import { initializeEmptyMatchMemory, prepareEmptyMatchMemory, readEmptyMatchMemory } from "./empty_match_memory.js";
 import { sanitizeWitness } from "./identity_witness.js";
 import { durablePath } from "./installation_continuity.js";
@@ -52,10 +53,10 @@ export function blockedDuringPrepare(method) {
 function freshRequestId(deps, current) {
   const next = deps && typeof deps.allocate === "function" ? deps.allocate() : "";
   if (UUID.test(next) && next !== current) return next;
-  return uuid();
+  return newProvisionRequestId();
 }
 
-function uuid() {
+export function newProvisionRequestId() {
   const bytes = new Array(16);
   for (let i = 0; i < 16; i += 1) bytes[i] = Math.floor(Math.random() * 256);
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -210,7 +211,7 @@ export function loadCorrelation(store, installationId, allocate) {
     }
     return { ok: true, reason: "", requestId: record.requestId, generation: 1, phase: record.phase, matchId: record.matchId, contentHash: record.contentHash };
   }
-  const requestId = allocate ? allocate() : uuid();
+  const requestId = allocate ? allocate() : newProvisionRequestId();
   if (!UUID.test(requestId)) return { ok: false, reason: "correlation", requestId: "" };
   return saveCorrelation(store, {
     installationId: installationId,
@@ -1258,9 +1259,33 @@ function dispatchVisualPair(req, fetchImpl, endpoint) {
   }, PROVISION_DEADLINE_MS).catch((err) => ({ ok: false, reason: classifyFetchFailure(err) }));
 }
 
+function dispatchControlledConfiguration(req, fetchImpl, endpoint) {
+  if (req.route !== "configuration") return Promise.resolve(configurationRefusal("operation"));
+  const packet = configurationGatewayPacket(req.method, req.params);
+  if (!packet) return Promise.resolve(configurationRefusal("message"));
+  return fetchWithDeadline(async () => {
+    const response = await fetchImpl({
+      url: endpoint,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(packet),
+    });
+    const status = response && (response.status ?? response.statusCode);
+    const body = await readConfigurationHttpBody(response);
+    const reply = readConfigurationReply(req.method, req.params, body);
+    if (reply && !reply.ok) return reply;
+    if (status !== 200) return configurationRefusal("http-refusal");
+    return reply || configurationRefusal("configuration-response");
+  }, PROVISION_DEADLINE_MS).catch((err) => configurationRefusal(classifyFetchFailure(err)));
+}
+
 export function dispatchSideRequest(req, fetchImpl, url) {
   const endpoint = url || PROVISION_BRIDGE_URL;
   const method = req && req.method ? req.method : "";
+  if (isControlledConfiguration(method)) {
+    return req.protocolVersion === 1 ? dispatchControlledConfiguration(req, fetchImpl, endpoint) :
+      Promise.resolve(configurationRefusal("protocol-version"));
+  }
   const params = (req && req.params) || {};
   const requestId = params.requestId || "";
   if (method === SELECTED_MATCH_PROTOCOL_V1 && params.controlled !== true) {

@@ -1,0 +1,336 @@
+import assert from "node:assert/strict";
+import { readFileSync as file } from "node:fs";
+import { register } from "node:module";
+import test from "node:test";
+import { assignmentDigestName, assignmentFileName } from "../utils/assignment_store.js";
+import { createControlledDocumentFetch } from "../utils/controlled_document_fetch.js";
+import { CONFIGURATION_FETCH, CONFIGURATION_LIST, MAX_DOCUMENT_BYTES } from "../utils/controlled_document_wire.js";
+import { durablePath, PAIR_VISUAL_RECEIPTS_FILE, PAIR_VISUAL_STAGE_FILE } from "../utils/installation_continuity.js";
+import { INSTALLATION_FILE } from "../utils/installation_id.js";
+import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
+import { MATCH_REGISTRY_FILE, transferRootName } from "../utils/match_registry.js";
+import { dispatchSideRequest, PROVISION_BRIDGE_URL, PROVISION_PAGE_TIMEOUT_MS } from "../utils/provision_bridge.js";
+import { sha256Hex } from "../utils/sha256_hex.js";
+import { createVisualPairStore } from "../utils/visual_pairing.js";
+import * as fs from "./platform/fs_backend.js";
+import { liveWidgets, resetWidgets } from "./platform/zos_bundle.js";
+
+const mdl = JSON.parse(file(new URL("./fixtures/mdl_02_match_document.json", import.meta.url), "utf8"));
+const { assignmentCanonical } = JSON.parse(file(new URL("./fixtures/mm_02_verified_empty_score.json", import.meta.url), "utf8"));
+const { recipientInstallationId: watchInstallationId, issuerInstallationId: phoneInstallationId } = mdl;
+const { matchId } = JSON.parse(assignmentCanonical);
+const otherMatch = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const thirdMatch = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const otherPhone = "55555555-5555-4555-8555-555555555555";
+const newSession = "66666666-6666-4666-8666-666666666666";
+const associationId = "33333333-3333-4333-8333-333333333333";
+const peer = { phoneInstallationId, watchInstallationId, associationId };
+const matches = [
+  { matchId, label: "A45 · Șoimii" },
+  { matchId: otherMatch, label: "B35 🏟" },
+  { matchId: thirdMatch, label: "ABCDEFGHIJKLMNOPQRST · This is an extra long name · cccccc" },
+];
+const doc = buildMatchDocumentV1(assignmentCanonical);
+const write = (name, data) => fs.writeFileSync({ path: durablePath(name), data });
+const receipt = ({ sessionId = associationId, phone = phoneInstallationId, watch = watchInstallationId, mode = "pair" } = {}) =>
+  JSON.stringify({ sessionId, phoneInstallationId: phone, watchInstallationId: watch, mode }) + "\n";
+const stage = ({ sessionId = newSession, phone = otherPhone, watch = watchInstallationId, mode = "replace" } = {}) =>
+  JSON.stringify({ sessionId, phoneInstallationId: phone, watchInstallationId: watch, code: "W9Z2A", mode });
+
+function seed() {
+  fs.resetPlatformFiles();
+  write(INSTALLATION_FILE, watchInstallationId);
+  write(PAIR_VISUAL_RECEIPTS_FILE, receipt());
+}
+
+function snapshot() {
+  return fs.platformPaths().sort().map((path) => [path, fs.platformFile(path)]);
+}
+
+function requestId(index) {
+  return "40000000-0000-4000-8000-" + String(index).padStart(12, "0");
+}
+
+function prepared(params, fields) {
+  return { ok: true, disposition: "prepared", ...params, ...fields };
+}
+
+function fetchReply(params, document = doc) {
+  return prepared(params, { documentHash: document.documentHash, canonical: document.canonical });
+}
+
+const listReply = (params) => prepared(params, { matches });
+
+function client() {
+  let serial = 0;
+  const requests = [];
+  const fetcher = createControlledDocumentFetch({ fs, pairStore: createVisualPairStore(fs), allocate: () => requestId(++serial) });
+  const at = (reply) => ({
+    watchId: watchInstallationId, isCurrent: () => true,
+    request: async (message) => { requests.push(message); return reply(message.params); },
+  });
+  return { fetcher, requests, at };
+}
+
+test("Side Service posts exact versioned list/fetch packets and preserves only prepared/refused envelopes", async () => {
+  const posts = [];
+  let reply;
+  const adapter = async (options) => {
+    assert.equal(options.url, PROVISION_BRIDGE_URL);
+    assert.equal(options.method, "POST");
+    assert.deepEqual(options.headers, { "Content-Type": "application/json" });
+    posts.push(JSON.parse(options.body));
+    return reply;
+  };
+  const list = { method: CONFIGURATION_LIST, protocolVersion: 1, route: "configuration", params: { requestId: requestId(1), ...peer } };
+  const fetch = { ...list, method: CONFIGURATION_FETCH, params: { requestId: requestId(2), ...peer, matchId } };
+  reply = { status: 200, text: async () => JSON.stringify(listReply(list.params)) };
+  assert.deepEqual(await dispatchSideRequest(list, adapter), listReply(list.params));
+  reply = { status: 200, body: fetchReply(fetch.params) };
+  assert.deepEqual(await dispatchSideRequest(fetch, adapter), fetchReply(fetch.params));
+  const refusal = { ok: false, disposition: "refused", reason: "association" };
+  reply = { status: 409, body: JSON.stringify(refusal) };
+  assert.deepEqual(await dispatchSideRequest(fetch, adapter), refusal);
+  reply = { status: 409, body: fetchReply(fetch.params) };
+  assert.equal((await dispatchSideRequest(fetch, adapter)).reason, "http-refusal");
+  assert.deepEqual(posts, [
+    { protocolVersion: 1, operation: "configuration.list", ...list.params },
+    ...Array.from({ length: 3 }, () => ({ protocolVersion: 1, operation: "configuration.fetch", ...fetch.params })),
+  ]);
+  for (const [invalid, reason] of [
+    [{ ...list, protocolVersion: "1" }, "protocol-version"],
+    [{ ...fetch, route: "pair" }, "operation"],
+    [{ ...list, params: { ...list.params, matchId } }, "message"],
+    [{ ...list, params: { ...list.params, phoneInstallationId: watchInstallationId } }, "message"],
+    [{ ...list, params: { ...list.params, associationId: associationId + "\n" } }, "message"],
+    [{ ...fetch, params: { ...fetch.params, matchId: matchId.toUpperCase() } }, "message"],
+    [{ ...fetch, params: list.params }, "message"],
+    [{ ...fetch, params: { ...fetch.params, durable: true } }, "message"],
+  ]) {
+    const replied = await dispatchSideRequest(invalid, () => assert.fail("invalid method must not fetch"));
+    assert.deepEqual(replied, { ok: false, disposition: "refused", reason });
+  }
+});
+
+test("gateway rejects malformed UTF-8 and bounds the canonical string by UTF-8 bytes", async () => {
+  const params = { requestId: requestId(1), ...peer, matchId };
+  const request = { method: CONFIGURATION_FETCH, protocolVersion: 1, route: "configuration", params };
+  const raw = Buffer.from(JSON.stringify(fetchReply(params)));
+  const invalid = Buffer.from(raw);
+  invalid[raw.indexOf(Buffer.from("Ș"))] = 0xc0;
+  const body = (bytes) => () => ({ status: 200, arrayBuffer: async () => bytes });
+  assert.deepEqual(await dispatchSideRequest(request, body(raw)), fetchReply(params));
+  assert.equal((await dispatchSideRequest(request, body(invalid))).reason, "configuration-response");
+  const oversized = fetchReply(params, { ...doc, canonical: "🏟".repeat(MAX_DOCUMENT_BYTES / 4) + "x" });
+  assert.ok(oversized.canonical.length < MAX_DOCUMENT_BYTES);
+  assert.equal((await dispatchSideRequest(request, () => ({ status: 200, body: JSON.stringify(oversized) }))).reason, "configuration-response");
+  const atLimit = { ...oversized, canonical: oversized.canonical.slice(0, -1) };
+  assert.deepEqual(await dispatchSideRequest(request, () => ({ status: 200, body: JSON.stringify(atLimit) })), atLimit);
+  const replacement = { ...atLimit, canonical: "\ufffd" };
+  assert.equal((await dispatchSideRequest(request, () => ({ status: 200, body: JSON.stringify(replacement) }))).reason, "configuration-response");
+  assert.deepEqual(await dispatchSideRequest(request, () => ({
+    status: 200, body: JSON.stringify(replacement).replace("\ufffd", "\\ufffd"),
+  })), replacement);
+});
+
+test("Watch requires current, confirmed durable VPC evidence before listing and rechecks it after replies", async () => {
+  for (const corrupt of [
+    () => fs.rmSync({ path: durablePath(INSTALLATION_FILE) }),
+    () => write(INSTALLATION_FILE, "broken"),
+    () => fs.rmSync({ path: durablePath(PAIR_VISUAL_RECEIPTS_FILE) }),
+    () => write(PAIR_VISUAL_RECEIPTS_FILE, receipt({ watch: otherPhone })),
+    () => write(PAIR_VISUAL_RECEIPTS_FILE, receipt().slice(0, -4)),
+    () => write(PAIR_VISUAL_STAGE_FILE, "corrupt"),
+    () => write(PAIR_VISUAL_STAGE_FILE, stage()),
+    () => write(PAIR_VISUAL_STAGE_FILE, stage({ phone: phoneInstallationId, mode: "upgrade" })),
+  ]) {
+    seed();
+    corrupt();
+    const before = snapshot();
+    const { fetcher, at, requests } = client();
+    assert.equal((await fetcher.list(at(listReply))).reason, "association");
+    assert.equal(requests.length, 0);
+    assert.deepEqual(snapshot(), before);
+  }
+  seed();
+  const { fetcher, at } = client();
+  const moved = await fetcher.list(at((params) => {
+    write(PAIR_VISUAL_RECEIPTS_FILE, receipt() + receipt({ sessionId: newSession, phone: otherPhone, mode: "replace" }));
+    return listReply(params);
+  }));
+  assert.equal(moved.reason, "association");
+  const fresh = await fetcher.list(at(listReply));
+  assert.equal(fresh.catalogue.associationId, newSession);
+  assert.equal(fresh.catalogue.phoneInstallationId, otherPhone);
+});
+
+test("Watch requires an explicit current list selection and validates every reply binding and MDL-02 encoding", async () => {
+  seed();
+  const { fetcher, at, requests } = client();
+  const before = snapshot();
+  for (const change of [
+    { phoneInstallationId: otherPhone },
+    { watchInstallationId: otherPhone },
+    { associationId: newSession },
+    { requestId: requestId(99) },
+    { durable: true },
+    { matches: [...matches, { matchId: newSession, label: "Unlisted" }] },
+    { matches: [matches[0], matches[0]] },
+    { matches: [{ ...matches[0], participant: "not a label" }] },
+  ]) {
+    assert.equal((await fetcher.list(at((params) => ({ ...listReply(params), ...change })))).reason, "configuration-response");
+  }
+  const { catalogue } = await fetcher.list(at(listReply));
+  assert.ok(catalogue);
+  const count = requests.length;
+  assert.equal((await fetcher.fetch({ ...at(fetchReply), offers: catalogue })).reason, "selection");
+  assert.equal((await fetcher.fetch({ ...at(fetchReply), offers: { ...catalogue }, matchId })).reason, "selection");
+  assert.equal((await fetcher.fetch({ ...at(fetchReply), offers: catalogue, matchId: newSession })).reason, "selection");
+  assert.equal(requests.length, count);
+  const changedMatch = buildMatchDocumentV1(assignmentCanonical.replace(matchId, otherMatch));
+  const changedRecipient = buildMatchDocumentV1(assignmentCanonical.replace(watchInstallationId, otherPhone));
+  const rehash = (canonical) => ({ canonical, documentHash: sha256Hex(canonical) });
+  for (const bad of [changedMatch, changedRecipient,
+    rehash(doc.canonical + "\n"),
+    rehash(doc.canonical.replace("Ș", "\\u0218")),
+    rehash(doc.canonical.replace('"records":[]', '"records":[{}]')),
+    rehash(doc.canonical.replace('"records":[]', '"records":[],"records":[]')),
+    { ...doc, documentHash: "a".repeat(64) },
+  ]) {
+    const rejected = await fetcher.fetch({ ...at((params) => fetchReply(params, bad)), offers: catalogue, matchId });
+    assert.equal(rejected.reason, "document");
+    assert.equal(rejected.verified, undefined);
+  }
+  const result = await fetcher.fetch({ ...at(fetchReply), offers: catalogue, matchId });
+  assert.deepEqual(result.verified, { ...peer, matchId, document: doc });
+  assert.equal(result.verified.document.documentHash, mdl.vectors[0].documentHash);
+  const previous = requests.at(-1).params;
+  assert.equal((await fetcher.fetch({ ...at(() => fetchReply(previous)), offers: catalogue, matchId })).reason, "configuration-response");
+  assert.equal((await fetcher.fetch({
+    ...at((params) => ({ ...fetchReply(params), matchId: otherMatch })), offers: catalogue, matchId,
+  })).reason, "configuration-response");
+  const astral = buildMatchDocumentV1(mdl.vectors[1].headerCanonical.replace("match/🏟", matchId));
+  assert.ok((await fetcher.fetch({ ...at((params) => fetchReply(params, astral)), offers: catalogue, matchId })).verified);
+  assert.deepEqual(snapshot(), before);
+});
+
+test("Watch refuses retained legacy evidence only for the selected scope and rechecks before returning", async () => {
+  for (const [name, data] of [
+    [assignmentFileName(matchId), assignmentCanonical],
+    [assignmentFileName(matchId), "corrupt"],
+    [assignmentDigestName(matchId), doc.genesis.assignmentHash],
+    [transferRootName(matchId), "retained-root"],
+    [MATCH_REGISTRY_FILE, "{broken-legacy-registry"],
+  ]) {
+    seed();
+    write(name, data);
+    const { fetcher, at, requests } = client();
+    const before = snapshot();
+    const { catalogue } = await fetcher.list(at(listReply));
+    const rejected = await fetcher.fetch({ ...at(fetchReply), offers: catalogue, matchId });
+    assert.match(rejected.reason, /^legacy-/);
+    assert.equal(requests.length, 1);
+    assert.deepEqual(snapshot(), before);
+  }
+  seed();
+  write(assignmentFileName(otherMatch), "unrelated");
+  const { fetcher, at } = client();
+  const { catalogue } = await fetcher.list(at(listReply));
+  assert.ok((await fetcher.fetch({ ...at(fetchReply), offers: catalogue, matchId })).verified);
+  const rejected = await fetcher.fetch({ ...at((params) => {
+    write(assignmentFileName(matchId), assignmentCanonical);
+    return fetchReply(params);
+  }), offers: catalogue, matchId });
+  assert.equal(rejected.reason, "legacy-scope");
+  assert.equal(fs.platformFile(durablePath(assignmentFileName(matchId))), assignmentCanonical);
+});
+
+register(new URL("./platform/zos_hooks.js", import.meta.url));
+
+test("actual Provision actions keep legacy access, require selection, expose retry only, and discard late replies", async () => {
+  let page;
+  globalThis.Page = (spec) => { page = spec; };
+  const app = { globalData: {} };
+  globalThis.getApp = () => app;
+  await import("../page/gt/provision/index.page.js");
+  seed();
+  resetWidgets();
+  const visit = { ...page };
+  visit.onInit();
+  visit.build();
+  const labels = () => liveWidgets().map(({ props }) => props?.text);
+  const action = (label) => {
+    const button = liveWidgets().find(({ type, props }) => type === "button" && props?.text === label);
+    assert.ok(button, "missing " + label);
+    return button.props.click_func;
+  };
+  const before = snapshot();
+  const requests = [];
+  let fail = true;
+  let deferred;
+  let held = false;
+  app.globalData.linkSocketVisit = visit._visit;
+  app.globalData.messaging = {
+    onCall() {},
+    request(message, { timeout }) {
+      assert.equal(timeout, PROVISION_PAGE_TIMEOUT_MS);
+      requests.push(message);
+      return dispatchSideRequest(message, async ({ body }) => {
+        const { protocolVersion, operation, ...params } = JSON.parse(body);
+        assert.equal(protocolVersion, 1);
+        if (operation === "configuration.list") return { status: 200, body: JSON.stringify(listReply(params)) };
+        assert.equal(operation, "configuration.fetch");
+        assert.equal(params.matchId, matchId);
+        if (fail) {
+          fail = false;
+          throw new Error("deadline");
+        }
+        if (held) await new Promise((resolve) => { deferred = resolve; });
+        return { status: 200, body: JSON.stringify(fetchReply(params)) };
+      });
+    },
+  };
+  const logs = [];
+  const log = console.log;
+  console.log = (...parts) => logs.push(parts.join(" "));
+  try {
+    assert.ok(action("PAIR WATCH"));
+    assert.ok(action("RECEIVE"));
+    action("MATCH DOCS")();
+    assert.equal(requests.length, 0);
+    await action("LIST PHONE OFFERS")();
+    assert.deepEqual(requests.map(({ method }) => method), [CONFIGURATION_LIST]);
+    assert.ok(action("2. B35 🏟"));
+    assert.ok(action("3. ABCDEFGHIJKLMNOPQRST…· cccccc"));
+    await action("1. A45 · Șoimii")();
+    assert.ok(labels().includes("Not verified · retry manually"));
+    await action("1. A45 · Șoimii")();
+    assert.ok(labels().includes("Document verified · not imported"));
+    assert.notEqual(requests[1].params.requestId, requests[2].params.requestId);
+    assert.deepEqual(requests.map(({ method }) => method), [CONFIGURATION_LIST, CONFIGURATION_FETCH, CONFIGURATION_FETCH]);
+    assert.deepEqual(snapshot(), before);
+    assert.equal(labels().some((label) => /kick.off|activate|open match|saved/i.test(label || "")), false);
+    assert.equal(logs.some((line) => line.includes(assignmentCanonical) || line.includes("Șoimii") || line.includes("referee-a-Ș")), false);
+
+    held = true;
+    let pending = action("1. A45 · Șoimii")();
+    await new Promise((resolve) => setImmediate(resolve));
+    action("BACK")();
+    assert.ok(action("PAIR WATCH"));
+    action("MATCH DOCS")();
+    await action("LIST PHONE OFFERS")();
+    deferred();
+    await pending;
+    assert.ok(labels().includes("Select a match to verify"));
+    pending = action("1. A45 · Șoimii")();
+    await new Promise((resolve) => setImmediate(resolve));
+    visit.onDestroy();
+    deferred();
+    await pending;
+    assert.equal(labels().includes("Document verified · not imported"), false);
+    assert.deepEqual(snapshot(), before);
+    assert.ok(requests.every(({ method }) => [CONFIGURATION_LIST, CONFIGURATION_FETCH].includes(method)));
+  } finally {
+    console.log = log;
+  }
+});

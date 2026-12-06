@@ -2,7 +2,8 @@ import { getDeviceInfo } from "@zos/device";
 import { closeSync, openSync, O_APPEND, O_CREAT, O_WRONLY, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from "@zos/fs";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
-import { bindBack, button, clear, logDevice, paintBase, textAt } from "../../../utils/chrome";
+import { bindBack, button, clear, logDevice, paintBase, stack, textAt } from "../../../utils/chrome";
+import { createControlledDocumentFetch } from "../../../utils/controlled_document_fetch";
 import { PROVISION_ADMISSION_FILE, PROVISION_ROOT_FILE } from "../../../utils/goal_admission";
 import { readStoredText } from "../../../utils/goal_journal";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
@@ -135,6 +136,15 @@ function diagnosticCode(value, fallback) {
     : fallback;
 }
 
+function offerLabel(row, index) {
+  const display = row.label.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ");
+  const characters = Array.from(display);
+  const label = characters.length > 29
+    ? characters.slice(0, 20).join("") + "…" + characters.slice(-8).join("")
+    : display;
+  return (index + 1) + ". " + label;
+}
+
 Page({
   onInit() {
     this._view = { ok: false, id: "", reason: "", status: "" };
@@ -143,6 +153,8 @@ Page({
     this._comparison = null;
     this._pairPoll = null;
     this._pairExpiry = null;
+    this._documents = null;
+    this._documentClient = createControlledDocumentFetch({ fs: { readFileSync, statSync }, pairStore });
     this._visit = 0;
     try {
       this._visit = nextLinkVisit(runningApp());
@@ -153,6 +165,8 @@ Page({
   },
   onDestroy() {
     this._closed = true;
+    this._documentClient.invalidate();
+    this._documents = null;
     this.clearPairComparison();
     console.log("FORREF_PROVISION page=destroy visit=" + this._visit);
     try {
@@ -223,6 +237,10 @@ Page({
   paint() {
     const m = logDevice("provision");
     clear();
+    if (this._documents) {
+      this.paintConfiguration(m);
+      return;
+    }
     paintBase(m);
     const view = this._view || { ok: false, id: "", reason: "exception", status: "unavailable" };
     const card = resolveInstallationCard(m);
@@ -272,7 +290,11 @@ Page({
       textAt(card.status.x, card.status.y, card.status.w, card.status.h, t("installationUnavailable"), 18, TEXT_WARNING);
     }
     button(card.action.x, card.action.y, card.action.w, card.action.h, t("provision"), () => this.start(), null, "provision-start", m);
-    button(card.back.x, card.back.y, card.back.w, card.back.h, t("back"), () => back(), null, "provision-back", m);
+    const gap = 6;
+    const backWidth = Math.floor((card.back.w - gap) / 3);
+    button(card.back.x, card.back.y, backWidth, card.back.h, t("back"), () => back(), null, "provision-back", m);
+    button(card.back.x + backWidth + gap, card.back.y, card.back.w - backWidth - gap, card.back.h,
+      t("matchDocuments"), () => this.openConfiguration(), null, "provision-documents", m);
     const confirm = place(m, card.back.y + card.back.h + 6, 40, card.back.w);
     if (confirm.ok) {
       button(confirm.x, confirm.y, confirm.w, confirm.h, t("confirmPairing"), () => this.confirmPairing(), null, "provision-confirm", m);
@@ -301,8 +323,84 @@ Page({
   start() {
     this.begin("historical");
   },
+  openConfiguration() {
+    if (this._closed || this._busy || this._comparison || this._documents) return;
+    this._documents = { status: "documentTrial", catalogue: null };
+    this.paint();
+  },
+  closeConfiguration() {
+    if (this._closed || !this._documents) return;
+    this._documentClient.invalidate();
+    this._documents = null;
+    this._busy = false;
+    this.paint();
+  },
+  paintConfiguration(m) {
+    const at = this._documents;
+    const rows = [{ label: t(at.status), color: TEXT_WARNING }];
+    if (!this._busy) {
+      rows.push({ label: t("listDocumentOffers"), action: () => this.requestConfiguration(at), name: "provision-documents-list" });
+      const { catalogue } = at;
+      if (catalogue) {
+        catalogue.matches.forEach((row, index) => {
+          rows.push({
+            label: offerLabel(row, index),
+            action: () => {
+              if (catalogue === at.catalogue) return this.requestConfiguration(at, row.matchId);
+            },
+            name: "provision-document-offer-" + index,
+          });
+        });
+      }
+    }
+    rows.push({ label: t("back"), action: () => this.closeConfiguration(), name: "provision-documents-back" });
+    stack(m, t("matchDocuments"), rows);
+  },
+  async requestConfiguration(at, matchId) {
+    const app = runningApp();
+    const isCurrent = () => !this._closed && this._documents === at && app === runningApp() &&
+      !!app?.globalData && app.globalData.linkVisit === this._visit;
+    if (this._busy || !isCurrent()) return;
+    const watchId = this._view.id;
+    this._busy = true;
+    at.status = "checkingDocumentOffers";
+    if (!matchId) at.catalogue = null;
+    this.paint();
+    const options = {
+      watchId,
+      isCurrent,
+      request: (message) => {
+        const messaging = attachDeviceMessaging(app, appPlugin, this._visit);
+        if (!messaging) throw new Error("transport");
+        return messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS });
+      },
+    };
+    let result;
+    try {
+      result = matchId ? await this._documentClient.fetch({ ...options, matchId, offers: at.catalogue }) :
+        await this._documentClient.list(options);
+    } catch {
+      result = { ok: false };
+    }
+    if (!isCurrent()) return;
+    this._busy = false;
+    if (result.ok && result.catalogue) {
+      at.catalogue = result.catalogue;
+      at.status = result.catalogue.matches.length ? "chooseDocumentOffer" : "noDocumentOffers";
+    } else if (result.ok && result.verified) {
+      at.status = "documentVerifiedOnly";
+    } else if (result.reason === "association" || result.reason === "selection") {
+      at.catalogue = null;
+      at.status = "documentAssociationRequired";
+    } else if (result.reason === "legacy-scope" || result.reason === "legacy-evidence") {
+      at.status = "documentLegacyKept";
+    } else {
+      at.status = "documentNotVerified";
+    }
+    this.paint();
+  },
   confirmPairing() {
-    if (this._busy || this._closed || !this._view.ok) return;
+    if (this._busy || this._closed || this._documents || !this._view.ok) return;
     const watchId = this._view.id;
     const comparison = this._comparison;
     const ownsIdentity = () => {
@@ -387,7 +485,7 @@ Page({
     this.begin("enroll");
   },
   begin(kind) {
-    if (this._busy || this._closed) return;
+    if (this._busy || this._closed || this._documents) return;
     this.clearPairComparison();
     this._busy = true;
     const kept = this._view && this._view.ok && this._view.id ? this._view.id : "";

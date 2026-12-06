@@ -407,6 +407,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchPairConnect => 'Connect Watch';
 
   @override
+  String get watchDocumentOffer => 'Offer Match Document';
+
+  @override
+  String get watchDocumentChoose =>
+      'Select a saved match below to offer its configuration.';
+
+  @override
+  String get watchDocumentOffered =>
+      'Offer opened for five minutes. Watch import is disabled.';
+
+  @override
+  String get watchDocumentAssociation =>
+      'A verified visual pairing is required.';
+
+  @override
+  String get watchDocumentCapacity =>
+      'Three offers are already open. Try again when one expires.';
+
+  @override
+  String get watchDocumentRecipient =>
+      'This document was issued to a different watch.';
+
+  @override
+  String get watchDocumentUnavailable =>
+      'This match cannot be offered as a Match Document.';
+
+  @override
   String get watchVisualOpen => 'Open Visual pairing on your watch.';
 
   @override

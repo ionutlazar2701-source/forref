@@ -6,6 +6,7 @@ import 'package:referee_phone/match_application/match_application_boundary.dart'
 import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/visual_watch_pairing.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
+import 'package:referee_phone/officiate/watch_match_document_delivery.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
@@ -29,6 +30,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
   WatchProvisionDebugBridge? _transfer;
   WatchTransportGateway? _gateway;
   VisualWatchPairing? visualPairing;
+  WatchMatchDocumentDelivery? _documentDelivery;
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
   String link = 'unpaired';
@@ -62,6 +64,11 @@ class WatchSyncCoordinator extends ChangeNotifier {
         phoneInstallationId: phoneOriginDeviceId,
         store: VisualPairStore(storageRoot),
       )..addListener(_visualChanged);
+      _documentDelivery = WatchMatchDocumentDelivery(
+        database: database,
+        pairing: visualPairing!,
+        principalId: principalId,
+      );
     }
   }
 
@@ -82,6 +89,17 @@ class WatchSyncCoordinator extends ChangeNotifier {
         return visual.start(replace: replace);
       });
 
+  Future<String> offerMatchDocument(String matchId) =>
+      serializeSession(() async {
+        final delivery = _documentDelivery;
+        if (_closed || delivery == null) return 'disabled';
+        final status = await delivery.offer(matchId);
+        if (status != 'offered' || _closed) return status;
+        return await (_gateway ??= _createGateway()).start()
+            ? 'offered'
+            : 'offline';
+      });
+
   WatchProvisionDebugBridge requireTransferBridge() => _transfer ??= _register(
       WatchTransportRoute.configuration, transferWatchCorrelationName);
   WatchProvisionDebugBridge requirePairBridge() => _pair ??=
@@ -93,11 +111,30 @@ class WatchSyncCoordinator extends ChangeNotifier {
 
   WatchTransportGateway _createGateway() {
     final gateway = WatchTransportGateway(port: provisionPort);
-    gateway.register(WatchTransportRoute.visualPairing, (body) async {
-      if (_closed || !kDebugMode || visualPairing == null) {
-        return const {'disposition': 'refused', 'reason': 'disabled'};
+    gateway.register(
+      WatchTransportRoute.visualPairing,
+      (body) {
+        if (_closed || !kDebugMode || visualPairing == null) {
+          return Future.value(_deliveryDisabled);
+        }
+        // Only ACK can change the stored association. Serialize it with
+        // document issuance, without queueing the read-only poll path.
+        return body?['operation'] == 'pair.visual.ack'
+            ? serializeSession(() async =>
+                _closed ? _deliveryDisabled : visualPairing!.handle(body))
+            : Future.value(visualPairing!.handle(body));
+      },
+    );
+    gateway.register(WatchTransportRoute.configurationDocument, (body) {
+      final delivery = _documentDelivery;
+      if (_closed || !kDebugMode || delivery == null) {
+        return Future.value(_deliveryDisabled);
       }
-      return visualPairing!.handle(body);
+      return delivery.handle(
+        body,
+        (apply) =>
+            serializeSession(() async => _closed ? _deliveryDisabled : apply()),
+      );
     });
     // Preserve the existing controlled debug admission path. It is not a
     // configuration operation and cannot arm any handler or open its gate.
@@ -295,3 +332,9 @@ class WatchSyncCoordinator extends ChangeNotifier {
     await _gateway?.close();
   }
 }
+
+const _deliveryDisabled = <String, Object?>{
+  'ok': false,
+  'disposition': 'refused',
+  'reason': 'disabled',
+};

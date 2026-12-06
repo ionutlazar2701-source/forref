@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:forref_match_core/forref_match_core.dart';
@@ -8,7 +7,7 @@ import 'package:referee_phone/infrastructure/competition_rules/match_competition
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import 'package:referee_phone/officiate/verified_assignment_store.dart';
-import 'package:referee_phone/officiate/watch_pairing_session.dart';
+import 'package:referee_phone/officiate/visual_watch_pairing.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
@@ -25,6 +24,7 @@ final class MatchConfigurationBoundary {
     required this.rulesStore,
     this.storageRoot,
     this.localIssuerInstallationId,
+    this.localPrincipalId,
   });
 
   final LocalMatchDatabase database;
@@ -32,6 +32,7 @@ final class MatchConfigurationBoundary {
   final MatchCompetitionRulesStore rulesStore;
   final Directory? storageRoot;
   final String? localIssuerInstallationId;
+  final String? localPrincipalId;
 
   void bind() {
     database.bindConfigurationCommit(commitMatch);
@@ -49,27 +50,33 @@ final class MatchConfigurationBoundary {
     required String recipientInstallationId,
     required String principalId,
     required String issuerInstallationId,
+    required String associationId,
     required Future<MatchDocumentV1> Function() seal,
   }) async {
     final root = storageRoot;
     if (root == null || issuerInstallationId != localIssuerInstallationId) {
       throw ConfigurationFrozen('document-issuer');
     }
+    if (principalId != localPrincipalId) {
+      throw ConfigurationFrozen('document-pairing');
+    }
     if (!await database.hasMatchDocumentScope(matchId)) {
       throw ConfigurationFrozen('document-origin');
-    }
-    final pair = await _pairingMatchId(root);
-    if (pair == null || pair == matchId) {
-      throw ConfigurationFrozen('document-pairing');
     }
     late MatchDocumentV1 document;
     final refusal = await store.guardMatchDocumentIssuance(
       matchId: matchId,
-      pairingMatchId: pair,
-      recipientInstallationId: recipientInstallationId,
-      principalId: principalId,
       seal: () async {
-        if (await _pairingMatchId(root) != pair) {
+        VisualPairCommitted? pair;
+        try {
+          pair = VisualPairStore(root).read();
+        } on Object {
+          throw ConfigurationFrozen('document-pairing');
+        }
+        if (pair == null ||
+            pair.tuple.sessionId != associationId ||
+            pair.tuple.phoneInstallationId != issuerInstallationId ||
+            pair.tuple.watchInstallationId != recipientInstallationId) {
           throw ConfigurationFrozen('document-pairing');
         }
         _requireNoLegacyOffer(root, matchId);
@@ -78,30 +85,6 @@ final class MatchConfigurationBoundary {
     );
     if (refusal != null) throw ConfigurationFrozen(refusal);
     return document;
-  }
-
-  Future<String?> _pairingMatchId(Directory root) async {
-    final file = File('${root.path}/$pairWatchCorrelationName');
-    bool fixture(Match match) =>
-        match.teams.home.teamId == pairHomeTeamId &&
-        match.teams.away.teamId == pairAwayTeamId;
-    try {
-      final type = FileSystemEntity.typeSync(file.path, followLinks: false);
-      if (type == FileSystemEntityType.notFound) {
-        final matches = (await database.listNewestFirst()).where(fixture);
-        return matches.length == 1 ? matches.single.matchId : null;
-      }
-      if (type != FileSystemEntityType.file) return null;
-      final decoded = jsonDecode(file.readAsStringSync());
-      final id = decoded is Map ? decoded['matchId'] : null;
-      if (id is! String || id.isEmpty) return null;
-      final match = await database.getMatch(id);
-      return match != null && fixture(match) ? id : null;
-    } on FormatException {
-      return null;
-    } on FileSystemException {
-      return null;
-    }
   }
 
   void _requireNoLegacyOffer(Directory root, String matchId) {

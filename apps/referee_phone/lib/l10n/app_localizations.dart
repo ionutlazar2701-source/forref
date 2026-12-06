@@ -860,6 +860,48 @@ abstract class AppLocalizations {
   /// **'Connect Watch'**
   String get watchPairConnect;
 
+  /// No description provided for @watchDocumentOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer Match Document'**
+  String get watchDocumentOffer;
+
+  /// No description provided for @watchDocumentChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a saved match below to offer its configuration.'**
+  String get watchDocumentChoose;
+
+  /// No description provided for @watchDocumentOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer opened for five minutes. Watch import is disabled.'**
+  String get watchDocumentOffered;
+
+  /// No description provided for @watchDocumentAssociation.
+  ///
+  /// In en, this message translates to:
+  /// **'A verified visual pairing is required.'**
+  String get watchDocumentAssociation;
+
+  /// No description provided for @watchDocumentCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Three offers are already open. Try again when one expires.'**
+  String get watchDocumentCapacity;
+
+  /// No description provided for @watchDocumentRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'This document was issued to a different watch.'**
+  String get watchDocumentRecipient;
+
+  /// No description provided for @watchDocumentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This match cannot be offered as a Match Document.'**
+  String get watchDocumentUnavailable;
+
   /// No description provided for @watchVisualOpen.
   ///
   /// In en, this message translates to:

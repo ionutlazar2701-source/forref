@@ -12,6 +12,7 @@ enum WatchTransportRoute {
   pairing,
   visualPairing,
   configuration,
+  configurationDocument,
   enrollment,
   diagnostic,
   selectedDiagnostic,
@@ -60,6 +61,14 @@ final class WatchTransportGateway {
       'configuration.verified' => (
           WatchTransportRoute.configuration,
           'verified'
+        ),
+      'configuration.list' => (
+          WatchTransportRoute.configurationDocument,
+          'configuration.list'
+        ),
+      'configuration.fetch' => (
+          WatchTransportRoute.configurationDocument,
+          'configuration.fetch'
         ),
       'enrollment.pending' => (WatchTransportRoute.enrollment, 'pending'),
       'diagnostic.pending' => (WatchTransportRoute.diagnostic, 'pending'),
@@ -190,7 +199,9 @@ Future<void> _answer(
       'unavailable' => HttpStatus.serviceUnavailable,
       _ => HttpStatus.conflict,
     };
-    _write(response, answer);
+    _write(response, answer,
+        configurationDocument: answer.containsKey('associationId') &&
+            (answer.containsKey('canonical') || answer.containsKey('matches')));
     debugPrint(
       'FORREF_PROVISION tx=response disposition=$disposition reason=${answer['reason'] ?? ''} http=${response.statusCode} elapsed=${DateTime.now().difference(started).inMilliseconds}',
     );
@@ -233,8 +244,13 @@ Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
   return null;
 }
 
-void _write(HttpResponse response, Map<String, Object?> body) {
-  final bytes = utf8.encode(jsonEncode(body));
+void _write(HttpResponse response, Map<String, Object?> body,
+    {bool configurationDocument = false}) {
+  final json = jsonEncode(body);
+  // Zepp can return decoded text only. Escape literal U+FFFD in the outer
+  // JSON so the Side Service can detect decoder-inserted replacements.
+  final bytes = utf8.encode(
+      configurationDocument ? json.replaceAll('\uFFFD', r'\ufffd') : json);
   response.contentLength = bytes.length;
   response.add(bytes);
 }

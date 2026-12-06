@@ -12,6 +12,7 @@ import 'package:referee_phone/infrastructure/match_memory/match_application_comp
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/match/new_match.dart';
 import 'package:referee_phone/officiate/verified_assignment_store.dart';
+import 'package:referee_phone/officiate/visual_watch_pairing.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
@@ -20,6 +21,7 @@ import 'package:sqlite3/sqlite3.dart';
 const issuer = '11111111-1111-4111-8111-111111111111';
 const watch = '22222222-2222-4222-8222-222222222222';
 const otherWatch = '33333333-3333-4333-8333-333333333333';
+const association = '44444444-4444-4444-8444-444444444444';
 const principal = 'referee-Ș';
 const cupRules = CompetitionRulesContext(
   rulesetId: 'cup',
@@ -45,6 +47,7 @@ void main() {
       rulesStore: rules,
       storageRoot: root,
       localIssuerInstallationId: issuer,
+      localPrincipalId: principal,
     ).bind();
   }
 
@@ -75,7 +78,21 @@ void main() {
     }
   }
 
-  Future<void> pair() async {
+  Future<void> pair({String recipient = watch, String id = association}) async {
+    expect(
+        VisualPairStore(root).commit((
+          tuple: (
+            sessionId: id,
+            phoneInstallationId: issuer,
+            watchInstallationId: recipient,
+            code: 'F7K2Z',
+          ),
+          mode: VisualPairMode.pair,
+        )),
+        isTrue);
+  }
+
+  Future<void> pairLegacy() async {
     final fixture = newLocalMatch(now).copyWith(
       teams: const Teams(
         home: Team(teamId: pairHomeTeamId, name: 'Pair Home'),
@@ -131,12 +148,14 @@ void main() {
     String recipient = watch,
     String authority = principal,
     String from = issuer,
+    String pairing = association,
   }) =>
       db.issueMatchDocument(
         matchId: id,
         recipientInstallationId: recipient,
         principalId: authority,
         issuerInstallationId: from,
+        associationId: pairing,
       );
 
   test('creation commits UUID, editable configuration and empty origin',
@@ -189,6 +208,7 @@ void main() {
     ));
     await db.upsertMatch(configured);
     await rules.saveForMatch(initial.matchId, cupRules);
+    await pairLegacy(); // Eligible legacy witness is not a VPC association.
     await expectLater(
         issue(initial.matchId), throwsA(_frozen('document-pairing')));
     await pair();
@@ -225,6 +245,14 @@ void main() {
     expect(replay.genesis.assignmentHash, document.genesis.assignmentHash);
     expect(replay.genesis.genesisHash, document.genesis.genesisHash);
     expect(replay.documentHash, document.documentHash);
+    const newPair = '66666666-6666-4666-8666-666666666666';
+    await pair(recipient: otherWatch, id: newPair);
+    await expectLater(
+      issue(initial.matchId, recipient: otherWatch, pairing: newPair),
+      throwsA(_frozen('document-issuance-conflict')),
+    );
+    expect((await db.readIssuedMatchDocument(initial.matchId))!.canonical,
+        document.canonical);
     expect(
         await composition.boundary.durableStore
             .readCommittedForMatch(initial.matchId),

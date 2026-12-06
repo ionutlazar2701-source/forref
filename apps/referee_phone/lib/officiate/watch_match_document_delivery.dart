@@ -1,0 +1,224 @@
+import 'dart:convert';
+
+import 'package:referee_phone/infrastructure/database/local_match_database.dart';
+import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
+import 'package:referee_phone/officiate/visual_watch_pairing.dart';
+
+typedef _Reply = Map<String, Object?>;
+typedef _Exchange = ({
+  String requestId,
+  String phoneInstallationId,
+  String watchInstallationId,
+  String associationId,
+  String? matchId,
+});
+typedef _Offer = ({String label, String associationId, Duration until});
+
+/// Controlled transport only. Offers and correlation are volatile; the
+/// existing issuance boundary owns all durable match effects.
+final class WatchMatchDocumentDelivery {
+  WatchMatchDocumentDelivery({
+    required this.database,
+    required this.pairing,
+    required this.principalId,
+  });
+
+  final LocalMatchDatabase database;
+  final VisualWatchPairing pairing;
+  final String principalId;
+  final _clock = Stopwatch()..start();
+  final _offers = <String, _Offer>{};
+  final _pending = <String, ({_Exchange scope, Future<_Reply> reply})>{};
+  int _admitted = 0;
+  static const _offerLifetime = Duration(minutes: 5);
+  static const _exchangeLifetime = Duration(seconds: 4);
+  static const _maxOffers = 3;
+  static const _maxExchanges = 8;
+
+  bool _matches(_Exchange scope, VisualPairTuple? pair) =>
+      pair != null &&
+      pair.sessionId == scope.associationId &&
+      pair.phoneInstallationId == scope.phoneInstallationId &&
+      pair.watchInstallationId == scope.watchInstallationId;
+
+  void _prune(VisualPairTuple pair) => _offers.removeWhere((_, offer) =>
+      offer.associationId != pair.sessionId || _clock.elapsed >= offer.until);
+
+  /// Called only by the explicit phone selection action.
+  Future<String> offer(String matchId) async {
+    final pair = pairing.readVerifiedAssociation();
+    if (pair == null) return 'association';
+    if (!isMatchDocumentUuid(matchId)) return 'match';
+    _prune(pair);
+    if (!_offers.containsKey(matchId) && _offers.length >= _maxOffers) {
+      return 'capacity';
+    }
+    try {
+      final origin = await database.readMatchDocumentOrigin(matchId);
+      final match = await database.getMatch(matchId);
+      if (origin == null ||
+          match == null ||
+          origin.originSequence != 0 ||
+          origin.sportingRecordCount != 0) {
+        return 'match';
+      }
+      final issued = await database.readIssuedMatchDocument(matchId);
+      if (issued != null &&
+          (issued.genesis.writerInstallationId != pair.watchInstallationId ||
+              issued.genesis.principalId != principalId)) {
+        return 'recipient';
+      }
+      if (pairing.readVerifiedAssociation() != pair) return 'association';
+      _prune(pair);
+      if (!_offers.containsKey(matchId) && _offers.length >= _maxOffers) {
+        return 'capacity';
+      }
+      String team(String? name) => String.fromCharCodes((name ?? '')
+          .replaceAll(RegExp(r'[\x00-\x1f\x7f-\x9f\u2028\u2029]'), ' ')
+          .trim()
+          .runes
+          .take(16));
+      final home = team(match.teams.home.name);
+      final away = team(match.teams.away.name);
+      final minutes = match.settings.halfDurationSeconds ~/ 60;
+      _offers[matchId] = (
+        label: '$home – $away · $minutes′ · ${matchId.substring(30)}',
+        associationId: pair.sessionId,
+        until: _clock.elapsed + _offerLifetime,
+      );
+      return 'offered';
+    } on Object {
+      return 'storage';
+    }
+  }
+
+  Future<Map<String, Object?>> handle(
+    Map<String, Object?>? body,
+    Future<Map<String, Object?>> Function(
+      Future<Map<String, Object?>> Function(),
+    ) serialize,
+  ) async {
+    final scope = _parse(body);
+    if (scope == null) return _refuse('message');
+    final pair = pairing.readVerifiedAssociation();
+    if (!_matches(scope, pair)) return _refuse('association');
+    final previous = _pending[scope.requestId];
+    if (previous != null && previous.scope != scope) {
+      return _refuse('request-conflict');
+    }
+    if (_admitted >= _maxExchanges) return _refuse('busy');
+    _admitted++;
+    try {
+      if (previous != null) return await previous.reply;
+      final deadline = _clock.elapsed + _exchangeLifetime;
+      final reply = serialize(() => _deliver(scope, deadline));
+      _pending[scope.requestId] = (scope: scope, reply: reply);
+      try {
+        return await reply;
+      } finally {
+        _pending.remove(scope.requestId);
+      }
+    } finally {
+      _admitted--;
+    }
+  }
+
+  Future<_Reply> _deliver(_Exchange scope, Duration deadline) async {
+    if (_clock.elapsed >= deadline) return _refuse('timeout');
+    final pair = pairing.readVerifiedAssociation();
+    if (!_matches(scope, pair)) return _refuse('association');
+    _prune(pair!);
+    final matchId = scope.matchId;
+    final result = <String, Object?>{
+      'ok': true,
+      'disposition': 'prepared',
+      'requestId': scope.requestId,
+      'phoneInstallationId': scope.phoneInstallationId,
+      'watchInstallationId': scope.watchInstallationId,
+      'associationId': scope.associationId,
+    };
+    if (matchId == null) {
+      return {
+        ...result,
+        'matches': [
+          for (final entry in _offers.entries)
+            {'matchId': entry.key, 'label': entry.value.label},
+        ],
+      };
+    }
+    if (!_offers.containsKey(matchId)) return _refuse('not-offered');
+    try {
+      final document = await database.issueMatchDocument(
+        matchId: matchId,
+        issuerInstallationId: scope.phoneInstallationId,
+        recipientInstallationId: scope.watchInstallationId,
+        principalId: principalId,
+        associationId: scope.associationId,
+      );
+      if (_clock.elapsed >= deadline) return _refuse('timeout');
+      if (!_matches(scope, pairing.readVerifiedAssociation())) {
+        return _refuse('association');
+      }
+      if (utf8.encode(document.canonical).length >
+          maxMatchDocumentCanonicalBytes) {
+        return _refuse('document-size');
+      }
+      return {
+        ...result,
+        'matchId': matchId,
+        'documentHash': document.documentHash,
+        'canonical': document.canonical,
+      };
+    } on ConfigurationFrozen catch (error) {
+      return _refuse(error.reason);
+    } on Object {
+      return _refuse('storage');
+    }
+  }
+}
+
+_Reply _refuse(String reason) =>
+    {'ok': false, 'disposition': 'refused', 'reason': reason};
+
+_Exchange? _parse(Map<String, Object?>? body) {
+  if (body == null || body['protocolVersion'] != 1) return null;
+  final fetch = body['operation'] == 'configuration.fetch';
+  if (!fetch && body['operation'] != 'configuration.list') return null;
+  final keys = {
+    'protocolVersion',
+    'operation',
+    'requestId',
+    'phoneInstallationId',
+    'watchInstallationId',
+    'associationId',
+    if (fetch) 'matchId',
+  };
+  if (body.length != keys.length || !body.keys.every(keys.contains)) {
+    return null;
+  }
+  String? id(String name) {
+    final value = body[name];
+    return value is String && isMatchDocumentUuid(value) ? value : null;
+  }
+
+  final request = id('requestId');
+  final phone = id('phoneInstallationId');
+  final watch = id('watchInstallationId');
+  final association = id('associationId');
+  final match = id('matchId');
+  if (request == null ||
+      phone == null ||
+      watch == null ||
+      phone == watch ||
+      association == null ||
+      (fetch && match == null)) {
+    return null;
+  }
+  return (
+    requestId: request,
+    phoneInstallationId: phone,
+    watchInstallationId: watch,
+    associationId: association,
+    matchId: match,
+  );
+}

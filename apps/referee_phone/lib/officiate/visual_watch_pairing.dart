@@ -156,6 +156,16 @@ final class VisualWatchPairing extends ChangeNotifier {
   bool get canCancel => _pending != null && !_pending!.approved;
   bool get replacing => _pending?.mode == VisualPairMode.replace;
 
+  /// New document transport must never use [associatedWatch], which is also
+  /// used by Settings to display and upgrade a legacy peer.
+  VisualPairTuple? readVerifiedAssociation() {
+    final committed = _committed;
+    if (_storageUncertain || committed == null || !_readBack(committed)) {
+      return null;
+    }
+    return committed.tuple;
+  }
+
   void markUnavailable() => _change('offline');
 
   void restore({String? legacyWatch, bool legacyUncertain = false}) {

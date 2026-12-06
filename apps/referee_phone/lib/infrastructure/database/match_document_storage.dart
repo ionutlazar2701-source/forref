@@ -31,8 +31,13 @@ typedef MatchDocumentIssuanceGate = Future<core.MatchDocumentV1> Function({
   required String recipientInstallationId,
   required String principalId,
   required String issuerInstallationId,
+  required String associationId,
   required Future<core.MatchDocumentV1> Function() seal,
 });
+
+// Controlled v1 delivery profile. Check new documents before committing the
+// freeze, so an unexportable draft does not become immutable.
+const maxMatchDocumentCanonicalBytes = 16384;
 
 // This lowercase UUID subset also satisfies Watch match-scoped file naming:
 // ^[A-Za-z0-9-]{8,80}$. Never reinterpret or rename historical match IDs.
@@ -114,12 +119,14 @@ extension MatchDocumentStorage on LocalMatchDatabase {
     required String recipientInstallationId,
     required String principalId,
     required String issuerInstallationId,
+    required String associationId,
   }) async {
     final gate = _documentIssuance;
     if (gate == null) throw ConfigurationFrozen('document-boundary');
     if (!isMatchDocumentUuid(matchId) ||
         !isMatchDocumentUuid(recipientInstallationId) ||
         !isMatchDocumentUuid(issuerInstallationId) ||
+        !isMatchDocumentUuid(associationId) ||
         recipientInstallationId == issuerInstallationId ||
         principalId.isEmpty) {
       throw ConfigurationFrozen('document-identity');
@@ -131,6 +138,7 @@ extension MatchDocumentStorage on LocalMatchDatabase {
         recipientInstallationId: recipientInstallationId,
         principalId: principalId,
         issuerInstallationId: issuerInstallationId,
+        associationId: associationId,
         seal: () {
           if (!open) throw ConfigurationFrozen('authorization-expired');
           open = false;
@@ -198,6 +206,10 @@ extension MatchDocumentStorage on LocalMatchDatabase {
                 : null;
             if (document == null) {
               throw ConfigurationFrozen('document-configuration');
+            }
+            if (utf8.encode(document.canonical).length >
+                maxMatchDocumentCanonicalBytes) {
+              throw ConfigurationFrozen('document-size');
             }
             final binding = core.configurationReceiptBindingsV1(
               document.headerCanonical,

@@ -24,6 +24,7 @@ Future<void> main() async {
     rulesStore: rulesStore,
     storageRoot: storageRoot,
     localIssuerInstallationId: identity.originDeviceId,
+    localPrincipalId: identity.authorityPrincipalId,
   ).bind();
   final matchCaptureContext = PhoneMatchCaptureContext(
     identity: identity,
