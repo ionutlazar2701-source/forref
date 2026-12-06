@@ -122,15 +122,14 @@ void main() {
     expect(await tester.runAsync(sync.startVisualPairing), isTrue);
     final visual = sync.visualPairing!;
     final reply = visual.handle({
-      'protocolVersion': 1,
+      'protocolVersion': 2,
       'operation': 'pair.visual.poll',
       'watchInstallationId': installationId,
     });
-    final tuple =
-        Map<String, Object?>.of(reply['visual']! as Map<String, Object?>)
-          ..remove('mode')
-          ..remove('phase')
-          ..remove('remainingMs');
+    final shown =
+        Map<String, Object?>.of(reply['visual']! as Map<String, Object?>);
+    expect(shown.containsKey('mode'), isFalse);
+    expect(shown['phase'], 'compare');
     await tester.pump();
     expect(find.text(visual.code!), findsOneWidget);
     expect(find.text('Is this the same code displayed on your watch?'),
@@ -141,9 +140,11 @@ void main() {
     await tester.pump();
     expect(find.text('Visual pairing verified.'), findsNothing);
     visual.handle({
-      'protocolVersion': 1,
+      'protocolVersion': 2,
       'operation': 'pair.visual.ack',
-      ...tuple,
+      'sessionId': shown['sessionId'],
+      'phoneInstallationId': shown['phoneInstallationId'],
+      'watchInstallationId': shown['watchInstallationId'],
     });
     await tester.pump();
     expect(find.text('Visual pairing verified.'), findsOneWidget);

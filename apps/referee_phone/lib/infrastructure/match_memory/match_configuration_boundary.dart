@@ -6,8 +6,8 @@ import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart';
 import 'package:referee_phone/officiate/verified_assignment_store.dart';
-import 'package:referee_phone/officiate/visual_watch_pairing.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
@@ -67,16 +67,18 @@ final class MatchConfigurationBoundary {
     final refusal = await store.guardMatchDocumentIssuance(
       matchId: matchId,
       seal: () async {
-        VisualPairCommitted? pair;
+        VerifiedWatchAssociation? pair;
         try {
-          pair = VisualPairStore(root).read();
+          pair = DeviceAssociationStore(root).readVerified(
+            phoneInstallationId: issuerInstallationId,
+          );
         } on Object {
           throw ConfigurationFrozen('document-pairing');
         }
         if (pair == null ||
-            pair.tuple.sessionId != associationId ||
-            pair.tuple.phoneInstallationId != issuerInstallationId ||
-            pair.tuple.watchInstallationId != recipientInstallationId) {
+            pair.associationId != associationId ||
+            pair.phoneInstallationId != issuerInstallationId ||
+            pair.watchInstallationId != recipientInstallationId) {
           throw ConfigurationFrozen('document-pairing');
         }
         _requireNoLegacyOffer(root, matchId);

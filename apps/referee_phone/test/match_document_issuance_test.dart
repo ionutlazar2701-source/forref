@@ -11,6 +11,7 @@ import 'package:referee_phone/infrastructure/database/local_match_database.dart'
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/match/new_match.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart';
 import 'package:referee_phone/officiate/verified_assignment_store.dart';
 import 'package:referee_phone/officiate/visual_watch_pairing.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
@@ -80,14 +81,11 @@ void main() {
 
   Future<void> pair({String recipient = watch, String id = association}) async {
     expect(
-        VisualPairStore(root).commit((
-          tuple: (
-            sessionId: id,
-            phoneInstallationId: issuer,
-            watchInstallationId: recipient,
-            code: 'F7K2Z',
-          ),
-          mode: VisualPairMode.pair,
+        DeviceAssociationStore(root).commit(DeviceAssociationRecord(
+          associationId: id,
+          phoneInstallationId: issuer,
+          watchInstallationId: recipient,
+          paired: true,
         )),
         isTrue);
   }
@@ -208,10 +206,26 @@ void main() {
     ));
     await db.upsertMatch(configured);
     await rules.saveForMatch(initial.matchId, cupRules);
-    await pairLegacy(); // Eligible legacy witness is not a VPC association.
+    await pairLegacy(); // Eligible legacy witness is not a device association.
+    await expectLater(
+        issue(initial.matchId), throwsA(_frozen('document-pairing')));
+    final historical = VisualPairStore(root);
+    expect(
+        historical.commit((
+          tuple: (
+            sessionId: association,
+            phoneInstallationId: issuer,
+            watchInstallationId: watch,
+            code: 'F7K2Z',
+          ),
+          mode: VisualPairMode.pair,
+        )),
+        isTrue);
+    final historicalBytes = historical.file.readAsBytesSync();
     await expectLater(
         issue(initial.matchId), throwsA(_frozen('document-pairing')));
     await pair();
+    expect(historical.file.readAsBytesSync(), historicalBytes);
     await expectLater(issue(initial.matchId, recipient: otherWatch),
         throwsA(_frozen('document-pairing')));
     await expectLater(issue(initial.matchId, authority: 'other'),

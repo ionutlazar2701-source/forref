@@ -299,27 +299,27 @@ void main() {
         'verified');
     final stageBeforeReplacement = await _stage(composition, a.matchId);
     final visual = restarted.visualPairing!;
+    expect(visual.associatedWatch, isNull);
     expect(await restarted.startVisualPairing(), isTrue);
-    expect(visual.associatedWatch, watchInstallation);
     expect(visual.cancel(visual.sessionId!), isTrue);
-    expect(await restarted.startVisualPairing(replace: true), isTrue);
+    expect(await restarted.startVisualPairing(), isTrue);
     const newWatch = '77777777-7777-4777-8777-777777777777';
     final preview = await _postEndpoint(endpoint, {
-      'protocolVersion': 1,
+      'protocolVersion': 2,
       'operation': 'pair.visual.poll',
       'watchInstallationId': newWatch,
     });
     final approval =
-        Map<String, Object?>.of(preview['visual']! as Map<String, Object?>)
-          ..remove('mode')
-          ..remove('phase')
-          ..remove('remainingMs');
+        Map<String, Object?>.of(preview['visual']! as Map<String, Object?>);
+    expect(approval.containsKey('mode'), isFalse);
     expect(visual.confirm(visual.sessionId!), isTrue);
     expect(
         (await _postEndpoint(endpoint, {
-          'protocolVersion': 1,
+          'protocolVersion': 2,
           'operation': 'pair.visual.ack',
-          ...approval,
+          'sessionId': approval['sessionId'],
+          'phoneInstallationId': approval['phoneInstallationId'],
+          'watchInstallationId': approval['watchInstallationId'],
         }))['disposition'],
         'verified');
     expect(visual.associatedWatch, newWatch);

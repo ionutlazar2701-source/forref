@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
-import 'package:referee_phone/officiate/visual_watch_pairing.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart';
 
 typedef _Reply = Map<String, Object?>;
 typedef _Exchange = ({
@@ -25,7 +25,7 @@ final class WatchMatchDocumentDelivery {
   });
 
   final LocalMatchDatabase database;
-  final VisualWatchPairing pairing;
+  final ActiveWatchAssociation pairing;
   final String principalId;
   final _clock = Stopwatch()..start();
   final _offers = <String, _Offer>{};
@@ -36,14 +36,15 @@ final class WatchMatchDocumentDelivery {
   static const _maxOffers = 3;
   static const _maxExchanges = 8;
 
-  bool _matches(_Exchange scope, VisualPairTuple? pair) =>
+  bool _matches(_Exchange scope, VerifiedWatchAssociation? pair) =>
       pair != null &&
-      pair.sessionId == scope.associationId &&
+      pair.associationId == scope.associationId &&
       pair.phoneInstallationId == scope.phoneInstallationId &&
       pair.watchInstallationId == scope.watchInstallationId;
 
-  void _prune(VisualPairTuple pair) => _offers.removeWhere((_, offer) =>
-      offer.associationId != pair.sessionId || _clock.elapsed >= offer.until);
+  void _prune(VerifiedWatchAssociation pair) => _offers.removeWhere((_, offer) =>
+      offer.associationId != pair.associationId ||
+      _clock.elapsed >= offer.until);
 
   /// Called only by the explicit phone selection action.
   Future<String> offer(String matchId) async {
@@ -84,7 +85,7 @@ final class WatchMatchDocumentDelivery {
       final minutes = match.settings.halfDurationSeconds ~/ 60;
       _offers[matchId] = (
         label: '$home – $away · $minutes′ · ${matchId.substring(30)}',
-        associationId: pair.sessionId,
+        associationId: pair.associationId,
         until: _clock.elapsed + _offerLifetime,
       );
       return 'offered';

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:forref_match_core/forref_match_core.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart'
+    show deviceAssociationFileName;
 import 'package:uuid/uuid.dart';
 
 /// Stable local capture identity for this phone installation.
@@ -65,6 +67,18 @@ final class PhoneCaptureIdentityStore {
         }
       }
       throw FormatException('Stored phone capture identity is invalid');
+    }
+
+    // Current association evidence is only ever written after installation
+    // identity exists. Its presence is evidence against fresh installation,
+    // not a source from which a replacement identity can be derived.
+    final association = '${_file.parent.path}/$deviceAssociationFileName';
+    for (final path in [association, '$association.tmp']) {
+      if (FileSystemEntity.typeSync(path, followLinks: false) !=
+          FileSystemEntityType.notFound) {
+        throw const FormatException(
+            'Phone capture identity is missing with retained association evidence');
+      }
     }
 
     const uuid = Uuid();

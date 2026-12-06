@@ -11,6 +11,7 @@ const String forrefWatchTransportPath = '/watch-transport/v1';
 enum WatchTransportRoute {
   pairing,
   visualPairing,
+  visualAssociation,
   configuration,
   configurationDocument,
   enrollment,
@@ -45,7 +46,9 @@ final class WatchTransportGateway {
   Future<Map<String, Object?>> _dispatch(Map<String, Object?>? body) async {
     if (body == null) return _refused('message');
     final version = body['protocolVersion'];
-    if (version is! int || version != 1) return _refused('protocol-version');
+    if (version is! int) return _refused('protocol-version');
+    if (version == 2) return _dispatchAssociationV2(body);
+    if (version != 1) return _refused('protocol-version');
     final operation = body['operation'];
     final (route, legacyOperation) = switch (operation) {
       'pair.pending' => (WatchTransportRoute.pairing, 'pending'),
@@ -98,6 +101,23 @@ final class WatchTransportGateway {
     final handler = _handlers[route];
     if (handler == null) return _refused('missing');
     return handler({...body, 'operation': legacyOperation});
+  }
+
+  /// Version 2 is only the current visual association. Historical fixtures keep
+  /// version 1 on [WatchTransportRoute.visualPairing]. With no v2 handler,
+  /// version 2 still refuses as a protocol mismatch.
+  Future<Map<String, Object?>> _dispatchAssociationV2(
+    Map<String, Object?> body,
+  ) async {
+    final operation = body['operation'];
+    if (operation != 'pair.visual.poll' &&
+        operation != 'pair.visual.ack' &&
+        operation != 'pair.visual.reconcile') {
+      return _refused('protocol-version');
+    }
+    final handler = _handlers[WatchTransportRoute.visualAssociation];
+    if (handler == null) return _refused('protocol-version');
+    return handler(body);
   }
 }
 

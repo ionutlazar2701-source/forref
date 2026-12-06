@@ -11,7 +11,7 @@ import 'package:referee_phone/infrastructure/database/local_match_database.dart'
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/match/new_match.dart';
-import 'package:referee_phone/officiate/visual_watch_pairing.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 import 'package:referee_phone/officiate/watch_transport_gateway.dart';
@@ -44,14 +44,11 @@ void main() {
 
   void storeAssociation({String recipient = watch, String id = association}) {
     expect(
-        VisualPairStore(root).commit((
-          tuple: (
-            sessionId: id,
-            phoneInstallationId: phone,
-            watchInstallationId: recipient,
-            code: 'F7K2Z',
-          ),
-          mode: VisualPairMode.pair,
+        DeviceAssociationStore(root).commit(DeviceAssociationRecord(
+          associationId: id,
+          phoneInstallationId: phone,
+          watchInstallationId: recipient,
+          paired: true,
         )),
         isTrue);
   }
@@ -237,10 +234,15 @@ void main() {
     final legacyBytes = jsonEncode({'matchId': legacy.matchId});
     legacyFile.writeAsStringSync(legacyBytes, flush: true);
     expect(await sync.offerMatchDocument(a.matchId), 'association');
-    // Opening the same listener for visual pairing does not create an
-    // association or make any legacy proof sufficient for document delivery.
-    await sync.startVisualPairing();
-    expect((await post(packet()))['reason'], 'association-absent');
+    final historical = File('${root.path}/forref_watch_visual_pair_v1.json');
+    historical.writeAsStringSync('historical-vpc', flush: true);
+    // Opening the listener can start a comparison. It does not write the
+    // current association, and neither the legacy proof nor the historical
+    // VPC file can admit a document.
+    expect(await sync.startVisualPairing(), isTrue);
+    expect((await post(packet()))['reason'], 'association-pending');
+    expect(File('${root.path}/$deviceAssociationFileName').existsSync(), isFalse);
+    expect(historical.readAsStringSync(), 'historical-vpc');
     storeAssociation();
     await sync.restore();
     expect(await sync.offerMatchDocument(a.matchId), 'offered');
@@ -256,7 +258,7 @@ void main() {
         (await post(
             {...packet(matchId: a.matchId), 'protocolVersion': 2}))['reason'],
         'protocol-version');
-    final file = VisualPairStore(root).file;
+    final file = DeviceAssociationStore(root).file;
     file.writeAsStringSync('{"partial":true}', flush: true);
     expect((await post(packet(matchId: a.matchId)))['reason'],
         'association-storage');
@@ -277,7 +279,7 @@ void main() {
     Map<String, Object?> reconcile(String session,
             {String candidate = watch, bool revoked = false}) =>
         {
-          'protocolVersion': 1,
+          'protocolVersion': 2,
           'operation': 'pair.visual.reconcile',
           'sessionId': session,
           'phoneInstallationId': phone,
@@ -295,31 +297,32 @@ void main() {
     Future<String> approve(String candidate) async {
       expect(await sync.startVisualPairing(), isTrue);
       final preview = await post({
-        'protocolVersion': 1,
+        'protocolVersion': 2,
         'operation': 'pair.visual.poll',
         'watchInstallationId': candidate,
       });
-      final tuple = (preview['visual']! as Map).cast<String, Object?>()
-        ..remove('mode')
-        ..remove('phase')
-        ..remove('remainingMs');
-      final session = tuple['sessionId']! as String;
+      final visual = (preview['visual']! as Map).cast<String, Object?>();
+      expect(visual.containsKey('mode'), isFalse);
+      expect(visual['phase'], 'compare');
+      final session = visual['sessionId']! as String;
       expect(sync.visualPairing!.confirm(session), isTrue);
       expect(
           (await post({
-            'protocolVersion': 1,
+            'protocolVersion': 2,
             'operation': 'pair.visual.ack',
-            ...tuple,
-          }))['ok'],
-          isTrue);
+            'sessionId': session,
+            'phoneInstallationId': phone,
+            'watchInstallationId': candidate,
+          }))['disposition'],
+          'verified');
       return session;
     }
 
     final same = await approve(watch);
     expect(same, isNot(association));
     expect((await post(packet()))['reason'], 'association-mismatch');
-    expect(
-        (await post(reconcile(association, revoked: true)))['revoked'], isTrue);
+    expect((await post(reconcile(association, revoked: true)))['reason'],
+        'association-mismatch');
     expect(
         (await post(
             reconcile(same, candidate: other, revoked: true)))['reason'],

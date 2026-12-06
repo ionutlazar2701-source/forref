@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
-import 'package:referee_phone/officiate/visual_watch_pairing.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_document_delivery.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
@@ -29,7 +29,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
   WatchProvisionDebugBridge? _pair;
   WatchProvisionDebugBridge? _transfer;
   WatchTransportGateway? _gateway;
-  VisualWatchPairing? visualPairing;
+  MinimalWatchAssociation? visualPairing;
   WatchMatchDocumentDelivery? _documentDelivery;
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
@@ -60,9 +60,9 @@ class WatchSyncCoordinator extends ChangeNotifier {
     _origin = phoneOriginDeviceId;
     _principal = principalId;
     if (kDebugMode && !_closed && visualPairing == null) {
-      visualPairing = VisualWatchPairing(
+      visualPairing = MinimalWatchAssociation(
         phoneInstallationId: phoneOriginDeviceId,
-        store: VisualPairStore(storageRoot),
+        store: DeviceAssociationStore(storageRoot),
       )..addListener(_visualChanged);
       _documentDelivery = WatchMatchDocumentDelivery(
         database: database,
@@ -81,7 +81,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
       serializeSession(() async {
         final visual = visualPairing;
         if (_closed || visual == null) return false;
-        await _readLegacyPairing();
+        visual.restore();
         if (_closed) return false;
         if (!await (_gateway ??= _createGateway()).start() || _closed) {
           if (!_closed) visual.markUnavailable();
@@ -126,20 +126,10 @@ class WatchSyncCoordinator extends ChangeNotifier {
 
   WatchTransportGateway _createGateway() {
     final gateway = WatchTransportGateway(port: provisionPort);
-    gateway.register(
-      WatchTransportRoute.visualPairing,
-      (body) {
-        if (_closed || !kDebugMode || visualPairing == null) {
-          return Future.value(_deliveryDisabled);
-        }
-        // ACK and reconciliation can change the stored association. Serialize
-        // them with issuance, without queueing the read-only poll.
-        return body?['operation'] != 'pair.visual.poll'
-            ? serializeSession(() async =>
-                _closed ? _deliveryDisabled : visualPairing!.handle(body))
-            : Future.value(visualPairing!.handle(body));
-      },
-    );
+    // Version 1 still reaches the handler so a mixed request is refused.
+    // Historical tests register their own version-1 fixture on a separate gateway.
+    gateway.register(WatchTransportRoute.visualAssociation, _handleVisual);
+    gateway.register(WatchTransportRoute.visualPairing, _handleVisual);
     gateway.register(WatchTransportRoute.configurationDocument, (body) {
       final delivery = _documentDelivery;
       if (_closed || !kDebugMode || delivery == null) {
@@ -166,6 +156,19 @@ class WatchSyncCoordinator extends ChangeNotifier {
           const {'disposition': 'refused', 'reason': 'missing'};
     });
     return gateway;
+  }
+
+  Future<Map<String, Object?>> _handleVisual(Map<String, Object?>? body) {
+    final pairing = visualPairing;
+    if (_closed || !kDebugMode || pairing == null) {
+      return Future.value(_deliveryDisabled);
+    }
+    // ACK and reconciliation can change the stored association. Serialize
+    // them with issuance, without queueing the read-only poll.
+    return body?['operation'] == 'pair.visual.poll'
+        ? Future.value(pairing.handle(body))
+        : serializeSession(
+            () async => _closed ? _deliveryDisabled : pairing.handle(body));
   }
 
   WatchProvisionDebugBridge _register(
@@ -239,33 +242,15 @@ class WatchSyncCoordinator extends ChangeNotifier {
   Future<void> restore() => serializeSession(_restore);
 
   Future<PairedWatch?> _readLegacyPairing() async {
-    final root = _root!;
-    final database = _database!;
-    PairedWatch? paired;
-    var uncertain = false;
     try {
-      paired = await readPairedWatch(
-        storageRoot: root,
-        database: database,
+      return await readPairedWatch(
+        storageRoot: _root!,
+        database: _database!,
         boundary: _boundary!,
       );
-      if (paired == null) {
-        uncertain =
-            File('${root.path}/$pairWatchCorrelationName').existsSync() ||
-                (await database.listNewestFirst()).any((m) =>
-                    m.teams.home.teamId == pairHomeTeamId &&
-                    m.teams.away.teamId == pairAwayTeamId);
-      }
     } on Object {
-      uncertain = true;
+      return null;
     }
-    if (!_closed) {
-      visualPairing?.restore(
-        legacyWatch: paired?.installationId,
-        legacyUncertain: uncertain,
-      );
-    }
-    return paired;
   }
 
   Future<void> _restore() async {
@@ -273,6 +258,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
     final boundary = _boundary;
     final database = _database;
     if (_closed || root == null || boundary == null || database == null) return;
+    visualPairing?.restore();
     if (!kDebugMode || _origin.isEmpty || _principal.isEmpty) return;
     final paired = await _readLegacyPairing();
     if (_closed) return;
