@@ -6,7 +6,7 @@ import { canonicalAssignmentEnvelopeV2, parseAssignmentEnvelopeV2 } from "../uti
 import { durablePath, PAIR_VISUAL_STAGE_FILE, readDurableInstallation } from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
-import { createMatchRehearsal, rehearsalFace } from "../utils/match_rehearsal.js";
+import { createMatchRehearsal, rehearsalBreakFace, rehearsalFace } from "../utils/match_rehearsal.js";
 import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, YELLOW } from "../utils/rehearsal_discipline.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
@@ -349,6 +349,139 @@ test("Romanian red-card reason screen is localized for a listed player", async (
     page.onDestroy();
     app.globalData = {};
   }
+});
+
+test("Half-time counts down from 15:00 independently and reviews only first-half events by team and type", async (t) => {
+  start();
+  const id = received("b", 35, "Știința", "Oaspeți", [player("h4", homeTeamId, "Bălan", 4)]);
+  const s = store();
+  let state = s.load(id);
+  const act = (action, at, team, card) => {
+    state = s.perform(id, state, action, at, team, card);
+    assert.ok(state.ok, state.reason);
+  };
+  act("SELECT_KICKOFF", t0, homeTeamId);
+  act("START_GAME", t0);
+  act("GOAL", t0 + min, awayTeamId);
+  for (let minute = 2; minute <= 6; minute++) act("GOAL", t0 + minute * min, homeTeamId);
+  act("DISCIPLINE", t0 + 7 * min, homeTeamId, reason(YELLOW, PARTICIPANT, "h4", "P_DISSENT"));
+  const whistle = t0 + 36 * min;
+  assert.equal(rehearsalBreakFace(state.current, whistle), null);
+
+  const [, spec] = await loadPages();
+  let now = whistle - min;
+  t.mock.method(Date, "now", () => now);
+  let tick;
+  t.mock.method(globalThis, "setInterval", (callback) => { tick = callback; return 42; });
+  t.mock.method(globalThis, "clearInterval", () => { tick = null; });
+  const open = () => {
+    const page = { ...spec };
+    page.onInit(JSON.stringify({ matchId: id }));
+    page.build();
+    return page;
+  };
+  const advance = (label, at) => {
+    const widget = liveWidgets().find(({ props }) => props?.text === label);
+    assert.ok(widget, label);
+    widget.setProperty = (_, text) => { widget.props.text = text; };
+    assert.equal(typeof tick, "function");
+    now = at;
+    tick();
+  };
+  let page = open();
+  try {
+    tap("END 1ST HALF");
+    assert.ok(!labels().some((label) => label?.startsWith("BREAK REMAINING")));
+    now = whistle;
+    tap("END 1ST HALF");
+    assert.ok(labels().includes("HALF-TIME"));
+    assert.ok(labels().includes("BREAK REMAINING · 15:00"));
+    assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
+    advance("BREAK REMAINING · 15:00", whistle + 999);
+    assert.ok(labels().includes("BREAK REMAINING · 15:00"));
+    advance("BREAK REMAINING · 15:00", whistle + 1000);
+    assert.ok(labels().includes("BREAK REMAINING · 14:59"));
+    assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
+    assert.equal(store().load(id).seq, 10, "ticking adds no entries");
+
+    tap("FIRST-HALF EVENTS");
+    assert.ok(labels().includes("HALF-TIME"));
+    tap("Goals (5) · HOME · Știința");
+    assert.ok(labels().includes("02:00 · GOAL"));
+    assert.ok(!labels().includes("01:00 · GOAL"));
+    tap("NEXT");
+    assert.ok(labels().includes("06:00 · GOAL"));
+    advance("BREAK REMAINING · 14:59", whistle + 3 * min);
+    assert.ok(labels().includes("BREAK REMAINING · 12:00"));
+    tap("BACK");
+    tap("Goals (1) · AWAY · Oaspeți");
+    assert.ok(labels().includes("01:00 · GOAL"));
+    assert.ok(!labels().includes("02:00 · GOAL"));
+    tap("BACK");
+    tap("Cards (1) · HOME · Știința");
+    for (const cardLine of ["07:00 · YELLOW CARD", "#4 Bălan", "Dissent by word or action"]) {
+      assert.ok(labels().includes(cardLine));
+    }
+    tap("BACK");
+    tap("Cards (0) · AWAY · Oaspeți");
+    assert.ok(labels().includes("No events recorded"));
+    tap("BACK");
+    tap("BACK");
+    tap("Oaspeți");
+    tap("RED CARD");
+    tap("TEAM OFFICIAL · NOT LISTED");
+    tap("Delaying opponents' restart");
+    assert.ok(labels().includes("BREAK REMAINING · 12:00"));
+
+    const beforeRestart = store().load(id);
+    assert.equal(beforeRestart.current.firstHalfEvents.length, 7);
+    assert.equal(rehearsalBreakFace(beforeRestart.current, whistle - 1), null);
+    page.onHide();
+    assert.equal(tick, null);
+    page.onDestroy();
+    now = whistle + 14 * min + 59_000;
+    page = open();
+    assert.ok(labels().includes("BREAK REMAINING · 00:01"));
+    tap("FIRST-HALF EVENTS");
+    assert.ok(labels().includes("Cards (0) · AWAY · Oaspeți"), "halftime card is not a first-half event");
+    advance("BREAK REMAINING · 00:01", whistle + 15 * min);
+    assert.ok(labels().includes("BREAK REMAINING · 00:00"));
+    assert.equal(tick, null);
+    now += 5 * min;
+    tap("BACK");
+    assert.ok(labels().includes("BREAK REMAINING · 00:00"));
+    assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
+    const unchanged = store().load(id);
+    assert.equal(unchanged.key, beforeRestart.key);
+    assert.equal(unchanged.current.clock.phase, "HALF_TIME");
+    tap("START 2ND HALF");
+    assert.ok(labels().includes("2ND HALF · 35:00"));
+    assert.ok(!labels().includes("BREAK REMAINING · 00:00"));
+    state = store().load(id);
+    assert.equal(rehearsalBreakFace(state.current, now), null);
+    act("GOAL", now + min, awayTeamId);
+    assert.equal(state.current.firstHalfEvents.length, 7);
+  } finally { page.onDestroy(); }
+});
+
+test("A paused first half starts the break at the whistle and can resume play before expiry", () => {
+  const id = start();
+  const s = store();
+  let state = s.load(id);
+  for (const [action, at, team] of [
+    ["SELECT_KICKOFF", t0, homeTeamId], ["START_GAME", t0], ["PAUSE", t0 + min],
+    ["END_FIRST_HALF", t0 + 2 * min],
+  ]) {
+    state = s.perform(id, state, action, at, team);
+    assert.ok(state.ok, state.reason);
+  }
+  const at = t0 + 3 * min;
+  assert.equal(rehearsalBreakFace(state.current, at), "14:00");
+  assert.equal(rehearsalFace(state.current, at), "01:00");
+  const second = s.perform(id, state, "START_SECOND_HALF", at);
+  assert.ok(second.ok);
+  assert.equal(rehearsalBreakFace(second.current, at), null);
+  assert.equal(rehearsalFace(second.current, at + min), "31:00");
 });
 
 test("discipline rejects wrong-team recipients and reason scopes; second caution never manufactures red", () => {

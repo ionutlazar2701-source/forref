@@ -1,7 +1,7 @@
 // Disposable, isolated field rehearsal. These entries are NOT Match Records.
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath } from "./installation_continuity.js";
-import { applyIntent, displayText, freshSession, gateSegment, isRunning, Phase, present } from "./match_clock.js";
+import { applyIntent, displayText, formatElapsed, freshSession, gateSegment, isRunning, Phase, present } from "./match_clock.js";
 import { validateDiscipline } from "./rehearsal_discipline.js";
 import { sha256Hex } from "./sha256_hex.js";
 import { validVisualId } from "./visual_pair_wire.js";
@@ -12,6 +12,7 @@ const STANDARD_LIMIT = 1280;
 const FILE_LIMIT = 2304;
 const stepLimit = (action) => action === "DISCIPLINE" ? FILE_LIMIT : STANDARD_LIMIT;
 const MAX_STEPS = 256;
+const HALF_TIME_BREAK_MS = 15 * 60 * 1000;
 const ordinal = (n) => String(n).padStart(3, "0");
 const prefix = (id) => "forref_rehearsal_v1." + id + ".";
 const name = (id, seq) => prefix(id) + ordinal(seq) + ".json";
@@ -48,6 +49,13 @@ function reduce(current, step, header, replay = false) {
   if (!clock || (!legacyStart && !actions(current).includes(step.action))) return null;
   if (step.action !== "DISCIPLINE" && step.discipline !== undefined) return null;
   const next = { ...current, clock, at: step.at };
+  const firstHalf = clock.phase === Phase.FIRST_HALF_RUNNING || clock.phase === Phase.FIRST_HALF_PAUSED;
+  const addFirstHalfEvent = (kind, discipline) => {
+    if (!firstHalf) return;
+    next.firstHalfEvents = [...current.firstHalfEvents, {
+      kind, teamId: step.team, time: displayText(present(clock, step.at)), discipline,
+    }];
+  };
   if (step.action === "SELECT_KICKOFF") {
     if (step.team !== header.homeTeamId && step.team !== header.awayTeamId) return null;
     next.kickoffTeamId = step.team;
@@ -55,10 +63,12 @@ function reduce(current, step, header, replay = false) {
     if (step.team === header.homeTeamId) next.home++;
     else if (step.team === header.awayTeamId) next.away++;
     else return null;
+    addFirstHalfEvent("GOAL", null);
   } else if (step.action === "DISCIPLINE") {
     const discipline = validateDiscipline(header, step.team, step.discipline);
     if (!discipline) return null;
     next.lastDiscipline = { discipline, teamId: step.team, at: step.at };
+    addFirstHalfEvent("CARD", discipline);
   } else {
     if (step.team !== null) return null;
     if (step.action === "FINISH") next.finished = true;
@@ -67,6 +77,7 @@ function reduce(current, step, header, replay = false) {
       const applied = applyIntent(clock, intent, { utcMillis: step.at, intentId: ordinal(step.seq) });
       if (!applied.ok) return null;
       next.clock = applied.session;
+      if (step.action === "END_FIRST_HALF") next.breakStartedAt = step.at;
     }
   }
   return next;
@@ -107,6 +118,7 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       let current = {
         clock: { ...freshSession(), engine: "utc_segment", halfLimitMs: header.halfDurationMs },
         home: 0, away: 0, at: 0, finished: false, kickoffTeamId: null, lastDiscipline: null,
+        firstHalfEvents: [], breakStartedAt: null,
       };
       for (let index = 0; index < matches.length; index++) {
         const seq = index + 1;
@@ -153,6 +165,15 @@ export function rehearsalFace(current, at) {
 
 export function rehearsalActions(current, at) {
   return observe(current, at) ? actions(current) : [];
+}
+
+// Read-only projection of the recorded whistle. No countdown ticks are stored
+// and the result is never passed to the match clock or its transitions.
+export function rehearsalBreakFace(current, at) {
+  if (current.clock.phase !== Phase.HALF_TIME || !validTime(current.breakStartedAt) ||
+      !validTime(at) || at < current.at) return null;
+  const remaining = Math.max(0, HALF_TIME_BREAK_MS - (at - current.breakStartedAt));
+  return formatElapsed(Math.ceil(remaining / 1000) * 1000);
 }
 
 export function rehearsalRunning(current) {

@@ -3,7 +3,7 @@ import { onKey, KEY_BACK, KEY_EVENT_CLICK } from "@zos/interaction";
 import { back } from "@zos/router";
 import { clear, logDevice, setWidgetText, stack } from "../../../utils/chrome";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
-import { createMatchRehearsal, rehearsalActions, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
+import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "../../../utils/rehearsal_discipline";
 import { t } from "../../../utils/text";
@@ -62,6 +62,7 @@ Page({
     this.stopTick();
     this.view = null;
     this.choice = null;
+    this.review = null;
     this.event = null;
     this.exit = null;
     this.warmupStarted = null;
@@ -73,6 +74,7 @@ Page({
   },
   open() {
     this.choice = null;
+    this.review = null;
     this.event = null;
     this.view = rehearsal.load(this.matchId);
     this.warmupStarted = null;
@@ -91,6 +93,47 @@ Page({
     this.event = event;
     this.choice = event ? "TEAM_EVENT" : null;
     this.paint();
+  },
+  breakReview(review) {
+    this.review = review;
+    this.choice = review ? "BREAK_REVIEW" : null;
+    this.paint();
+  },
+  paintBreakReview(shown, rows, button) {
+    const { header, current } = shown;
+    const { team, kind, page } = this.review;
+    const typeLabel = (type) => t(type === "GOAL" ? "breakGoals" : "breakCards");
+    const home = t("home") + " · " + header.homeName;
+    const away = t("away") + " · " + header.awayName;
+    if (!team) {
+      for (const [id, label] of [[header.homeTeamId, home], [header.awayTeamId, away]]) {
+        for (const type of ["GOAL", "CARD"]) {
+          const count = current.firstHalfEvents.filter((event) => event.teamId === id && event.kind === type).length;
+          button(typeLabel(type) + " (" + count + ") · " + label, () => this.breakReview({ team: id, kind: type, page: 0 }));
+        }
+      }
+      return;
+    }
+
+    rows.push({ label: typeLabel(kind) + " · " + (team === header.homeTeamId ? home : away), fitText: true });
+    const events = current.firstHalfEvents.filter((event) => event.teamId === team && event.kind === kind);
+    if (!events.length) rows.push({ label: t("breakNoEvents") });
+    const size = kind === "CARD" ? 1 : 4;
+    const start = page * size;
+    const roster = kind === "CARD" ? teamParticipants(header, team) : [];
+    for (const event of events.slice(start, start + size)) {
+      const time = event.time || t("timeUnverified");
+      if (!event.discipline) rows.push({ label: time + " · " + t("goal"), fitText: true });
+      else {
+        const { sanction, kind: subject, participantId, code } = event.discipline;
+        const person = roster.find((entry) => entry.participantId === participantId);
+        const recipient = person ? participantLabel(person) : t(subject === TEAM_OFFICIAL ? "unnamedOfficial" : "unlistedPlayer");
+        rows.push({ label: time + " · " + cardLabel(sanction), fitText: true },
+          { label: recipient, fitText: true }, { label: t(code), fitText: true });
+      }
+    }
+    if (start > 0) button(t("receivedPrevious"), () => this.breakReview({ ...this.review, page: page - 1 }));
+    if (start + size < events.length) button(t("receivedNext"), () => this.breakReview({ ...this.review, page: page + 1 }));
   },
   paintTeamEvent(shown, rows, button) {
     const event = this.event;
@@ -140,6 +183,10 @@ Page({
     const active = () => this.exit === exit;
     const exit = this.exit = () => {
       if (!active()) return;
+      if (choice === "BREAK_REVIEW") {
+        this.breakReview(this.review.team ? {} : null);
+        return;
+      }
       if (choice === "TEAM_EVENT") {
         const event = this.event;
         if (event.subject) this.teamEvent({ ...event, subject: null, page: event.recipientPage });
@@ -163,15 +210,21 @@ Page({
     }
 
     const { header, current } = shown;
+    const halfTime = current.clock.phase === "HALF_TIME";
     const preGame = current.clock.phase === "READY" && !current.kickoffTeamId;
-    let title = t(preGame ? "preGame" : "liveMatch");
+    let title = t(preGame ? "preGame" : halfTime ? "halfTime" : "liveMatch");
     const teams = header.homeName + " – " + header.awayName;
     const button = (label, action, name, fill) => rows.push({
       label, name, fill, action: () => { if (active()) action(); },
     });
     const choose = (next) => { this.choice = next; this.paint(); };
     let node = null;
+    let breakNode = null;
     let previous = line(current);
+    const breakLine = (face) => t("breakRemaining") + " · " + (face || t("timeUnverified"));
+    const breakFace = halfTime ? rehearsalBreakFace(current, Date.now()) : null;
+    let previousBreak = halfTime ? breakLine(breakFace) : null;
+    const showBreak = () => rows.push({ label: previousBreak, onText: (widget) => { breakNode = widget; } });
     if (choice === "TOSS") {
       title = t("coin");
       rows.push({ label: t("kickoffAsk"), fitText: true });
@@ -207,6 +260,9 @@ Page({
       button(t("kickOff"), () => choose("TOSS"), "rehearsal-toss");
     } else if (choice === "TEAM_EVENT") {
       title = this.paintTeamEvent(shown, rows, button);
+    } else if (choice === "BREAK_REVIEW") {
+      showBreak();
+      this.paintBreakReview(shown, rows, button);
     } else if (choice) {
       rows.push({ label: t("confirmStep") + " " + t(labels[choice]), fitText: true });
       button(t(labels[choice]), () => this.commit(shown, choice), "rehearsal-confirm-" + choice, "red");
@@ -215,10 +271,13 @@ Page({
       if (ready) rows.push({ label: teams, fitText: true });
       rows.push({ label: ready ? current.home + "–" + current.away
         : header.homeName + " " + current.home + " – " + current.away + " " + header.awayName, fitText: true });
-      rows.push({ label: previous, onText: (widget) => { node = widget; } });
+      rows.push({ label: halfTime ? t("breakMatchClock") + " · " + (rehearsalFace(current, current.at) || t("timeUnverified")) : previous,
+        onText: (widget) => { node = widget; } });
+      if (halfTime) showBreak();
       rows.push({ label: t(warning || "rehearsalOnly"), color: TEXT_WARNING, fitText: true });
       const recent = current.lastDiscipline?.discipline;
-      if (recent) rows.push({ label: t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code), fitText: true });
+      if (recent && !halfTime) rows.push({ label: t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code), fitText: true });
+      if (halfTime) button(t("breakTimeline"), () => this.breakReview({}), "rehearsal-break-timeline");
       const actions = rehearsalActions(current, Date.now());
       if (actions.includes("DISCIPLINE")) {
         const sameName = header.homeName === header.awayName;
@@ -233,12 +292,20 @@ Page({
             this.choice = action;
             this.paint();
           } else this.commit(shown, action);
-        }, "rehearsal-" + action, action === "START_GAME" ? "primary" : undefined);
+        }, "rehearsal-" + action, ["START_GAME", "START_SECOND_HALF"].includes(action) ? "primary" : undefined);
       }
     }
-    button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
+    button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT", "BREAK_REVIEW"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
     stack(this.metrics, title, rows);
-    if (!choice && node && rehearsalRunning(current)) {
+    if (breakNode && breakFace !== "00:00") {
+      this.tick = setInterval(() => {
+        if (!active()) return;
+        const face = rehearsalBreakFace(current, Date.now());
+        const next = breakLine(face);
+        if (next !== previousBreak && setWidgetText(breakNode, next)) previousBreak = next;
+        if (face === "00:00") this.stopTick();
+      }, 500);
+    } else if (!choice && node && rehearsalRunning(current)) {
       const actionable = rehearsalActions(current, Date.now()).length > 0;
       this.tick = setInterval(() => {
         if (!active()) return;
