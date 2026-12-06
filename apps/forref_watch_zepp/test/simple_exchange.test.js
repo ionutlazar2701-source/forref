@@ -110,6 +110,43 @@ test("stale, unmatched, unobserved, and failed-read-back approvals cannot ACK", 
   assert.equal(resolveInstallation(fs).ok, false, "retained association must prevent replacement identity");
 });
 
+test("v1 approval is not v2 consent and cancelled replacement leaves the current record intact", async () => {
+  fs.resetPlatformFiles();
+  const store = createDeviceAssociation(fs);
+  assert.equal(store.commit(watchId, tuples), true);
+  const before = fs.platformFile(path);
+  const candidate = {
+    ...tuples, phoneInstallationId: "55555555-5555-4555-8555-555555555555",
+    sessionId: "66666666-6666-4666-8666-666666666666", code: "M6R9K",
+  };
+  const options = { store, watchId, isCurrent: () => true };
+  const mixed = await connectDevice({ ...options, request: (message) => dispatchSideRequest(message, async () => ({
+    status: 200, body: { ok: true, visual: { ...candidate, mode: "replace", phase: "compare", remainingMs: 20000 } },
+  })) });
+  assert.equal(mixed.result, "pair-new-code");
+  let visible = true;
+  const { comparison } = await connectDevice({
+    ...options,
+    request: async () => ({ ok: true, disposition: "prepared", visual: { ...candidate, phase: "compare", remainingMs: 20000 } }),
+  });
+  assert.equal((await connectDevice({
+    ...options, comparison, isCurrent: () => visible,
+    request: async ({ method }) => {
+      assert.equal(method, VISUAL_PAIR_POLL);
+      visible = false;
+      return { ok: true, disposition: "prepared", visual: { ...candidate, phase: "approved", remainingMs: 20000 } };
+    },
+  })).result, "pair-kept");
+  assert.equal(fs.platformFile(path), before);
+  assert.equal((await connectDevice({
+    ...options, comparison, request: async ({ method, params }) => method === VISUAL_PAIR_POLL
+      ? { ok: true, disposition: "prepared", visual: { ...candidate, phase: "approved", remainingMs: 20000 } }
+      : { ok: true, disposition: "verified", ...params },
+  })).result, "paired");
+  assert.deepEqual(store.read(watchId).tuple, visualIdentity(candidate));
+  assert.equal(store.revoke(watchId, tuples), false);
+});
+
 const { assignmentCanonical } = JSON.parse(readFileSync(new URL("./fixtures/mm_02_verified_empty_score.json", import.meta.url), "utf8"));
 const document0 = parseAssignmentEnvelopeV2(assignmentCanonical, true).document;
 function fixture(half, digit) {
