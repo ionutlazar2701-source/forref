@@ -118,6 +118,8 @@ The route remains Watch app → existing Zepp BLE/ZML RPC → Zepp Side Service 
 
 [HW-004 build identities, in-place update and physical procedure](HW-004_MATCH_DOCUMENT_TRANSPORT_QUALIFICATION.md) describe the coordinated qualification packages. The physical result remains open.
 
+[HW-004-R1](HW-004_R1_VPC_NATIVE_FINALIZATION.md) observes one existing VPC Verify attempt. It changes no association or document authorization policy. The pending Watch cause is unconfirmed; corrective work requires the physical trace.
+
 `requestId` correlates one exchange; it has no ownership of the listener, match, assignment or receipt. Retransmit the same request while outstanding or start a fresh exchange after timeout/restart. Ignore replies for closed exchanges. For outstanding requests, reject reuse of the same ID with different content, direction or scope. Across restarts, admit durable effects by verified exact identity and content, not a forever-growing list of request IDs: identical content is idempotent and conflicting content still fails the issuance/import checks. A late config receipt for A45 may update only A45 when submitted as a valid ACK operation; it must not resolve B35's active request. Pairing changes use their own explicit, one-use authenticated/confirmed exchange; replay cannot establish a second pair. Serialize writes per match (and pairing changes in their own scope), without a single listener lock spanning a whole transfer. Neither re-pairing nor a new connection can silently replace an issued writer.
 
 ### Verified transfer sequences
