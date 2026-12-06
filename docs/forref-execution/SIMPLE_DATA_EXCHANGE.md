@@ -2,6 +2,8 @@
 
 **Validation candidate on [draft PR #118](https://github.com/ionutlazar2701-source/forref/pull/118). LOCAL GATE REQUIRED. The full officiate-and-return workflow is not delivered.** The starting PR head was `089b5e2b0530ec4e0bc034db4291862a2728d25d`, the completed FES-01 diagnostic and audit on top of founder-verified revision `98c371ec03e937b0832831323fa6b8f36669fb0d`.
 
+This report covers exchange build `1.0.113`. See the [offline match rehearsal](OFFLINE_MATCH_REHEARSAL.md) for Watch `1.0.114`, which adds a practice-only workflow on the same received bytes and does not change sporting admission.
+
 ## What this build does
 
 - **Associate:** Compare five characters and approve on FMobile. FWatch reads back one current, installation-bound record before sending an ACK. FMobile persists its matching record before confirming. Repeated ACKs for the exact current association don't create another record. Verify checks the peer separately from local association. Explicit unpair needs no connection; the other endpoint learns about it on an exact reconnect.
