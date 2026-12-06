@@ -13,6 +13,7 @@ import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evid
 import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL, VISUAL_PAIR_RECONCILE, readVisualReply, refusalCode, visualGatewayPacket } from "./visual_pair_wire.js";
 import { associationGatewayPacket, readAssociationReply } from "./device_association.js";
 import { createWatchProvisionAdmission, parseWatchProvisionV1 } from "./watch_provision.js";
+import { REHEARSAL_RETURN, rehearsalReturnPacket, rehearsalReturnReply } from "./rehearsal_return_wire.js";
 
 export const PROVISION_BRIDGE_URL = "http://127.0.0.1:47221/watch-transport/v1";
 export const PROVISION_CORRELATION_FILE = "forref_watch_provision_correlation_v1.txt";
@@ -1302,6 +1303,22 @@ function dispatchControlledConfiguration(req, fetchImpl, endpoint) {
 export function dispatchSideRequest(req, fetchImpl, url) {
   const endpoint = url || PROVISION_BRIDGE_URL;
   const method = req && req.method ? req.method : "";
+  if (method === REHEARSAL_RETURN) {
+    const packet = req.protocolVersion === 1 && req.route === "rehearsal" && rehearsalReturnPacket(req.params);
+    if (!packet) return Promise.resolve({ ok: false, reason: "message" });
+    return fetchWithDeadline(async () => {
+      const response = await fetchImpl({
+        url: endpoint,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(packet),
+      });
+      const status = response?.status ?? response?.statusCode;
+      const body = await readConfigurationHttpBody(response);
+      return (status === 200 && rehearsalReturnReply(req.params, body)) ||
+        { ok: false, reason: refusalCode(body?.reason, "rehearsal-response") };
+    }, PROVISION_DEADLINE_MS).catch((err) => ({ ok: false, reason: classifyFetchFailure(err) }));
+  }
   if (isControlledConfiguration(method)) {
     return dispatchControlledConfiguration(req, fetchImpl, endpoint);
   }

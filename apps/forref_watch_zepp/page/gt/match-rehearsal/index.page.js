@@ -1,16 +1,23 @@
-import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
 import { onKey, KEY_BACK, KEY_EVENT_CLICK } from "@zos/interaction";
 import { back } from "@zos/router";
+import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { clear, logDevice, setWidgetText, stack } from "../../../utils/chrome";
+import { createDeviceAssociation } from "../../../utils/device_association";
+import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
 import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
+import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
+import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } from "../../../utils/rehearsal_archive";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "../../../utils/rehearsal_discipline";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
 
-const fs = { readFileSync, readdirSync, statSync, writeFileSync };
-const rehearsal = createMatchRehearsal({ fs, documents: createReceivedMatchDocuments(fs),
+const fs = { readFileSync, readdirSync, rmSync, statSync, writeFileSync };
+const documents = createReceivedMatchDocuments(fs);
+const pairStore = createDeviceAssociation(fs);
+const rehearsal = createMatchRehearsal({ fs, documents,
   installation: () => readDurableInstallation(fs) });
 const labels = {
   START_GAME: "startGame", PAUSE: "pause", RESUME: "resume",
@@ -40,6 +47,15 @@ function participantLabel(participant) {
   return [shirt, participant.name].filter(Boolean).join(" ");
 }
 
+function currentPeer() {
+  const identity = readDurableInstallation(fs);
+  if (!identity.ok) return null;
+  const pair = pairStore.read(identity.id);
+  if (pair.status !== "paired") return null;
+  const { sessionId, phoneInstallationId, watchInstallationId } = pair.tuple;
+  return { associationId: sessionId, phoneInstallationId, watchInstallationId };
+}
+
 Page({
   onInit(params) {
     try { this.matchId = JSON.parse(params)?.matchId; } catch { this.matchId = null; }
@@ -59,6 +75,8 @@ Page({
   onHide() { this.release(); },
   onDestroy() { this.release(); },
   release() {
+    if (this.returnJob) retireLinkVisit(this.returnJob.app, this.returnJob.visit);
+    this.returnJob = null;
     this.stopTick();
     this.view = null;
     this.choice = null;
@@ -88,6 +106,67 @@ Page({
     const outcome = rehearsal.perform(this.matchId, expected, action, Date.now(), team, discipline);
     this.view = outcome.ok ? outcome : rehearsal.load(this.matchId);
     this.paint(outcome.ok ? null : "rehearsalNotRecorded");
+  },
+  async syncFinished(remove) {
+    if (this.returnJob) return;
+    const app = typeof globalThis.getApp === "function" ? globalThis.getApp() : null;
+    if (!app) return this.paint("rehearsalReturnUnavailable");
+    const visit = nextLinkVisit(app);
+    const job = this.returnJob = { app, visit };
+    const isCurrent = () => this.returnJob === job && app.globalData?.linkVisit === visit;
+    const options = {
+      fs, documents, association: currentPeer, allocate: newProvisionRequestId, isCurrent,
+      request: (message) => requestWithLinkRecovery({
+        app, plugin: appPlugin, visit, message, timeout: PROVISION_PAGE_TIMEOUT_MS,
+        isCurrent: () => {
+          const current = currentPeer();
+          return isCurrent() && current?.associationId === message.params.associationId &&
+            current.phoneInstallationId === message.params.phoneInstallationId &&
+            current.watchInstallationId === message.params.watchInstallationId;
+        },
+      }),
+    };
+    this.choice = null;
+    this.paint();
+    let ok = false;
+    try {
+      if (remove) {
+        const { receipt } = readRehearsalReceipt(fs, this.matchId);
+        if (receipt) ok = await removeRehearsalFromWatch({ ...options, receipt });
+      } else {
+        const info = rehearsal.exportFinished(this.matchId);
+        if (info) ok = await exchangeRehearsal({ ...options, info });
+      }
+    } catch { /* Reopening retries using local evidence and the phone replica. */ }
+    if (this.returnJob !== job) return;
+    this.returnJob = null;
+    retireLinkVisit(app, visit);
+    this.paint(ok ? null : remove ? "rehearsalRemovalUnconfirmed" : "rehearsalReturnUnavailable");
+  },
+  paintReceipt(receipt, warning, exit) {
+    const rows = [];
+    const identity = readDurableInstallation(fs);
+    const stored = documents.read(receipt.watchInstallationId, receipt.matchId);
+    const verifiedScope = identity.ok && identity.id === receipt.watchInstallationId &&
+      stored.status === "read" && stored.document.documentHash === receipt.documentHash &&
+      stored.phoneInstallationId === receipt.phoneInstallationId;
+    const active = () => this.exit === exit && !this.returnJob;
+    const button = (key, action, name, fill) => rows.push({
+      label: t(key), action: () => { if (active()) action(); }, name, fill,
+    });
+    if (verifiedScope) rows.push({ label: stored.header.homeName + " – " + stored.header.awayName, fitText: true });
+    const removed = identity.ok && identity.id === receipt.watchInstallationId && stored.status === "absent";
+    rows.push({ label: t(removed ? "rehearsalRemoved" : verifiedScope ? "rehearsalSynchronized" : "rehearsalUnavailable"), fitText: true });
+    if (warning) rows.push({ label: t(warning), fitText: true, color: TEXT_WARNING });
+    if (this.returnJob) rows.push({ label: t("rehearsalRemoving"), fitText: true });
+    else if (verifiedScope && this.choice === "REMOVE") {
+      rows.push({ label: t("rehearsalRemoveConfirm"), fitText: true });
+      button("rehearsalRemove", () => this.syncFinished(true), "rehearsal-confirm-remove", "red");
+    } else if (verifiedScope) {
+      button("rehearsalRemove", () => { this.choice = "REMOVE"; this.paint(); }, "rehearsal-remove");
+    }
+    rows.push({ label: t(this.choice === "REMOVE" ? "cancel" : "back"), action: exit });
+    return stack(this.metrics, t("rehearsalTitle"), rows);
   },
   teamEvent(event) {
     this.event = event;
@@ -202,6 +281,12 @@ Page({
       }
       else { this.release(); back(); }
     };
+    // The local receipt outlives removal, including a partially removed
+    // rehearsal whose action chain can no longer be replayed.
+    if (!shown?.ok || shown.current.finished) {
+      const { receipt } = readRehearsalReceipt(fs, this.matchId);
+      if (receipt) return this.paintReceipt(receipt, warning, exit);
+    }
     if (!shown?.ok) {
       return stack(this.metrics, t("rehearsalTitle"), [
         { label: t("rehearsalUnavailable"), color: TEXT_WARNING, fitText: true },
@@ -279,6 +364,10 @@ Page({
       if (recent && !halfTime) rows.push({ label: t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code), fitText: true });
       if (halfTime) button(t("breakTimeline"), () => this.breakReview({}), "rehearsal-break-timeline");
       const actions = rehearsalActions(current, Date.now());
+      if (current.finished) {
+        if (this.returnJob) rows.push({ label: t("rehearsalSending"), fitText: true });
+        else button(t("rehearsalSync"), () => this.syncFinished(false), "rehearsal-sync", "primary");
+      }
       if (actions.includes("DISCIPLINE")) {
         const sameName = header.homeName === header.awayName;
         const teamButton = (key, teamName, id) => button(sameName ? t(key) + " · " + teamName : teamName,

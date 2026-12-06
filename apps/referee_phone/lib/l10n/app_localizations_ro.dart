@@ -132,6 +132,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get awaitingWatch => 'Evenimentele de joc se înregistrează pe ceas.';
 
   @override
+  String get watchRehearsalReceived => 'Simulare primită de pe ceas';
+
+  @override
   String get kickOff => 'Start';
 
   @override

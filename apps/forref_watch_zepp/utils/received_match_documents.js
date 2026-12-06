@@ -3,6 +3,7 @@ import { MAX_DOCUMENT_BYTES } from "./controlled_document_wire.js";
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath, RECEIVED_DOCUMENT_PREFIX } from "./installation_continuity.js";
 import { parseMatchDocumentV1 } from "./match_document_v1.js";
+import { readRehearsalReceipt } from "./rehearsal_archive.js";
 import { utf8Bytes } from "./sha256_hex.js";
 import { validVisualId } from "./visual_pair_wire.js";
 
@@ -69,7 +70,8 @@ export function createReceivedMatchDocuments(fs) {
       if (previous.status === "read") {
         return previous.document.canonical === verified.canonical && previous.phoneInstallationId === phoneInstallationId;
       }
-      if (previous.status !== "absent") return false;
+      if (previous.status !== "absent" ||
+          readRehearsalReceipt(fs, matchId).status !== "absent") return false;
       return writeExchangeFile(fs, pathFor(matchId), encode(phoneInstallationId, verified), limit);
     },
   };

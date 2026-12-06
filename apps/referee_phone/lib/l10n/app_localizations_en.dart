@@ -132,6 +132,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get awaitingWatch => 'Sporting events are recorded on the watch.';
 
   @override
+  String get watchRehearsalReceived => 'Rehearsal received from Watch';
+
+  @override
   String get kickOff => 'Kick-off';
 
   @override

@@ -12,6 +12,7 @@ import 'package:referee_phone/infrastructure/database/local_match_database.dart'
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 const _driver = '../forref_watch_zepp/test/exchange_smoke_driver.mjs';
 const _phone = '11111111-1111-4111-8111-111111111111';
@@ -115,11 +116,11 @@ void main() {
         _watch,
         match.matchId,
         hash,
+        'keep',
       ]);
       expect(replay.exitCode, 0, reason: replay.stderr.toString());
       stdout.writeln(replay.stdout.toString().trim());
-      expect(await sync.offerMatchDocument(match.matchId), 'association');
-      // Rehearsal needs neither the listener nor a valid association.
+      // Rehearsal needs neither the listener nor a live connection.
       await sync.close();
       final offline = await Process.run('node', [
         _driver,
@@ -128,9 +129,70 @@ void main() {
         _watch,
         match.matchId,
         hash,
+        'keep',
       ]);
       expect(offline.exitCode, 0, reason: offline.stderr.toString());
       stdout.writeln(offline.stdout.toString().trim());
+
+      Future<void> restart() async {
+        await sync.close();
+        sync = WatchSyncCoordinator()..provisionPort = port;
+        await start();
+        expect(sync.visualPairing!.activeSessionId, association);
+      }
+
+      Future<void> watch(String mode) async {
+        final result = await Process.run('node', [
+          _driver,
+          sync.endpoint,
+          watchDir.path,
+          _watch,
+          match.matchId,
+          hash,
+          mode,
+        ]);
+        expect(result.exitCode, 0, reason: result.stderr.toString());
+        stdout.writeln(result.stdout.toString().trim());
+      }
+
+      final other = await db.createMatchDraft(DateTime.utc(2026, 12, 7));
+      await restart();
+      await watch('return-staged');
+      expect(await sync.hasReceivedRehearsal(match.matchId), isFalse);
+      await restart();
+      await watch('return-drop-ack');
+      expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
+      expect(await sync.hasReceivedRehearsal(other.matchId), isFalse);
+      expect(sync.rehearsalReceipts.value, 1);
+      await restart();
+      expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
+      await watch('return-cleanup');
+      expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
+      expect(sync.rehearsalReceipts.value, 0, reason: 'duplicate insert');
+      final replica =
+          sqlite3.open('${root.path}/forref_rehearsal_replica_v1.sqlite');
+      try {
+        expect(
+            replica
+                .select('SELECT match_id FROM rehearsal_exports')
+                .single['match_id'],
+            match.matchId);
+      } finally {
+        replica.close();
+      }
+      await watch('revoke');
+      expect(await sync.offerMatchDocument(match.matchId), 'association');
+      expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
+      expect((await db.getMatch(match.matchId))!.status, match.status);
+      expect((await db.getMatch(match.matchId))!.events, isEmpty);
+      expect((await db.readIssuedMatchDocument(match.matchId))!.canonical,
+          issued.canonical);
+      expect(
+          await composition.boundary.durableStore
+              .readCommittedForMatch(match.matchId),
+          isEmpty);
+      stdout.writeln(
+          'VERIFIED: one exact rehearsal replica on FMobile after restart and cleanup; unrelated match, issued bytes, and sporting memory unchanged');
     } finally {
       child?.kill();
       await output?.cancel();

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/minimal_watch_association.dart';
+import 'package:referee_phone/officiate/rehearsal_return.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_document_delivery.dart';
@@ -31,6 +32,8 @@ class WatchSyncCoordinator extends ChangeNotifier {
   WatchTransportGateway? _gateway;
   MinimalWatchAssociation? visualPairing;
   WatchMatchDocumentDelivery? _documentDelivery;
+  RehearsalReturn? _rehearsalReturn;
+  final rehearsalReceipts = ValueNotifier<int>(0);
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
   String link = 'unpaired';
@@ -69,6 +72,11 @@ class WatchSyncCoordinator extends ChangeNotifier {
         database: database,
         pairing: visualPairing!,
         principalId: principalId,
+      );
+      _rehearsalReturn = RehearsalReturn(
+        root: storageRoot,
+        database: database,
+        pairing: visualPairing!,
       );
     }
   }
@@ -130,6 +138,9 @@ class WatchSyncCoordinator extends ChangeNotifier {
         return await _startVisualListener() ? 'offered' : 'offline';
       });
 
+  Future<bool> hasReceivedRehearsal(String matchId) =>
+      _rehearsalReturn?.hasReceived(matchId) ?? Future.value(false);
+
   WatchProvisionDebugBridge requireTransferBridge() => _transfer ??= _register(
       WatchTransportRoute.configuration, transferWatchCorrelationName);
   WatchProvisionDebugBridge requirePairBridge() => _pair ??=
@@ -154,6 +165,18 @@ class WatchSyncCoordinator extends ChangeNotifier {
         body,
         (apply) =>
             serializeSession(() async => _closed ? _deliveryDisabled : apply()),
+      );
+    });
+    gateway.register(WatchTransportRoute.rehearsalReturn, (body) {
+      final receiver = _rehearsalReturn;
+      if (_closed || receiver == null) return Future.value(_deliveryDisabled);
+      return receiver.handle(
+        body,
+        (apply) =>
+            serializeSession(() async => _closed ? _deliveryDisabled : apply()),
+        () {
+          if (!_closed) rehearsalReceipts.value++;
+        },
       );
     });
     // Preserve the existing controlled debug admission path. It is not a
@@ -349,6 +372,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
     _closed = true;
     visualPairing?.dispose();
     await _gateway?.close();
+    rehearsalReceipts.dispose();
   }
 }
 

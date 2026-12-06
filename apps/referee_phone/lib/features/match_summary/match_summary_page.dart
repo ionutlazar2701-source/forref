@@ -1,3 +1,4 @@
+import 'package:referee_phone/officiate/rehearsal_receipt_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:match_core/match_core.dart';
 import 'package:forref_match_core/forref_match_core.dart';
@@ -82,6 +83,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          RehearsalReceiptNotice(matchId: widget.matchId),
           if (_summaryScoreHeadline(context, match, l10n) != null)
             _summaryScoreHeadline(context, match, l10n)!,
           Text(matchStatusLabel(match, l10n)),

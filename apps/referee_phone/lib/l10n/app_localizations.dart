@@ -338,6 +338,12 @@ abstract class AppLocalizations {
   /// **'Sporting events are recorded on the watch.'**
   String get awaitingWatch;
 
+  /// No description provided for @watchRehearsalReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Rehearsal received from Watch'**
+  String get watchRehearsalReceived;
+
   /// No description provided for @kickOff.
   ///
   /// In en, this message translates to:

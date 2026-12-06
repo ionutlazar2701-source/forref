@@ -14,6 +14,7 @@ enum WatchTransportRoute {
   visualAssociation,
   configuration,
   configurationDocument,
+  rehearsalReturn,
   fixtureMemoryReturn,
   enrollment,
   diagnostic,
@@ -94,6 +95,10 @@ final class WatchTransportGateway {
       'memory.return.fixture' => (
           WatchTransportRoute.fixtureMemoryReturn,
           'memory.return.fixture'
+        ),
+      'rehearsal.return' => (
+          WatchTransportRoute.rehearsalReturn,
+          'rehearsal.return'
         ),
       'memory.return' => (null, 'disabled'),
       _ => (null, 'operation'),
@@ -224,7 +229,13 @@ Future<void> _answer(
     final answer = await handle(await _readBody(request));
     final disposition = answer['disposition'];
     response.statusCode = switch (disposition) {
-      'prepared' || 'verified' || 'locked' || 'recorded' => HttpStatus.ok,
+      'prepared' ||
+      'verified' ||
+      'locked' ||
+      'recorded' ||
+      'staged' ||
+      'received' =>
+        HttpStatus.ok,
       'unavailable' => HttpStatus.serviceUnavailable,
       _ => HttpStatus.conflict,
     };

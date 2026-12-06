@@ -2,7 +2,9 @@
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath } from "./installation_continuity.js";
 import { applyIntent, displayText, formatElapsed, freshSession, gateSegment, isRunning, Phase, present } from "./match_clock.js";
+import { readRehearsalReceipt, rehearsalPrefix, rehearsalStepName as name } from "./rehearsal_archive.js";
 import { validateDiscipline } from "./rehearsal_discipline.js";
+import { MAX_RETURN_STEPS as MAX_STEPS } from "./rehearsal_return_wire.js";
 import { sha256Hex } from "./sha256_hex.js";
 import { validVisualId } from "./visual_pair_wire.js";
 
@@ -11,11 +13,8 @@ const SCHEMA = "forref.rehearsal-step.v1";
 const STANDARD_LIMIT = 1280;
 const FILE_LIMIT = 2304;
 const stepLimit = (action) => action === "DISCIPLINE" ? FILE_LIMIT : STANDARD_LIMIT;
-const MAX_STEPS = 256;
 const HALF_TIME_BREAK_MS = 15 * 60 * 1000;
 const ordinal = (n) => String(n).padStart(3, "0");
-const prefix = (id) => "forref_rehearsal_v1." + id + ".";
-const name = (id, seq) => prefix(id) + ordinal(seq) + ".json";
 const hash = (value) => /^[0-9a-f]{64}$/.test(value || "");
 const validTime = (value) => Number.isSafeInteger(value) && value >= 0;
 const good = (current, key, seq) => ({ ok: true, key, current, seq });
@@ -98,23 +97,25 @@ function enumerate(fs, matchId) {
   for (const entry of files) {
     if (typeof entry !== "string") return null;
     const leaf = entry.split("/").pop();
-    if (leaf.startsWith(prefix(matchId))) selected.push(leaf);
+    if (leaf.startsWith(rehearsalPrefix(matchId))) selected.push(leaf);
   }
   if (selected.length > MAX_STEPS) return null;
   return selected.sort();
 }
 
 export function createMatchRehearsal({ fs, documents, installation }) {
-  function load(matchId) {
+  function load(matchId, includeSteps = false) {
     try {
       const identity = installation();
       if (!validVisualId(matchId) || !identity?.ok || !validVisualId(identity.id)) return refused("scope");
-      const { header, document, status } = documents.read(identity.id, matchId);
+      if (readRehearsalReceipt(fs, matchId).status !== "absent") return refused("archived");
+      const { header, document, status, phoneInstallationId } = documents.read(identity.id, matchId);
       if (status !== "read" || !header || !hash(document?.documentHash)) return refused("document");
       const binding = { matchId, watchId: identity.id, documentHash: document.documentHash };
       const matches = enumerate(fs, matchId);
       if (!matches) return refused("storage");
       let previous = binding.documentHash;
+      const steps = includeSteps ? [] : null;
       let current = {
         clock: { ...freshSession(), engine: "utc_segment", halfLimitMs: header.halfDurationMs },
         home: 0, away: 0, at: 0, finished: false, kickoffTeamId: null, lastDiscipline: null,
@@ -131,14 +132,21 @@ export function createMatchRehearsal({ fs, documents, installation }) {
         const discipline = step.action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
         if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team, discipline)) return refused("storage");
         previous = sha256Hex(raw.text);
+        if (steps) steps.push(raw.text);
       }
-      return { ...good(current, previous, matches.length), binding, header };
+      return { ...good(current, previous, matches.length), binding, header, phoneInstallationId, steps };
     } catch {
       return refused("storage");
     }
   }
   return {
     load,
+    exportFinished(matchId) {
+      const actual = load(matchId, true);
+      if (!actual.ok || !actual.current.finished) return null;
+      return { matchId, watchInstallationId: actual.binding.watchId, phoneInstallationId: actual.phoneInstallationId,
+        documentHash: actual.binding.documentHash, count: actual.seq, head: actual.key, steps: actual.steps };
+    },
     perform(matchId, expected, action, at, team = null, discipline) {
       const actual = load(matchId);
       if (!actual.ok) return actual;
