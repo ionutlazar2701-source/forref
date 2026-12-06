@@ -14,6 +14,7 @@ enum WatchTransportRoute {
   visualAssociation,
   configuration,
   configurationDocument,
+  fixtureMemoryReturn,
   enrollment,
   diagnostic,
   selectedDiagnostic,
@@ -89,7 +90,11 @@ final class WatchTransportGateway {
           WatchTransportRoute.selectedDiagnostic,
           'selected-activation'
         ),
-      // Reserved; no handler, acknowledgement or persistence exists.
+      // No app registers the fixture route. It is not the sporting protocol.
+      'memory.return.fixture' => (
+          WatchTransportRoute.fixtureMemoryReturn,
+          'memory.return.fixture'
+        ),
       'memory.return' => (null, 'disabled'),
       _ => (null, 'operation'),
     };
@@ -224,8 +229,10 @@ Future<void> _answer(
       _ => HttpStatus.conflict,
     };
     _write(response, answer,
-        configurationDocument: answer.containsKey('associationId') &&
-            (answer.containsKey('canonical') || answer.containsKey('matches')));
+        escapeReplacementCharacter: answer.containsKey('associationId') &&
+            (answer.containsKey('canonical') ||
+                answer.containsKey('matches') ||
+                answer['receipt'] is String));
     debugPrint(
       'FORREF_PROVISION tx=response disposition=$disposition reason=${answer['reason'] ?? ''} http=${response.statusCode} elapsed=${DateTime.now().difference(started).inMilliseconds}',
     );
@@ -255,8 +262,8 @@ Map<String, Object?> _refused(String reason) => {
 Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
   final chunks = <int>[];
   await for (final chunk in request) {
+    if (chunk.length > 16384 - chunks.length) return null;
     chunks.addAll(chunk);
-    if (chunks.length > 16384) return null;
   }
   if (chunks.isEmpty) return null;
   try {
@@ -269,12 +276,12 @@ Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
 }
 
 void _write(HttpResponse response, Map<String, Object?> body,
-    {bool configurationDocument = false}) {
+    {bool escapeReplacementCharacter = false}) {
   final json = jsonEncode(body);
   // Zepp can return decoded text only. Escape literal U+FFFD in the outer
   // JSON so the Side Service can detect decoder-inserted replacements.
   final bytes = utf8.encode(
-      configurationDocument ? json.replaceAll('\uFFFD', r'\ufffd') : json);
+      escapeReplacementCharacter ? json.replaceAll('\uFFFD', r'\ufffd') : json);
   response.contentLength = bytes.length;
   response.add(bytes);
 }

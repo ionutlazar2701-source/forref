@@ -39,7 +39,7 @@ To meet the full product definition, the same issued configuration must open a s
 | Prepare, transfer, reopen the same configuration offline | Implemented as a read-only preview; actual Bip 6 persistence and payload capacity are unobserved |
 | Retry a configuration transfer without another match | Exact replay covered in software; corrupt local evidence is retained and refused |
 | Officiate independently on the new configuration | Not implemented; an activation-free official writer and qualified time/D1 are missing |
-| Return Match Memory and build a report | Not implemented; there is no admissible terminal export or verified replica receiver |
+| Return Match Memory and build a report | [Software fixture round trip](MATCH_MEMORY_RETURN_FIXTURE.md) implemented; there is no official terminal exporter or live replica receiver |
 
 ## Physical validation
 

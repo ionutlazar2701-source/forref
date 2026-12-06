@@ -157,13 +157,17 @@ extension MatchDocumentStorage on LocalMatchDatabase {
 
   /// Read-only recovery. Does not manufacture a document from current setup.
   Future<core.MatchDocumentV1?> readIssuedMatchDocument(String matchId) =>
-      transaction(() async {
-        return _readSeal(
-          matchId,
-          await _documentOrigin(matchId),
-          await _issuedPayload(matchId),
-        )?.document;
-      });
+      readIssuedMatchDocumentBinding(matchId).then((seal) => seal?.document);
+
+  /// The original issuer is independently checked against the exact seal.
+  Future<({core.MatchDocumentV1 document, String issuerInstallationId})?>
+      readIssuedMatchDocumentBinding(String matchId) => transaction(() async {
+            return _readSeal(
+              matchId,
+              await _documentOrigin(matchId),
+              await _issuedPayload(matchId),
+            );
+          });
 
   Future<core.MatchDocumentV1> _sealDocument({
     required String matchId,
