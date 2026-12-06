@@ -57,6 +57,10 @@ final class WatchTransportGateway {
           WatchTransportRoute.visualPairing,
           'pair.visual.ack'
         ),
+      'pair.visual.reconcile' => (
+          WatchTransportRoute.visualPairing,
+          'pair.visual.reconcile'
+        ),
       'configuration.pending' => (WatchTransportRoute.configuration, 'pending'),
       'configuration.verified' => (
           WatchTransportRoute.configuration,

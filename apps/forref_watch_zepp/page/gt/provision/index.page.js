@@ -22,7 +22,9 @@ import { durablePath, readDurableInstallation, readDurableText, resolveInstallat
 import { place } from "../../../utils/geometry";
 import { t } from "../../../utils/text";
 import { ACCENT, TEXT_PRIMARY, TEXT_WARNING } from "../../../utils/theme";
-import { createVisualPairStore, pollVisualPair, readVisualPairState } from "../../../utils/visual_pairing";
+import {
+  createVisualPairStore, pollVisualPair, readVisualPairState, recoverVisualPair, revokeVisualPair, verifyVisualPair,
+} from "../../../utils/visual_pairing";
 
 const pairStore = createVisualPairStore({
   closeSync, openSync, O_APPEND, O_CREAT, O_WRONLY, readFileSync, rmSync, statSync, writeFileSync, writeSync,
@@ -90,6 +92,15 @@ function statusLabel(status) {
   if (status === "pair-failed") return t("pairFailed");
   if (status === "pair-expired") return t("pairExpired");
   if (status === "pair-kept") return t("pairKept");
+  if (status === "pair-unpaired") return t("pairUnpaired");
+  if (status === "pair-recovered") return t("pairRecovered");
+  if (status === "pair-verified") return t("pairConnectionVerified");
+  if (status === "pair-revocation-verified") return t("pairRevocationVerified");
+  if (status === "pair-peer-revoked") return t("pairPeerRevoked");
+  if (status === "pair-peer-evidence") return t("documentPairPhoneEvidence");
+  if (status === "pair-new-code") return t("pairNewCode");
+  if (status === "pair-cancelled") return t("pairComparisonClosed");
+  if (status === "pair-mismatch") return t("pairMismatch");
   if (status === "paired") return t("paired");
   if (status === "locked") return t("stageLocked");
   if (status === "activated") return t("stageActivated");
@@ -145,6 +156,17 @@ function offerLabel(row, index) {
   return (index + 1) + ". " + label;
 }
 
+const documentAssociationStatus = {
+  "association-installation": "documentPairInstallation",
+  "association-absent": "documentPairAbsent",
+  "association-unreadable": "documentPairUnreadable",
+  "association-conflict": "documentPairConflict",
+  "association-pending": "documentPairPending",
+  "association-mismatch": "documentPairMismatch",
+  "association-revoked": "documentPairRevoked",
+  "association-phone-evidence": "documentPairPhoneEvidence",
+};
+
 Page({
   onInit() {
     this._view = { ok: false, id: "", reason: "", status: "" };
@@ -153,6 +175,7 @@ Page({
     this._comparison = null;
     this._pairPoll = null;
     this._pairExpiry = null;
+    this._pairing = null;
     this._documents = null;
     this._documentClient = createControlledDocumentFetch({ fs: { readFileSync, statSync }, pairStore });
     this._visit = 0;
@@ -167,6 +190,7 @@ Page({
     this._closed = true;
     this._documentClient.invalidate();
     this._documents = null;
+    this._pairing = null;
     this.clearPairComparison();
     console.log("FORREF_PROVISION page=destroy visit=" + this._visit);
     try {
@@ -204,10 +228,6 @@ Page({
         console.log(evidence.line);
         if (evidence.phase === "verified") status = "prepared";
         if (evidence.phase === "activated" || evidence.phase === "reported") status = "activated";
-        const pairing = readVisualPairState(pairStore, identified.id);
-        if (!pairing.ok) status = pairing.result;
-        else if (pairing.pending) status = "pair-retry";
-        else if (pairing.paired) status = "paired";
       }
       this._view = {
         ok: identified.ok,
@@ -241,6 +261,10 @@ Page({
       this.paintConfiguration(m);
       return;
     }
+    if (this._pairing) {
+      this.paintPhoneConnection(m);
+      return;
+    }
     paintBase(m);
     const view = this._view || { ok: false, id: "", reason: "exception", status: "unavailable" };
     const card = resolveInstallationCard(m);
@@ -261,10 +285,7 @@ Page({
         card.line.w,
     );
     textAt(card.title.x, card.title.y, card.title.w, card.title.h, t("provision"), Math.round(m.width * 0.045), ACCENT);
-    if (this._comparison && Date.now() < this._comparison.deadline) {
-      textAt(card.line.x, card.line.y, card.line.w, card.line.h, this._comparison.code, 32, TEXT_PRIMARY);
-      textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, t("pairCompare"), 20, TEXT_WARNING);
-    } else if (view.ok && view.status === "config-verified") {
+    if (view.ok && view.status === "config-verified") {
       const minutes = view.minutes || 0;
       textAt(card.line.x, card.line.y, card.line.w, card.line.h, view.summaryHome || "", 22, TEXT_PRIMARY);
       textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, view.summaryAway || "", 22, TEXT_PRIMARY);
@@ -297,7 +318,7 @@ Page({
       t("matchDocuments"), () => this.openConfiguration(), null, "provision-documents", m);
     const confirm = place(m, card.back.y + card.back.h + 6, 40, card.back.w);
     if (confirm.ok) {
-      button(confirm.x, confirm.y, confirm.w, confirm.h, t("confirmPairing"), () => this.confirmPairing(), null, "provision-confirm", m);
+      button(confirm.x, confirm.y, confirm.w, confirm.h, t("phoneConnection"), () => this.openPhoneConnection(), null, "provision-phone", m);
       const receive = place(m, confirm.y + confirm.h + 6, 40, confirm.w);
       if (receive.ok) {
         button(receive.x, receive.y, receive.w, receive.h, t("receiveMatch"), () => this.receiveMatch(), null, "provision-receive", m);
@@ -324,7 +345,7 @@ Page({
     this.begin("historical");
   },
   openConfiguration() {
-    if (this._closed || this._busy || this._comparison || this._documents) return;
+    if (this._closed || this._busy || this._pairing || this._documents) return;
     this._documents = { status: "documentTrial", catalogue: null };
     this.paint();
   },
@@ -340,6 +361,11 @@ Page({
     const rows = [{ label: t(at.status), color: TEXT_WARNING }];
     if (!this._busy) {
       rows.push({ label: t("listDocumentOffers"), action: () => this.requestConfiguration(at), name: "provision-documents-list" });
+      if (at.managePairing) {
+        rows.push({ label: t("phoneConnection"), action: () => {
+          if (this._documents === at) this.openPhoneConnection();
+        }, name: "provision-documents-phone" });
+      }
       const { catalogue } = at;
       if (catalogue) {
         catalogue.matches.forEach((row, index) => {
@@ -364,6 +390,7 @@ Page({
     const watchId = this._view.id;
     this._busy = true;
     at.status = "checkingDocumentOffers";
+    at.managePairing = false;
     if (!matchId) at.catalogue = null;
     this.paint();
     const options = {
@@ -389,9 +416,13 @@ Page({
       at.status = result.catalogue.matches.length ? "chooseDocumentOffer" : "noDocumentOffers";
     } else if (result.ok && result.verified) {
       at.status = "documentVerifiedOnly";
-    } else if (result.reason === "association" || result.reason === "selection") {
+    } else if (Object.prototype.hasOwnProperty.call(documentAssociationStatus, result.reason)) {
       at.catalogue = null;
-      at.status = "documentAssociationRequired";
+      at.status = documentAssociationStatus[result.reason];
+      at.managePairing = true;
+    } else if (result.reason === "selection") {
+      at.catalogue = null;
+      at.status = "documentListAgain";
     } else if (result.reason === "legacy-scope" || result.reason === "legacy-evidence") {
       at.status = "documentLegacyKept";
     } else {
@@ -399,64 +430,124 @@ Page({
     }
     this.paint();
   },
-  confirmPairing() {
-    if (this._busy || this._closed || this._documents || !this._view.ok) return;
-    const watchId = this._view.id;
-    const comparison = this._comparison;
-    const ownsIdentity = () => {
-      if (this._closed) return false;
-      const current = readDurableInstallation({ readFileSync });
-      return current.ok && current.id === watchId;
-    };
-    if (!ownsIdentity()) {
-      this.finishVisualPair("pair-kept");
-      return;
-    }
-    if (!comparison) {
-      const before = historicalCorrelationSnapshot();
-      console.log("FORREF_PAIR tx=preflight historical=" + before.status + " bytes=" + before.bytes);
-      this._view.status = "pair-checking";
-      this.paint();
-    }
-    this._busy = true;
-    let messaging = null;
-    try {
-      messaging = attachDeviceMessaging(runningApp(), appPlugin, this._visit);
-    } catch (err) {
-      // The next explicit attempt can reconnect via the existing link owner.
-    }
-    if (!messaging) {
-      this.finishVisualPair("phone-unreachable");
-      return;
-    }
-    pollVisualPair({
-      store: pairStore, watchId, comparison, isCurrent: ownsIdentity,
-      request: (message) => messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS }),
-    }).then((view) => {
-      if (this._closed) return;
-      if (!ownsIdentity()) {
-        this.finishVisualPair("pair-kept");
-        return;
-      }
-      this.clearPairComparison();
-      if (view.comparison && Date.now() < view.comparison.deadline) {
-        this._comparison = view.comparison;
-        const remaining = view.comparison.deadline - Date.now();
-        this._pairExpiry = setTimeout(() => {
-          this.clearPairComparison();
-          if (!this._closed) {
-            this._view.status = "pair-expired";
-            this.paint();
-          }
-        }, Math.min(remaining, 2147483647));
-        if (remaining > PAIR_POLL_MS) this._pairPoll = setTimeout(() => this.confirmPairing(), PAIR_POLL_MS);
-        this._busy = false;
-        this._view.status = "pair-expired";
+  openPhoneConnection() {
+    if (this._closed || this._busy || this._pairing) return;
+    this._documentClient.invalidate();
+    this._pairing = { watchId: this._view.id, status: "", intent: null, documents: !!this._documents };
+    this._documents = null;
+    this.paint();
+  },
+  closePhoneConnection(at) {
+    if (this._closed || this._pairing !== at) return;
+    this._pairing = null;
+    this._busy = false;
+    this.clearPairComparison();
+    if (at.documents) this.openConfiguration();
+    else this.paint();
+  },
+  ownsPairInstallation(at) {
+    if (this._closed || this._pairing !== at) return false;
+    const current = readDurableInstallation({ readFileSync });
+    return current.ok && current.id === at.watchId;
+  },
+  paintPhoneConnection(m) {
+    const at = this._pairing;
+    const installed = this.ownsPairInstallation(at);
+    const state = installed && readVisualPairState(pairStore, at.watchId);
+    const stateLabel = !state ? "installationUnavailable" : !state.ok
+      ? (state.evidence === "unreadable" ? "documentPairUnreadable" : "documentPairConflict")
+      : state.pending ? "documentPairPending" : state.paired ? "paired" : state.revoked ? "pairUnpaired" : "documentPairAbsent";
+    const rows = [{ label: t(stateLabel), color: TEXT_WARNING }];
+    const action = (label, callback, name) => rows.push({ label: t(label), action: callback, name: "provision-phone-" + name });
+    if (at.intent) {
+      const intent = at.intent;
+      const { kind } = intent;
+      rows.push({ label: t(kind === "revoke" ? "pairUnpairPrompt" : "pairRecoverPrompt"), color: TEXT_WARNING });
+      if (installed) action(kind === "revoke" ? "pairConfirmUnpair" : "pairConfirmRecover", () => this.completePairChange(at, intent), "confirm");
+      action("back", () => {
+        if (this._pairing !== at || at.intent !== intent) return;
+        at.intent = null;
         this.paint();
-        return;
+      }, "cancel");
+    } else {
+      const comparison = this._comparison && Date.now() < this._comparison.deadline ? this._comparison : null;
+      if (comparison) {
+        rows.push({ label: comparison.code, fitText: true }, { label: t("pairCompare"), color: TEXT_WARNING });
+      } else if (at.status && !(stateLabel === "paired" && at.status === "paired") &&
+          !(stateLabel === "pairUnpaired" && at.status === "pair-unpaired")) {
+        rows.push({ label: statusLabel(at.status), color: TEXT_WARNING });
       }
-      this.finishVisualPair(view.comparison ? "pair-expired" : view.result);
-    }).catch(() => this.finishVisualPair("pair-failed"));
+      if (!this._busy && state) {
+        if (state.ok && !state.pending) action("pairPhone", () => this.confirmPairing(at), "pair");
+        if (!comparison && state.ok && (state.paired || state.pending || state.revoked)) {
+          action("pairVerifyConnection", () => this.confirmPairing(at, true), "verify");
+        }
+        if (!comparison && state.ok && state.paired && !state.pending) {
+          action("pairUnpairPhone", () => this.beginPairChange(at, "revoke"), "unpair");
+        }
+        if (!state.ok || state.pending) action("pairRecoverPhone", () => this.beginPairChange(at, "recover"), "recover");
+      }
+      if (comparison) action("pairCancelComparison", () => {
+        if (this._comparison === comparison) this.finishVisualPair(at, "pair-cancelled");
+      }, "cancel-comparison");
+      action("back", () => this.closePhoneConnection(at), "back");
+    }
+    stack(m, t("phoneConnection"), rows);
+  },
+  beginPairChange(at, kind) {
+    if (this._busy || !this.ownsPairInstallation(at) || at.intent) return;
+    const expected = readVisualPairState(pairStore, at.watchId);
+    if (kind === "revoke" ? (!expected.ok || !expected.paired || expected.pending) : (expected.ok && !expected.pending)) return;
+    const intent = { kind, expected };
+    at.intent = intent;
+    this.paint();
+  },
+  completePairChange(at, intent) {
+    if (!intent || at.intent !== intent || !this.ownsPairInstallation(at)) return;
+    at.intent = null;
+    const options = { store: pairStore, watchId: at.watchId, expected: intent.expected };
+    const state = intent.kind === "revoke" ? revokeVisualPair(options) : recoverVisualPair(options);
+    this.finishVisualPair(at, state.result);
+  },
+  async confirmPairing(at, verify = false) {
+    if (this._busy || !this.ownsPairInstallation(at) || at.intent) return;
+    const app = runningApp();
+    const operation = {};
+    at.operation = operation;
+    const isCurrent = () => at.operation === operation && this.ownsPairInstallation(at) &&
+      runningApp() === app && app?.globalData?.linkVisit === this._visit;
+    this._busy = true;
+    const comparison = this._comparison;
+    at.status = "pair-checking";
+    this.paint();
+    const options = {
+      store: pairStore, watchId: at.watchId, isCurrent,
+      request: (message) => {
+        const messaging = attachDeviceMessaging(app, appPlugin, this._visit);
+        if (!messaging) throw new Error("transport");
+        return messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS });
+      },
+    };
+    let view;
+    try {
+      view = await (verify ? verifyVisualPair(options) : pollVisualPair({ ...options, comparison }));
+    } catch (err) {
+      view = { result: "pair-failed" };
+    }
+    if (this._closed || this._pairing !== at || at.operation !== operation) return;
+    if (!isCurrent()) return this.finishVisualPair(at, "pair-kept");
+    this.clearPairComparison();
+    if (view.comparison && Date.now() < view.comparison.deadline) {
+      this._comparison = view.comparison;
+      const remaining = view.comparison.deadline - Date.now();
+      this._pairExpiry = setTimeout(() => this.finishVisualPair(at, "pair-expired"), remaining);
+      if (remaining > PAIR_POLL_MS) this._pairPoll = setTimeout(() => this.confirmPairing(at), PAIR_POLL_MS);
+      this._busy = false;
+      at.status = "";
+      this.paint();
+      return;
+    }
+    this.finishVisualPair(at, view.comparison ? "pair-expired" : view.result);
   },
   clearPairComparison() {
     if (this._pairPoll != null) clearTimeout(this._pairPoll);
@@ -465,11 +556,12 @@ Page({
     this._pairExpiry = null;
     this._comparison = null;
   },
-  finishVisualPair(status) {
+  finishVisualPair(at, status) {
+    if (this._closed || this._pairing !== at) return;
+    at.operation = null;
     this._busy = false;
     this.clearPairComparison();
-    if (this._closed) return;
-    this._view = { ok: true, id: this._view.id, status };
+    at.status = status;
     this.paint();
   },
   receiveMatch() {
@@ -485,7 +577,7 @@ Page({
     this.begin("enroll");
   },
   begin(kind) {
-    if (this._busy || this._closed || this._documents) return;
+    if (this._busy || this._closed || this._documents || this._pairing) return;
     this.clearPairComparison();
     this._busy = true;
     const kept = this._view && this._view.ok && this._view.id ? this._view.id : "";

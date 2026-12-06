@@ -1,6 +1,7 @@
 // VPC-001 carries a phone-generated comparison code, never a match receipt.
 export const VISUAL_PAIR_POLL = "WATCH_TRANSPORT_VISUAL_PAIR_POLL_V1";
 export const VISUAL_PAIR_ACK = "WATCH_TRANSPORT_VISUAL_PAIR_ACK_V1";
+export const VISUAL_PAIR_RECONCILE = "WATCH_TRANSPORT_VISUAL_RECONCILE_V1";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}$/;
@@ -27,8 +28,12 @@ export function visualTuple(value) {
 }
 
 export function sameVisualTuple(left, right) {
-  return left.sessionId === right.sessionId && left.phoneInstallationId === right.phoneInstallationId &&
-    left.watchInstallationId === right.watchInstallationId && left.code === right.code;
+  return sameVisualIdentity(left, right) && left.code === right.code;
+}
+
+export function sameVisualIdentity(left, right) {
+  return !!left && !!right && left.sessionId === right.sessionId &&
+    left.phoneInstallationId === right.phoneInstallationId && left.watchInstallationId === right.watchInstallationId;
 }
 
 export function validVisualMode(mode) {
@@ -39,10 +44,23 @@ export function refusalCode(value, fallback = "visual-response") {
   return typeof value === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(value) ? value : fallback;
 }
 
-export function readVisualReply(method, body) {
+function exactKeys(value, keys) {
+  return !!value && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+}
+
+const RECONCILE_KEYS = ["sessionId", "phoneInstallationId", "watchInstallationId", "revoked"];
+
+export function readVisualReply(method, body, params) {
   if (!body || (body.durable === true || body.saved === true || body.d1Certified === true)) return null;
   if (body.ok === false && refusalCode(body.reason, "")) return { ok: false, reason: body.reason };
   if (body.ok !== true) return null;
+  if (method === VISUAL_PAIR_RECONCILE) {
+    if (!exactKeys(body, ["ok", "disposition", ...RECONCILE_KEYS]) || body.disposition !== "verified" ||
+        !visualIdentity(body) || !sameVisualIdentity(body, params) || typeof body.revoked !== "boolean" ||
+        (params.revoked && !body.revoked)) return null;
+    return { ok: true, disposition: "verified", ...visualIdentity(body), revoked: body.revoked };
+  }
   if (method === VISUAL_PAIR_ACK) {
     const tuple = visualTuple(body);
     return tuple ? { ok: true, ...tuple } : null;
@@ -56,6 +74,12 @@ export function readVisualReply(method, body) {
 
 export function visualGatewayPacket(method, params) {
   if (!params || typeof params !== "object" || Array.isArray(params)) return null;
+  if (method === VISUAL_PAIR_RECONCILE) {
+    const identity = visualIdentity(params);
+    if (!identity || !exactKeys(params, RECONCILE_KEYS) || typeof params.revoked !== "boolean") return null;
+    return { protocolVersion: 1, operation: "pair.visual.reconcile", ...identity, revoked: params.revoked };
+  }
+  if (method !== VISUAL_PAIR_POLL && method !== VISUAL_PAIR_ACK) return null;
   const poll = method === VISUAL_PAIR_POLL;
   const keys = Object.keys(params);
   let fields;

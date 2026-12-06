@@ -16,19 +16,29 @@ import { parseWatchProvisionV1 } from "./watch_provision.js";
 
 function association(fs, pairStore, watchId) {
   const installation = readDurableInstallation(fs);
-  if (!installation.ok || installation.id !== watchId) return null;
+  if (!installation.ok) return { reason: "association-installation" };
+  if (installation.id !== watchId) return { reason: "association-mismatch" };
   const pairing = readVisualPairState(pairStore, installation.id);
-  if (!pairing.ok || pairing.pending || !pairing.paired) return null;
-  return {
+  if (!pairing.ok) return { reason: pairing.evidence === "unreadable" ? "association-unreadable" : "association-conflict" };
+  if (pairing.pending) return { reason: "association-pending" };
+  if (!pairing.paired) return { reason: pairing.revoked ? "association-revoked" : "association-absent" };
+  return { peer: {
     phoneInstallationId: pairing.paired.phoneInstallationId,
     watchInstallationId: installation.id,
     associationId: pairing.paired.sessionId,
-  };
+  } };
 }
 
 function sameAssociation(a, b) {
   return a && b && a.phoneInstallationId === b.phoneInstallationId &&
     a.watchInstallationId === b.watchInstallationId && a.associationId === b.associationId;
+}
+
+function phoneAssociationReason(reason) {
+  if (reason === "association" || reason === "association-mismatch") return "association-mismatch";
+  if (reason === "association-storage") return "association-phone-evidence";
+  if (reason === "association-revoked" || reason === "association-absent" || reason === "association-pending") return reason;
+  return "";
 }
 
 // This trial does not reconcile a retained Header with an issued document.
@@ -82,13 +92,17 @@ export function createControlledDocumentFetch({ fs, pairStore, allocate = newPro
     if (!isCurrent()) return refuse("visit", "stale");
     if (exchange) return refuse("correlation", "busy");
     if (!fetch) catalogue = null;
-    const peer = association(fs, pairStore, watchId);
+    const { peer, reason } = association(fs, pairStore, watchId);
     if (!peer) {
       catalogue = null;
-      return refuse("preflight-association", "association");
+      return refuse("preflight-association", reason);
     }
     if (fetch) {
-      if (!catalogue || offers !== catalogue || !sameAssociation(catalogue, peer) ||
+      if (catalogue && !sameAssociation(catalogue, peer)) {
+        catalogue = null;
+        return refuse("selection-association", "association-mismatch");
+      }
+      if (!catalogue || offers !== catalogue ||
           !validVisualId(matchId) || !catalogue.matches.some((row) => row.matchId === matchId)) {
         return refuse("selection", "selection");
       }
@@ -112,13 +126,19 @@ export function createControlledDocumentFetch({ fs, pairStore, allocate = newPro
       }
       trace("rpc", raw?.ok === true ? "reply" : "no-prepared-reply", undefined, rpcStarted);
       if (exchange !== params || !isCurrent()) return refuse("reply-correlation", "stale");
-      if (!sameAssociation(peer, association(fs, pairStore, watchId))) {
+      const current = association(fs, pairStore, watchId);
+      if (!sameAssociation(peer, current.peer)) {
         catalogue = null;
-        return refuse("reply-association", "association");
+        return refuse("reply-association", current.reason || "association-mismatch");
       }
       const reply = readConfigurationReply(method, params, raw);
       if (!reply) return refuse("reply-envelope", "configuration-response");
       if (!reply.ok) {
+        const associationReason = phoneAssociationReason(reply.reason);
+        if (associationReason) {
+          catalogue = null;
+          return refuse("reply-refused", associationReason);
+        }
         trace("reply-refused", reply.reason);
         return reply;
       }

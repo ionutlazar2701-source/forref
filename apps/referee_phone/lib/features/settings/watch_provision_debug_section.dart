@@ -77,6 +77,20 @@ class _WatchProvisionDebugSectionState
     final storage = scope.storageRoot;
     final visual = _sync?.visualPairing;
     final session = visual?.sessionId;
+    final association = visual?.associationState;
+    final attempt = switch (visual?.status) {
+      'waiting' => l10n.watchVisualOpen,
+      'compare' => l10n.watchVisualQuestion,
+      'approved' => l10n.watchVisualSaving,
+      'expired' => l10n.watchVisualExpired,
+      'cancelled' => l10n.watchVisualCancelled,
+      'storage' => l10n.watchVisualStorage,
+      'offline' => l10n.watchLinkOffline,
+      'checking' => l10n.watchVisualVerifyOnWatch,
+      'verified' => l10n.watchVisualConnectionChecked,
+      'unpaired' => l10n.watchVisualRevoked,
+      _ => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -85,28 +99,38 @@ class _WatchProvisionDebugSectionState
           ListTile(title: Text(l10n.watchProvisionUnavailable))
         else ...[
           ListTile(
-            title: Text(visual?.associatedWatch == null
-                ? l10n.watchPairConnect
-                : l10n.watchVisualVerify),
-            subtitle: Text(switch (visual?.status) {
-              'waiting' => l10n.watchVisualOpen,
-              'compare' => l10n.watchVisualQuestion,
-              'approved' => l10n.watchVisualSaving,
-              'expired' => l10n.watchVisualExpired,
-              'cancelled' => l10n.watchVisualCancelled,
-              'storage' => l10n.watchVisualStorage,
-              'offline' => l10n.watchLinkOffline,
-              _ when visual?.verified ?? false => l10n.watchVisualPaired,
-              _ => visual?.associatedWatch == null
-                  ? l10n.watchVisualOpen
-                  : l10n.watchVisualLegacy,
+            title: Text(switch (association) {
+              'associated' => l10n.watchVisualPaired,
+              'uncertain' => l10n.watchVisualEvidenceUncertain,
+              'revoked' => l10n.watchVisualNotAssociated,
+              'legacy' => l10n.watchVisualLegacy,
+              _ => l10n.watchVisualNotAssociated,
             }),
-            onTap: session == null ? () => _startVisual() : null,
+            subtitle: attempt == null ? null : Text(attempt),
           ),
-          if (session == null && visual?.associatedWatch != null)
+          if (association == 'associated' || association == 'revoked')
             ListTile(
-              title: Text(l10n.watchVisualReplace),
-              onTap: _authorizeReplacement,
+              title: Text(l10n.watchVisualVerifyConnection),
+              onTap: session == null
+                  ? () => _sync?.verifyVisualConnection()
+                  : null,
+            ),
+          if (association == 'associated')
+            ListTile(
+              title: Text(l10n.watchVisualUnpair),
+              onTap: () => _confirmVisualAction(recover: false),
+            ),
+          if (association == 'uncertain')
+            ListTile(
+              title: Text(l10n.watchVisualRecover),
+              onTap: session == null
+                  ? () => _confirmVisualAction(recover: true)
+                  : null,
+            )
+          else
+            ListTile(
+              title: Text(l10n.watchPairConnect),
+              onTap: session == null ? () => _startVisual() : null,
             ),
           if (visual?.code case final String code)
             ListTile(
@@ -334,8 +358,8 @@ class _WatchProvisionDebugSectionState
     setState(() {});
   }
 
-  Future<void> _startVisual({bool replace = false}) async {
-    await _sync?.startVisualPairing(replace: replace);
+  Future<void> _startVisual({bool recover = false}) async {
+    await _sync?.startVisualPairing(recover: recover);
   }
 
   Future<void> _offerDocument() async {
@@ -348,28 +372,40 @@ class _WatchProvisionDebugSectionState
     }
   }
 
-  Future<void> _authorizeReplacement() async {
+  Future<void> _confirmVisualAction({required bool recover}) async {
+    final sync = _sync;
+    final associationId = sync?.visualPairing?.activeSessionId;
+    if (sync == null || (!recover && associationId == null)) return;
     final approved = await showDialog<bool>(
       context: context,
       builder: (context) {
         final l10n = AppLocalizations.of(context);
         return AlertDialog(
-          title: Text(l10n.watchVisualReplace),
-          content: Text(l10n.watchVisualReplaceExplanation),
+          title:
+              Text(recover ? l10n.watchVisualRecover : l10n.watchVisualUnpair),
+          content: Text(recover
+              ? l10n.watchVisualRecoverExplanation
+              : l10n.watchVisualUnpairExplanation),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.watchVisualNo),
+              child: Text(l10n.back),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text(l10n.watchVisualReplace),
+              child: Text(
+                  recover ? l10n.watchVisualRecover : l10n.watchVisualUnpair),
             ),
           ],
         );
       },
     );
-    if (mounted && approved == true) await _startVisual(replace: true);
+    if (!mounted || approved != true) return;
+    if (recover) {
+      await _startVisual(recover: true);
+    } else {
+      await sync.unpairVisualWatch(associationId!);
+    }
   }
 
   Future<void> _prepare() async {

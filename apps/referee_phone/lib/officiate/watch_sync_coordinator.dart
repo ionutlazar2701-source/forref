@@ -76,7 +76,8 @@ class WatchSyncCoordinator extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
-  Future<bool> startVisualPairing({bool replace = false}) =>
+  Future<bool> startVisualPairing(
+          {bool replace = false, bool recover = false}) =>
       serializeSession(() async {
         final visual = visualPairing;
         if (_closed || visual == null) return false;
@@ -86,8 +87,22 @@ class WatchSyncCoordinator extends ChangeNotifier {
           if (!_closed) visual.markUnavailable();
           return false;
         }
-        return visual.start(replace: replace);
+        return visual.start(replace: replace, recover: recover);
       });
+
+  Future<void> verifyVisualConnection() => serializeSession(() async {
+        final visual = visualPairing;
+        if (_closed || visual == null) return;
+        if (await (_gateway ??= _createGateway()).start() && !_closed) {
+          visual.verify();
+        } else if (!_closed) {
+          visual.markUnavailable();
+        }
+      });
+
+  Future<bool> unpairVisualWatch(String sessionId) =>
+      serializeSession(() async =>
+          !_closed && (visualPairing?.unpair(sessionId: sessionId) ?? false));
 
   Future<String> offerMatchDocument(String matchId) =>
       serializeSession(() async {
@@ -117,9 +132,9 @@ class WatchSyncCoordinator extends ChangeNotifier {
         if (_closed || !kDebugMode || visualPairing == null) {
           return Future.value(_deliveryDisabled);
         }
-        // Only ACK can change the stored association. Serialize it with
-        // document issuance, without queueing the read-only poll path.
-        return body?['operation'] == 'pair.visual.ack'
+        // ACK and reconciliation can change the stored association. Serialize
+        // them with issuance, without queueing the read-only poll.
+        return body?['operation'] != 'pair.visual.poll'
             ? serializeSession(() async =>
                 _closed ? _deliveryDisabled : visualPairing!.handle(body))
             : Future.value(visualPairing!.handle(body));
@@ -261,7 +276,8 @@ class WatchSyncCoordinator extends ChangeNotifier {
     if (!kDebugMode || _origin.isEmpty || _principal.isEmpty) return;
     final paired = await _readLegacyPairing();
     if (_closed) return;
-    if (visualPairing?.verified ?? false) {
+    final visualState = visualPairing?.associationState;
+    if (visualState == 'associated' || visualState == 'revoked') {
       await (_gateway ??= _createGateway()).start();
       if (_closed) return;
     }

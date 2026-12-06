@@ -119,7 +119,8 @@ void main() {
     final text = await response.transform(utf8.decoder).join();
     expect(text, isNot(contains('\uFFFD')));
     final reply = jsonDecode(text) as Map<String, Object?>;
-    expect(response.statusCode, reply['disposition'] == 'prepared' ? 200 : 409);
+    expect(response.statusCode,
+        ['prepared', 'verified'].contains(reply['disposition']) ? 200 : 409);
     return reply;
   }
 
@@ -239,15 +240,16 @@ void main() {
     // Opening the same listener for visual pairing does not create an
     // association or make any legacy proof sufficient for document delivery.
     await sync.startVisualPairing();
-    expect((await post(packet()))['reason'], 'association');
+    expect((await post(packet()))['reason'], 'association-absent');
     storeAssociation();
     await sync.restore();
     expect(await sync.offerMatchDocument(a.matchId), 'offered');
-    expect((await post(packet(watchId: other)))['reason'], 'association');
+    expect(
+        (await post(packet(watchId: other)))['reason'], 'association-mismatch');
     expect(
         (await post(
             packet(matchId: a.matchId, associationId: other)))['reason'],
-        'association');
+        'association-mismatch');
     expect(
         (await post({...packet(), 'matchId': a.matchId}))['reason'], 'message');
     expect(
@@ -256,10 +258,94 @@ void main() {
         'protocol-version');
     final file = VisualPairStore(root).file;
     file.writeAsStringSync('{"partial":true}', flush: true);
-    expect((await post(packet(matchId: a.matchId)))['reason'], 'association');
+    expect((await post(packet(matchId: a.matchId)))['reason'],
+        'association-storage');
     expect(await db.readIssuedMatchDocument(a.matchId), isNull);
     expect(legacyFile.readAsStringSync(), legacyBytes);
     expect(await db.readMatchDocumentOrigin(legacy.matchId), isNull);
+  });
+
+  test('revocation survives restart; only a newly approved peer may discover',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final draftMatch = await draft('A45', 45);
+    final id = draftMatch.matchId;
+    expect(await sync.offerMatchDocument(id), 'offered');
+    final issued = await post(packet(matchId: id));
+
+    Map<String, Object?> reconcile(String session,
+            {String candidate = watch, bool revoked = false}) =>
+        {
+          'protocolVersion': 1,
+          'operation': 'pair.visual.reconcile',
+          'sessionId': session,
+          'phoneInstallationId': phone,
+          'watchInstallationId': candidate,
+          'revoked': revoked,
+        };
+
+    expect(await sync.unpairVisualWatch(association), isTrue);
+    expect((await post(packet()))['reason'], 'association-revoked');
+    await sync.close();
+    await start();
+    expect((await post(reconcile(association)))['revoked'], isTrue);
+    expect((await post(packet(matchId: id)))['reason'], 'association-revoked');
+
+    Future<String> approve(String candidate) async {
+      expect(await sync.startVisualPairing(), isTrue);
+      final preview = await post({
+        'protocolVersion': 1,
+        'operation': 'pair.visual.poll',
+        'watchInstallationId': candidate,
+      });
+      final tuple = (preview['visual']! as Map).cast<String, Object?>()
+        ..remove('mode')
+        ..remove('phase')
+        ..remove('remainingMs');
+      final session = tuple['sessionId']! as String;
+      expect(sync.visualPairing!.confirm(session), isTrue);
+      expect(
+          (await post({
+            'protocolVersion': 1,
+            'operation': 'pair.visual.ack',
+            ...tuple,
+          }))['ok'],
+          isTrue);
+      return session;
+    }
+
+    final same = await approve(watch);
+    expect(same, isNot(association));
+    expect((await post(packet()))['reason'], 'association-mismatch');
+    expect(
+        (await post(reconcile(association, revoked: true)))['revoked'], isTrue);
+    expect(
+        (await post(
+            reconcile(same, candidate: other, revoked: true)))['reason'],
+        'association-mismatch');
+    expect(await sync.offerMatchDocument(id), 'offered');
+    expect((await post(packet(associationId: same)))['matches'], hasLength(1));
+    final replay = await post(packet(matchId: id, associationId: same));
+    expect(replay['canonical'], issued['canonical']);
+    expect(replay['documentHash'], issued['documentHash']);
+
+    expect((await post(reconcile(same, revoked: true)))['revoked'], isTrue);
+    expect((await post(packet(associationId: same)))['reason'],
+        'association-revoked');
+    final replacement = await approve(other);
+    expect(await sync.offerMatchDocument(id), 'recipient');
+    expect(
+        (await post(packet(
+            matchId: id,
+            watchId: other,
+            associationId: replacement)))['reason'],
+        'not-offered');
+    expect(
+        (await db.readIssuedMatchDocument(id))!.canonical, issued['canonical']);
+    expect(await composition.boundary.durableStore.readCommittedForMatch(id),
+        isEmpty);
+    expect(sync.listenerBinds, 1);
   });
 
   test('interrupted seal, lost response and fresh exchange keep exact bytes',

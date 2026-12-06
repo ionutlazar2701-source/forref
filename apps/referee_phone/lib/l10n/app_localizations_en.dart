@@ -434,7 +434,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This match cannot be offered as a Match Document.';
 
   @override
-  String get watchVisualOpen => 'Open Visual pairing on your watch.';
+  String get watchVisualOpen => 'Choose Pair Phone on your watch.';
 
   @override
   String get watchVisualQuestion =>
@@ -452,6 +452,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchVisualPaired => 'Visual pairing verified.';
+
+  @override
+  String get watchVisualNotAssociated => 'No active Watch association.';
+
+  @override
+  String get watchVisualEvidenceUncertain =>
+      'Watch association cannot be verified.';
+
+  @override
+  String get watchVisualVerifyConnection => 'Verify connection';
+
+  @override
+  String get watchVisualVerifyOnWatch =>
+      'Choose Verify connection on your watch.';
+
+  @override
+  String get watchVisualConnectionChecked => 'Peer confirmation received.';
+
+  @override
+  String get watchVisualUnpair => 'Unpair Watch';
+
+  @override
+  String get watchVisualUnpairExplanation =>
+      'Revoke this Watch connection? Your matches and assigned writers will not change.';
+
+  @override
+  String get watchVisualRevoked => 'Watch connection revoked.';
+
+  @override
+  String get watchVisualRecover => 'Recover pairing';
+
+  @override
+  String get watchVisualRecoverExplanation =>
+      'Start a new visual comparison. The previous pairing evidence is kept; matches will not change.';
 
   @override
   String get watchVisualVerify => 'Verify this watch visually';

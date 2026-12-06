@@ -11,7 +11,8 @@ import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
 import { MATCH_REGISTRY_FILE, transferRootName } from "../utils/match_registry.js";
 import { dispatchSideRequest, PROVISION_BRIDGE_URL, PROVISION_PAGE_TIMEOUT_MS } from "../utils/provision_bridge.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
-import { createVisualPairStore } from "../utils/visual_pairing.js";
+import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL } from "../utils/visual_pair_wire.js";
+import { createVisualPairStore, pollVisualPair, recoverVisualPair, revokeVisualPair } from "../utils/visual_pairing.js";
 import * as fs from "./platform/fs_backend.js";
 import { liveWidgets, resetWidgets } from "./platform/zos_bundle.js";
 
@@ -61,10 +62,52 @@ function fetchReply(params, document = doc) {
 
 const listReply = (params) => prepared(params, { matches });
 
-function client() {
+test("HW-004 corrupt pairing refusal recovers discovery only after a fresh comparison", async () => {
+  seed();
+  const torn = '{"sessionId":';
+  write(PAIR_VISUAL_STAGE_FILE, torn);
+  const oldJournal = fs.platformFile(durablePath(PAIR_VISUAL_RECEIPTS_FILE));
+  const { fetcher, requests, at } = client();
+  assert.equal((await fetcher.list(at(listReply))).reason, "association-conflict");
+  assert.equal(requests.length, 0);
+
+  const store = createVisualPairStore(fs);
+  assert.ok(recoverVisualPair({ store, watchId: watchInstallationId }).ok);
+  assert.equal((await fetcher.list(at(listReply))).reason, "association-absent");
+  assert.equal(requests.length, 0);
+  const tuple = { sessionId: newSession, phoneInstallationId, watchInstallationId, code: "W9Z2A" };
+  let approved = false;
+  const options = {
+    store, watchId: watchInstallationId,
+    request: async ({ method, params }) => {
+      if (method === VISUAL_PAIR_POLL) {
+        return { ok: true, visual: { ...tuple, mode: "pair", remainingMs: 20000, phase: approved ? "approved" : "compare" } };
+      }
+      assert.equal(method, VISUAL_PAIR_ACK);
+      assert.deepEqual(params, tuple);
+      return { ok: true, ...tuple };
+    },
+  };
+  const { comparison } = await pollVisualPair(options);
+  assert.equal(comparison.code, tuple.code);
+  approved = true;
+  assert.equal((await pollVisualPair({ ...options, comparison })).result, "paired");
+  const before = snapshot();
+  const { catalogue } = await fetcher.list(at(listReply));
+  assert.equal(catalogue.associationId, newSession);
+  const fetched = await fetcher.fetch({ ...at(fetchReply), offers: catalogue, matchId });
+  assert.equal(fetched.verified.document.documentHash, doc.documentHash);
+  assert.deepEqual(snapshot(), before);
+  assert.equal(fs.platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), torn);
+  assert.equal(fs.platformFile(durablePath(PAIR_VISUAL_RECEIPTS_FILE)), oldJournal);
+});
+
+function client(fileSystem = fs) {
   let serial = 0;
   const requests = [];
-  const fetcher = createControlledDocumentFetch({ fs, pairStore: createVisualPairStore(fs), allocate: () => requestId(++serial) });
+  const fetcher = createControlledDocumentFetch({
+    fs: fileSystem, pairStore: createVisualPairStore(fileSystem), allocate: () => requestId(++serial),
+  });
   const at = (reply) => ({
     watchId: watchInstallationId, isCurrent: () => true,
     request: async (message) => { requests.push(message); return reply(message.params); },
@@ -134,34 +177,86 @@ test("gateway rejects malformed UTF-8 and bounds the canonical string by UTF-8 b
 });
 
 test("Watch requires current, confirmed durable VPC evidence before listing and rechecks it after replies", async () => {
-  for (const corrupt of [
-    () => fs.rmSync({ path: durablePath(INSTALLATION_FILE) }),
-    () => write(INSTALLATION_FILE, "broken"),
-    () => fs.rmSync({ path: durablePath(PAIR_VISUAL_RECEIPTS_FILE) }),
-    () => write(PAIR_VISUAL_RECEIPTS_FILE, receipt({ watch: otherPhone })),
-    () => write(PAIR_VISUAL_RECEIPTS_FILE, receipt().slice(0, -4)),
-    () => write(PAIR_VISUAL_STAGE_FILE, "corrupt"),
-    () => write(PAIR_VISUAL_STAGE_FILE, stage()),
-    () => write(PAIR_VISUAL_STAGE_FILE, stage({ phone: phoneInstallationId, mode: "upgrade" })),
+  for (const [corrupt, reason] of [
+    [() => fs.rmSync({ path: durablePath(INSTALLATION_FILE) }), "association-installation"],
+    [() => write(INSTALLATION_FILE, "broken"), "association-installation"],
+    [() => write(INSTALLATION_FILE, otherPhone), "association-mismatch"],
+    [() => fs.rmSync({ path: durablePath(PAIR_VISUAL_RECEIPTS_FILE) }), "association-absent"],
+    [() => write(PAIR_VISUAL_RECEIPTS_FILE, receipt({ watch: otherPhone })), "association-conflict"],
+    [() => write(PAIR_VISUAL_RECEIPTS_FILE, receipt().slice(0, -4)), "association-conflict"],
+    [() => write(PAIR_VISUAL_STAGE_FILE, "corrupt"), "association-conflict"],
+    [() => write(PAIR_VISUAL_STAGE_FILE, stage()), "association-pending"],
+    [() => write(PAIR_VISUAL_STAGE_FILE, stage({ phone: phoneInstallationId, mode: "upgrade" })), "association-pending"],
   ]) {
     seed();
     corrupt();
     const before = snapshot();
     const { fetcher, at, requests } = client();
-    assert.equal((await fetcher.list(at(listReply))).reason, "association");
+    assert.equal((await fetcher.list(at(listReply))).reason, reason);
     assert.equal(requests.length, 0);
     assert.deepEqual(snapshot(), before);
   }
+  seed();
+  const unreadable = client({ ...fs, readFileSync(options) {
+    if (options.path === durablePath(PAIR_VISUAL_RECEIPTS_FILE)) throw new Error("storage exception with private path");
+    return fs.readFileSync(options);
+  } });
+  assert.equal((await unreadable.fetcher.list(unreadable.at(listReply))).reason, "association-unreadable");
+  assert.equal(unreadable.requests.length, 0);
   seed();
   const { fetcher, at } = client();
   const moved = await fetcher.list(at((params) => {
     write(PAIR_VISUAL_RECEIPTS_FILE, receipt() + receipt({ sessionId: newSession, phone: otherPhone, mode: "replace" }));
     return listReply(params);
   }));
-  assert.equal(moved.reason, "association");
+  assert.equal(moved.reason, "association-mismatch");
   const fresh = await fetcher.list(at(listReply));
   assert.equal(fresh.catalogue.associationId, newSession);
   assert.equal(fresh.catalogue.phoneInstallationId, otherPhone);
+});
+
+test("volatile comparison retains active documents; a later revoke invalidates an in-flight fetch and the prior selection", async () => {
+  seed();
+  const store = createVisualPairStore(fs);
+  const { fetcher, at, requests } = client();
+  const before = snapshot();
+  const comparison = await pollVisualPair({ store, watchId: watchInstallationId, request: async () => ({
+    ok: true, visual: { ...JSON.parse(stage()), phase: "compare", remainingMs: 60000 },
+  }) });
+  assert.equal(comparison.result, "pair-compare");
+  assert.deepEqual(snapshot(), before);
+  const { catalogue } = await fetcher.list(at(listReply));
+  assert.equal(catalogue.associationId, associationId);
+  const moved = await fetcher.fetch({ ...at((params) => {
+    assert.equal(revokeVisualPair({ store, watchId: watchInstallationId }).ok, true);
+    return fetchReply(params);
+  }), offers: catalogue, matchId });
+  assert.equal(moved.reason, "association-revoked");
+  assert.equal((await fetcher.fetch({ ...at(fetchReply), offers: catalogue, matchId })).reason, "association-revoked");
+  assert.equal((await fetcher.list(at(listReply))).reason, "association-revoked");
+  assert.equal(requests.length, 2);
+  assert.deepEqual(snapshot().filter(([path]) => !path.endsWith(PAIR_VISUAL_RECEIPTS_FILE)),
+    before.filter(([path]) => !path.endsWith(PAIR_VISUAL_RECEIPTS_FILE)));
+});
+
+test("phone association refusals are distinct and invalidate previous offers without a Watch write", async () => {
+  for (const [reason, displayed] of [
+    ["association", "association-mismatch"],
+    ["association-revoked", "association-revoked"],
+    ["association-storage", "association-phone-evidence"],
+  ]) {
+    seed();
+    const before = snapshot();
+    const { fetcher, at, requests } = client();
+    const { catalogue } = await fetcher.list(at(listReply));
+    const refused = await fetcher.fetch({
+      ...at(() => ({ ok: false, disposition: "refused", reason })), offers: catalogue, matchId,
+    });
+    assert.equal(refused.reason, displayed);
+    assert.equal((await fetcher.fetch({ ...at(fetchReply), offers: catalogue, matchId })).reason, "selection");
+    assert.equal(requests.length, 2);
+    assert.deepEqual(snapshot(), before);
+  }
 });
 
 test("Watch requires an explicit current list selection and validates every reply binding and MDL-02 encoding", async () => {
@@ -294,7 +389,7 @@ test("actual Provision actions keep legacy access, require selection, expose ret
   const log = console.log;
   console.log = (...parts) => logs.push(parts.join(" "));
   try {
-    assert.ok(action("PAIR WATCH"));
+    assert.ok(action("PHONE CONNECTION"));
     assert.ok(action("RECEIVE"));
     action("MATCH DOCS")();
     assert.equal(requests.length, 0);
@@ -327,7 +422,7 @@ test("actual Provision actions keep legacy access, require selection, expose ret
     let pending = action("1. A45 · Șoimii")();
     await new Promise((resolve) => setImmediate(resolve));
     action("BACK")();
-    assert.ok(action("PAIR WATCH"));
+    assert.ok(action("PHONE CONNECTION"));
     action("MATCH DOCS")();
     await action("LIST PHONE OFFERS")();
     deferred();

@@ -102,7 +102,7 @@ final class WatchMatchDocumentDelivery {
     final scope = _parse(body);
     if (scope == null) return _refuse('message');
     final pair = pairing.readVerifiedAssociation();
-    if (!_matches(scope, pair)) return _refuse('association');
+    if (!_matches(scope, pair)) return _refuse(pairing.associationFailure);
     final previous = _pending[scope.requestId];
     if (previous != null && previous.scope != scope) {
       return _refuse('request-conflict');
@@ -142,7 +142,7 @@ final class WatchMatchDocumentDelivery {
 
     if (_clock.elapsed >= deadline) return _refuse('timeout');
     final pair = pairing.readVerifiedAssociation();
-    if (!_matches(scope, pair)) return _refuse('association');
+    if (!_matches(scope, pair)) return _refuse(pairing.associationFailure);
     _prune(pair!);
     final matchId = scope.matchId;
     final result = <String, Object?>{
@@ -173,7 +173,7 @@ final class WatchMatchDocumentDelivery {
       );
       if (_clock.elapsed >= deadline) return _refuse('timeout');
       if (!_matches(scope, pairing.readVerifiedAssociation())) {
-        return _refuse('association');
+        return _refuse(pairing.associationFailure);
       }
       final bytes = utf8.encode(document.canonical).length;
       if (bytes > maxMatchDocumentCanonicalBytes) {

@@ -10,7 +10,7 @@ import { durablePath } from "./installation_continuity.js";
 import { commitVerified, readMatchRegistry, transferAdmissionName, transferRootName } from "./match_registry.js";
 import { createFileProvisionStore } from "./provision_transport.js";
 import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evidence.js";
-import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL, readVisualReply, refusalCode, visualGatewayPacket } from "./visual_pair_wire.js";
+import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL, VISUAL_PAIR_RECONCILE, readVisualReply, refusalCode, visualGatewayPacket } from "./visual_pair_wire.js";
 import { createWatchProvisionAdmission, parseWatchProvisionV1 } from "./watch_provision.js";
 
 export const PROVISION_BRIDGE_URL = "http://127.0.0.1:47221/watch-transport/v1";
@@ -1240,6 +1240,7 @@ function gatewayOperation(route, operation) {
 }
 
 function dispatchVisualPair(req, fetchImpl, endpoint) {
+  if (req.protocolVersion !== 1) return Promise.resolve({ ok: false, reason: "protocol-version" });
   if (req.route !== "pair") return Promise.resolve({ ok: false, reason: "operation" });
   const packet = visualGatewayPacket(req.method, req.params);
   if (!packet) return Promise.resolve({ ok: false, reason: "message" });
@@ -1253,7 +1254,7 @@ function dispatchVisualPair(req, fetchImpl, endpoint) {
     const status = response && (response.status ?? response.statusCode);
     let body = response && (typeof response.text === "function" ? await response.text() : response.body);
     if (typeof body === "string") body = parseJson(body);
-    if (status === 200) return readVisualReply(req.method, body) || { ok: false, reason: "visual-response" };
+    if (status === 200) return readVisualReply(req.method, body, req.params) || { ok: false, reason: "visual-response" };
     const reason = body && (body.ok === false || body.disposition === "refused" || body.disposition === "unavailable")
       ? refusalCode(body.reason, "http-refusal") : "http-refusal";
     return { ok: false, reason };
@@ -1299,6 +1300,9 @@ export function dispatchSideRequest(req, fetchImpl, url) {
   if (isControlledConfiguration(method)) {
     return dispatchControlledConfiguration(req, fetchImpl, endpoint);
   }
+  if (method === VISUAL_PAIR_POLL || method === VISUAL_PAIR_ACK || method === VISUAL_PAIR_RECONCILE) {
+    return dispatchVisualPair(req, fetchImpl, endpoint);
+  }
   const params = (req && req.params) || {};
   const requestId = params.requestId || "";
   if (method === SELECTED_MATCH_PROTOCOL_V1 && params.controlled !== true) {
@@ -1308,7 +1312,6 @@ export function dispatchSideRequest(req, fetchImpl, url) {
   if (!req || req.protocolVersion !== 1) {
     return Promise.resolve({ disposition: "refused", reason: "protocol-version", hop: "side", category: "transport", durable: false });
   }
-  if (method === VISUAL_PAIR_POLL || method === VISUAL_PAIR_ACK) return dispatchVisualPair(req, fetchImpl, endpoint);
   let body = null;
   if (method === SELECTED_MATCH_PROTOCOL_V1) {
     body = selectedProtocolBody(params);

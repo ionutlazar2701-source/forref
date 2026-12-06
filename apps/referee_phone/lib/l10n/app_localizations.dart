@@ -905,7 +905,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchVisualOpen.
   ///
   /// In en, this message translates to:
-  /// **'Open Visual pairing on your watch.'**
+  /// **'Choose Pair Phone on your watch.'**
   String get watchVisualOpen;
 
   /// No description provided for @watchVisualQuestion.
@@ -937,6 +937,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Visual pairing verified.'**
   String get watchVisualPaired;
+
+  /// No description provided for @watchVisualNotAssociated.
+  ///
+  /// In en, this message translates to:
+  /// **'No active Watch association.'**
+  String get watchVisualNotAssociated;
+
+  /// No description provided for @watchVisualEvidenceUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch association cannot be verified.'**
+  String get watchVisualEvidenceUncertain;
+
+  /// No description provided for @watchVisualVerifyConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify connection'**
+  String get watchVisualVerifyConnection;
+
+  /// No description provided for @watchVisualVerifyOnWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Verify connection on your watch.'**
+  String get watchVisualVerifyOnWatch;
+
+  /// No description provided for @watchVisualConnectionChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Peer confirmation received.'**
+  String get watchVisualConnectionChecked;
+
+  /// No description provided for @watchVisualUnpair.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpair Watch'**
+  String get watchVisualUnpair;
+
+  /// No description provided for @watchVisualUnpairExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke this Watch connection? Your matches and assigned writers will not change.'**
+  String get watchVisualUnpairExplanation;
+
+  /// No description provided for @watchVisualRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch connection revoked.'**
+  String get watchVisualRevoked;
+
+  /// No description provided for @watchVisualRecover.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover pairing'**
+  String get watchVisualRecover;
+
+  /// No description provided for @watchVisualRecoverExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new visual comparison. The previous pairing evidence is kept; matches will not change.'**
+  String get watchVisualRecoverExplanation;
 
   /// No description provided for @watchVisualVerify.
   ///

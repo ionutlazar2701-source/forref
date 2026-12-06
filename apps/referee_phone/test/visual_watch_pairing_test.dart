@@ -169,6 +169,67 @@ void main() {
     expect(pair.start(), isFalse);
   });
 
+  test('cancelling while already paired does not revoke or rewrite evidence',
+      () {
+    expect(pair.start(), isTrue);
+    final bound = approval();
+    expect(ack(bound)['ok'], isTrue);
+    final original = store.file.readAsStringSync();
+    expect(pair.start(), isTrue);
+    final pending = tuple(offer(poll()));
+    expect(pair.cancel(pair.sessionId!), isTrue);
+    expect(pair.status, 'cancelled');
+    expect(pair.associationState, 'associated');
+    expect(pair.readVerifiedAssociation()?.sessionId, bound['sessionId']);
+    expect(ack(pending)['ok'], isFalse);
+    expect(store.file.readAsStringSync(), original);
+  });
+
+  test('explicit visual recovery preserves unreadable bytes through restart',
+      () {
+    const raw = [0xff, 0x7b, 0x00, 0x61];
+    store.file.writeAsBytesSync(raw, flush: true);
+    pair = reopen(legacy: other);
+    expect(pair.associationState, 'uncertain');
+    expect(pair.start(), isFalse);
+    expect(poll()['reason'], 'storage');
+    expect(pair.start(recover: true), isTrue);
+    expect(pair.cancel(pair.sessionId!), isTrue);
+    expect(pair.associationState, 'uncertain');
+    expect(store.file.readAsBytesSync(), raw);
+    expect(pair.start(recover: true), isTrue);
+    final bound = approval();
+    final blocking = Directory('${store.file.path}.pending')..createSync();
+    expect(ack(bound)['reason'], 'storage');
+    expect(pair.readVerifiedAssociation(), isNull);
+    expect(store.file.readAsBytesSync(), raw);
+    blocking.deleteSync();
+    expect(ack(bound)['ok'], isTrue);
+    final archive =
+        File('${store.file.path}.history/recovery-${bound['sessionId']}.bin');
+    expect(archive.readAsBytesSync(), raw);
+    pair = reopen(legacy: other);
+    expect(pair.associationState, 'associated');
+    expect(pair.associatedWatch, watch);
+    expect(archive.readAsBytesSync(), raw);
+  });
+
+  test('a lone interrupted staging file is not first use', () {
+    final abandoned = File('${store.file.path}.pending')
+      ..writeAsStringSync('{"truncated":', flush: true);
+    pair = reopen(legacy: other);
+    expect(pair.associationState, 'uncertain');
+    expect(pair.start(), isFalse);
+    expect(pair.start(recover: true), isTrue);
+    final fresh = approval();
+    expect(ack(fresh)['ok'], isTrue);
+    final archive = File(
+        '${store.file.path}.history/recovery-${fresh['sessionId']}.pending.bin');
+    expect(archive.readAsStringSync(), abandoned.readAsStringSync());
+    pair = reopen();
+    expect(pair.verified, isTrue);
+  });
+
   test('real loopback dispatches visual pairing on the same listener',
       () async {
     final gateway = WatchTransportGateway(port: 0);

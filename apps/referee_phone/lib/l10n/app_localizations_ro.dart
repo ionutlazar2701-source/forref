@@ -438,7 +438,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'Acest meci nu poate fi oferit ca document de meci.';
 
   @override
-  String get watchVisualOpen => 'Deschide Asociere vizuală pe ceas.';
+  String get watchVisualOpen => 'Alege Asociază telefonul pe ceas.';
 
   @override
   String get watchVisualQuestion => 'Este același cod afișat pe ceas?';
@@ -455,6 +455,40 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get watchVisualPaired => 'Asociere vizuală verificată.';
+
+  @override
+  String get watchVisualNotAssociated => 'Nicio asociere activă cu ceasul.';
+
+  @override
+  String get watchVisualEvidenceUncertain =>
+      'Asocierea cu ceasul nu poate fi verificată.';
+
+  @override
+  String get watchVisualVerifyConnection => 'Verifică conexiunea';
+
+  @override
+  String get watchVisualVerifyOnWatch => 'Alege Verifică conexiunea pe ceas.';
+
+  @override
+  String get watchVisualConnectionChecked =>
+      'Confirmarea de la ceas a fost primită.';
+
+  @override
+  String get watchVisualUnpair => 'Dezasociază ceasul';
+
+  @override
+  String get watchVisualUnpairExplanation =>
+      'Revoci conexiunea cu acest ceas? Meciurile și dispozitivele desemnate pentru înregistrare nu se vor modifica.';
+
+  @override
+  String get watchVisualRevoked => 'Conexiunea cu ceasul a fost revocată.';
+
+  @override
+  String get watchVisualRecover => 'Recuperează asocierea';
+
+  @override
+  String get watchVisualRecoverExplanation =>
+      'Începe o nouă verificare vizuală. Dovezile asocierii anterioare sunt păstrate, iar meciurile nu se modifică.';
 
   @override
   String get watchVisualVerify => 'Verifică vizual acest ceas';

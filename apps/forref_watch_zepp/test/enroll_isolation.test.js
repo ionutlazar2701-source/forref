@@ -105,11 +105,11 @@ test("the provision page keeps historical provision and opens visual pairing", (
   assert.equal(page.includes("PAIR_CORRELATION_FILE"), false);
   assert.equal(page.includes("PAIR_ROOT_FILE"), false);
   assert.equal(page.includes("PAIR_ADMISSION_FILE"), false);
-  assert.equal(page.includes('"provision-confirm"'), true);
-  assert.equal(page.includes("FORREF_PAIR tx=preflight"), true);
+  assert.equal(page.includes('"provision-phone"'), true);
+  assert.equal(page.includes("verifyVisualPair(options)"), true);
   assert.equal(page.includes("historical-same="), true);
   assert.equal(page.includes("unlink"), false);
   assert.equal(page.includes("runHandshake"), false);
   assert.equal(page.includes("SUBMIT_WATCH_LOCK_V1"), false);
-  assert.equal(page.indexOf("this.start()") < page.indexOf("this.confirmPairing()"), true);
+  assert.equal(page.indexOf("this.start()") < page.indexOf("this.confirmPairing(at)"), true);
 });

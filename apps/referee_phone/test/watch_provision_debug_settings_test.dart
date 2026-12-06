@@ -117,14 +117,6 @@ void main() {
     expect(find.text('Read enroll'), findsOneWidget);
     expect(find.text('Connect Watch'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), installationId);
-    await tester.tap(find.text('No saved match selected'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(match.matchId));
-    await tester.pumpAndSettle();
-    expect(find.text(match.matchId), findsOneWidget);
-    expect(find.text('Prepare and listen'), findsOneWidget);
-
     final sync = AppScope.of(tester.element(find.text('Connect Watch'))).sync;
     sync.provisionPort = 0;
     expect(await tester.runAsync(sync.startVisualPairing), isTrue);
@@ -155,6 +147,25 @@ void main() {
     });
     await tester.pump();
     expect(find.text('Visual pairing verified.'), findsOneWidget);
+    expect(find.text('Verify connection'), findsOneWidget);
+    final unpair = find.text('Unpair Watch');
+    await Scrollable.ensureVisible(tester.element(unpair), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(unpair);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    final dialog = find.byType(AlertDialog);
+    final confirmation = find.descendant(
+      of: dialog,
+      matching: find.widgetWithText(TextButton, 'Unpair Watch'),
+    );
+    expect(confirmation, findsOneWidget);
+    await tester.tap(find.descendant(
+      of: dialog,
+      matching: find.widgetWithText(TextButton, 'Back'),
+    ));
+    await tester.pumpAndSettle();
+    expect(visual.associationState, 'associated');
     expect(await db.listNewestFirst(), hasLength(1));
     expect(
       await composition.boundary.durableStore

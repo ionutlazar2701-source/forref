@@ -59,6 +59,18 @@ Map<String, Object?> _json(VisualPairTuple value) => {
     };
 
 typedef VisualPairCommitted = ({VisualPairTuple tuple, VisualPairMode mode});
+typedef _PairEvidence = ({VisualPairCommitted pair, bool revoked});
+const _identityKeys = {
+  'sessionId',
+  'phoneInstallationId',
+  'watchInstallationId',
+};
+
+Map<String, Object?> _identity(VisualPairTuple tuple) => {
+      'sessionId': tuple.sessionId,
+      'phoneInstallationId': tuple.phoneInstallationId,
+      'watchInstallationId': tuple.watchInstallationId,
+    };
 
 /// One versioned association record in the existing local pairing/identity
 /// directory. This is not a match fixture or a second database. Legacy pair
@@ -70,49 +82,115 @@ class VisualPairStore {
   final File file;
 
   VisualPairCommitted? read() {
-    try {
-      final raw = file.readAsStringSync();
-      final json = jsonDecode(raw) as Map<String, Object?>;
-      final tuple = _tuple(json);
-      final mode = VisualPairMode.values.byName(json['mode'] as String);
-      if (tuple == null || raw != _encode((tuple: tuple, mode: mode))) {
-        throw const FormatException('visual pairing evidence');
-      }
-      return (tuple: tuple, mode: mode);
-    } on PathNotFoundException {
-      return null;
-    }
+    final evidence = _read();
+    return evidence == null || evidence.revoked ? null : evidence.pair;
   }
 
-  String _encode(VisualPairCommitted value) => jsonEncode({
-        'v': 1,
-        ..._json(value.tuple),
-        'mode': value.mode.name,
+  _PairEvidence? _read([File? source]) {
+    final bytes = _snapshot(source ?? file);
+    if (bytes == null) {
+      if (source == null &&
+          (FileSystemEntity.typeSync(_pendingPath.path, followLinks: false) !=
+                  FileSystemEntityType.notFound ||
+              FileSystemEntity.typeSync('${file.path}.history',
+                      followLinks: false) !=
+                  FileSystemEntityType.notFound ||
+              FileSystemEntity.typeSync('${file.path}.pending.recovery',
+                      followLinks: false) !=
+                  FileSystemEntityType.notFound)) {
+        throw const FormatException('missing visual pairing record');
+      }
+      return null;
+    }
+    final raw = utf8.decode(bytes);
+    final json = jsonDecode(raw) as Map<String, Object?>;
+    final tuple = _tuple(json);
+    final mode = VisualPairMode.values.byName(json['mode'] as String);
+    final revoked = json['v'] == 2 && json['state'] == 'revoked';
+    if (tuple == null) throw const FormatException('visual pairing identity');
+    final value = (pair: (tuple: tuple, mode: mode), revoked: revoked);
+    if (raw != _encode(value)) {
+      throw const FormatException('visual pairing evidence');
+    }
+    return value;
+  }
+
+  String _encode(_PairEvidence value) => jsonEncode({
+        'v': value.revoked ? 2 : 1,
+        ..._json(value.pair.tuple),
+        'mode': value.pair.mode.name,
+        if (value.revoked) 'state': 'revoked',
       });
 
-  bool commit(VisualPairCommitted value) {
-    final raw = _encode(value);
-    final temp = File('${file.path}.pending');
+  List<int>? _snapshot(File source) {
+    final type = FileSystemEntity.typeSync(source.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return null;
+    if (type != FileSystemEntityType.file) {
+      throw const FormatException('visual pairing path');
+    }
+    return source.readAsBytesSync();
+  }
+
+  File get _pendingPath => File('${file.path}.pending');
+
+  bool _write(File destination, List<int> bytes, {bool recovery = false}) {
+    final temp =
+        File('${destination.path}.pending${recovery ? '.recovery' : ''}');
     try {
-      file.parent.createSync(recursive: true);
-      temp.writeAsStringSync(raw, flush: true);
-      if (temp.readAsStringSync() != raw) return false;
-      temp.renameSync(file.path);
-      return read() == value;
+      destination.parent.createSync(recursive: true);
+      temp.writeAsBytesSync(bytes, flush: true);
+      if (!listEquals(_snapshot(temp), bytes)) return false;
+      temp.renameSync(destination.path);
+      return listEquals(_snapshot(destination), bytes);
     } on Object {
       return false;
     }
   }
+
+  bool commit(VisualPairCommitted value) =>
+      _commit((pair: value, revoked: false));
+
+  bool _commit(_PairEvidence value, {bool recovery = false}) =>
+      _write(file, utf8.encode(_encode(value)), recovery: recovery);
+
+  File _history(String session, {bool revoked = false}) =>
+      File('${file.path}.history/$session${revoked ? '.revoked' : ''}.json');
+
+  bool _keep(_PairEvidence value) => _keepBytes(
+        _history(value.pair.tuple.sessionId, revoked: value.revoked),
+        utf8.encode(_encode(value)),
+      );
+
+  bool _keepBytes(File destination, List<int> bytes) {
+    final before = _snapshot(destination);
+    return before == null
+        ? _write(destination, bytes)
+        : listEquals(before, bytes);
+  }
+
+  // An explicit recovery preserves the exact old bytes before authorized
+  // replacement, including a non-UTF-8 or truncated association record.
+  bool _keepUncertain(String session, List<int> bytes,
+          {bool pending = false}) =>
+      _keepBytes(
+        File(
+            '${file.path}.history/recovery-$session${pending ? '.pending' : ''}.bin'),
+        bytes,
+      );
 }
 
 final class _Session {
-  _Session(this.id, this.code, this.mode, this.deadline, this.expectedWatch);
+  _Session(this.id, this.code, this.mode, this.deadline, this.expectedWatch,
+      this.recovering, this.recoverySnapshot, this.recoveryPending);
 
   final String id;
   final String code;
   final VisualPairMode mode;
   final Duration deadline;
   final String? expectedWatch;
+  final bool recovering;
+  final List<int>? recoverySnapshot;
+  final List<int>? recoveryPending;
   String? watch;
   bool approved = false;
 }
@@ -136,7 +214,9 @@ final class VisualWatchPairing extends ChangeNotifier {
   String? _lastCode;
   String? _legacyWatch;
   bool _legacyUncertain = false;
-  VisualPairCommitted? _committed;
+  _PairEvidence? _retained;
+  VisualPairCommitted? get _committed =>
+      _retained?.revoked == false ? _retained!.pair : null;
   bool _storageUncertain = false;
   String status = 'idle';
 
@@ -145,10 +225,22 @@ final class VisualWatchPairing extends ChangeNotifier {
     return () => watch.elapsed;
   }
 
-  String? get associatedWatch => _storageUncertain
-      ? null
-      : _committed?.tuple.watchInstallationId ?? _legacyWatch;
-  bool get verified => !_storageUncertain && _committed != null;
+  String? get associatedWatch {
+    if (associationState == 'uncertain') return null;
+    return _committed?.tuple.watchInstallationId ??
+        (_retained == null ? _legacyWatch : null);
+  }
+
+  bool get verified => associationState == 'associated';
+  String get associationState {
+    if (!_uuid(phoneInstallationId) || _storageUncertain || !_matchesDisk()) {
+      return 'uncertain';
+    }
+    if (_retained?.revoked == true) return 'revoked';
+    if (_committed != null) return 'associated';
+    return _legacyWatch == null ? 'unpaired' : 'legacy';
+  }
+
   String? get code => _pending?.code;
   String? get sessionId => _pending?.id;
   bool get canConfirm =>
@@ -160,29 +252,38 @@ final class VisualWatchPairing extends ChangeNotifier {
   /// used by Settings to display and upgrade a legacy peer.
   VisualPairTuple? readVerifiedAssociation() {
     final committed = _committed;
-    if (_storageUncertain || committed == null || !_readBack(committed)) {
-      return null;
-    }
-    return committed.tuple;
+    return associationState == 'associated' ? committed?.tuple : null;
+  }
+
+  String get associationFailure {
+    if (!_uuid(phoneInstallationId)) return 'association-installation';
+    return switch (associationState) {
+      'uncertain' => 'association-storage',
+      'revoked' => 'association-revoked',
+      'associated' => 'association-mismatch',
+      _ => _pending == null ? 'association-absent' : 'association-pending',
+    };
   }
 
   void markUnavailable() => _change('offline');
+  void verify() => _change('checking');
 
   void restore({String? legacyWatch, bool legacyUncertain = false}) {
     _legacyWatch = legacyWatch;
     _legacyUncertain = legacyUncertain;
     try {
-      final committed = _store.read();
+      final retained = _store._read();
+      final committed = retained?.pair;
       if (committed != null &&
           committed.tuple.phoneInstallationId != phoneInstallationId) {
         throw const FormatException('visual pairing installation');
       }
-      if (_committed != null &&
-          _committed != committed &&
+      if (_retained != null &&
+          _retained != retained &&
           (committed == null || committed.tuple.sessionId != _pending?.id)) {
         throw const FormatException('visual pairing evidence changed');
       }
-      _committed = committed;
+      _retained = retained;
       _storageUncertain = false;
       if (_pending?.id == committed?.tuple.sessionId && _pending != null) {
         _end('verified');
@@ -196,12 +297,26 @@ final class VisualWatchPairing extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool start({bool replace = false}) {
+  bool start({bool replace = false, bool recover = false}) {
     _expire();
-    if (_pending != null || _storageUncertain || !_uuid(phoneInstallationId)) {
+    final uncertain = associationState == 'uncertain';
+    if (_pending != null ||
+        !_uuid(phoneInstallationId) ||
+        (recover ? !uncertain || replace : uncertain)) {
       return false;
     }
-    if (_committed == null && _legacyUncertain) {
+    List<int>? recoverySnapshot;
+    List<int>? recoveryPending;
+    if (recover) {
+      try {
+        recoverySnapshot = _store._snapshot(_store.file);
+        recoveryPending = _store._snapshot(_store._pendingPath);
+      } on Object {
+        _change('storage');
+        return false;
+      }
+    }
+    if (!recover && _retained == null && _legacyUncertain) {
       _change('storage');
       return false;
     }
@@ -226,6 +341,9 @@ final class VisualWatchPairing extends ChangeNotifier {
       mode,
       _elapsed() + visualPairLifetime,
       existing,
+      recover,
+      recoverySnapshot,
+      recoveryPending,
     );
     _timer = Timer(visualPairLifetime, _expire);
     _change('waiting');
@@ -252,18 +370,90 @@ final class VisualWatchPairing extends ChangeNotifier {
     return true;
   }
 
+  /// Unpair locally even if the peer or the listener is unreachable.
+  bool unpair({required String sessionId}) {
+    final current = _retained;
+    if (current == null || current.pair.tuple.sessionId != sessionId) {
+      return false;
+    }
+    if (!_readBack()) return false;
+    if (current.revoked) return true;
+    final revoked = (pair: current.pair, revoked: true);
+    try {
+      if (!_store._keep(current) ||
+          (!_store._commit(revoked) && !_matchesDisk(revoked))) {
+        throw const FileSystemException('visual revocation');
+      }
+    } on Object {
+      _storageUncertain = true;
+      _end('storage');
+      return false;
+    }
+    _retained = revoked;
+    _end('unpaired');
+    return true;
+  }
+
+  String? get activeSessionId => verified ? _committed?.tuple.sessionId : null;
+
   Map<String, Object?> handle(Map<String, Object?>? body) {
     _expire();
     if (body == null) return _refuse('message');
-    if (_storageUncertain) return _refuse('storage');
     final fields = {...body}
       ..remove('protocolVersion')
       ..remove('operation');
+    if (body['operation'] == 'pair.visual.reconcile') {
+      return _reconcile(fields);
+    }
+    if (associationState == 'uncertain' && _pending?.recovering != true) {
+      return _refuse('storage');
+    }
     return switch (body['operation']) {
       'pair.visual.poll' => _poll(fields),
       'pair.visual.ack' => _ack(fields),
       _ => _refuse('operation'),
     };
+  }
+
+  Map<String, Object?> _reconcile(Map<String, Object?> fields) {
+    if (fields.length != 4 ||
+        !fields.keys
+            .every((key) => _identityKeys.contains(key) || key == 'revoked') ||
+        !_identityKeys.every((key) => _uuid(fields[key])) ||
+        fields['phoneInstallationId'] != phoneInstallationId ||
+        fields['watchInstallationId'] == phoneInstallationId ||
+        fields['revoked'] is! bool) {
+      return _refuse('message');
+    }
+    if (associationState == 'uncertain') return _refuse('association-storage');
+    final session = fields['sessionId'] as String;
+    final current = _retained;
+    try {
+      final isCurrent = current?.pair.tuple.sessionId == session;
+      final evidence =
+          isCurrent ? current : _store._read(_store._history(session));
+      if (evidence == null ||
+          !_identity(evidence.pair.tuple)
+              .entries
+              .every((entry) => fields[entry.key] == entry.value)) {
+        return _refuse('association-mismatch');
+      }
+      if (isCurrent &&
+          fields['revoked'] == true &&
+          !unpair(sessionId: session)) {
+        return _refuse('association-storage');
+      }
+      final revoked = !isCurrent || _retained?.revoked == true;
+      if (!revoked && status == 'checking') _change('verified');
+      return {
+        'ok': true,
+        'disposition': 'verified',
+        ..._identity(evidence.pair.tuple),
+        'revoked': revoked,
+      };
+    } on Object {
+      return _refuse('association-storage');
+    }
   }
 
   Map<String, Object?> _poll(Map<String, Object?> fields) {
@@ -277,7 +467,7 @@ final class VisualWatchPairing extends ChangeNotifier {
       if (sent == null) return _refuse('message');
       final committed = _committed;
       if (committed != null && sent == committed.tuple) {
-        if (!_readBack(committed)) return _refuse('storage');
+        if (!_readBack()) return _refuse('storage');
         return _offer(sent, committed.mode, 0, 'approved');
       }
       if (pending == null || !pending.approved || sent != _binding(pending)) {
@@ -314,7 +504,7 @@ final class VisualWatchPairing extends ChangeNotifier {
     final sent = _tuple(fields);
     if (sent == null) return _refuse('identity');
     if (_committed?.tuple == sent) {
-      return _readBack(_committed) ? _confirmed(sent) : _refuse('storage');
+      return _readBack() ? _confirmed(sent) : _refuse('storage');
     }
     final pending = _pending;
     if (pending == null || sent.sessionId != pending.id) {
@@ -323,16 +513,37 @@ final class VisualWatchPairing extends ChangeNotifier {
     if (!pending.approved || sent != _binding(pending)) {
       return _refuse('session');
     }
-    if (!_readBack(_committed)) return _refuse('storage');
+    try {
+      if (pending.recovering) {
+        final raw = _store._snapshot(_store.file);
+        final staged = _store._snapshot(_store._pendingPath);
+        if (!listEquals(pending.recoverySnapshot, raw) ||
+            !listEquals(pending.recoveryPending, staged) ||
+            (raw != null && !_store._keepUncertain(pending.id, raw)) ||
+            (staged != null &&
+                !_store._keepUncertain(pending.id, staged, pending: true))) {
+          return _refuse('storage');
+        }
+      } else {
+        if (!_readBack()) return _refuse('storage');
+        final prior = _retained;
+        if (prior != null && !_store._keep(prior)) return _refuse('storage');
+      }
+    } on Object {
+      return _refuse('storage');
+    }
     _expire();
     if (_pending != pending) return _refuse('session-expired');
     final saved = (tuple: sent, mode: pending.mode);
-    if (!_store.commit(saved)) {
+    final committed = pending.recovering
+        ? _store._commit((pair: saved, revoked: false), recovery: true)
+        : _store.commit(saved);
+    if (!committed) {
       // The write could have landed. Only read-back (now or after restart)
       // may distinguish the original commit from an incomplete attempt.
       try {
         if (_store.read() != saved) {
-          if (_readBack(_committed)) _change('storage');
+          if (_readBack()) _change('storage');
           return _refuse('storage');
         }
       } on Object {
@@ -341,17 +552,23 @@ final class VisualWatchPairing extends ChangeNotifier {
         return _refuse('storage');
       }
     }
-    _committed = saved;
+    _retained = (pair: saved, revoked: false);
+    _storageUncertain = false;
     _end('verified');
     return _confirmed(sent);
   }
 
-  bool _readBack(VisualPairCommitted? expected) {
+  bool _matchesDisk([_PairEvidence? next]) {
     try {
-      if (_store.read() == expected) return true;
+      return _store._read() == (next ?? _retained);
     } on Object {
       // An unreadable record is not an absent association.
+      return false;
     }
+  }
+
+  bool _readBack() {
+    if (_matchesDisk()) return true;
     _storageUncertain = true;
     _change('storage');
     return false;

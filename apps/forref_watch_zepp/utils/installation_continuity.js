@@ -14,6 +14,7 @@ const PAIR_ROOT_FILE = "forref_watch_pair_v1.root";
 const PAIR_ADMISSION_FILE = "forref_watch_pair_v1.admission";
 export const PAIR_VISUAL_STAGE_FILE = "forref_watch_pair_v1.visual-stage";
 export const PAIR_VISUAL_RECEIPTS_FILE = "forref_watch_pair_v1.visual-receipts";
+export const PAIR_VISUAL_RECOVERY_PREFIX = "forref_watch_pair_v2.visual-";
 const TRANSFER_CORRELATION_FILE = "forref_watch_transfer_correlation_v1.txt";
 const MATCH_REGISTRY_FILE = "forref_watch_match_registry_v1.txt";
 const TRANSFER_ROOT_FILE = "forref_watch_transfer_v1.root";
@@ -105,6 +106,7 @@ function survivingArtifact(name) {
     || name.indexOf("forref_watch_goal_") === 0
     || name.indexOf("forref_watch_controlled_") === 0
     || name.indexOf("forref_watch_lifecycle_") === 0
+    || name.indexOf(PAIR_VISUAL_RECOVERY_PREFIX) === 0
     || name.indexOf("forref_watch_transfer_v1.") === 0
     || name === "forref_capture_bridge_001.journal";
 }
