@@ -12,6 +12,8 @@ Each action creates one bounded file in the separate `data://forref_rehearsal_v1
 
 ## Physical procedure
 
+For the newer in-place `115` packages and reboot checks, see [connection recovery](ASSOCIATION_RECONNECT.md). The rehearsal steps are the same.
+
 - **Watch package:** [FORREF 1.0.114 for Bip 6](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2F29566-FORREF-1.0.114-20261206125031.zab), SHA-256 `bc38cfe0037566d664f352ee1861fd4979e73d4c5751e2a1236f1824b7c212b9`. Both modules: `match-rehearsal-114`; functional revision `b472b245e006c31f77648a8213d1421cbc3b2a7f`; package source `d73176cd4ca49dadac5f7a09bbd7d76bb286ae91`.
 - Scan the [install QR](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2FFORREF-1.0.114-Bip6-install.png) under **Zepp → Profile → Amazfit Bip 6 → Developer Mode**. Hosted QR expires **13 December 2026 at 14:50:34 EET (Europe/Bucharest)**. To regenerate, run `npx --yes @zeppos/zeus-cli@1.10.3 preview -t "Amazfit Bip 6"` from `apps/forref_watch_zepp` at the package source revision.
 
