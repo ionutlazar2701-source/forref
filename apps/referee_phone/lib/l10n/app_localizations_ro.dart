@@ -419,7 +419,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get watchDocumentOffered =>
-      'Oferta este deschisă timp de cinci minute. Importul pe ceas este dezactivat.';
+      'Oferta este deschisă timp de cinci minute. O găsești în Documente meci pe ceas.';
 
   @override
   String get watchDocumentAssociation =>

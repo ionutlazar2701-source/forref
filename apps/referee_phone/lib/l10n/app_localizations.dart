@@ -875,7 +875,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchDocumentOffered.
   ///
   /// In en, this message translates to:
-  /// **'Offer opened for five minutes. Watch import is disabled.'**
+  /// **'Offer open for five minutes. Find it in Match Docs on the watch.'**
   String get watchDocumentOffered;
 
   /// No description provided for @watchDocumentAssociation.

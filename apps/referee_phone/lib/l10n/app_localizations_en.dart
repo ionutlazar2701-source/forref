@@ -415,7 +415,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchDocumentOffered =>
-      'Offer opened for five minutes. Watch import is disabled.';
+      'Offer open for five minutes. Find it in Match Docs on the watch.';
 
   @override
   String get watchDocumentAssociation =>
