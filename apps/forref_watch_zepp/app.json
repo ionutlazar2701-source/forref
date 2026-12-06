@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 108,
-      "name": "1.0.108"
+      "code": 109,
+      "name": "1.0.109"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF HW-004 Match Document Transport Qualification"
+    "description": "FORREF SSR-003B Device Association Qualification"
   },
   "permissions": [
     "data:os.device.info",
