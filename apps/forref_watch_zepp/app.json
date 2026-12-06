@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 110,
-      "name": "1.0.110"
+      "code": 111,
+      "name": "1.0.111"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF HW-004-R1 VPC Native Finalization Diagnostic"
+    "description": "FORREF HW-004-R2 Native Filesystem Qualification"
   },
   "permissions": [
     "data:os.device.info",
