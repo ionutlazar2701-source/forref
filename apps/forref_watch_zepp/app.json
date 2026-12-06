@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 111,
-      "name": "1.0.111"
+      "code": 112,
+      "name": "1.0.112"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF HW-004-R2 Native Filesystem Qualification"
+    "description": "FORREF FES-001 whole-file qualification"
   },
   "permissions": [
     "data:os.device.info",
