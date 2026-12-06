@@ -1,0 +1,142 @@
+// Disposable, isolated field rehearsal. These entries are NOT Match Records.
+import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
+import { durablePath } from "./installation_continuity.js";
+import { applyIntent, displayText, freshSession, gateSegment, isRunning, Phase, present } from "./match_clock.js";
+import { sha256Hex } from "./sha256_hex.js";
+import { validVisualId } from "./visual_pair_wire.js";
+
+const SCHEMA = "forref.rehearsal-step.v1";
+const FILE_LIMIT = 512;
+const MAX_STEPS = 256;
+const ordinal = (n) => String(n).padStart(3, "0");
+const prefix = (id) => "forref_rehearsal_v1." + id + ".";
+const name = (id, seq) => prefix(id) + ordinal(seq) + ".json";
+const hash = (value) => /^[0-9a-f]{64}$/.test(value || "");
+const validTime = (value) => Number.isSafeInteger(value) && value >= 0;
+const good = (current, key, seq) => ({ ok: true, key, current, seq });
+const refused = (reason) => ({ ok: false, reason });
+
+function actions(state) {
+  if (state.finished) return [];
+  switch (state.clock.phase) {
+    case Phase.READY: return ["KICK_OFF"];
+    case Phase.FIRST_HALF_RUNNING: return ["GOAL", "PAUSE", "END_FIRST_HALF"];
+    case Phase.FIRST_HALF_PAUSED: return ["GOAL", "RESUME", "END_FIRST_HALF"];
+    case Phase.HALF_TIME: return ["START_SECOND_HALF"];
+    case Phase.SECOND_HALF_RUNNING: return ["GOAL", "PAUSE", "FULL_TIME"];
+    case Phase.SECOND_HALF_PAUSED: return ["GOAL", "RESUME", "FULL_TIME"];
+    case Phase.FULL_TIME: return ["FINISH"];
+    default: return [];
+  }
+}
+
+function observe(state, at) {
+  if (!validTime(at) || at < state.at) return null;
+  const observed = gateSegment(state.clock, at);
+  return observed.ok ? observed.session : null;
+}
+
+function reduce(current, step, header) {
+  const clock = observe(current, step.at);
+  if (!clock || !actions(current).includes(step.action)) return null;
+  const next = { ...current, clock, at: step.at };
+  if (step.action === "GOAL") {
+    if (step.team === header.homeTeamId) next.home++;
+    else if (step.team === header.awayTeamId) next.away++;
+    else return null;
+  } else {
+    if (step.team !== null) return null;
+    if (step.action === "FINISH") next.finished = true;
+    else {
+      const applied = applyIntent(clock, step.action, { utcMillis: step.at, intentId: ordinal(step.seq) });
+      if (!applied.ok) return null;
+      next.clock = applied.session;
+    }
+  }
+  return next;
+}
+
+function encode(binding, seq, previous, action, at, team) {
+  const body = JSON.stringify({
+    schema: SCHEMA, matchId: binding.matchId, watchId: binding.watchId, documentHash: binding.documentHash,
+    seq, previous, action, at, team,
+  }).replace(/[^\x00-\x7f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+  return body.slice(0, -1) + ',"digest":"' + sha256Hex(body) + '"}';
+}
+
+function enumerate(fs, matchId) {
+  const files = fs.readdirSync({ path: "data://" });
+  if (!Array.isArray(files)) return null;
+  const selected = [];
+  for (const entry of files) {
+    if (typeof entry !== "string") return null;
+    const leaf = entry.split("/").pop();
+    if (leaf.startsWith(prefix(matchId))) selected.push(leaf);
+  }
+  if (selected.length > MAX_STEPS) return null;
+  return selected.sort();
+}
+
+export function createMatchRehearsal({ fs, documents, installation }) {
+  function load(matchId) {
+    try {
+      const identity = installation();
+      if (!validVisualId(matchId) || !identity?.ok || !validVisualId(identity.id)) return refused("scope");
+      const { header, document, status } = documents.read(identity.id, matchId);
+      if (status !== "read" || !header || !hash(document?.documentHash)) return refused("document");
+      const binding = { matchId, watchId: identity.id, documentHash: document.documentHash };
+      const matches = enumerate(fs, matchId);
+      if (!matches) return refused("storage");
+      let previous = binding.documentHash;
+      let current = {
+        clock: { ...freshSession(), engine: "utc_segment", halfLimitMs: header.halfDurationMs },
+        home: 0, away: 0, at: 0, finished: false,
+      };
+      for (let index = 0; index < matches.length; index++) {
+        const seq = index + 1;
+        if (matches[index] !== name(matchId, seq)) return refused("storage");
+        const raw = readExchangeFile(fs, durablePath(matches[index]), FILE_LIMIT);
+        if (raw.status !== "read") return refused("storage");
+        const step = JSON.parse(raw.text);
+        if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team)) return refused("storage");
+        current = reduce(current, step, header);
+        if (!current) return refused("storage");
+        previous = sha256Hex(raw.text);
+      }
+      return { ...good(current, previous, matches.length), binding, header };
+    } catch {
+      return refused("storage");
+    }
+  }
+  return {
+    load,
+    perform(matchId, expected, action, at, team = null) {
+      const actual = load(matchId);
+      if (!actual.ok) return actual;
+      if (actual.seq !== expected?.seq || actual.key !== expected?.key ||
+          expected.binding?.matchId !== matchId) return refused("stale");
+      if (actual.seq >= MAX_STEPS) return refused("storage");
+      const seq = actual.seq + 1;
+      if (!reduce(actual.current, { action, at, team, seq }, actual.header)) return refused("action");
+      const path = durablePath(name(matchId, seq));
+      const encoded = encode(actual.binding, seq, actual.key, action, at, team);
+      if (readExchangeFile(fs, path, FILE_LIMIT).status !== "absent" ||
+          !writeExchangeFile(fs, path, encoded, FILE_LIMIT)) return refused("storage");
+      const result = load(matchId);
+      return result.ok && result.seq === seq && result.key === sha256Hex(encoded) ? result : refused("storage");
+    },
+  };
+}
+
+export function rehearsalFace(current, at) {
+  const clock = current.finished ? current.clock : observe(current, at);
+  return clock ? displayText(present(clock, current.finished ? current.at : at)) : null;
+}
+
+export function rehearsalActions(current, at) {
+  return observe(current, at) ? actions(current) : [];
+}
+
+export function rehearsalRunning(current) {
+  return isRunning(current.clock.phase);
+}

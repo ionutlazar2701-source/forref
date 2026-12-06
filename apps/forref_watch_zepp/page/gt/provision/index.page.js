@@ -1,6 +1,6 @@
 import { getDeviceInfo } from "@zos/device";
 import { closeSync, openSync, O_APPEND, O_CREAT, O_RDWR, O_WRONLY, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from "@zos/fs";
-import { back } from "@zos/router";
+import { back, push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, button, clear, logDevice, paintBase, stack, textAt } from "../../../utils/chrome";
 import { createControlledDocumentFetch } from "../../../utils/controlled_document_fetch";
@@ -418,11 +418,16 @@ Page({
     }
     const read = (matchId) => receivedDocuments.read(installation.id, matchId).header;
     if (local.matchId) {
-      const header = read(local.matchId);
+      const matchId = local.matchId;
+      const header = read(matchId);
       return stack(m, t("receivedMatches"), header ? [
         { label: header.homeName, fitText: true }, { label: header.awayName, fitText: true },
         { label: (header.halfDurationMs / 60000) + " + " + (header.halfDurationMs / 60000) + "′" },
-        { label: t("receivedReadOnly"), color: TEXT_WARNING, fitText: true }, backRow,
+        { label: t("receivedReadOnly"), color: TEXT_WARNING, fitText: true },
+        { label: t("rehearsalOpen"), name: "provision-open-rehearsal", action: () => {
+          if (at !== this._documents || local !== at.local || matchId !== local.matchId) return;
+          push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
+        } }, backRow,
       ] : [{ label: t("documentStorageUncertain") }, backRow]);
     }
     const rows = local.ids.slice(local.offset, local.offset + 3).map((matchId, index) => {

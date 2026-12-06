@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { createControlledDocumentFetch } from "../utils/controlled_document_fetch.js";
 import { checkDevice, connectDevice, createDeviceAssociation } from "../utils/device_association.js";
+import { createMatchRehearsal } from "../utils/match_rehearsal.js";
 import { dispatchSideRequest } from "../utils/provision_bridge.js";
 import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
 import { VISUAL_PAIR_ACK } from "../utils/visual_pair_wire.js";
@@ -26,6 +27,21 @@ if (endpoint === "offline") {
   assert.match(result.header.homeName, /Știința/);
   assert.equal(createDeviceAssociation(fs).read(watchId).status, "revoked");
   console.log("VERIFIED: fresh Watch JS process opened the exact stored draft offline after revocation");
+  const dependencies = { fs, documents: received, installation: () => ({ ok: true, id: watchId }) };
+  const rehearsal = createMatchRehearsal(dependencies);
+  let state = rehearsal.load(matchIdOnRestart);
+  const kickoff = 1700000000000;
+  for (const [index, [action, team]] of [
+    ["KICK_OFF"], ["GOAL", result.header.homeTeamId], ["END_FIRST_HALF"],
+    ["START_SECOND_HALF"], ["GOAL", result.header.awayTeamId], ["FULL_TIME"], ["FINISH"],
+  ].entries()) {
+    state = rehearsal.perform(matchIdOnRestart, state, action, kickoff + index * 60000, team);
+    assert.ok(state.ok, `${action}: ${state.reason}`);
+  }
+  const reopened = createMatchRehearsal(dependencies).load(matchIdOnRestart);
+  assert.deepEqual([reopened.current.home, reopened.current.away, reopened.current.finished], [1, 1, true]);
+  assert.equal(received.read(watchId, matchIdOnRestart).document.documentHash, hashOnRestart);
+  console.log("VERIFIED: completed and reopened a 1–1 rehearsal from the exact phone-issued document, with the receiver offline");
 } else {
   const request = message => dispatchSideRequest(message, async ({ body }) => {
     const res = await fetch(`http://${endpoint}/watch-transport/v1`, {

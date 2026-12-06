@@ -223,7 +223,8 @@ export function stack(m, title, rows) {
       button(slot.x, slot.y, slot.w, slot.h, row.label, row.action, row.fill, row.name || "stack-" + index, m);
     } else {
       const size = row.fitText ? installationLineSize(slot.w, slot.h, row.label) : Math.round(m.width * 0.038);
-      textAt(slot.x, slot.y, slot.w, slot.h, row.label, size, row.color || TEXT_PRIMARY);
+      const node = textAt(slot.x, slot.y, slot.w, slot.h, row.label, size, row.color || TEXT_PRIMARY);
+      if (row.onText) row.onText(node);
     }
   });
 }
