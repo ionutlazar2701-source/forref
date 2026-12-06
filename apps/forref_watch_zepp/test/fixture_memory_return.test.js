@@ -30,6 +30,8 @@ test("exact immutable export hashes originals and requires Finish", () => {
   assert.ok(sealed);
   const { manifest, records, evidence } = JSON.parse(sealed.raw);
   const index = JSON.parse(manifest);
+  assert.equal(index.scope, "MAIN_REFEREE");
+  assert.equal(JSON.parse(sealed.expectedReceipt).scope, index.scope);
   assert.deepEqual(index.records.map((entry) => entry.sha256), records.map(sha256Hex));
   assert.deepEqual(index.evidence.map((entry) => entry.sha256), evidence.map(sha256Hex));
   assert.equal(JSON.parse(sealed.expectedReceipt).exportHash, sha256Hex(manifest));

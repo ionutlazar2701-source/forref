@@ -35,6 +35,7 @@ export function sealFixtureMemory({ canonical, phoneInstallationId, watchInstall
       principalId: genesis.principalId,
       writerInstallationId: watchInstallationId,
       receiverInstallationId: phoneInstallationId,
+      scope: "MAIN_REFEREE",
       generation: genesis.generation,
       recordCount: records.length,
       terminalSequence: terminal.originSequence,

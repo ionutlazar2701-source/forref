@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forref_match_core/forref_match_core.dart';
 import 'package:forref_match_persistence/fixture_match_memory_replica.dart';
@@ -123,6 +124,7 @@ void main() {
     String? targetMatchId,
     bool dropAck = false,
     bool officialOperation = false,
+    bool textOnly = false,
   }) async {
     // Fresh JS runtime each time, including on retry.
     final process = await Process.start('node', [
@@ -144,6 +146,7 @@ void main() {
         'variant': variant,
         'dropAck': dropAck,
         'officialOperation': officialOperation,
+        'textOnly': textOnly,
         'targetMatchId': targetMatchId,
       }));
     await process.stdin.close();
@@ -175,7 +178,10 @@ void main() {
     await close();
     await start();
 
-    final retries = await Future.wait([exchange(document), exchange(document)]);
+    final retries = await Future.wait([
+      exchange(document),
+      exchange(document, textOnly: true),
+    ]);
     for (final retry in retries) {
       expect(retry['ok'], isTrue, reason: retry['reason']?.toString());
       expect(retry['receipt'], committed.single['receipt_bytes']);
@@ -202,7 +208,7 @@ void main() {
       document.canonical,
     );
     // Compact evidence for the technical report.
-    print(
+    debugPrint(
         'C30: exact 8-record export committed before ACK; two restart retries '
         'replayed one receipt; divergent export refused; 1–1');
   });

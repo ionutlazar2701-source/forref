@@ -23,7 +23,9 @@ if (!sealed) {
         await response.arrayBuffer();
         throw new Error("test: drop response after phone commit");
       }
-      return response;
+      // Exercise the Zepp runtime's decoded-text fallback as well as native
+      // byte responses, including an escaped literal replacement character.
+      return input.textOnly ? { status: response.status, text: () => response.text() } : response;
     },
   });
   process.stdout.write(JSON.stringify({ ...result, gatewayReason, export: sealed.raw }));

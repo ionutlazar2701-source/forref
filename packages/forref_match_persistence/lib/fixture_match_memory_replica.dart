@@ -260,6 +260,7 @@ final class FixtureMatchMemoryReplica {
       'principalId': genesis.principalId,
       'writerInstallationId': genesis.writerInstallationId,
       'receiverInstallationId': scope.receiverInstallationId,
+      'scope': 'MAIN_REFEREE',
       'generation': genesis.generation,
       'recordCount': records.length,
       'terminalSequence': terminal.originSequence,
