@@ -187,7 +187,7 @@ test("successive receives keep A45, B35 and C30 memory and score isolated", asyn
   const page = readFileSync(new URL("../page/gt/select/index.page.js", import.meta.url), "utf8");
   assert.equal(page.includes("readOperationalCatalogue"), true);
   assert.equal(page.includes("readMatchRegistry"), false);
-  assert.equal(page.includes("availableMatches"), true);
+  assert.equal(page.includes('t("matchesList")'), true);
   assert.equal(page.includes("configVerified"), true);
   assert.equal(page.includes('t("fixture")'), false);
   assert.equal(page.includes("SUBMIT_WATCH_LOCK_V1"), false);
