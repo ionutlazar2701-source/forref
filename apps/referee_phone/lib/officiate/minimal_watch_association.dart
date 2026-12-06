@@ -164,7 +164,8 @@ final class DeviceAssociationStore {
     }
   }
 
-  VerifiedWatchAssociation? readVerified({required String phoneInstallationId}) {
+  VerifiedWatchAssociation? readVerified(
+      {required String phoneInstallationId}) {
     final view = read(phoneInstallationId: phoneInstallationId);
     final record = view.record;
     if (!view.paired || record == null) return null;
@@ -246,8 +247,7 @@ final class MinimalWatchAssociation extends ChangeNotifier
 
   String? get code => _pending?.code;
   String? get sessionId => _pending?.id;
-  bool get canConfirm =>
-      _pending?.watch != null && _pending?.approved == false;
+  bool get canConfirm => _pending?.watch != null && _pending?.approved == false;
   bool get canCancel => _pending != null && !_pending!.approved;
   bool get replacing => _pending != null && _read().paired;
 
@@ -405,7 +405,8 @@ final class MinimalWatchAssociation extends ChangeNotifier
       if (body['phoneInstallationId'] != phoneInstallationId) {
         return _refuse('identity');
       }
-      if (!_associationUuid(body['sessionId']) || !_comparisonCode(body['code'])) {
+      if (!_associationUuid(body['sessionId']) ||
+          !_comparisonCode(body['code'])) {
         return _refuse('message');
       }
       if (pending == null ||
@@ -539,7 +540,8 @@ final class MinimalWatchAssociation extends ChangeNotifier
     if (view.uncertain) return _refuse('association-storage');
     final record = view.record;
     if (record == null) return _refuse('association-absent');
-    if (record.associationId != session || record.watchInstallationId != watch) {
+    if (record.associationId != session ||
+        record.watchInstallationId != watch) {
       return _refuse('association-mismatch');
     }
     if (body['revoked'] == true && record.paired) {

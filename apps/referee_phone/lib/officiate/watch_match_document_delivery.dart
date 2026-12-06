@@ -42,9 +42,10 @@ final class WatchMatchDocumentDelivery {
       pair.phoneInstallationId == scope.phoneInstallationId &&
       pair.watchInstallationId == scope.watchInstallationId;
 
-  void _prune(VerifiedWatchAssociation pair) => _offers.removeWhere((_, offer) =>
-      offer.associationId != pair.associationId ||
-      _clock.elapsed >= offer.until);
+  void _prune(VerifiedWatchAssociation pair) =>
+      _offers.removeWhere((_, offer) =>
+          offer.associationId != pair.associationId ||
+          _clock.elapsed >= offer.until);
 
   /// Called only by the explicit phone selection action.
   Future<String> offer(String matchId) async {

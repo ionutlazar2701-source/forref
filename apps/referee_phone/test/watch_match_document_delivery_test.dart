@@ -241,7 +241,8 @@ void main() {
     // VPC file can admit a document.
     expect(await sync.startVisualPairing(), isTrue);
     expect((await post(packet()))['reason'], 'association-pending');
-    expect(File('${root.path}/$deviceAssociationFileName').existsSync(), isFalse);
+    expect(
+        File('${root.path}/$deviceAssociationFileName').existsSync(), isFalse);
     expect(historical.readAsStringSync(), 'historical-vpc');
     storeAssociation();
     await sync.restore();
