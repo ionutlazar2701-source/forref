@@ -46,8 +46,8 @@ function untouched() {
 test("the device and side identity is the manifest version", () => {
   assert.equal(BUILD_VERSION, appJson.app.version.name);
   assert.equal(BUILD_CODE, appJson.app.version.code);
-  assert.equal(BUILD_NAME, "halftime-flow-118");
-  assert.equal(BUILD_REV, "b52aeade6463cfce00a2cf505f804ca8ad7c0b32");
+  assert.ok(BUILD_NAME.endsWith("-" + BUILD_CODE));
+  assert.match(BUILD_REV, /^[a-f0-9]{40}$/);
   const record = sideBuildRecord();
   assert.equal(sameBuild(record), true);
   assert.equal(sameBuild({ ...record, code: String(BUILD_CODE) }), true);
