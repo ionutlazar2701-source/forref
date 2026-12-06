@@ -8,6 +8,7 @@ import { durablePath, PAIR_VISUAL_STAGE_FILE, readDurableInstallation } from "..
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
 import { createMatchRehearsal, rehearsalBreakFace, rehearsalFace } from "../utils/match_rehearsal.js";
+import { installMatchTelemetry } from "../utils/telemetry.js";
 import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, YELLOW } from "../utils/rehearsal_discipline.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
@@ -248,6 +249,37 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
   }
 });
 
+test("live match keeps heart rate, distance and GPS visible and follows the rehearsal clock", async () => {
+  const id = start();
+  const followed = [];
+  const previous = globalThis.__FORREF_MATCH_TELEMETRY__;
+  installMatchTelemetry({
+    followClock(info) { followed.push(info); },
+    pulse: () => ({ distanceKnown: true, distanceMeters: 150, hrFresh: true, hrBpm: 142, hrState: "LIVE", gpsState: "READY" }),
+  });
+  const [, rehearsalSpec] = await loadPages();
+  const page = { ...rehearsalSpec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    assert.ok(labels().includes("~0.15 km  HR 142 bpm  GPS OK"));
+    tap("KICK OFF");
+    tap("Știința");
+    tap("START GAME");
+    tap("Știința");
+    assert.ok(labels().includes("YELLOW CARD"));
+    assert.ok(labels().some((label) => label?.includes("HR 142 bpm") && label?.includes("GPS OK")));
+    assert.equal(followed.at(-1).phase, "FIRST_HALF_RUNNING");
+    assert.equal(followed.at(-1).matchKey, "KICK_OFF-" + id);
+    assert.equal(followed.find((info) => info.phase === "FIRST_HALF_RUNNING").boot, true);
+    assert.equal(followed.at(-1).boot, false);
+    assert.equal(store().load(id).current.home, 0);
+  } finally {
+    page.onDestroy();
+    globalThis.__FORREF_MATCH_TELEMETRY__ = previous;
+  }
+});
+
 test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; offline Finish reopens 1–1", async (t) => {
   const id = start();
   const b35 = received("b", 35, "B35", "Iași");
@@ -277,6 +309,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   };
   let page = open();
   try {
+    assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
     assert.ok(labels().includes("PRE-GAME"));
     assert.ok(labels().includes("Practice only · not an official match"));
     assert.ok(!labels().includes("START GAME"));
@@ -312,6 +345,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     assert.ok(labels().includes("1ST HALF · READY · 00:00"));
     tap("START GAME");
     assert.ok(labels().includes("Știința 0 – 0 Oaspeți"));
+    assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
     assert.ok(labels().includes("1ST HALF · 00:00"));
     assert.ok(labels().includes("Practice only · not an official match"));
     assert.ok(!labels().includes("START GAME"));
@@ -482,6 +516,7 @@ test("Half-time counts down from 15:00 independently and reviews only first-half
     assert.ok(!labels().some((label) => label?.startsWith("BREAK REMAINING")));
     now = whistle;
     tap("END 1ST HALF");
+    assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
     assert.ok(labels().includes("HALF-TIME"));
     assert.ok(labels().includes("BREAK REMAINING · 15:00"));
     assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));

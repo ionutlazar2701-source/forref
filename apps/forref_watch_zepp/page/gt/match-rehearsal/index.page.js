@@ -7,11 +7,12 @@ import { createDeviceAssociation } from "../../../utils/device_association";
 import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
 import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
+import { formatTelemetryLine, gpsStatusKey, hrStatusKey, noteClockCommit, pulseTelemetry } from "../../../utils/telemetry";
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
 import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } from "../../../utils/rehearsal_archive";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "../../../utils/rehearsal_discipline";
-import { t } from "../../../utils/text";
+import { localeChoice, t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
 
 const fs = { readFileSync, readdirSync, rmSync, statSync, writeFileSync };
@@ -42,6 +43,28 @@ function cardLabel(sanction) {
   return t(sanction === YELLOW ? "yellowCard" : "redCard");
 }
 
+function conditionLine() {
+  const reading = pulseTelemetry();
+  const hr = reading.hrFresh ? t("hrValue") : t(hrStatusKey(reading.hrState));
+  return formatTelemetryLine(reading, {
+    lang: localeChoice().lang,
+    prefix: t("distancePrefix"),
+    none: t("distanceNone"),
+    hrValue: t("hrValue"),
+    hr,
+    gps: t(gpsStatusKey(reading.gpsState)),
+  });
+}
+
+function followRehearsal(page, shown) {
+  const clock = shown.current.clock;
+  const ids = Array.isArray(clock.appliedIntentIds) ? clock.appliedIntentIds.slice() : [];
+  if (clock.phase !== "READY" || shown.current.kickoffTeamId) ids.push("KICK_OFF-" + shown.binding.matchId);
+  const boot = clock.phase !== "READY" && page.conditionBooted !== true;
+  noteClockCommit({ phase: clock.phase, trust: clock.trust, appliedIntentIds: ids }, "", { boot });
+  if (clock.phase !== "READY") page.conditionBooted = true;
+}
+
 function participantLabel(participant) {
   const shirt = participant.shirtNumber == null ? "" : "#" + participant.shirtNumber;
   return [shirt, participant.name].filter(Boolean).join(" ");
@@ -59,6 +82,7 @@ function currentPeer() {
 Page({
   onInit(params) {
     try { this.matchId = JSON.parse(params)?.matchId; } catch { this.matchId = null; }
+    this.conditionBooted = false;
   },
   build() {
     this.metrics = logDevice("match-rehearsal");
@@ -88,7 +112,46 @@ Page({
   },
   stopTick() {
     if (this.tick != null) clearInterval(this.tick);
+    if (this.conditionTick != null) clearTimeout(this.conditionTick);
     this.tick = null;
+    this.conditionTick = null;
+    this.conditionNode = null;
+    this.conditionText = null;
+  },
+  // Nine rows fit the Bip 6 stack. A tenth row removes every control, so a
+  // full screen replaces the practice notice, or the title when that notice
+  // is absent. Score, clock and actions stay on their own rows.
+  attachCondition(rows, title) {
+    const line = conditionLine();
+    const ownRow = {
+      label: line,
+      fitText: true,
+      onText: (widget) => {
+        this.conditionNode = widget;
+        this.conditionText = conditionLine;
+      },
+    };
+    if (rows.length < 9) {
+      rows.unshift(ownRow);
+      return title;
+    }
+    // The practice notice yields its slot. Score, clock and actions stay put.
+    const notice = rows.find((row) => !row.action && row.label === t("rehearsalOnly"));
+    if (notice) {
+      notice.label = line;
+      notice.onText = ownRow.onText;
+      return title;
+    }
+    return line;
+  },
+  startCondition() {
+    let previous = this.conditionText ? this.conditionText() : "";
+    const refresh = () => {
+      const next = this.conditionText ? this.conditionText() : "";
+      if (next !== previous && setWidgetText(this.conditionNode, next)) previous = next;
+      this.conditionTick = setTimeout(refresh, 1000);
+    };
+    this.conditionTick = setTimeout(refresh, 1000);
   },
   open() {
     this.choice = null;
@@ -166,7 +229,8 @@ Page({
       button("rehearsalRemove", () => { this.choice = "REMOVE"; this.paint(); }, "rehearsal-remove");
     }
     rows.push({ label: t(this.choice === "REMOVE" ? "cancel" : "back"), action: exit });
-    return stack(this.metrics, t("rehearsalTitle"), rows);
+    stack(this.metrics, this.attachCondition(rows, t("rehearsalTitle")), rows);
+    if (this.conditionNode) this.startCondition();
   },
   teamEvent(event) {
     this.event = event;
@@ -385,14 +449,18 @@ Page({
       }
     }
     button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT", "BREAK_REVIEW"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
-    stack(this.metrics, title, rows);
+    followRehearsal(this, shown);
+    stack(this.metrics, this.attachCondition(rows, title), rows);
     if (breakNode && breakFace !== "00:00") {
       this.tick = setInterval(() => {
         if (!active()) return;
         const face = rehearsalBreakFace(current, Date.now());
         const next = breakLine(face);
         if (next !== previousBreak && setWidgetText(breakNode, next)) previousBreak = next;
-        if (face === "00:00") this.stopTick();
+        if (face === "00:00") {
+          clearInterval(this.tick);
+          this.tick = null;
+        }
       }, 500);
     } else if (!choice && node && rehearsalRunning(current)) {
       const actionable = rehearsalActions(current, Date.now()).length > 0;
@@ -403,5 +471,6 @@ Page({
         if (next !== previous && setWidgetText(node, next)) previous = next;
       }, 500);
     }
+    if (this.conditionNode) this.startCondition();
   },
 });
