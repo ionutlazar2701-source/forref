@@ -6,7 +6,8 @@ import { sha256Hex } from "./sha256_hex.js";
 import { validVisualId } from "./visual_pair_wire.js";
 
 const SCHEMA = "forref.rehearsal-step.v1";
-const FILE_LIMIT = 512;
+// Header team IDs permit 128 UTF-16 units (up to 768 escaped ASCII bytes).
+const FILE_LIMIT = 1280;
 const MAX_STEPS = 256;
 const ordinal = (n) => String(n).padStart(3, "0");
 const prefix = (id) => "forref_rehearsal_v1." + id + ".";
@@ -117,13 +118,13 @@ export function createMatchRehearsal({ fs, documents, installation }) {
           expected.binding?.matchId !== matchId) return refused("stale");
       if (actual.seq >= MAX_STEPS) return refused("storage");
       const seq = actual.seq + 1;
-      if (!reduce(actual.current, { action, at, team, seq }, actual.header)) return refused("action");
+      const current = reduce(actual.current, { action, at, team, seq }, actual.header);
+      if (!current) return refused("action");
       const path = durablePath(name(matchId, seq));
       const encoded = encode(actual.binding, seq, actual.key, action, at, team);
       if (readExchangeFile(fs, path, FILE_LIMIT).status !== "absent" ||
           !writeExchangeFile(fs, path, encoded, FILE_LIMIT)) return refused("storage");
-      const result = load(matchId);
-      return result.ok && result.seq === seq && result.key === sha256Hex(encoded) ? result : refused("storage");
+      return { ...actual, ...good(current, sha256Hex(encoded), seq) };
     },
   };
 }
