@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 120,
-      "name": "1.0.120"
+      "code": 121,
+      "name": "1.0.121"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF rehearsal condition line"
+    "description": "FORREF rehearsal live carousel"
   },
   "permissions": [
     "data:os.device.info",

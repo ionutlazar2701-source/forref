@@ -1,10 +1,10 @@
 // Identity logged at boot so a simulator trace can be matched to a commit.
 // BUILD_REV is the functional commit. The evidence commit may follow it.
 // Device App and Side Service both import this module, so one package has one id.
-export const BUILD_NAME = "rehearsal-condition-120";
-export const BUILD_REV = "d6b04ff17f5c0917f456ab1db77cc61cf280c02c";
-export const BUILD_VERSION = "1.0.120";
-export const BUILD_CODE = 120;
+export const BUILD_NAME = "rehearsal-carousel-121";
+export const BUILD_REV = "ff3ac46bbac832b2880d082fc8af7f60c4a083c8";
+export const BUILD_VERSION = "1.0.121";
+export const BUILD_CODE = 121;
 
 export function bootLine() {
   return "FORREF_LIVE002_BOOT build=" + BUILD_NAME + " rev=" + BUILD_REV + " version=" + BUILD_VERSION + " code=" + BUILD_CODE + "!";
