@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 116,
-      "name": "1.0.116"
+      "code": 117,
+      "name": "1.0.117"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF pre-game workflow validation"
+    "description": "FORREF Law 12 workflow validation"
   },
   "permissions": [
     "data:os.device.info",
