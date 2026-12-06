@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import 'package:referee_phone/officiate/visual_watch_pairing.dart';
@@ -124,6 +125,21 @@ final class WatchMatchDocumentDelivery {
   }
 
   Future<_Reply> _deliver(_Exchange scope, Duration deadline) async {
+    final started = _clock.elapsed;
+    void trace(String stage, String reason, {int? bytes, String? hash}) {
+      if (!kDebugMode || scope.matchId == null) return;
+      try {
+        debugPrint(
+          'FORREF_HW004 hop=phone op=fetch stage=$stage reason=$reason '
+          'match=${scope.matchId} request=${scope.requestId} '
+          'elapsed_ms=${(_clock.elapsed - started).inMilliseconds} '
+          'bytes=${bytes ?? '-'} hash=${hash ?? '-'}',
+        );
+      } on Object {
+        // Diagnostics are not part of the transfer contract.
+      }
+    }
+
     if (_clock.elapsed >= deadline) return _refuse('timeout');
     final pair = pairing.readVerifiedAssociation();
     if (!_matches(scope, pair)) return _refuse('association');
@@ -159,10 +175,12 @@ final class WatchMatchDocumentDelivery {
       if (!_matches(scope, pairing.readVerifiedAssociation())) {
         return _refuse('association');
       }
-      if (utf8.encode(document.canonical).length >
-          maxMatchDocumentCanonicalBytes) {
+      final bytes = utf8.encode(document.canonical).length;
+      if (bytes > maxMatchDocumentCanonicalBytes) {
+        trace('payload', 'document-size', bytes: bytes);
         return _refuse('document-size');
       }
+      trace('prepared', 'ok', bytes: bytes, hash: document.documentHash);
       return {
         ...result,
         'matchId': matchId,
@@ -170,8 +188,10 @@ final class WatchMatchDocumentDelivery {
         'canonical': document.canonical,
       };
     } on ConfigurationFrozen catch (error) {
+      trace('issuance', error.reason);
       return _refuse(error.reason);
     } on Object {
+      trace('issuance', 'storage');
       return _refuse('storage');
     }
   }

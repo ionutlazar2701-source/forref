@@ -308,6 +308,17 @@ test("actual Provision actions keep legacy access, require selection, expose ret
     assert.ok(labels().includes("Document verified · not imported"));
     assert.notEqual(requests[1].params.requestId, requests[2].params.requestId);
     assert.deepEqual(requests.map(({ method }) => method), [CONFIGURATION_LIST, CONFIGURATION_FETCH, CONFIGURATION_FETCH]);
+    await action("1. A45 · Șoimii")();
+    const verified = logs.filter((line) => line.startsWith("FORREF_HW004 hop=watch op=fetch stage=verified "));
+    assert.equal(verified.length, 2);
+    for (let i = 0; i < verified.length; i += 1) {
+      const { requestId: id } = requests[i + 2].params;
+      assert.match(verified[i], new RegExp(
+        `reason=ok match=${matchId} request=${id} elapsed_ms=\\d+ bytes=${Buffer.byteLength(doc.canonical)} hash=${doc.documentHash}$`,
+      ));
+    }
+    assert.ok(logs.some((line) => line.startsWith("FORREF_HW004 hop=side op=fetch stage=http-transport reason=")));
+    assert.ok(logs.some((line) => line.startsWith("FORREF_HW004 hop=watch op=fetch stage=rpc reason=reply ")));
     assert.deepEqual(snapshot(), before);
     assert.equal(labels().some((label) => /kick.off|activate|open match|saved/i.test(label || "")), false);
     assert.equal(logs.some((line) => line.includes(assignmentCanonical) || line.includes("Șoimii") || line.includes("referee-a-Ș")), false);
@@ -328,6 +339,7 @@ test("actual Provision actions keep legacy access, require selection, expose ret
     deferred();
     await pending;
     assert.equal(labels().includes("Document verified · not imported"), false);
+    assert.ok(logs.some((line) => line.startsWith("FORREF_HW004 hop=watch op=fetch stage=reply-correlation reason=stale ")));
     assert.deepEqual(snapshot(), before);
     assert.ok(requests.every(({ method }) => [CONFIGURATION_LIST, CONFIGURATION_FETCH].includes(method)));
   } finally {

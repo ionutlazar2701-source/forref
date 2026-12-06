@@ -2,7 +2,8 @@ import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { commitVerifiedAssignment, fileAssignmentStore } from "./assignment_store.js";
 import { readAssignedMatchScore } from "./assigned_match_score.js";
 import { BUILD_CODE, BUILD_NAME, BUILD_REV, BUILD_VERSION } from "./build_stamp.js";
-import { configurationGatewayPacket, configurationRefusal, isControlledConfiguration, readConfigurationHttpBody, readConfigurationReply } from "./controlled_document_wire.js";
+import { CONFIGURATION_FETCH, configurationGatewayPacket, configurationRefusal, isControlledConfiguration, readConfigurationHttpBody, readConfigurationReply } from "./controlled_document_wire.js";
+import { traceDocumentExchange } from "./document_qualification_trace.js";
 import { initializeEmptyMatchMemory, prepareEmptyMatchMemory, readEmptyMatchMemory } from "./empty_match_memory.js";
 import { sanitizeWitness } from "./identity_witness.js";
 import { durablePath } from "./installation_continuity.js";
@@ -1260,9 +1261,17 @@ function dispatchVisualPair(req, fetchImpl, endpoint) {
 }
 
 function dispatchControlledConfiguration(req, fetchImpl, endpoint) {
-  if (req.route !== "configuration") return Promise.resolve(configurationRefusal("operation"));
+  const started = Date.now();
+  const trace = (stage, reason) => traceDocumentExchange("side", req.method === CONFIGURATION_FETCH ? "fetch" : "list",
+    stage, req.params, started, reason);
+  const refuse = (stage, reason) => {
+    trace(stage, reason);
+    return configurationRefusal(reason);
+  };
+  if (req.protocolVersion !== 1) return Promise.resolve(refuse("rpc-request", "protocol-version"));
+  if (req.route !== "configuration") return Promise.resolve(refuse("rpc-request", "operation"));
   const packet = configurationGatewayPacket(req.method, req.params);
-  if (!packet) return Promise.resolve(configurationRefusal("message"));
+  if (!packet) return Promise.resolve(refuse("rpc-request", "message"));
   return fetchWithDeadline(async () => {
     const response = await fetchImpl({
       url: endpoint,
@@ -1273,18 +1282,22 @@ function dispatchControlledConfiguration(req, fetchImpl, endpoint) {
     const status = response && (response.status ?? response.statusCode);
     const body = await readConfigurationHttpBody(response);
     const reply = readConfigurationReply(req.method, req.params, body);
-    if (reply && !reply.ok) return reply;
-    if (status !== 200) return configurationRefusal("http-refusal");
-    return reply || configurationRefusal("configuration-response");
-  }, PROVISION_DEADLINE_MS).catch((err) => configurationRefusal(classifyFetchFailure(err)));
+    if (reply && !reply.ok) {
+      trace("phone-refusal", reply.reason);
+      return reply;
+    }
+    if (status !== 200) return refuse("http-status", "http-refusal");
+    if (!reply) return refuse(body === null ? "http-body" : "http-envelope", "configuration-response");
+    trace("http-verified", "ok");
+    return reply;
+  }, PROVISION_DEADLINE_MS).catch((err) => refuse("http-transport", classifyFetchFailure(err)));
 }
 
 export function dispatchSideRequest(req, fetchImpl, url) {
   const endpoint = url || PROVISION_BRIDGE_URL;
   const method = req && req.method ? req.method : "";
   if (isControlledConfiguration(method)) {
-    return req.protocolVersion === 1 ? dispatchControlledConfiguration(req, fetchImpl, endpoint) :
-      Promise.resolve(configurationRefusal("protocol-version"));
+    return dispatchControlledConfiguration(req, fetchImpl, endpoint);
   }
   const params = (req && req.params) || {};
   const requestId = params.requestId || "";

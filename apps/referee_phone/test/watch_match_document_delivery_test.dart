@@ -191,6 +191,37 @@ void main() {
     expect((await post(packet()))['matches'], hasLength(3));
   });
 
+  test(
+      'HW-004 synthetic roster approaches the software cap without crossing it',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    TeamSquad squad(int count) => TeamSquad(players: [
+          for (var n = 1; n <= count; n++)
+            Player(
+              playerId: const Uuid().v4(),
+              shirtNumber: n,
+              name:
+                  '${List.filled(78, 'Ș').join()}${n.toString().padLeft(2, '0')}',
+            ),
+        ]);
+    final near = await draft('Near', 45);
+    final over = await draft('Over', 45);
+    await db.upsertMatch(
+        near.copyWith(squads: Squads(home: squad(24), away: squad(24))));
+    await db.upsertMatch(
+        over.copyWith(squads: Squads(home: squad(25), away: squad(25))));
+    for (final match in [near, over]) {
+      expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    }
+    final reply = await post(packet(matchId: near.matchId));
+    final size = utf8.encode(reply['canonical']! as String).length;
+    expect(size, inInclusiveRange(15500, maxMatchDocumentCanonicalBytes));
+    expect(
+        (await post(packet(matchId: over.matchId)))['reason'], 'document-size');
+    expect(await db.readIssuedMatchDocument(over.matchId), isNull);
+  });
+
   test('wrong, missing, corrupt and stale association refuse both routes',
       () async {
     final a = await draft('A45', 45);
