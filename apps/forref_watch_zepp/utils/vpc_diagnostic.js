@@ -1,4 +1,4 @@
-// HW-004-R1 only. One volatile trace for a user-selected Verify connection.
+// HW-004 diagnostic. One volatile trace for a user-selected Verify connection.
 // Payloads, IDs, paths, descriptors and exception messages are never logged.
 const replyCodes = new Set([
   "expired", "cancelled", "canceled", "superseded", "session-expired", "session-cancelled",
@@ -25,10 +25,24 @@ export function diagnosticValueType(value) {
   return typeof value === "object" ? "other" : typeof value;
 }
 
+export function diagnosticNumber(value) {
+  return Number.isSafeInteger(value) ? value : diagnosticValueType(value);
+}
+
+export function diagnosticDescriptor(value) {
+  const type = diagnosticValueType(value);
+  return {
+    type: type === "other" ? Array.isArray(value) ? "array" : "object" : type,
+    valid: Number.isInteger(value) && value >= 0,
+    error: Number.isSafeInteger(value) && value < 0 ? value : "-",
+  };
+}
+
 export function createVpcDiagnostic(log = (line) => console.log(line)) {
-  const outcome = { passed: "-", failed: "-", reason: "-", requested: null, written: null, final: "-" };
+  const outcome = { passed: "-", failed: "-", reason: "-", requested: null, written: null, final: "-", open: null };
   return {
     step(stage, status, reason, detail = {}) {
+      if (stage === "D08") outcome.open = { ...detail };
       if (stage === "D09") {
         if (Number.isSafeInteger(detail.requested) && detail.requested >= 0) outcome.requested = detail.requested;
         if (Number.isSafeInteger(detail.written)) outcome.written = detail.written;
@@ -59,15 +73,19 @@ export function observeVpcAppend(fs, trace, prefix, appended) {
   return {
     O_WRONLY: fs.O_WRONLY, O_CREAT: fs.O_CREAT, O_APPEND: fs.O_APPEND,
     openSync(args) {
-      trace.step("D08", "begin", "open");
+      const flags = {
+        flag: diagnosticNumber(args.flag),
+        wr: diagnosticNumber(fs.O_WRONLY), create: diagnosticNumber(fs.O_CREAT), append: diagnosticNumber(fs.O_APPEND),
+      };
+      trace.step("D08", "begin", "open", flags);
       try {
         const value = fs.openSync(args);
-        const valid = Number.isInteger(value) && value >= 0;
-        trace.step("D08", valid ? "ok" : "fail", valid ? "descriptor-valid" : "descriptor-invalid",
-          { type: diagnosticValueType(value), valid });
+        const descriptor = diagnosticDescriptor(value);
+        trace.step("D08", descriptor.valid ? "ok" : "fail", descriptor.valid ? "descriptor-valid" : "descriptor-invalid",
+          { ...flags, ...descriptor });
         return value;
       } catch (error) {
-        trace.step("D08", "fail", "open-exception");
+        trace.step("D08", "fail", "open-exception", { ...flags, type: "exception", error: "-" });
         throw error;
       }
     },

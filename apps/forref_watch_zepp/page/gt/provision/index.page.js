@@ -1,5 +1,5 @@
 import { getDeviceInfo } from "@zos/device";
-import { closeSync, openSync, O_APPEND, O_CREAT, O_WRONLY, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from "@zos/fs";
+import { closeSync, openSync, O_APPEND, O_CREAT, O_RDWR, O_WRONLY, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from "@zos/fs";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, button, clear, logDevice, paintBase, stack, textAt } from "../../../utils/chrome";
@@ -26,10 +26,12 @@ import {
   createVisualPairStore, pollVisualPair, readVisualPairState, recoverVisualPair, revokeVisualPair, verifyVisualPair,
 } from "../../../utils/visual_pairing";
 import { createVpcDiagnostic, diagnosticPairState } from "../../../utils/vpc_diagnostic";
+import { runVpcFsQualification } from "../../../utils/vpc_fs_qualification";
 
 const pairStore = createVisualPairStore({
   closeSync, openSync, O_APPEND, O_CREAT, O_WRONLY, readFileSync, rmSync, statSync, writeFileSync, writeSync,
 });
+const probeFs = { closeSync, openSync, O_APPEND, O_CREAT, O_RDWR, O_WRONLY, readFileSync, rmSync, statSync, writeFileSync, writeSync };
 const PAIR_POLL_MS = 1000;
 
 function fileStore(name) {
@@ -459,14 +461,28 @@ Page({
   },
   paintPhoneConnection(m) {
     const at = this._pairing;
-    if (at.diagnosticOpen && at.diagnostic) {
-      const { passed, failed, reason, requested, written, final } = at.diagnostic.summary();
+    if (at.fsQualification) {
+      this.paintFsQualification(m, at);
+      return;
+    }
+    if (at.diagnosticOpen) {
+      const { passed, failed, reason, requested, written, final, open } = at.diagnostic?.summary() ??
+        { passed: "-", failed: "-", reason: "-", final: "-" };
       stack(m, t("pairDiagnostic"), [
         { label: t("pairDiagnosticPassed") + ": " + passed },
         { label: t("pairDiagnosticFailed") + ": " + failed, color: TEXT_WARNING },
         { label: reason, fitText: true },
         { label: t("pairDiagnosticBytes") + ": " + (requested ?? "-") + " / " + (written ?? "-") },
         { label: t("pairDiagnosticState") + ": " + final },
+        ...(open ? [
+          { label: "D08 " + open.type + " · err " + open.error },
+          { label: "flag " + open.flag + " (W " + open.wr + " C " + open.create + " A " + open.append + ")", fitText: true },
+        ] : []),
+        { label: t("pairFsQualification"), action: () => {
+          if (this._pairing !== at || !at.diagnosticOpen) return;
+          at.fsQualification = true;
+          this.paint();
+        }, name: "provision-phone-fs-qualification" },
         { label: t("back"), action: () => { at.diagnosticOpen = false; this.paint(); }, name: "provision-phone-diagnostic-back" },
       ]);
       return;
@@ -518,7 +534,7 @@ Page({
       if (comparison) action("pairCancelComparison", () => {
         if (this._comparison === comparison) this.finishVisualPair(at, "pair-cancelled");
       }, "cancel-comparison");
-      if (!this._busy && at.diagnostic) action("pairDiagnostic", () => {
+      if (!this._busy && !comparison) action("pairDiagnostic", () => {
         if (this._pairing !== at || this._busy) return;
         at.diagnosticOpen = true;
         this.paint();
@@ -526,6 +542,46 @@ Page({
       action("back", () => this.closePhoneConnection(at), "back");
     }
     stack(m, t("phoneConnection"), rows);
+  },
+  paintFsQualification(m, at) {
+    const report = at.fsReport;
+    const backRow = { label: t("back"), action: () => {
+      if (this._pairing !== at) return;
+      at.fsQualification = false;
+      this.paint();
+    }, name: "provision-phone-fs-back" };
+    if (!report) {
+      stack(m, t("pairFsQualification"), [
+        { label: t("pairFsScratchOnly"), color: TEXT_WARNING },
+        { label: t("pairFsRun"), action: () => {
+          if (this._closed || this._busy || this._pairing !== at || !at.fsQualification || at.fsReport) return;
+          at.fsReport = runVpcFsQualification(probeFs);
+          at.fsIndex = 0;
+          this.paint();
+        }, name: "provision-phone-fs-run" },
+        backRow,
+      ]);
+      return;
+    }
+    const row = report[at.fsIndex];
+    const lines = (label, run) => run ? [
+      { label: label + " · " + run.stage + " · " + run.openType + " / " + run.error, fitText: true },
+      { label: "W " + run.requested + "/" + run.written + " · C " + run.close + " · R " + run.read +
+        " · P " + run.prefix + " · E " + run.exact, fitText: true },
+    ] : [];
+    stack(m, t("pairFsQualification") + " " + row.id + "/" + report.length, [
+      { label: row.pathKind + " · " + row.mode + " C" + (row.append ? " A" : "") },
+      { label: "flag " + (row.flag ?? "-") + " (" + row.bits.join("/") + ")" },
+      ...(row.flag === null ? [{ label: "flag-bindings-invalid", color: TEXT_WARNING }] : []),
+      ...lines(t("pairFsNew"), row.create),
+      ...lines(t("pairFsExisting"), row.existing),
+      { label: t("pairFsNext"), action: () => {
+        if (this._pairing !== at || !at.fsQualification) return;
+        at.fsIndex = (at.fsIndex + 1) % report.length;
+        this.paint();
+      }, name: "provision-phone-fs-next" },
+      backRow,
+    ]);
   },
   beginPairChange(at, kind) {
     if (this._busy || !this.ownsPairInstallation(at) || at.intent) return;

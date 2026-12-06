@@ -14,7 +14,7 @@ import {
   createVisualPairStore, pollVisualPair, readVisualPairState, recoverVisualPair, revokeVisualPair, verifyVisualPair,
 } from "../utils/visual_pairing.js";
 import { createVpcDiagnostic } from "../utils/vpc_diagnostic.js";
-import { platformFile, resetPlatformFiles, writeFileSync } from "./platform/fs_backend.js";
+import { platformFile, platformPaths, resetPlatformFiles, setOpenOverride, writeFileSync } from "./platform/fs_backend.js";
 import { liveWidgets, resetWidgets } from "./platform/zos_bundle.js";
 
 const watchId = "11111111-1111-4111-8111-111111111111";
@@ -719,4 +719,45 @@ test("provision button shows compare only, then paired after ACK; a late poll on
   assert.equal(platformFile(durablePath(PAIR_VISUAL_RECEIPTS_FILE)), null);
   assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), JSON.stringify({ ...tuple, mode: "upgrade" }));
   pending.onDestroy();
+
+  const stagePath = durablePath(PAIR_VISUAL_STAGE_FILE);
+  const pendingBytes = platformFile(stagePath);
+  const requestsR2 = [];
+  const r2 = open(async ({ method }) => {
+    requestsR2.push(method);
+    return method === VISUAL_PAIR_POLL ? offer(tuple, "approved", "upgrade", 0) : confirmed();
+  }, false);
+  const opens = [];
+  setOpenOverride(({ path }) => { opens.push(path); if (path === receiptPath) return -39; });
+  press("VPC DIAGNOSTIC");
+  press("FS QUALIFICATION");
+  assert.deepEqual(opens, [], "opening either diagnostic screen does not open files");
+  press("BACK");
+  press("BACK");
+  await press("VERIFY CONNECTION");
+  press("VPC DIAGNOSTIC");
+  assert.ok(labels().includes("Last pass: D07"));
+  assert.ok(labels().includes("First failure: D08"));
+  assert.ok(labels().includes("D08 number · err -39"));
+  assert.ok(labels().includes("flag 7 (W 1 C 2 A 4)"));
+  assert.ok(labels().includes("Final pairing: pending"));
+  assert.deepEqual(opens, [receiptPath]);
+  assert.deepEqual(requestsR2, [VISUAL_PAIR_POLL, VISUAL_PAIR_ACK]);
+  assert.equal(platformFile(receiptPath), null);
+  assert.equal(platformFile(stagePath), pendingBytes);
+
+  press("FS QUALIFICATION");
+  press("RUN SCRATCH TESTS");
+  assert.ok(labels().includes("FS QUALIFICATION 1/6"));
+  assert.ok(labels().includes("Existing · pass · number / -"));
+  assert.ok(labels().includes("W 4/4 · C 0 · R string · P true · E true"));
+  press("NEXT CASE");
+  assert.ok(labels().includes("relative · O_WRONLY C A"));
+  assert.equal(opens.length, 11);
+  assert.ok(opens.slice(1).every((path) => path.includes("forref_hw004_r2_scratch_")));
+  assert.ok(platformPaths().every((path) => !path.includes("forref_hw004_r2_scratch_")));
+  assert.equal(platformFile(receiptPath), null);
+  assert.equal(platformFile(stagePath), pendingBytes);
+  assert.deepEqual(requestsR2, [VISUAL_PAIR_POLL, VISUAL_PAIR_ACK]);
+  r2.onDestroy();
 });
