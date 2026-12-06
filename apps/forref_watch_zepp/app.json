@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 118,
-      "name": "1.0.118"
+      "code": 119,
+      "name": "1.0.119"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF half-time workflow validation"
+    "description": "FORREF rehearsal sync validation"
   },
   "permissions": [
     "data:os.device.info",
