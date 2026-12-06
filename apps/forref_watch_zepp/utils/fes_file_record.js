@@ -29,7 +29,7 @@ function inspect(fs, path) {
     if (typeof raw === "string") {
       observed.read = "string";
       observed.text = raw;
-    } else observed.read = raw == null ? "absent" : diagnosticValueType(raw);
+    } else observed.read = raw === undefined ? "absent" : diagnosticValueType(raw);
   } catch (error) {
     observed.read = missing(error) ? "absent" : "exception";
   }
@@ -43,7 +43,7 @@ function result(classification, extra) {
 }
 
 function classify(observed, expected) {
-  if (observed.stat === "absent" && (observed.read === "absent" || observed.text == null)) {
+  if (observed.stat === "absent" && observed.read === "absent") {
     return result("missing", { bytes: 0, stat: 0 });
   }
   if (typeof observed.text !== "string" || observed.stat !== "present") return result("unreadable", { stat: observed.size });

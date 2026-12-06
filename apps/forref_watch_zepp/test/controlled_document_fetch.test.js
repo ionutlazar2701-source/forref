@@ -5,14 +5,17 @@ import test from "node:test";
 import { assignmentDigestName, assignmentFileName } from "../utils/assignment_store.js";
 import { createControlledDocumentFetch } from "../utils/controlled_document_fetch.js";
 import { CONFIGURATION_FETCH, CONFIGURATION_LIST, MAX_DOCUMENT_BYTES } from "../utils/controlled_document_wire.js";
-import { durablePath, PAIR_VISUAL_RECEIPTS_FILE, PAIR_VISUAL_STAGE_FILE } from "../utils/installation_continuity.js";
+import { createDeviceAssociation } from "../utils/device_association.js";
+import {
+  durablePath, PAIR_VISUAL_RECEIPTS_FILE, PAIR_VISUAL_STAGE_FILE, readDurableInstallation, RECEIVED_DOCUMENT_PREFIX,
+} from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
 import { MATCH_REGISTRY_FILE, transferRootName } from "../utils/match_registry.js";
 import { dispatchSideRequest, PROVISION_BRIDGE_URL, PROVISION_PAGE_TIMEOUT_MS } from "../utils/provision_bridge.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL } from "../utils/visual_pair_wire.js";
-import { createVisualPairStore, pollVisualPair, recoverVisualPair, revokeVisualPair } from "../utils/visual_pairing.js";
+import { createVisualPairStore, pollVisualPair, readVisualPairState, recoverVisualPair, revokeVisualPair } from "../utils/visual_pairing.js";
 import * as fs from "./platform/fs_backend.js";
 import { liveWidgets, resetWidgets } from "./platform/zos_bundle.js";
 
@@ -105,8 +108,19 @@ test("HW-004 corrupt pairing refusal recovers discovery only after a fresh compa
 function client(fileSystem = fs) {
   let serial = 0;
   const requests = [];
+  const pairStore = createVisualPairStore(fileSystem);
   const fetcher = createControlledDocumentFetch({
-    fs: fileSystem, pairStore: createVisualPairStore(fileSystem), allocate: () => requestId(++serial),
+    fs: fileSystem, allocate: () => requestId(++serial),
+    association(watchId) {
+      const installation = readDurableInstallation(fileSystem);
+      if (!installation.ok) return { reason: "association-installation" };
+      if (installation.id !== watchId) return { reason: "association-mismatch" };
+      const pairing = readVisualPairState(pairStore, watchId);
+      if (!pairing.ok) return { reason: pairing.evidence === "unreadable" ? "association-unreadable" : "association-conflict" };
+      if (pairing.pending) return { reason: "association-pending" };
+      if (!pairing.paired) return { reason: pairing.revoked ? "association-revoked" : "association-absent" };
+      return { peer: { phoneInstallationId: pairing.paired.phoneInstallationId, watchInstallationId: watchId, associationId: pairing.paired.sessionId } };
+    },
   });
   const at = (reply) => ({
     watchId: watchInstallationId, isCurrent: () => true,
@@ -342,7 +356,7 @@ test("Watch refuses retained legacy evidence only for the selected scope and rec
 
 register(new URL("./platform/zos_hooks.js", import.meta.url));
 
-test("actual Provision actions keep legacy access, require selection, expose retry only, and discard late replies", async () => {
+test("Provision ignores old pairing, stores exact selected bytes once, and opens the retained copy offline", async () => {
   let page;
   globalThis.Page = (spec) => { page = spec; };
   const app = { globalData: {} };
@@ -359,7 +373,7 @@ test("actual Provision actions keep legacy access, require selection, expose ret
     assert.ok(button, "missing " + label);
     return button.props.click_func;
   };
-  const before = snapshot();
+  let before;
   const requests = [];
   let fail = true;
   let deferred;
@@ -394,15 +408,22 @@ test("actual Provision actions keep legacy access, require selection, expose ret
     action("MATCH DOCS")();
     assert.equal(requests.length, 0);
     await action("LIST PHONE OFFERS")();
+    assert.equal(requests.length, 0, "legacy receipt must not authorize");
+    assert.ok(createDeviceAssociation(fs).commit(watchInstallationId, { ...peer, sessionId: associationId }));
+    before = snapshot();
+    await action("LIST PHONE OFFERS")();
     assert.deepEqual(requests.map(({ method }) => method), [CONFIGURATION_LIST]);
     assert.ok(action("2. B35 🏟"));
     assert.ok(action("3. ABCDEFGHIJKLMNOPQRST…· cccccc"));
     await action("1. A45 · Șoimii")();
     assert.ok(labels().includes("Not verified · retry manually"));
     await action("1. A45 · Șoimii")();
-    assert.ok(labels().includes("Document verified · not imported"));
+    assert.ok(labels().includes("Configuration stored on Watch"));
     assert.notEqual(requests[1].params.requestId, requests[2].params.requestId);
     assert.deepEqual(requests.map(({ method }) => method), [CONFIGURATION_LIST, CONFIGURATION_FETCH, CONFIGURATION_FETCH]);
+    const storedPath = durablePath(RECEIVED_DOCUMENT_PREFIX + matchId + ".json");
+    const stored = fs.platformFile(storedPath);
+    assert.equal(JSON.parse(stored).canonical, doc.canonical);
     await action("1. A45 · Șoimii")();
     const verified = logs.filter((line) => line.startsWith("FORREF_HW004 hop=watch op=fetch stage=verified "));
     assert.equal(verified.length, 2);
@@ -414,8 +435,9 @@ test("actual Provision actions keep legacy access, require selection, expose ret
     }
     assert.ok(logs.some((line) => line.startsWith("FORREF_HW004 hop=side op=fetch stage=http-transport reason=")));
     assert.ok(logs.some((line) => line.startsWith("FORREF_HW004 hop=watch op=fetch stage=rpc reason=reply ")));
-    assert.deepEqual(snapshot(), before);
-    assert.equal(labels().some((label) => /kick.off|activate|open match|saved/i.test(label || "")), false);
+    assert.deepEqual(snapshot().filter(([path]) => path !== storedPath), before);
+    assert.equal(fs.platformFile(storedPath), stored);
+    assert.equal(labels().some((label) => /kick.off|activate/i.test(label || "")), false);
     assert.equal(logs.some((line) => line.includes(assignmentCanonical) || line.includes("Șoimii") || line.includes("referee-a-Ș")), false);
 
     held = true;
@@ -433,10 +455,22 @@ test("actual Provision actions keep legacy access, require selection, expose ret
     visit.onDestroy();
     deferred();
     await pending;
-    assert.equal(labels().includes("Document verified · not imported"), false);
+    assert.equal(labels().includes("Configuration stored on Watch"), false);
     assert.ok(logs.some((line) => line.startsWith("FORREF_HW004 hop=watch op=fetch stage=reply-correlation reason=stale ")));
-    assert.deepEqual(snapshot(), before);
+    assert.deepEqual(snapshot().filter(([path]) => path !== storedPath), before);
     assert.ok(requests.every(({ method }) => [CONFIGURATION_LIST, CONFIGURATION_FETCH].includes(method)));
+
+    resetWidgets();
+    const restart = { ...page };
+    restart.onInit();
+    restart.build();
+    const received = requests.length;
+    action("MATCH DOCS")();
+    action("RECEIVED MATCHES")();
+    liveWidgets().find(({ type, props }) => type === "button" && props?.text.startsWith("1. ")).props.click_func();
+    assert.ok(labels().includes("Configuration only · read-only"));
+    assert.equal(requests.length, received);
+    restart.onDestroy();
   } finally {
     console.log = log;
   }

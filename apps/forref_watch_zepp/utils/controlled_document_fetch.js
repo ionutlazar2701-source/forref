@@ -4,30 +4,13 @@ import {
 } from "./controlled_document_wire.js";
 import { traceDocumentExchange } from "./document_qualification_trace.js";
 import { PROVISION_ROOT_FILE } from "./goal_admission.js";
-import { readDurableInstallation } from "./installation_continuity.js";
 import { parseMatchDocumentV1 } from "./match_document_v1.js";
 import { MATCH_REGISTRY_FILE, readMatchRegistry, transferAdmissionName, transferRootName } from "./match_registry.js";
 import { newProvisionRequestId, TRANSFER_ROOT_FILE } from "./provision_bridge.js";
 import { utf8Bytes } from "./sha256_hex.js";
 import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evidence.js";
-import { readVisualPairState } from "./visual_pairing.js";
 import { validVisualId } from "./visual_pair_wire.js";
 import { parseWatchProvisionV1 } from "./watch_provision.js";
-
-function association(fs, pairStore, watchId) {
-  const installation = readDurableInstallation(fs);
-  if (!installation.ok) return { reason: "association-installation" };
-  if (installation.id !== watchId) return { reason: "association-mismatch" };
-  const pairing = readVisualPairState(pairStore, installation.id);
-  if (!pairing.ok) return { reason: pairing.evidence === "unreadable" ? "association-unreadable" : "association-conflict" };
-  if (pairing.pending) return { reason: "association-pending" };
-  if (!pairing.paired) return { reason: pairing.revoked ? "association-revoked" : "association-absent" };
-  return { peer: {
-    phoneInstallationId: pairing.paired.phoneInstallationId,
-    watchInstallationId: installation.id,
-    associationId: pairing.paired.sessionId,
-  } };
-}
 
 function sameAssociation(a, b) {
   return a && b && a.phoneInstallationId === b.phoneInstallationId &&
@@ -69,7 +52,7 @@ function legacyScope(fs, matchId) {
 
 // The only mutable state here is page-visit correlation. Leaving the
 // subsection invalidates open requests and their catalogue; it writes nothing.
-export function createControlledDocumentFetch({ fs, pairStore, allocate = newProvisionRequestId }) {
+export function createControlledDocumentFetch({ fs, association, allocate = newProvisionRequestId }) {
   const used = new Set();
   let catalogue = null;
   let exchange = null;
@@ -92,7 +75,7 @@ export function createControlledDocumentFetch({ fs, pairStore, allocate = newPro
     if (!isCurrent()) return refuse("visit", "stale");
     if (exchange) return refuse("correlation", "busy");
     if (!fetch) catalogue = null;
-    const { peer, reason } = association(fs, pairStore, watchId);
+    const { peer, reason } = association(watchId);
     if (!peer) {
       catalogue = null;
       return refuse("preflight-association", reason);
@@ -126,7 +109,7 @@ export function createControlledDocumentFetch({ fs, pairStore, allocate = newPro
       }
       trace("rpc", raw?.ok === true ? "reply" : "no-prepared-reply", undefined, rpcStarted);
       if (exchange !== params || !isCurrent()) return refuse("reply-correlation", "stale");
-      const current = association(fs, pairStore, watchId);
+      const current = association(watchId);
       if (!sameAssociation(peer, current.peer)) {
         catalogue = null;
         return refuse("reply-association", current.reason || "association-mismatch");

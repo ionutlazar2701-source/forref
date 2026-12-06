@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
-import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -14,8 +13,6 @@ import {
   createVisualPairStore, pollVisualPair, readVisualPairState, recoverVisualPair, revokeVisualPair, verifyVisualPair,
 } from "../utils/visual_pairing.js";
 import { createVpcDiagnostic } from "../utils/vpc_diagnostic.js";
-import { platformFile, platformPaths, resetPlatformFiles, setOpenOverride, writeFileSync } from "./platform/fs_backend.js";
-import { liveWidgets, resetWidgets } from "./platform/zos_bundle.js";
 
 const watchId = "11111111-1111-4111-8111-111111111111";
 const phoneId = "22222222-2222-4222-8222-222222222222";
@@ -77,7 +74,7 @@ test("the side forwards only versioned and explicitly paired poll/ACK packets", 
   response = { status: 409, body: { disposition: "refused", ok: false, reason: "session-expired" } };
   assert.deepEqual(await dispatchSideRequest(request(VISUAL_PAIR_POLL, tuple), fetch), { ok: false, reason: "session-expired" });
   assert.equal((await dispatchSideRequest({ ...poll, route: "configuration" }, fetch)).reason, "operation");
-  assert.equal((await dispatchSideRequest({ ...poll, protocolVersion: 2 }, fetch)).reason, "protocol-version");
+  assert.equal((await dispatchSideRequest({ ...poll, protocolVersion: 3 }, fetch)).reason, "protocol-version");
   assert.equal((await dispatchSideRequest(request(VISUAL_PAIR_ACK, { ...tuple, generation: 1 }), fetch)).reason, "message");
   assert.equal((await dispatchSideRequest(request(VISUAL_PAIR_POLL, { ...tuple, code: "BIO04" }), fetch)).reason, "message");
   assert.equal((await dispatchSideRequest(request(VISUAL_PAIR_ACK, { ...tuple, code: "W9Z2A\n" }), fetch)).reason, "message");
@@ -102,7 +99,7 @@ test("reconciliation wire requires its dedicated operation, exact tuple and bool
     [{ ...packet, params: { ...params, code: tuple.code } }, "message"],
     [{ ...packet, params: { ...params, revoked: "true" } }, "message"],
     [{ ...packet, route: "diagnostic" }, "operation"],
-    [{ ...packet, protocolVersion: 2 }, "protocol-version"],
+    [{ ...packet, protocolVersion: 3 }, "protocol-version"],
   ]) {
     assert.deepEqual(await dispatchSideRequest(invalid, () => assert.fail("not a legacy method")), { ok: false, reason });
   }
@@ -574,190 +571,4 @@ test("staged diagnostic preserves exact RPCs, filesystem operations, parser resu
     assert.equal(withTrace.files[PAIR_CORRELATION_FILE], "historical");
   }
   assert.deepEqual(await attempt("success", createVpcDiagnostic(() => { throw new Error(privateError); })), await attempt("success"));
-});
-
-register(new URL("./platform/zos_hooks.js", import.meta.url));
-
-test("provision button shows compare only, then paired after ACK; a late poll on exit cannot stage", async () => {
-  let page;
-  globalThis.Page = (spec) => { page = spec; };
-  const app = { globalData: {} };
-  globalThis.getApp = () => app;
-  await import("../page/gt/provision/index.page.js");
-  const labels = () => liveWidgets().map(({ props }) => props && props.text);
-  const action = (label) => liveWidgets().find(({ props }) => props?.text === label)?.props.click_func;
-  const press = (label = "PAIR PHONE") => action(label)();
-  const drain = () => new Promise((resolve) => setImmediate(resolve));
-  const methods = [];
-  function open(request, seed) {
-    if (seed) {
-      resetPlatformFiles();
-      writeFileSync({ path: durablePath(INSTALLATION_FILE), data: watchId });
-      writeFileSync({ path: durablePath(PAIR_CORRELATION_FILE), data: "legacy" });
-    }
-    resetWidgets();
-    const visit = { ...page };
-    visit.onInit();
-    visit.build();
-    app.globalData.linkSocketVisit = visit._visit;
-    app.globalData.messaging = { onCall() {}, request };
-    press("PHONE CONNECTION");
-    return visit;
-  }
-  let pollCount = 0;
-  const visit = open(async ({ method }) => {
-    methods.push(method);
-    if (method === VISUAL_PAIR_POLL) return offer(tuple, ++pollCount === 1 ? "compare" : "approved");
-    assert.equal(labels().includes("Phone paired"), false);
-    return confirmed();
-  }, true);
-  press();
-  await drain();
-  assert.ok(labels().includes(tuple.code));
-  assert.ok(labels().includes("Confirm on phone"));
-  assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), null);
-  press();
-  await drain();
-  assert.ok(labels().includes("Phone paired"));
-  assert.equal(labels().includes(tuple.code), false);
-  assert.equal(platformFile(durablePath(PAIR_CORRELATION_FILE)), "legacy");
-  assert.deepEqual(methods, [VISUAL_PAIR_POLL, VISUAL_PAIR_POLL, VISUAL_PAIR_ACK]);
-  visit.onDestroy();
-  const restarted = open(() => assert.fail("loading paired state must not call the phone"), false);
-  assert.ok(labels().includes("Phone paired"));
-  assert.equal(labels().includes("Connection verified"), false);
-  restarted.onDestroy();
-
-  let releaseApproval;
-  const activeReceipt = platformFile(durablePath(PAIR_VISUAL_RECEIPTS_FILE));
-  const cancel = open(({ method }) => {
-    assert.equal(method, VISUAL_PAIR_POLL);
-    if (!releaseApproval) return new Promise((resolve) => {
-      releaseApproval = () => resolve(offer(newer, "compare", "upgrade"));
-    });
-    return new Promise((resolve) => {
-      releaseApproval = () => resolve(offer(newer, "approved", "upgrade"));
-    });
-  }, false);
-  const comparing = press();
-  releaseApproval();
-  await comparing;
-  assert.ok(labels().includes("Phone paired"));
-  const approving = press();
-  press("CLOSE COMPARISON");
-  releaseApproval();
-  await approving;
-  assert.ok(labels().includes("Comparison closed on watch"));
-  assert.ok(labels().includes("Phone paired"));
-  assert.equal(platformFile(durablePath(PAIR_VISUAL_RECEIPTS_FILE)), activeReceipt);
-  assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), null);
-  cancel.onDestroy();
-
-  let requests = 0;
-  const offline = open(async () => { requests++; throw new Error("offline"); }, false);
-  const receiptPath = durablePath(PAIR_VISUAL_RECEIPTS_FILE);
-  const receipt = platformFile(receiptPath);
-  await press("VERIFY CONNECTION");
-  assert.ok(labels().includes("Phone unreachable"));
-  assert.ok(labels().includes("Phone paired"));
-  press("UNPAIR PHONE");
-  assert.ok(labels().includes("Disconnect here, even offline?"));
-  assert.equal(platformFile(receiptPath), receipt);
-  const staleConfirm = action("CONFIRM UNPAIR");
-  press("BACK");
-  press("UNPAIR PHONE");
-  staleConfirm();
-  assert.equal(platformFile(receiptPath), receipt);
-  press("CONFIRM UNPAIR");
-  assert.ok(labels().includes("Phone unpaired on watch"));
-  assert.equal(requests, 1);
-  press("BACK");
-  press("MATCH DOCS");
-  await press("LIST PHONE OFFERS");
-  assert.ok(labels().includes("Pairing revoked · pair again"));
-  assert.equal(requests, 1);
-  press("PHONE CONNECTION");
-  assert.ok(labels().includes("Phone unpaired on watch"));
-  offline.onDestroy();
-
-  const corrupt = "corrupt Watch pairing";
-  writeFileSync({ path: receiptPath, data: corrupt });
-  const recover = open(async () => assert.fail("recovery needs no network"), false);
-  assert.ok(labels().includes("Watch pairing data incomplete or conflicting"));
-  press("RECOVER PAIRING");
-  assert.equal(platformFile(receiptPath), corrupt);
-  press("CONFIRM RECOVERY");
-  assert.ok(labels().includes("No visual pairing"));
-  assert.ok(action("PAIR PHONE"));
-  assert.equal(platformFile(receiptPath), corrupt);
-  assert.equal(platformFile(durablePath(PAIR_CORRELATION_FILE)), "legacy");
-  recover.onDestroy();
-
-  let reply;
-  const closed = open(() => new Promise((resolve) => { reply = resolve; }), true);
-  press();
-  closed.onDestroy();
-  reply(offer());
-  await drain();
-  assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), null);
-
-  const diagnosticRequests = [];
-  writeFileSync({ path: durablePath(PAIR_VISUAL_STAGE_FILE), data: JSON.stringify({ ...tuple, mode: "upgrade" }) });
-  const pending = open(async ({ method }) => {
-    diagnosticRequests.push(method);
-    return offer(tuple, "approved", "replace", 0);
-  }, false);
-  await press("VERIFY CONNECTION");
-  press("VPC DIAGNOSTIC");
-  assert.ok(labels().includes("Last pass: D03"));
-  assert.ok(labels().includes("First failure: D05"));
-  assert.ok(labels().includes("visual-binding"));
-  assert.ok(labels().includes("Bytes: requested / written: - / -"));
-  assert.ok(labels().includes("Final pairing: pending"));
-  assert.ok(!labels().includes(tuple.code));
-  assert.deepEqual(diagnosticRequests, [VISUAL_PAIR_POLL]);
-  assert.equal(platformFile(durablePath(PAIR_VISUAL_RECEIPTS_FILE)), null);
-  assert.equal(platformFile(durablePath(PAIR_VISUAL_STAGE_FILE)), JSON.stringify({ ...tuple, mode: "upgrade" }));
-  pending.onDestroy();
-
-  const stagePath = durablePath(PAIR_VISUAL_STAGE_FILE);
-  const pendingBytes = platformFile(stagePath);
-  const requestsR2 = [];
-  const r2 = open(async ({ method }) => {
-    requestsR2.push(method);
-    return method === VISUAL_PAIR_POLL ? offer(tuple, "approved", "upgrade", 0) : confirmed();
-  }, false);
-  const opens = [];
-  setOpenOverride(({ path }) => { opens.push(path); if (path === receiptPath) return -39; });
-  press("VPC DIAGNOSTIC");
-  press("FS QUALIFICATION");
-  assert.deepEqual(opens, [], "opening either diagnostic screen does not open files");
-  press("BACK");
-  press("BACK");
-  await press("VERIFY CONNECTION");
-  press("VPC DIAGNOSTIC");
-  assert.ok(labels().includes("Last pass: D07"));
-  assert.ok(labels().includes("First failure: D08"));
-  assert.ok(labels().includes("D08 number · err -39"));
-  assert.ok(labels().includes("flag 7 (W 1 C 2 A 4)"));
-  assert.ok(labels().includes("Final pairing: pending"));
-  assert.deepEqual(opens, [receiptPath]);
-  assert.deepEqual(requestsR2, [VISUAL_PAIR_POLL, VISUAL_PAIR_ACK]);
-  assert.equal(platformFile(receiptPath), null);
-  assert.equal(platformFile(stagePath), pendingBytes);
-
-  press("FS QUALIFICATION");
-  press("RUN SCRATCH TESTS");
-  assert.ok(labels().includes("FS QUALIFICATION 1/6"));
-  assert.ok(labels().includes("Existing · pass · number / -"));
-  assert.ok(labels().includes("W 4/4 · C 0 · R string · P true · E true"));
-  press("NEXT CASE");
-  assert.ok(labels().includes("relative · O_WRONLY C A"));
-  assert.equal(opens.length, 11);
-  assert.ok(opens.slice(1).every((path) => path.includes("forref_hw004_r2_scratch_")));
-  assert.ok(platformPaths().every((path) => !path.includes("forref_hw004_r2_scratch_")));
-  assert.equal(platformFile(receiptPath), null);
-  assert.equal(platformFile(stagePath), pendingBytes);
-  assert.deepEqual(requestsR2, [VISUAL_PAIR_POLL, VISUAL_PAIR_ACK]);
-  r2.onDestroy();
 });

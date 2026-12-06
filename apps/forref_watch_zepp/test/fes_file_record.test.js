@@ -91,6 +91,10 @@ test("retained tail and inconsistent size are distinct failures; an unreadable t
     writeFileSync() { assert.fail("read must not replace"); },
   }, "read");
   assert.equal(unreadable.classification, "unreadable");
+  assert.equal(runFesFileCheck({
+    statSync() { return undefined; },
+    readFileSync() { throw new Error("storage"); },
+  }, "missing").classification, "unreadable");
   box.verify();
 });
 

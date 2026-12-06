@@ -11,6 +11,7 @@ import { commitVerified, readMatchRegistry, transferAdmissionName, transferRootN
 import { createFileProvisionStore } from "./provision_transport.js";
 import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evidence.js";
 import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL, VISUAL_PAIR_RECONCILE, readVisualReply, refusalCode, visualGatewayPacket } from "./visual_pair_wire.js";
+import { associationGatewayPacket, readAssociationReply } from "./device_association.js";
 import { createWatchProvisionAdmission, parseWatchProvisionV1 } from "./watch_provision.js";
 
 export const PROVISION_BRIDGE_URL = "http://127.0.0.1:47221/watch-transport/v1";
@@ -1240,9 +1241,10 @@ function gatewayOperation(route, operation) {
 }
 
 function dispatchVisualPair(req, fetchImpl, endpoint) {
-  if (req.protocolVersion !== 1) return Promise.resolve({ ok: false, reason: "protocol-version" });
+  const current = req.protocolVersion === 2;
+  if (!current && req.protocolVersion !== 1) return Promise.resolve({ ok: false, reason: "protocol-version" });
   if (req.route !== "pair") return Promise.resolve({ ok: false, reason: "operation" });
-  const packet = visualGatewayPacket(req.method, req.params);
+  const packet = (current ? associationGatewayPacket : visualGatewayPacket)(req.method, req.params);
   if (!packet) return Promise.resolve({ ok: false, reason: "message" });
   return fetchWithDeadline(async () => {
     const response = await fetchImpl({
@@ -1254,7 +1256,10 @@ function dispatchVisualPair(req, fetchImpl, endpoint) {
     const status = response && (response.status ?? response.statusCode);
     let body = response && (typeof response.text === "function" ? await response.text() : response.body);
     if (typeof body === "string") body = parseJson(body);
-    if (status === 200) return readVisualReply(req.method, body, req.params) || { ok: false, reason: "visual-response" };
+    if (status === 200) {
+      return (current ? readAssociationReply : readVisualReply)(req.method, body, req.params) ||
+        { ok: false, reason: "visual-response" };
+    }
     const reason = body && (body.ok === false || body.disposition === "refused" || body.disposition === "unavailable")
       ? refusalCode(body.reason, "http-refusal") : "http-refusal";
     return { ok: false, reason };
