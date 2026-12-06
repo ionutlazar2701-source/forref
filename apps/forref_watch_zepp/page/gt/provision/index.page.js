@@ -27,6 +27,7 @@ import {
 } from "../../../utils/visual_pairing";
 import { createVpcDiagnostic, diagnosticPairState } from "../../../utils/vpc_diagnostic";
 import { runVpcFsQualification } from "../../../utils/vpc_fs_qualification";
+import { runFesFileCheck } from "../../../utils/fes_file_record";
 
 const pairStore = createVisualPairStore({
   closeSync, openSync, O_APPEND, O_CREAT, O_WRONLY, readFileSync, rmSync, statSync, writeFileSync, writeSync,
@@ -461,6 +462,10 @@ Page({
   },
   paintPhoneConnection(m) {
     const at = this._pairing;
+    if (at.fileRecordOpen) {
+      this.paintFileRecord(m, at);
+      return;
+    }
     if (at.fsQualification) {
       this.paintFsQualification(m, at);
       return;
@@ -534,6 +539,11 @@ Page({
       if (comparison) action("pairCancelComparison", () => {
         if (this._comparison === comparison) this.finishVisualPair(at, "pair-cancelled");
       }, "cancel-comparison");
+      if (!this._busy && !comparison) action("fesFileRecord", () => {
+        if (this._pairing !== at || this._busy) return;
+        at.fileRecordOpen = true;
+        this.paint();
+      }, "file-record");
       if (!this._busy && !comparison) action("pairDiagnostic", () => {
         if (this._pairing !== at || this._busy) return;
         at.diagnosticOpen = true;
@@ -542,6 +552,27 @@ Page({
       action("back", () => this.closePhoneConnection(at), "back");
     }
     stack(m, t("phoneConnection"), rows);
+  },
+  paintFileRecord(m, at) {
+    const report = at.fileReport || { classification: "not-run", bytes: "-", stat: "-", trailing: "-", writeReturn: "-" };
+    const run = (action) => {
+      if (this._closed || this._busy || this._pairing !== at || !at.fileRecordOpen) return;
+      at.fileReport = runFesFileCheck(probeFs, action);
+      const shown = at.fileReport;
+      console.log("FORREF_FES_FILE class=" + shown.classification + " bytes=" + shown.bytes + " stat=" + shown.stat +
+        " tail=" + shown.trailing + " write=" + shown.writeReturn);
+      this.paint();
+    };
+    stack(m, t("fesFileRecord"), [
+      { label: report.classification, color: TEXT_WARNING },
+      { label: report.bytes + "/" + report.stat + " · tail " + report.trailing + " · write " + report.writeReturn, fitText: true },
+      { label: t("fesFileMissing"), action: () => run("missing"), name: "provision-file-missing" },
+      { label: t("fesFileLong"), action: () => run("long"), name: "provision-file-long" },
+      { label: t("fesFileShort"), action: () => run("short"), name: "provision-file-short" },
+      { label: t("fesFileInvalid"), action: () => run("invalid"), name: "provision-file-invalid" },
+      { label: t("fesFileRead"), action: () => run("read"), name: "provision-file-read" },
+      { label: t("back"), action: () => { if (this._pairing === at) { at.fileRecordOpen = false; this.paint(); } }, name: "provision-file-back" },
+    ]);
   },
   paintFsQualification(m, at) {
     const report = at.fsReport;
