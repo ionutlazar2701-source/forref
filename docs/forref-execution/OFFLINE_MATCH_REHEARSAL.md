@@ -4,7 +4,9 @@
 
 ## What changed
 
-Watch `1.0.114` adds **Open Rehearsal** under each verified copy in **Match Docs → Received Matches**. It uses that document's teams, stable team IDs and configured half duration. It requires no pairing check, transport, or activation after the copy is received. Kick-off, pause/resume, both halves, goals and score, Full Time, and explicit Finish are reachable. A finished rehearsal reopens with its final score and offers no further actions.
+The Watch **Officiate → Matches List** lists verified received configurations as **Practice**. Selecting one opens **Pre-Game** immediately. **Warm-up** has a separate disposable stopwatch; **Incidents** opens a screen that reports recording is unavailable. Neither changes the match clock or writes history. **Kick Off** opens **Coin Toss**, asking which team takes the first-half kick-off (not who won the toss). Choosing either team records the selection for that Match ID and opens **Live Match** at `0–0 · 00:00`. Only **Start Game** starts the rehearsal clock. Cancelling the toss writes nothing.
+
+The flow uses the received document's teams, stable team IDs and configured half duration. It requires no pairing check, transport, or activation after the copy is received. Pause/resume, both halves, goals and score, Full Time, and explicit Finish are reachable. Reopening retains the chosen team if not yet started, and resumes the recorded phase and score if already started, including rehearsals made before the coin-toss step was added. A finished rehearsal offers no further actions. The original **Settings → Provision → Match Docs → Received Matches → Open Rehearsal** entry still opens the same rehearsal. The legacy assigned-match route and its gates are unchanged.
 
 The rehearsal derives its clock from the existing non-official UTC segment engine; the display timer only redraws the projected time. Backward samples and overlong running segments stop the live rehearsal clock rather than fabricate elapsed time. Forward changes to the system clock inside the allowed window cannot reliably be distinguished from actual elapsed time.
 
@@ -12,15 +14,10 @@ Each action creates one bounded file in the separate `data://forref_rehearsal_v1
 
 ## Physical procedure
 
-For the newer in-place `115` packages and reboot checks, see [connection recovery](ASSOCIATION_RECONNECT.md). The rehearsal steps are the same.
-
-- **Watch package:** [FORREF 1.0.114 for Bip 6](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2F29566-FORREF-1.0.114-20261206125031.zab), SHA-256 `bc38cfe0037566d664f352ee1861fd4979e73d4c5751e2a1236f1824b7c212b9`. Both modules: `match-rehearsal-114`; functional revision `b472b245e006c31f77648a8213d1421cbc3b2a7f`; package source `d73176cd4ca49dadac5f7a09bbd7d76bb286ae91`.
-- Scan the [install QR](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2FFORREF-1.0.114-Bip6-install.png) under **Zepp → Profile → Amazfit Bip 6 → Developer Mode**. Hosted QR expires **13 December 2026 at 14:50:34 EET (Europe/Bucharest)**. To regenerate, run `npx --yes @zeppos/zeus-cli@1.10.3 preview -t "Amazfit Bip 6"` from `apps/forref_watch_zepp` at the package source revision.
-
-1. Install the Watch build **in place** with app ID `29566`. Reopen Zepp to load the updated Side Service. Keep the existing Android exchange build `0.0.1` (113); the phone protocol and application are unchanged. Use the Android installation and signer comparisons in the [exchange report](SIMPLE_DATA_EXCHANGE.md#physical-validation) if Android is not already on that build.
+1. Install the Watch build **in place** with app ID `29566` in **Zepp → Profile → Amazfit Bip 6 → Developer Mode**. Reopen Zepp to load the updated Side Service. Keep Android `0.0.1` (115); the phone protocol and application are unchanged. See [connection recovery](ASSOCIATION_RECONNECT.md) for the Android build, signer and reboot procedure. Do not uninstall either app or clear data.
 2. In **Settings → Provision → Phone Connection**, run the [File Record](FES-001_ASSOCIATION_SIMPLIFICATION.md#physical-procedure) probe first. Record the shorter replacement, app reopen, and Watch restart results. Separately run all six [FS Qualification](HW-004_R2_NATIVE_FILE_QUALIFICATION.md#how-to-read-the-scratch-matrix) cases and record the results without changing real files. Ordinary restart does not prove interrupted-write or power-loss behavior.
-3. Transfer a disposable received C30 document with two distinct team names (ideally with Romanian diacritics). With Bluetooth to the phone and internet unavailable, open **Settings → Provision → Match Docs → Received Matches → [match] → Open Rehearsal**.
-4. Kick off. Compare the display with an independent timer through screen-off. Pause and resume; record a goal for one team. End the first half, close and reopen FORREF, then verify the score and start the second half. Record a goal for the other team.
+3. Transfer a fresh disposable C30 document with two distinct team names (ideally with Romanian diacritics). Disconnect the phone and internet. Open **Officiate → Matches List**, tap the match once and check for **Warm-up**, **Incidents**, and **Kick Off** in **Pre-Game**.
+4. Open **Kick Off**, cancel **Coin Toss** once, then reopen it and select the first-half kicking team. Verify **Live Match** shows `0–0`, `00:00`, and **Start Game**. Wait, then close and reopen FORREF and the same match: time must still be `00:00`. Press **Start Game** and compare the display with an independent timer through screen-off. Pause and resume; record one goal. End the first half, close and reopen FORREF, and verify the recorded score before starting the second half. Record a goal for the other team.
 5. Press **Full Time** and confirm. Check that the state is not completed yet. Press **Finish** and confirm. Restart the Watch, still offline, reopen the same rehearsal and check the same teams, `1–1`, **Completed**, and no Kick-off or Goal action. Re-offering the exact configuration must not erase the rehearsal; opening another received match must not show its score.
 
 Report the firmware and the first unexpected operation/result, without including pairing codes or real participant details. If the scratch probe or configuration retention fails, stop and retain the original installation and evidence.
@@ -31,6 +28,5 @@ The rehearsal isolates UX and exchange verification from the sporting writer dec
 
 ## Verification
 
-- 42 Watch pretests and 486 Watch regressions passed. The added coverage drives the actual page callbacks and tests stale actions, corrupt evidence, exact document binding, pause/resume, both halves, separate Finish, and reopen.
-- The Flutter/Watch interoperability test issued and transferred the real canonical bytes over the existing local gateway, closed the receiver, then completed and reopened a `1–1` rehearsal using those exact bytes.
-- `./tool/verify_cloud.sh` passed analysis and all 750 tests. The Zepp package includes the compiled rehearsal page and matching stamps; its install QR was independently decoded.
+- The Watch regression drives the actual Matches List, Pre-Game, Coin Toss and Live Match callbacks. It checks cancel, stale taps, start gating, `0–0` at start, both halves, separate Finish, and recovery of the actual `1–1` score. Legacy rehearsal entries are replayed without rewriting their bytes.
+- The Flutter/Watch interoperability test issues and transfers the real canonical bytes over the existing local gateway, closes the receiver, then completes and reopens a `1–1` rehearsal using those exact bytes.

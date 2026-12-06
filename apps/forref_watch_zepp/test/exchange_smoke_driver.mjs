@@ -33,7 +33,7 @@ if (endpoint === "offline") {
   let state = rehearsal.load(matchIdOnRestart);
   const kickoff = 1700000000000;
   for (const [index, [action, team]] of [
-    ["KICK_OFF"], ["GOAL", result.header.homeTeamId], ["END_FIRST_HALF"],
+    ["SELECT_KICKOFF", result.header.homeTeamId], ["START_GAME"], ["GOAL", result.header.homeTeamId], ["END_FIRST_HALF"],
     ["START_SECOND_HALF"], ["GOAL", result.header.awayTeamId], ["FULL_TIME"], ["FINISH"],
   ].entries()) {
     state = rehearsal.perform(matchIdOnRestart, state, action, kickoff + index * 60000, team);

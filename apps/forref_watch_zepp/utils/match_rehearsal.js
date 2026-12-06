@@ -20,7 +20,7 @@ const refused = (reason) => ({ ok: false, reason });
 function actions(state) {
   if (state.finished) return [];
   switch (state.clock.phase) {
-    case Phase.READY: return ["KICK_OFF"];
+    case Phase.READY: return state.kickoffTeamId ? ["START_GAME"] : ["SELECT_KICKOFF"];
     case Phase.FIRST_HALF_RUNNING: return ["GOAL", "PAUSE", "END_FIRST_HALF"];
     case Phase.FIRST_HALF_PAUSED: return ["GOAL", "RESUME", "END_FIRST_HALF"];
     case Phase.HALF_TIME: return ["START_SECOND_HALF"];
@@ -37,11 +37,17 @@ function observe(state, at) {
   return observed.ok ? observed.session : null;
 }
 
-function reduce(current, step, header) {
+function reduce(current, step, header, replay = false) {
   const clock = observe(current, step.at);
-  if (!clock || !actions(current).includes(step.action)) return null;
+  // Build 115 and earlier started from a lone KICK_OFF entry. Read those bytes
+  // as recorded, but never let a new action skip the team choice.
+  const legacyStart = replay && step.seq === 1 && step.action === "KICK_OFF" && current.clock.phase === Phase.READY;
+  if (!clock || (!legacyStart && !actions(current).includes(step.action))) return null;
   const next = { ...current, clock, at: step.at };
-  if (step.action === "GOAL") {
+  if (step.action === "SELECT_KICKOFF") {
+    if (step.team !== header.homeTeamId && step.team !== header.awayTeamId) return null;
+    next.kickoffTeamId = step.team;
+  } else if (step.action === "GOAL") {
     if (step.team === header.homeTeamId) next.home++;
     else if (step.team === header.awayTeamId) next.away++;
     else return null;
@@ -49,7 +55,8 @@ function reduce(current, step, header) {
     if (step.team !== null) return null;
     if (step.action === "FINISH") next.finished = true;
     else {
-      const applied = applyIntent(clock, step.action, { utcMillis: step.at, intentId: ordinal(step.seq) });
+      const intent = step.action === "START_GAME" ? "KICK_OFF" : step.action;
+      const applied = applyIntent(clock, intent, { utcMillis: step.at, intentId: ordinal(step.seq) });
       if (!applied.ok) return null;
       next.clock = applied.session;
     }
@@ -91,7 +98,7 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       let previous = binding.documentHash;
       let current = {
         clock: { ...freshSession(), engine: "utc_segment", halfLimitMs: header.halfDurationMs },
-        home: 0, away: 0, at: 0, finished: false,
+        home: 0, away: 0, at: 0, finished: false, kickoffTeamId: null,
       };
       for (let index = 0; index < matches.length; index++) {
         const seq = index + 1;
@@ -100,7 +107,7 @@ export function createMatchRehearsal({ fs, documents, installation }) {
         if (raw.status !== "read") return refused("storage");
         const step = JSON.parse(raw.text);
         if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team)) return refused("storage");
-        current = reduce(current, step, header);
+        current = reduce(current, step, header, true);
         if (!current) return refused("storage");
         previous = sha256Hex(raw.text);
       }
