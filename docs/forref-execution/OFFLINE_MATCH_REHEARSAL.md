@@ -36,6 +36,20 @@ The rehearsal derives its clock from the existing non-official UTC segment engin
 
 Each action creates one bounded file in the separate `data://forref_rehearsal_v1.*` namespace. The files bind to the original document digest, Match ID and Watch ID. A reopen verifies and replays contiguous entries, and a stale action cannot overwrite an existing entry. Missing middle entries, altered bytes or a partial write fail closed. Loss of a suffix or all files is not distinguishable from an earlier rehearsal, and the adapter does not prove cross-runtime exclusion or power-loss durability. The rehearsal is capped at 256 actions per match. No legacy association, sporting journal, issued document, or installation identity is changed.
 
+## Build 120: referee condition on the live match
+
+Install this Watch update **in place**. Keep Android `0.0.1` (119), the existing association and app data. Do not uninstall or clear storage. Reopen Zepp after the Watch install so the Side Service updates. The phone protocol is unchanged.
+
+- **Amazfit Bip 6:** App ID `29566`, version `1.0.120` (120), Watch and Side Service stamp `rehearsal-condition-120`, functional revision `d6b04ff17f5c0917f456ab1db77cc61cf280c02c`, package source `d1330979cf3fb4afaedf84311db27e044894ebb7`. [ZAB](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2F29566-FORREF-1.0.120-20261206222640.zab), SHA-256 `9f2d1522937da8a87903d14dfc5c7188379875d840a253ca76e9d0098be9c101`. Scan the [install QR](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2FFORREF-1.0.120-Bip6-install.png) in **Zepp → Profile → Amazfit Bip 6 → Developer Mode**. It expires **14 December 2026 at 00:26:45 EET (Europe/Bucharest)**.
+
+On a disposable received match, with the phone disconnected:
+
+1. Before **Start Game**, the condition line shows the sensors stopped (`— km`, HR off, GPS off).
+2. After **Start Game**, the same line stays visible on the live match, team and card screens, pause, half-time review and full time. Heart rate can keep updating through the break. Distance and GPS advance only while a half is running. At full time the sensors stop.
+3. The score, match clock and rehearsal files stay independent of the line. The distance figure is approximate (`~`) and is not part of the match report.
+
+Accept the line only after reading it on the physical Bip 6 through those screens. A cloud package check does not certify heart rate, GPS or distance.
+
 ## Build 119: physical sync and cleanup validation
 
 Use both build 119 updates **in place**. Keep the existing installations, association and app data. Do not uninstall or clear storage. This is the local Zepp/Android debug transport; open both FMobile and Zepp on the phone for transfer. Cellular data and internet are not required for the transfer once installed.
