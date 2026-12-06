@@ -46,8 +46,8 @@ function untouched() {
 test("the device and side identity is the manifest version", () => {
   assert.equal(BUILD_VERSION, appJson.app.version.name);
   assert.equal(BUILD_CODE, appJson.app.version.code);
-  assert.equal(BUILD_NAME, "fes-001-112");
-  assert.equal(BUILD_REV, "4966450ccb41658055423e5e9c54c1d970318d9c");
+  assert.equal(BUILD_NAME, "simple-exchange-113");
+  assert.equal(BUILD_REV, "b53eb5a7785314f5db524126ed7dd6661b17af8b");
   const record = sideBuildRecord();
   assert.equal(sameBuild(record), true);
   assert.equal(sameBuild({ ...record, code: String(BUILD_CODE) }), true);

@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 112,
-      "name": "1.0.112"
+      "code": 113,
+      "name": "1.0.113"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF FES-001 whole-file qualification"
+    "description": "FORREF simple exchange validation"
   },
   "permissions": [
     "data:os.device.info",
