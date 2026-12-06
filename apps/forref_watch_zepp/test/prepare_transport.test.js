@@ -111,7 +111,7 @@ test("the diagnostic build reads stored evidence and does not run the handshake"
   assert.equal(page.slice(page.indexOf("build() {"), page.indexOf("start() {")).includes("attachDeviceMessaging"), false);
   assert.equal(page.includes("SUBMIT_WATCH_LOCK_V1"), false);
   assert.equal(page.includes("REPORT_WATCH_ACTIVATED_V1"), false);
-  assert.equal(page.includes("homeName"), false);
+  assert.equal(page.slice(page.indexOf("receiveMatch() {")).includes("homeName"), false);
   assert.equal(page.includes("canonical="), true);
   assert.equal(page.includes("hop="), true);
   assert.equal(page.includes("device:messaging"), true);

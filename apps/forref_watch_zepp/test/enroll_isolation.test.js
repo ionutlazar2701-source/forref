@@ -101,12 +101,12 @@ test("the provision page keeps historical provision and opens visual pairing", (
   assert.equal(card.ok, true);
   assert.equal(confirm.ok, true);
   assert.equal(page.includes("fileStore(PROVISION_CORRELATION_FILE)"), true);
-  assert.equal(page.includes("pollVisualPair({"), true);
+  assert.equal(page.includes("connectDevice({"), true);
   assert.equal(page.includes("PAIR_CORRELATION_FILE"), false);
   assert.equal(page.includes("PAIR_ROOT_FILE"), false);
   assert.equal(page.includes("PAIR_ADMISSION_FILE"), false);
   assert.equal(page.includes('"provision-phone"'), true);
-  assert.equal(page.includes("verifyVisualPair(options)"), true);
+  assert.equal(page.includes("checkDevice(options)"), true);
   assert.equal(page.includes("historical-same="), true);
   assert.equal(page.includes("unlink"), false);
   assert.equal(page.includes("runHandshake"), false);
