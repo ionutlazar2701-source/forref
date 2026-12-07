@@ -13,7 +13,8 @@ import { createReceivedMatchDocuments } from "../utils/received_match_documents.
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, YELLOW } from "../utils/rehearsal_discipline.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import * as fs from "./platform/fs_backend.js";
-import { backs, emitGesture, GESTURE_LEFT, GESTURE_RIGHT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { installVoiceHost } from "../utils/voice_capture.js";
 
 const canonical = JSON.parse(readFileSync(new URL("./fixtures/mm_02_verified_empty_score.json", import.meta.url))).assignmentCanonical;
 const { recipientInstallationId: watch, homeTeamId, awayTeamId } = parseAssignmentEnvelopeV2(canonical, true).document;
@@ -325,6 +326,54 @@ test("live carousel swipes stay on the match and swipe-left remains Back before 
     assert.equal(store().load(id).current.clock.phase, "FIRST_HALF_RUNNING");
     assert.equal(backs.length, 0);
   } finally { page.onDestroy(); }
+});
+
+test("a long-press records a spoken card and the referee confirms before it is stored", async (t) => {
+  start();
+  t.mock.method(Date, "now", () => t0 + 1000);
+  const id = received("b", 35, "Știința", "Oaspeți", [player("h16", homeTeamId, "Ionescu", 16)]);
+  const s = store();
+  let state = s.load(id);
+  state = s.perform(id, state, "SELECT_KICKOFF", t0, homeTeamId);
+  state = s.perform(id, state, "START_GAME", t0);
+  assert.ok(state.ok);
+  const files = new Map();
+  installVoiceHost({
+    start(path) { files.set(path, "opus"); return { ok: true }; },
+    stop() { return { ok: true }; },
+    size(path) { return files.has(path) ? 4 : 0; },
+    remove(path) { files.delete(path); },
+    transcribe() { return { ok: true, transcript: "yellow Card, home, number 16, unsporting behaviour" }; },
+  });
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_LONG_PRESS), true);
+    assert.ok(labels().includes("LISTENING"));
+    assert.equal(backs.length, 0);
+    assert.equal(emitKey(1, KEY_EVENT_CLICK), true);
+    assert.equal(backs.length, 0);
+    assert.equal(files.size, 0);
+    assert.ok(labels().includes("YELLOW CARD"));
+    assert.ok(labels().includes("Știința"));
+    assert.ok(labels().includes("#16 Ionescu"));
+    assert.ok(labels().includes("Unsporting behaviour"));
+    tap("cancel");
+    assert.equal(s.load(id).seq, 2);
+    assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_LONG_PRESS), true);
+    assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_CLICK), true);
+    tap("CONFIRM CARD");
+    const card = s.load(id).current.lastDiscipline;
+    assert.equal(card.discipline.code, "P_UNSPORTING");
+    assert.equal(card.discipline.participantId, "h16");
+    assert.equal(card.teamId, homeTeamId);
+    assert.equal(s.load(id).seq, 3);
+  } finally {
+    page.onDestroy();
+    installVoiceHost(null);
+  }
 });
 
 test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; offline Finish reopens 1–1", async (t) => {

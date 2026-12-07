@@ -18,6 +18,7 @@ const live = [];
 export function resetWidgets() {
   live.splice(0, live.length);
   gestureHandler = null;
+  keyHandler = null;
   backs.splice(0, backs.length);
 }
 
@@ -57,12 +58,29 @@ export const prop = { TEXT: "text" };
 export const SCREEN_SHAPE_ROUND = 1;
 export const KEY_BACK = 1;
 export const KEY_EVENT_CLICK = 1;
+export const KEY_EVENT_LONG_PRESS = 2;
+export const KEY_SHORTCUT = 4;
+export const id = { PLAYER: "player", RECORDER: "recorder" };
+export const codec = { OPUS: "opus" };
+
+export function create() {
+  return {
+    event: { START: 1, STOP: 2 },
+    state: { IDLE: 0, RECORDING: 3 },
+    setFormat() {},
+    start() {},
+    stop() {},
+    getStatus() { return 0; },
+    addEventListener() {},
+  };
+}
 export const GESTURE_UP = "up";
 export const GESTURE_DOWN = "down";
 export const GESTURE_LEFT = "left";
 export const GESTURE_RIGHT = "right";
 
 let gestureHandler = null;
+let keyHandler = null;
 
 export function onGesture(options) {
   gestureHandler = options && options.callback ? options.callback : null;
@@ -105,7 +123,13 @@ export class LocalStorage {
   }
 }
 
-export function onKey() {}
+export function onKey(options) {
+  keyHandler = options && options.callback ? options.callback : null;
+}
+
+export function emitKey(key, event) {
+  return keyHandler ? keyHandler(key, event) === true : false;
+}
 
 export function appPlugin() {
   return globalThis.testAppPlugin?.() ?? null;

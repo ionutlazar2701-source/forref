@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
-import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
+import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { clear, logDevice, setWidgetText, stack } from "../../../utils/chrome";
@@ -14,6 +14,8 @@ import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } fro
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "../../../utils/rehearsal_discipline";
 import { localeChoice, t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
+import { createVoiceSession, readTranscript } from "../../../utils/voice_capture";
+import { interpretVoiceEvent } from "../../../utils/voice_event";
 
 const fs = { readFileSync, readdirSync, rmSync, statSync, writeFileSync };
 const documents = createReceivedMatchDocuments(fs);
@@ -93,6 +95,7 @@ Page({
   build() {
     this.metrics = logDevice("match-rehearsal");
     onKey({ callback: (key, event) => {
+      if (this.voiceButton(event)) return true;
       if (key !== KEY_BACK || event !== KEY_EVENT_CLICK || !this.exit) return false;
       this.exit();
       return true;
@@ -113,6 +116,7 @@ Page({
   onHide() { this.release(); },
   onDestroy() { this.release(); },
   release() {
+    this.cancelVoice(false);
     if (this.returnJob) retireLinkVisit(this.returnJob.app, this.returnJob.visit);
     this.returnJob = null;
     this.stopTick();
@@ -166,6 +170,61 @@ Page({
       this.conditionTick = setTimeout(refresh, 1000);
     };
     this.conditionTick = setTimeout(refresh, 1000);
+  },
+  cancelVoice(paint) {
+    if (this.voice && this.voice.listening()) {
+      const capture = this.voice.stop();
+      if (capture.ok) this.voice.discard(capture.path);
+    }
+    this.listening = false;
+    if (paint) this.paint();
+  },
+  voiceButton(event) {
+    if (event === KEY_EVENT_LONG_PRESS) {
+      if (this.listening) return this.finishVoice();
+      if (!this.voiceReady()) return false;
+      return this.beginVoice();
+    }
+    if (this.listening && event === KEY_EVENT_CLICK) return this.finishVoice();
+    return false;
+  },
+  voiceReady() {
+    if (!this.carousel || this.choice || !this.view?.ok) return false;
+    return rehearsalActions(this.view.current, Date.now()).includes("DISCIPLINE");
+  },
+  beginVoice() {
+    this.voice = createVoiceSession();
+    const started = this.voice.start("data://forref_voice_v1." + this.matchId + ".opus");
+    if (!started.ok) {
+      this.voiceNote = "voiceUnavailable";
+      this.paint();
+      return true;
+    }
+    this.listening = true;
+    this.voiceNote = null;
+    this.paint();
+    return true;
+  },
+  finishVoice() {
+    const capture = this.voice ? this.voice.stop() : { ok: false };
+    this.listening = false;
+    if (!capture.ok) {
+      this.voiceNote = "voiceUnrecorded";
+      this.paint();
+      return true;
+    }
+    const heard = readTranscript(capture);
+    if (this.voice) this.voice.discard(capture.path);
+    const draft = heard.ok ? interpretVoiceEvent(heard.transcript, this.view?.header) : null;
+    if (!heard.ok) this.voiceNote = "voiceUnread";
+    else if (!draft?.ok) this.voiceNote = "voiceUnmatched";
+    else {
+      this.voiceDraft = draft;
+      this.choice = "VOICE_CARD";
+      this.voiceNote = null;
+    }
+    this.paint();
+    return true;
   },
   moveSheet(delta) {
     if (!this.carousel) return false;
@@ -418,8 +477,18 @@ Page({
         else this.teamEvent(null);
         return;
       }
+      if (this.listening) {
+        this.cancelVoice(true);
+        return;
+      }
+      if (this.voiceNote && !choice) {
+        this.voiceNote = null;
+        this.paint();
+        return;
+      }
       if (choice) {
         this.choice = null;
+        this.voiceDraft = null;
         this.warmupStarted = null;
         this.warmupElapsed = 0;
         this.paint();
@@ -482,6 +551,29 @@ Page({
     } else if (choice === "INCIDENTS") {
       title = t("preGameIncidents");
       rows.push({ label: t("recordingUnavailable"), color: TEXT_WARNING, fitText: true });
+    } else if (this.listening) {
+      title = t("voiceListening");
+      rows.push({ label: t("voiceSpeak"), fitText: true });
+    } else if (choice === "VOICE_CARD" && this.voiceDraft) {
+      const draft = this.voiceDraft;
+      title = t("voiceTitle");
+      const teamName = draft.teamId === header.homeTeamId ? header.homeName : header.awayName;
+      const person = draft.participantId ? "#" + draft.shirt + " " + (draft.name || "") : t("unlistedPlayer") + " · #" + draft.shirt;
+      rows.push({ label: t(draft.sanction === YELLOW ? "yellowCard" : "redCard"), fitText: true });
+      rows.push({ label: teamName, fitText: true });
+      rows.push({ label: person.trim(), fitText: true });
+      rows.push({ label: t(draft.code), fitText: true });
+      button(t("voiceConfirm"), () => {
+        const ready = this.voiceDraft;
+        this.voiceDraft = null;
+        this.commit(shown, "DISCIPLINE", ready.teamId, {
+          sanction: ready.sanction, kind: ready.kind, participantId: ready.participantId,
+          code: ready.code, catalogueVersion: REHEARSAL_LAW12_VERSION,
+        });
+      }, "rehearsal-voice-confirm", "primary");
+    } else if (this.voiceNote) {
+      title = t("voiceTitle");
+      rows.push({ label: t(this.voiceNote), color: TEXT_WARNING, fitText: true });
     } else if (preGame) {
       rows.push({ label: teams, fitText: true });
       rows.push({ label: t(warning || "rehearsalOnly"), color: TEXT_WARNING, fitText: true });
