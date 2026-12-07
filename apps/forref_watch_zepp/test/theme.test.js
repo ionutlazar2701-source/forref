@@ -151,14 +151,18 @@ test("filled turquoise and blue keep black labels in both states", () => {
   assert.ok(contrast(TEXT_PRIMARY, CANVAS) >= 7);
 });
 
-test("the launcher icon is the official 248 mark on both shapes", () => {
+test("the launcher icon is the official mark for each screen shape", () => {
   assert.equal(appJson.app.icon, "icon.png");
-  const official = "626afe90626fa6d499b6b14de5b3bec8c4de7eafced730611280987dc611e52b";
-  for (const shape of ["gt.s", "gt.r"]) {
+  const official = {
+    "gt.s": ["124", "ecc4ea546921353177f88b9f19a301b1942970cedea5c02672f846f5c8498243"],
+    "gt.r": ["248", "626afe90626fa6d499b6b14de5b3bec8c4de7eafced730611280987dc611e52b"],
+  };
+  for (const [shape, [size, hash]] of Object.entries(official)) {
     const bytes = readFileSync(new URL("../assets/" + shape + "/icon.png", import.meta.url));
-    assert.equal(bytes.readUInt32BE(16), 248);
-    assert.equal(bytes.readUInt32BE(20), 248);
-    assert.equal(createHash("sha256").update(bytes).digest("hex"), official);
+    const px = Number(size);
+    assert.equal(bytes.readUInt32BE(16), px);
+    assert.equal(bytes.readUInt32BE(20), px);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), hash);
   }
 });
 
