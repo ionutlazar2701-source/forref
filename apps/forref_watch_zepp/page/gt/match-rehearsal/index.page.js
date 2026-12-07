@@ -16,6 +16,8 @@ import { localeChoice, t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
 import { createVoiceSession, readTranscript } from "../../../utils/voice_capture";
 import { interpretVoiceEvent } from "../../../utils/voice_event";
+import { asVoiceBytes } from "../../../utils/voice_opus";
+import { voiceTranscriptReply, voiceTranscriptRequest } from "../../../utils/voice_transcript_wire";
 
 const fs = { readFileSync, readdirSync, rmSync, statSync, writeFileSync };
 const documents = createReceivedMatchDocuments(fs);
@@ -116,6 +118,8 @@ Page({
   onHide() { this.release(); },
   onDestroy() { this.release(); },
   release() {
+    this.voiceWait = 0;
+    this.voiceBusy = false;
     this.cancelVoice(false);
     if (this.returnJob) retireLinkVisit(this.returnJob.app, this.returnJob.visit);
     this.returnJob = null;
@@ -180,6 +184,7 @@ Page({
     if (paint) this.paint();
   },
   voiceButton(event) {
+    if (this.voiceBusy) return event === KEY_EVENT_LONG_PRESS;
     if (event === KEY_EVENT_LONG_PRESS) {
       if (this.listening) return this.finishVoice();
       if (!this.voiceReady()) return false;
@@ -214,7 +219,31 @@ Page({
       return true;
     }
     const heard = readTranscript(capture);
+    const bytes = heard.ok ? null : this.voiceBytes(capture.path);
     if (this.voice) this.voice.discard(capture.path);
+    if (heard.ok || !bytes || !bytes.length) {
+      this.applyVoice(heard.ok ? heard : { ok: false });
+      return true;
+    }
+    const wait = this.voiceWait = (this.voiceWait || 0) + 1;
+    this.voiceBusy = true;
+    this.voiceNote = "voiceReading";
+    this.paint();
+    const ask = this.phoneTranscript
+      ? this.phoneTranscript(bytes)
+      : this.askPhone(bytes);
+    Promise.resolve(ask).then((reply) => {
+      if (this.voiceWait !== wait) return;
+      this.voiceBusy = false;
+      this.applyVoice(reply && reply.ok ? reply : { ok: false });
+    }, () => {
+      if (this.voiceWait !== wait) return;
+      this.voiceBusy = false;
+      this.applyVoice({ ok: false });
+    });
+    return true;
+  },
+  applyVoice(heard) {
     const draft = heard.ok ? interpretVoiceEvent(heard.transcript, this.view?.header) : null;
     if (!heard.ok) this.voiceNote = "voiceUnread";
     else if (!draft?.ok) this.voiceNote = "voiceUnmatched";
@@ -224,7 +253,34 @@ Page({
       this.voiceNote = null;
     }
     this.paint();
-    return true;
+  },
+  voiceBytes(path) {
+    try { return asVoiceBytes(readFileSync({ path })); } catch { return null; }
+  },
+  askPhone(bytes) {
+    const message = voiceTranscriptRequest(this.matchId, bytes);
+    if (!message) return Promise.resolve({ ok: false, reason: "message" });
+    const app = typeof globalThis.getApp === "function" ? globalThis.getApp() : null;
+    if (!app) return Promise.resolve({ ok: false, reason: "transport" });
+    const visit = nextLinkVisit(app);
+    console.log("FORREF_VOICE phone=ask bytes=" + bytes.length);
+    let pending;
+    try {
+      pending = requestWithLinkRecovery({
+        app, plugin: appPlugin, visit, message, timeout: message.timeout,
+        isCurrent: () => app.globalData?.linkVisit === visit,
+      });
+    } catch {
+      retireLinkVisit(app, visit);
+      return Promise.resolve({ ok: false, reason: "transport" });
+    }
+    const finish = (reply) => {
+      retireLinkVisit(app, visit);
+      const heard = voiceTranscriptReply(reply);
+      console.log("FORREF_VOICE phone=" + (heard ? "transcript" : "unread"));
+      return heard || { ok: false, reason: "speech" };
+    };
+    return pending.then(finish, () => finish(null));
   },
   moveSheet(delta) {
     if (!this.carousel) return false;
@@ -482,6 +538,8 @@ Page({
         return;
       }
       if (this.voiceNote && !choice) {
+        this.voiceWait = 0;
+        this.voiceBusy = false;
         this.voiceNote = null;
         this.paint();
         return;

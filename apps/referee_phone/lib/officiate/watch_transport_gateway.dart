@@ -15,6 +15,7 @@ enum WatchTransportRoute {
   configuration,
   configurationDocument,
   rehearsalReturn,
+  voiceTranscript,
   fixtureMemoryReturn,
   enrollment,
   diagnostic,
@@ -99,6 +100,10 @@ final class WatchTransportGateway {
       'rehearsal.return' => (
           WatchTransportRoute.rehearsalReturn,
           'rehearsal.return'
+        ),
+      'voice.transcribe' => (
+          WatchTransportRoute.voiceTranscript,
+          'voice.transcribe'
         ),
       'memory.return' => (null, 'disabled'),
       _ => (null, 'operation'),
@@ -234,7 +239,8 @@ Future<void> _answer(
       'locked' ||
       'recorded' ||
       'staged' ||
-      'received' =>
+      'received' ||
+      'transcript' =>
         HttpStatus.ok,
       'unavailable' => HttpStatus.serviceUnavailable,
       _ => HttpStatus.conflict,
@@ -270,20 +276,29 @@ Map<String, Object?> _refused(String reason) => {
       'd1Certified': false,
     };
 
+const maxSportingBody = 16384;
+const maxVoiceBody = 160000;
+
 Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
   final chunks = <int>[];
   await for (final chunk in request) {
-    if (chunk.length > 16384 - chunks.length) return null;
+    if (chunk.length > maxVoiceBody - chunks.length) return null;
     chunks.addAll(chunk);
   }
   if (chunks.isEmpty) return null;
   try {
     final decoded = jsonDecode(utf8.decode(chunks));
-    if (decoded is Map) return decoded.cast<String, Object?>();
+    if (decoded is! Map) return null;
+    // Sporting packets stay inside the historical 16 KiB ceiling. A spoken
+    // card recording is the only larger body, and its handler stores nothing.
+    if (decoded['operation'] != 'voice.transcribe' &&
+        chunks.length > maxSportingBody) {
+      return null;
+    }
+    return decoded.cast<String, Object?>();
   } on FormatException {
     return null;
   }
-  return null;
 }
 
 void _write(HttpResponse response, Map<String, Object?> body,

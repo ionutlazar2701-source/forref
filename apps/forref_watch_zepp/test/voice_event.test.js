@@ -21,6 +21,20 @@ test("the spoken yellow card becomes one confirmable home player draft", () => {
   assert.equal(draft.name, "Ionescu");
 });
 
+test("a closed-vocabulary reading of sixteen is the same home player", () => {
+  const draft = interpretVoiceEvent("[unk] yellow card home number sixteen unsporting behavior", header);
+  assert.equal(draft.ok, true);
+  assert.equal(draft.sanction, "YELLOW_CARD");
+  assert.equal(draft.teamId, home);
+  assert.equal(draft.shirt, 16);
+  assert.equal(draft.participantId, "h16");
+  assert.equal(draft.code, "P_UNSPORTING");
+  const romanian = interpretVoiceEvent("cartonas galben, gazda, numarul saisprezece, comportament nesportiv", header);
+  assert.equal(romanian.ok, true);
+  assert.equal(romanian.shirt, 16);
+  assert.equal(romanian.participantId, "h16");
+});
+
 test("Romanian card speech uses the same draft", () => {
   const draft = interpretVoiceEvent("cartonaș galben, gazdă, numărul 16, comportament nesportiv", header);
   assert.equal(draft.ok, true);

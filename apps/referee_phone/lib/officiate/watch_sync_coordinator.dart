@@ -11,6 +11,8 @@ import 'package:referee_phone/officiate/watch_match_document_delivery.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
+import 'package:referee_phone/officiate/voice_engine.dart';
+import 'package:referee_phone/officiate/voice_transcript.dart';
 import 'package:referee_phone/officiate/watch_transport_gateway.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
@@ -33,6 +35,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
   MinimalWatchAssociation? visualPairing;
   WatchMatchDocumentDelivery? _documentDelivery;
   RehearsalReturn? _rehearsalReturn;
+  final _voice = VoiceTranscript(transcribe: readClosedCard);
   final rehearsalReceipts = ValueNotifier<int>(0);
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
@@ -166,6 +169,10 @@ class WatchSyncCoordinator extends ChangeNotifier {
         (apply) =>
             serializeSession(() async => _closed ? _deliveryDisabled : apply()),
       );
+    });
+    gateway.register(WatchTransportRoute.voiceTranscript, (body) {
+      if (_closed || !kDebugMode) return Future.value(_deliveryDisabled);
+      return _voice.handle(body);
     });
     gateway.register(WatchTransportRoute.rehearsalReturn, (body) {
       final receiver = _rehearsalReturn;

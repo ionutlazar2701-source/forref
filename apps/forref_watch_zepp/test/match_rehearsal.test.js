@@ -376,6 +376,64 @@ test("a long-press records a spoken card and the referee confirms before it is s
   }
 });
 
+test("the phone's reading of the recording opens the confirm card", async (t) => {
+  start();
+  t.mock.method(Date, "now", () => t0 + 1000);
+  const id = received("b", 35, "Știința", "Oaspeți", [player("h16", homeTeamId, "Ionescu", 16)]);
+  const s = store();
+  let state = s.load(id);
+  state = s.perform(id, state, "SELECT_KICKOFF", t0, homeTeamId);
+  state = s.perform(id, state, "START_GAME", t0);
+  assert.ok(state.ok);
+  const files = new Map();
+  installVoiceHost({
+    start(path) { files.set(path, "opus"); return { ok: true }; },
+    stop() { return { ok: true }; },
+    size(path) { return files.has(path) ? 4 : 0; },
+    remove(path) { files.delete(path); },
+    transcribe() { return { ok: false, reason: "speech" }; },
+  });
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  page.voiceBytes = () => new Uint8Array([1, 2, 3, 4]);
+  let transcript = null;
+  page.phoneTranscript = () => Promise.resolve(transcript);
+  const stop = async () => {
+    assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_CLICK), true);
+    assert.ok(labels().includes("READING THE RECORDING"));
+    assert.equal(files.size, 0);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  try {
+    assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_LONG_PRESS), true);
+    transcript = { ok: false, reason: "speech" };
+    await stop();
+    assert.ok(labels().includes("COULD NOT READ THE RECORDING"));
+    assert.equal(s.load(id).seq, 2);
+    assert.equal(emitKey(1, KEY_EVENT_CLICK), true);
+    assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_LONG_PRESS), true);
+    transcript = { ok: true, transcript: "[unk] yellow card home number sixteen unsporting behavior" };
+    await stop();
+    assert.ok(labels().includes("YELLOW CARD"));
+    assert.ok(labels().includes("#16 Ionescu"));
+    tap("cancel");
+    assert.equal(s.load(id).seq, 2);
+    assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_LONG_PRESS), true);
+    await stop();
+    tap("CONFIRM CARD");
+    const card = s.load(id).current.lastDiscipline;
+    assert.equal(card.discipline.code, "P_UNSPORTING");
+    assert.equal(card.discipline.participantId, "h16");
+    assert.equal(card.teamId, homeTeamId);
+    assert.equal(s.load(id).seq, 3);
+  } finally {
+    page.onDestroy();
+    installVoiceHost(null);
+  }
+});
+
 test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; offline Finish reopens 1–1", async (t) => {
   const id = start();
   const b35 = received("b", 35, "B35", "Iași");

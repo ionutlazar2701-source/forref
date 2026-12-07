@@ -11,10 +11,15 @@ const MAX_PACKETS = 1500;
 const MAX_BYTES = 256 * 1024;
 const MAX_SAMPLES = ZEPP_OPUS_RATE * 30;
 
-function bytesOf(input) {
+export function asVoiceBytes(input) {
   if (input instanceof Uint8Array) return input;
   if (input instanceof ArrayBuffer) return new Uint8Array(input);
   if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+  if (typeof input === "string") {
+    const out = new Uint8Array(input.length);
+    for (let index = 0; index < input.length; index += 1) out[index] = input.charCodeAt(index) & 255;
+    return out;
+  }
   if (input && typeof input.length === "number" && typeof input[0] === "number") return Uint8Array.from(input);
   return null;
 }
@@ -69,7 +74,7 @@ function validPacket(bytes) {
 }
 
 export function readZeppOpus(input) {
-  const bytes = bytesOf(input);
+  const bytes = asVoiceBytes(input);
   if (!bytes || bytes.length < HEADER || bytes.length > MAX_BYTES) return { ok: false, reason: "framing" };
   const packets = [];
   let pos = 0;
@@ -92,7 +97,7 @@ export function readZeppOpus(input) {
 
 function samplesOf(pcm) {
   if (pcm instanceof Int16Array) return pcm;
-  const bytes = bytesOf(pcm);
+  const bytes = asVoiceBytes(pcm);
   if (!bytes || bytes.length < 2 || bytes.length % 2 !== 0) return null;
   const samples = new Int16Array(bytes.length / 2);
   for (let index = 0; index < samples.length; index += 1) {

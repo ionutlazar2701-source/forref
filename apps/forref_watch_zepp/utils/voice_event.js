@@ -46,6 +46,39 @@ function fold(value) {
     .trim();
 }
 
+const ONES = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  unu: 1, doi: 2, trei: 3, patru: 4, cinci: 5, sase: 6, sapte: 7, opt: 8, noua: 9,
+};
+const TEENS = {
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19, zece: 10, unsprezece: 11, doisprezece: 12,
+  treisprezece: 13, paisprezece: 14, cincisprezece: 15, saisprezece: 16, saptesprezece: 17,
+  optsprezece: 18, nouasprezece: 19,
+};
+const TENS = {
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+  douazeci: 20, treizeci: 30, patruzeci: 40, cincizeci: 50, saizeci: 60, saptezeci: 70,
+  optzeci: 80, nouazeci: 90,
+};
+
+function spokenShirt(words, index) {
+  const word = words[index] || "";
+  if (/^\d{1,2}$/.test(word)) {
+    const shirt = Number(word);
+    return shirt >= 1 ? shirt : null;
+  }
+  if (Object.prototype.hasOwnProperty.call(TEENS, word)) return TEENS[word];
+  if (Object.prototype.hasOwnProperty.call(TENS, word)) {
+    let next = words[index + 1] || "";
+    if (next === "and" || next === "si") next = words[index + 2] || "";
+    const ones = ONES[next];
+    return ones ? TENS[word] + ones : TENS[word];
+  }
+  if (Object.prototype.hasOwnProperty.call(ONES, word)) return ONES[word];
+  return null;
+}
+
 function take(words, phrase) {
   const needle = phrase.split(" ");
   for (let index = 0; index <= words.length - needle.length; index++) {
@@ -88,14 +121,19 @@ export function interpretVoiceEvent(transcript, header) {
   const teamId = teamPhrase ? teamOf.get(teamPhrase) : null;
   const reasonPhrase = takeBest(words, REASONS.map((entry) => entry[0]));
   const code = REASONS.find((entry) => entry[0] === reasonPhrase)?.[1] || null;
-  const numberAt = words.findIndex((word, index) => ["number", "nr", "no", "numar", "numarul"].includes(word) && /^\d{1,2}$/.test(words[index + 1] || ""));
+  const markers = ["number", "nr", "no", "numar", "numarul"];
+  const spoken = [];
+  for (let index = 0; index < words.length; index += 1) {
+    if (!markers.includes(words[index])) continue;
+    const shirt = spokenShirt(words, index + 1);
+    if (shirt) spoken.push(shirt);
+  }
   const hashAt = words.findIndex((word) => /^#\d{1,2}$/.test(word));
-  const marked = [numberAt, hashAt].filter((index) => index >= 0);
   if (!sanction) return { ok: false, reason: "sanction" };
   if (!teamId) return { ok: false, reason: "team" };
-  if (marked.length !== 1) return { ok: false, reason: "player" };
-  const shirt = Number(numberAt >= 0 ? words[numberAt + 1] : words[hashAt].slice(1));
-  if (shirt < 1) return { ok: false, reason: "player" };
+  if (spoken.length + (hashAt >= 0 ? 1 : 0) !== 1) return { ok: false, reason: "player" };
+  const shirt = spoken.length === 1 ? spoken[0] : Number(words[hashAt].slice(1));
+  if (!Number.isInteger(shirt) || shirt < 1) return { ok: false, reason: "player" };
   if (!code) return { ok: false, reason: "reason" };
   const player = (header.participants || []).find((entry) => entry.teamId === teamId && entry.shirtNumber === shirt);
   const discipline = validateDiscipline(header, teamId, {
