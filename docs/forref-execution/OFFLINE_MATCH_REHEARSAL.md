@@ -40,6 +40,21 @@ The rehearsal derives its clock from the existing non-official UTC segment engin
 
 Each action creates one bounded file in the separate `data://forref_rehearsal_v1.*` namespace. The files bind to the original document digest, Match ID and Watch ID. A reopen verifies and replays contiguous entries, and a stale action cannot overwrite an existing entry. Missing middle entries, altered bytes or a partial write fail closed. Loss of a suffix or all files is not distinguishable from an earlier rehearsal, and the adapter does not prove cross-runtime exclusion or power-loss durability. The rehearsal is capped at 256 actions per match. No legacy association, sporting journal, issued document, or installation identity is changed.
 
+## Build 122: spoken card confirmation
+
+Install this Watch update **in place**. Keep Android `0.0.1` (119), the existing association and app data. Do not uninstall or clear storage. Reopen Zepp after the Watch install so the Side Service updates. The phone protocol is unchanged.
+
+- **Amazfit Bip 6:** App ID `29566`, version `1.0.122` (122), Watch and Side Service stamp `voice-card-122`, functional revision `279928f998b0be0a9dd2cf22a43d12891199e331`, package source `914c81063579b1bf71729db3ae11eeb0c4ae2802`. [ZAB](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2F29566-FORREF-1.0.122-20261207063455.zab), SHA-256 `70bebba9c8518fd2f709e39827c929c0b0c9fbe2d04c031ad4796af17c977888`. Scan the [install QR](https://cursor.com/agents/bc-1b409ef7-db6d-4734-859e-a7789d3a4ae8/artifacts?path=%2Fopt%2Fcursor%2Fartifacts%2FFORREF-1.0.122-Bip6-install.png) in **Zepp → Profile → Amazfit Bip 6 → Developer Mode**. It expires **14 December 2026 at 08:35:00 EET (Europe/Bucharest)**.
+
+On a disposable received match, with the phone disconnected:
+
+1. After **Start Game**, long-press either physical button. The screen shows **Listening** and the microphone writes one local recording.
+2. Say the card, then press the button again. This package has no speech engine, so the screen says **Could not read the recording** and the rehearsal stores nothing.
+3. When a transcript is supplied, “yellow card, home, number 16, unsporting behaviour” opens **Confirm card** for that player. **Confirm card** stores one practice card. **Cancel** stores nothing. The physical watch cannot supply that transcript until an engine is attached.
+4. Pre-game and the finished match ignore the long-press. A short press of Back still leaves the match when it is not listening.
+
+Accept the microphone only after the physical Bip 6 shows **Listening**. A cloud package check does not certify the microphone or speech.
+
 ## Build 121: three-page live match
 
 Install this Watch update **in place**. Keep Android `0.0.1` (119), the existing association and app data. Do not uninstall or clear storage. Reopen Zepp after the Watch install so the Side Service updates. The phone protocol is unchanged.
