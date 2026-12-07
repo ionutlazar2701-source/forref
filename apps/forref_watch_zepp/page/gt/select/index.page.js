@@ -6,6 +6,8 @@ import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
 import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { probeHistoricalFile } from "../../../utils/historical_evidence";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
+import { recallMatchList, rememberMatchList } from "../../../utils/match_list_view";
+import { afterPaint } from "../../../utils/screen_yield";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
 import { durablePath, readDurableInstallation, readDurableText } from "../../../utils/installation_continuity";
 import { INSTALLATION_FILE } from "../../../utils/installation_id";
@@ -61,10 +63,38 @@ Page({
   build() {
     this._metrics = logDevice("select");
     bindBack(false);
+    this._showReady = false;
+    if (this._matchId) {
+      this.paint();
+      return;
+    }
     this.paint();
+    this.scheduleLoad();
   },
   onShow() {
-    if (this._metrics && !this._matchId && !this._busy) this.paint();
+    if (!this._metrics || this._matchId || this._busy) return;
+    if (!this._showReady) {
+      this._showReady = true;
+      return;
+    }
+    this.scheduleLoad();
+  },
+  scheduleLoad() {
+    if (this._loadQueued) return;
+    this._loadQueued = true;
+    const page = this;
+    afterPaint(() => {
+      page._loadQueued = false;
+      if (page._matchId || page._busy) return;
+      page.loadList();
+    });
+  },
+  loadList() {
+    const assigned = this.listed();
+    const received = this.receivedMatches();
+    rememberMatchList(assigned, received);
+    if (this._matchId || this._busy) return;
+    this.paint();
   },
   paint() {
     clear();
@@ -91,8 +121,16 @@ Page({
       stack(this._metrics, view ? view.homeName : t("select"), rows);
       return;
     }
-    const assigned = this.listed();
-    const received = this.receivedMatches();
+    const cached = recallMatchList();
+    if (!cached) {
+      stack(this._metrics, t("matchesList"), [
+        { label: t("listLoading") },
+        { label: t("back"), action: () => back() },
+      ]);
+      return;
+    }
+    const assigned = cached.assigned;
+    const received = cached.received;
     const matches = (assigned.ok ? assigned.matches : []).map((entry) => ({ entry, received: false }));
     const assignedIds = new Set(matches.map(({ entry }) => entry.matchId));
     for (const entry of received.matches) {
@@ -161,6 +199,7 @@ Page({
     this._notice = "";
     this._code = "";
     this.paint();
+    this.scheduleLoad();
   },
   showRefusal(result) {
     const code = (result && (result.diagnostic || result.reason)) || "";

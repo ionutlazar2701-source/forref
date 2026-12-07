@@ -26,6 +26,18 @@ export function liveWidgets() {
   return live.slice();
 }
 
+export function createTimer(delay, repeat, callback) {
+  globalThis.forrefTimerCalls = (globalThis.forrefTimerCalls || 0) + 1;
+  if (globalThis.forrefDeferTimers === true) {
+    globalThis.forrefDeferredTimer = callback;
+    return 7;
+  }
+  if (typeof callback === "function") callback();
+  return 1;
+}
+
+export function stopTimer() {}
+
 export function createWidget(type, props) {
   const node = {
     type: type,

@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "@zos/fs";
 import { push, back } from "@zos/router";
 import { logDevice, bindBack, clear, stack } from "../../../utils/chrome";
+import { afterPaint } from "../../../utils/screen_yield";
 import { readDurableText } from "../../../utils/installation_continuity";
 import { CONTROLLED_ACTIVATION_FILE, controlledActivationStatus, enableControlledActivation } from "../../../utils/selected_gate";
 import { t } from "../../../utils/text";
@@ -18,10 +19,12 @@ function gateLabel() {
   return t("activationGateClosed");
 }
 
+let gateText = "";
+
 function enableGate() {
   const result = enableControlledActivation(gateFs());
   console.log("FORREF_PROVISION tx=activation-gate status=" + result.status);
-  paint();
+  refreshGate();
 }
 
 function localeLabel() {
@@ -50,7 +53,7 @@ function paint() {
     { label: t("tempDefault") + " " + mode, color: TEXT_WARNING },
     { label: t("displayTitle"), action: () => push({ url: "page/gt/display/index.page" }), name: "settings-display" },
     { label: localeLabel(), action: () => cycleLocale(), name: "settings-locale" },
-    { label: gateLabel(), name: "settings-activation-gate", action: () => enableGate() },
+    { label: gateText || t("activationGateReading"), name: "settings-activation-gate", action: () => enableGate() },
     { label: t("provision"), action: () => push({ url: "page/gt/provision/index.page" }), name: "settings-provision" },
     { label: t("link"), action: () => push({ url: "page/gt/link/index.page" }), name: "settings-link" },
     { label: t("cautions"), action: () => push({ url: "page/gt/cautions/index.page" }), name: "settings-g1" },
@@ -59,9 +62,15 @@ function paint() {
   ]);
 }
 
+function refreshGate() {
+  gateText = gateLabel();
+  paint();
+}
+
 Page({
   build() {
     bindBack(false);
     paint();
+    afterPaint(refreshGate);
   },
 });

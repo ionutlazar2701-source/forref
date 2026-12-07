@@ -4,6 +4,7 @@ let nextFd = 1;
 let failJournal = false;
 let failSettled = false;
 let openOverride = null;
+let directoryReads = 0;
 
 export function resetPlatformFiles() {
   files.clear();
@@ -12,6 +13,11 @@ export function resetPlatformFiles() {
   failJournal = false;
   failSettled = false;
   openOverride = null;
+  directoryReads = 0;
+}
+
+export function directoryReadCount() {
+  return directoryReads;
 }
 
 export function setFailJournal(value) {
@@ -35,6 +41,7 @@ export function platformPaths() {
 }
 
 export function readdirSync(request) {
+  directoryReads += 1;
   const prefix = request && request.path ? String(request.path) : "";
   const names = [];
   for (const path of files.keys()) {
