@@ -5,12 +5,12 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 121,
-      "name": "1.0.121"
+      "code": 122,
+      "name": "1.0.122"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "FORREF rehearsal live carousel"
+    "description": "FORREF spoken card confirmation"
   },
   "permissions": [
     "data:os.device.info",
