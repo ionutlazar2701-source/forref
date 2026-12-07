@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ACCENT, CANVAS, ROLES, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING, styleFor } from "../utils/theme.js";
@@ -148,6 +149,17 @@ test("filled turquoise and blue keep black labels in both states", () => {
   assert.ok(contrast(TEXT_SECONDARY, CANVAS) >= 4.5);
   assert.ok(contrast(TEXT_WARNING, CANVAS) >= 4.5);
   assert.ok(contrast(TEXT_PRIMARY, CANVAS) >= 7);
+});
+
+test("the launcher icon is the official 248 mark on both shapes", () => {
+  assert.equal(appJson.app.icon, "icon.png");
+  const official = "626afe90626fa6d499b6b14de5b3bec8c4de7eafced730611280987dc611e52b";
+  for (const shape of ["gt.s", "gt.r"]) {
+    const bytes = readFileSync(new URL("../assets/" + shape + "/icon.png", import.meta.url));
+    assert.equal(bytes.readUInt32BE(16), 248);
+    assert.equal(bytes.readUInt32BE(20), 248);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), official);
+  }
 });
 
 test("the manifest still has the current routes and each one paints through the shared shell", () => {
