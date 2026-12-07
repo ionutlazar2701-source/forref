@@ -2,6 +2,7 @@ import { setWakeUpRelaunch } from "@zos/display";
 import { bootLine } from "./utils/build_stamp";
 import { startForegroundClock, stopForegroundClock } from "./utils/clock_foreground_bind";
 import { attachMatchTelemetry, releaseMatchTelemetry } from "./utils/telemetry_bind";
+import { attachVoiceCapture } from "./utils/voice_bind";
 
 App({
   globalData: {
@@ -28,6 +29,11 @@ App({
       attachMatchTelemetry(this.globalData.clockEpoch);
     } catch (err) {
       console.log("FORREF_TEL attach=FAILED");
+    }
+    try {
+      attachVoiceCapture();
+    } catch (err) {
+      console.log("FORREF_VOICE attach=FAILED");
     }
   },
   onDestroy() {

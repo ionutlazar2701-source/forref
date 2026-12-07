@@ -35,7 +35,9 @@ test("pairing retries a dead phone and keeps a stored writer", async () => {
     requestStore: down,
     allocate: () => "44444444-4444-4444-8444-444444444444",
     admission: { receive() { return {}; }, loadDurable() { return {}; } },
-    request: () => {
+    request: (message) => {
+      assert.equal(message.protocolVersion, 1);
+      assert.equal(message.route, "pair");
       attempts += 1;
       return Promise.reject(new Error("socket hang up"));
     },
@@ -55,7 +57,8 @@ test("pairing retries a dead phone and keeps a stored writer", async () => {
     requestStore: kept,
     allocate: () => "55555555-5555-4555-8555-555555555555",
     admission: { receive() { return {}; }, loadDurable() { return {}; } },
-    request: () => {
+    request: (message) => {
+      assert.equal(message.route, "pair");
       refusals += 1;
       return Promise.resolve({
         disposition: "refused",

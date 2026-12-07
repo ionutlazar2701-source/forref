@@ -1,3 +1,4 @@
+import 'package:referee_phone/officiate/rehearsal_receipt_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app_scope.dart';
@@ -232,6 +233,7 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          RehearsalReceiptNotice(matchId: widget.matchId),
           TextField(
             controller: _home,
             decoration: InputDecoration(labelText: l10n.homeTeam),

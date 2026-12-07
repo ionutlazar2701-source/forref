@@ -3,6 +3,8 @@ const fds = new Map();
 let nextFd = 1;
 let failJournal = false;
 let failSettled = false;
+let openOverride = null;
+let directoryReads = 0;
 
 export function resetPlatformFiles() {
   files.clear();
@@ -10,6 +12,12 @@ export function resetPlatformFiles() {
   nextFd = 1;
   failJournal = false;
   failSettled = false;
+  openOverride = null;
+  directoryReads = 0;
+}
+
+export function directoryReadCount() {
+  return directoryReads;
 }
 
 export function setFailJournal(value) {
@@ -18,6 +26,10 @@ export function setFailJournal(value) {
 
 export function setFailSettled(value) {
   failSettled = !!value;
+}
+
+export function setOpenOverride(value) {
+  openOverride = value;
 }
 
 export function platformFile(path) {
@@ -29,6 +41,7 @@ export function platformPaths() {
 }
 
 export function readdirSync(request) {
+  directoryReads += 1;
   const prefix = request && request.path ? String(request.path) : "";
   const names = [];
   for (const path of files.keys()) {
@@ -58,7 +71,13 @@ export function statSync(request) {
   return { size: files.get(request.path).length };
 }
 
+export function rmSync(request) {
+  return files.delete(request.path) ? 0 : -1;
+}
+
 export function openSync(request) {
+  const override = openOverride?.(request);
+  if (override !== undefined) return override;
   if (failJournal && String(request.path).endsWith(".journal")) throw new Error("interrupted");
   const fd = nextFd;
   nextFd += 1;
@@ -82,3 +101,4 @@ export function closeSync() {
 export const O_WRONLY = 1;
 export const O_CREAT = 2;
 export const O_APPEND = 4;
+export const O_RDWR = 8;

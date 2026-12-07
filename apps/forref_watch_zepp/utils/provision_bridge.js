@@ -2,15 +2,21 @@ import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { commitVerifiedAssignment, fileAssignmentStore } from "./assignment_store.js";
 import { readAssignedMatchScore } from "./assigned_match_score.js";
 import { BUILD_CODE, BUILD_NAME, BUILD_REV, BUILD_VERSION } from "./build_stamp.js";
+import { CONFIGURATION_FETCH, configurationGatewayPacket, configurationRefusal, isControlledConfiguration, readConfigurationHttpBody, readConfigurationReply } from "./controlled_document_wire.js";
+import { traceDocumentExchange } from "./document_qualification_trace.js";
 import { initializeEmptyMatchMemory, prepareEmptyMatchMemory, readEmptyMatchMemory } from "./empty_match_memory.js";
 import { sanitizeWitness } from "./identity_witness.js";
 import { durablePath } from "./installation_continuity.js";
 import { commitVerified, readMatchRegistry, transferAdmissionName, transferRootName } from "./match_registry.js";
 import { createFileProvisionStore } from "./provision_transport.js";
 import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evidence.js";
+import { VISUAL_PAIR_ACK, VISUAL_PAIR_POLL, VISUAL_PAIR_RECONCILE, readVisualReply, refusalCode, visualGatewayPacket } from "./visual_pair_wire.js";
+import { associationGatewayPacket, readAssociationReply } from "./device_association.js";
 import { createWatchProvisionAdmission, parseWatchProvisionV1 } from "./watch_provision.js";
+import { REHEARSAL_RETURN, rehearsalReturnPacket, rehearsalReturnReply } from "./rehearsal_return_wire.js";
+import { VOICE_SIDE_DEADLINE_MS, VOICE_TRANSCRIBE, voiceTranscriptPacket, voiceTranscriptReply } from "./voice_transcript_wire.js";
 
-export const PROVISION_BRIDGE_URL = "http://127.0.0.1:47221/watch-provision/v1";
+export const PROVISION_BRIDGE_URL = "http://127.0.0.1:47221/watch-transport/v1";
 export const PROVISION_CORRELATION_FILE = "forref_watch_provision_correlation_v1.txt";
 export const ENROLL_CORRELATION_FILE = "forref_watch_enroll_correlation_v1.txt";
 export const ENROLL_ROOT_FILE = "forref_watch_enroll_v1.root";
@@ -22,11 +28,13 @@ export const TRANSFER_CORRELATION_FILE = "forref_watch_transfer_correlation_v1.t
 export const TRANSFER_ROOT_FILE = "forref_watch_transfer_v1.root";
 export const TRANSFER_ADMISSION_FILE = "forref_watch_transfer_v1.admission";
 
-export const GET_WATCH_PROVISION_V1 = "GET_WATCH_PROVISION_V1";
-export const ACK_WATCH_CONFIG_VERIFIED_V1 = "ACK_WATCH_CONFIG_VERIFIED_V1";
-export const SUBMIT_WATCH_LOCK_V1 = "SUBMIT_WATCH_LOCK_V1";
-export const REPORT_WATCH_ACTIVATED_V1 = "REPORT_WATCH_ACTIVATED_V1";
-export const SELECTED_MATCH_PROTOCOL_V1 = "SELECTED_MATCH_PROTOCOL_V1";
+// Distinct wire names keep a stale Side Service from silently treating an
+// explicit gateway request as an ambiguous legacy request.
+export const GET_WATCH_PROVISION_V1 = "WATCH_TRANSPORT_PENDING_V1";
+export const ACK_WATCH_CONFIG_VERIFIED_V1 = "WATCH_TRANSPORT_VERIFIED_V1";
+export const SUBMIT_WATCH_LOCK_V1 = "WATCH_TRANSPORT_DIAGNOSTIC_LOCK_V1";
+export const REPORT_WATCH_ACTIVATED_V1 = "WATCH_TRANSPORT_DIAGNOSTIC_ACTIVATION_V1";
+export const SELECTED_MATCH_PROTOCOL_V1 = "WATCH_TRANSPORT_SELECTED_DIAGNOSTIC_V1";
 export const GET_SIDE_BUILD_V1 = "GET_SIDE_BUILD_V1";
 export const PROBE_BRIDGE_V1 = "PROBE_BRIDGE_V1";
 export const PROBE_BODY = "{\"operation\":\"probe\"}";
@@ -49,10 +57,10 @@ export function blockedDuringPrepare(method) {
 function freshRequestId(deps, current) {
   const next = deps && typeof deps.allocate === "function" ? deps.allocate() : "";
   if (UUID.test(next) && next !== current) return next;
-  return uuid();
+  return newProvisionRequestId();
 }
 
-function uuid() {
+export function newProvisionRequestId() {
   const bytes = new Array(16);
   for (let i = 0; i < 16; i += 1) bytes[i] = Math.floor(Math.random() * 256);
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -207,7 +215,7 @@ export function loadCorrelation(store, installationId, allocate) {
     }
     return { ok: true, reason: "", requestId: record.requestId, generation: 1, phase: record.phase, matchId: record.matchId, contentHash: record.contentHash };
   }
-  const requestId = allocate ? allocate() : uuid();
+  const requestId = allocate ? allocate() : newProvisionRequestId();
   if (!UUID.test(requestId)) return { ok: false, reason: "correlation", requestId: "" };
   return saveCorrelation(store, {
     installationId: installationId,
@@ -674,7 +682,12 @@ async function ask(deps, method, params) {
   });
   let raw;
   try {
-    raw = await deps.request({ method: method, params: params });
+    raw = await deps.request({
+      method: method,
+      protocolVersion: 1,
+      route: deps.route || "diagnostic",
+      params: params,
+    });
   } catch (err) {
     const category = classifyFetchFailure(err);
     provisionLog(deps.log, {
@@ -804,7 +817,7 @@ async function runTransfer(deps) {
   const opened = openHandshake(deps);
   if (!opened.ok) return opened.result;
   try {
-    const transfer = { ...deps, transfer: true };
+    const transfer = { ...deps, transfer: true, route: "configuration" };
     const prepared = await runPrepareBody(transfer, opened.installation);
     if (!prepared.ok) return prepared;
     const acked = await ask(transfer, ACK_WATCH_CONFIG_VERIFIED_V1, prepared.receipt);
@@ -885,7 +898,7 @@ export async function confirmPairing(deps) {
   const limit = deps && deps.attempts ? deps.attempts : 3;
   let last = { ok: false, stage: "transport", reason: "transport", category: "transport", hop: "fetch" };
   for (let attempt = 1; attempt <= limit; attempt += 1) {
-    last = await runPrepare(deps);
+    last = await runPrepare({ ...deps, route: "pair" });
     const presented = pairingPresentation(last, attempt, limit);
     if (presented.done) return presented.view;
     if (deps && typeof deps.wait === "function") await deps.wait(attempt);
@@ -1215,14 +1228,128 @@ function selectedProtocolBody(source) {
   return body;
 }
 
+function gatewayOperation(route, operation) {
+  switch (route) {
+    case "pair":
+    case "enrollment":
+      return operation === "pending" ? route + ".pending" : "";
+    case "configuration":
+      return operation === "pending" || operation === "verified" ? route + "." + operation : "";
+    case "diagnostic":
+      return operation === "pending" || operation === "lock" || operation === "activation" ? route + "." + operation : "";
+    default:
+      return "";
+  }
+}
+
+function dispatchVisualPair(req, fetchImpl, endpoint) {
+  const current = req.protocolVersion === 2;
+  if (!current && req.protocolVersion !== 1) return Promise.resolve({ ok: false, reason: "protocol-version" });
+  if (req.route !== "pair") return Promise.resolve({ ok: false, reason: "operation" });
+  const packet = (current ? associationGatewayPacket : visualGatewayPacket)(req.method, req.params);
+  if (!packet) return Promise.resolve({ ok: false, reason: "message" });
+  return fetchWithDeadline(async () => {
+    const response = await fetchImpl({
+      url: endpoint,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(packet),
+    });
+    const status = response && (response.status ?? response.statusCode);
+    let body = response && (typeof response.text === "function" ? await response.text() : response.body);
+    if (typeof body === "string") body = parseJson(body);
+    if (status === 200) {
+      return (current ? readAssociationReply : readVisualReply)(req.method, body, req.params) ||
+        { ok: false, reason: "visual-response" };
+    }
+    const reason = body && (body.ok === false || body.disposition === "refused" || body.disposition === "unavailable")
+      ? refusalCode(body.reason, "http-refusal") : "http-refusal";
+    return { ok: false, reason };
+  }, PROVISION_DEADLINE_MS).catch((err) => ({ ok: false, reason: classifyFetchFailure(err) }));
+}
+
+function dispatchControlledConfiguration(req, fetchImpl, endpoint) {
+  const started = Date.now();
+  const trace = (stage, reason) => traceDocumentExchange("side", req.method === CONFIGURATION_FETCH ? "fetch" : "list",
+    stage, req.params, started, reason);
+  const refuse = (stage, reason) => {
+    trace(stage, reason);
+    return configurationRefusal(reason);
+  };
+  if (req.protocolVersion !== 1) return Promise.resolve(refuse("rpc-request", "protocol-version"));
+  if (req.route !== "configuration") return Promise.resolve(refuse("rpc-request", "operation"));
+  const packet = configurationGatewayPacket(req.method, req.params);
+  if (!packet) return Promise.resolve(refuse("rpc-request", "message"));
+  return fetchWithDeadline(async () => {
+    const response = await fetchImpl({
+      url: endpoint,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(packet),
+    });
+    const status = response && (response.status ?? response.statusCode);
+    const body = await readConfigurationHttpBody(response);
+    const reply = readConfigurationReply(req.method, req.params, body);
+    if (reply && !reply.ok) {
+      trace("phone-refusal", reply.reason);
+      return reply;
+    }
+    if (status !== 200) return refuse("http-status", "http-refusal");
+    if (!reply) return refuse(body === null ? "http-body" : "http-envelope", "configuration-response");
+    trace("http-verified", "ok");
+    return reply;
+  }, PROVISION_DEADLINE_MS).catch((err) => refuse("http-transport", classifyFetchFailure(err)));
+}
+
 export function dispatchSideRequest(req, fetchImpl, url) {
   const endpoint = url || PROVISION_BRIDGE_URL;
   const method = req && req.method ? req.method : "";
+  if (method === REHEARSAL_RETURN) {
+    const packet = req.protocolVersion === 1 && req.route === "rehearsal" && rehearsalReturnPacket(req.params);
+    if (!packet) return Promise.resolve({ ok: false, reason: "message" });
+    return fetchWithDeadline(async () => {
+      const response = await fetchImpl({
+        url: endpoint,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(packet),
+      });
+      const status = response?.status ?? response?.statusCode;
+      const body = await readConfigurationHttpBody(response);
+      return (status === 200 && rehearsalReturnReply(req.params, body)) ||
+        { ok: false, reason: refusalCode(body?.reason, "rehearsal-response") };
+    }, PROVISION_DEADLINE_MS).catch((err) => ({ ok: false, reason: classifyFetchFailure(err) }));
+  }
+  if (method === VOICE_TRANSCRIBE) {
+    const packet = req.protocolVersion === 1 && req.route === "voice" && voiceTranscriptPacket(req.params);
+    if (!packet) return Promise.resolve({ ok: false, reason: "message" });
+    return fetchWithDeadline(async () => {
+      const response = await fetchImpl({
+        url: endpoint,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(packet),
+      });
+      const status = response?.status ?? response?.statusCode;
+      const body = await readConfigurationHttpBody(response);
+      return (status === 200 && voiceTranscriptReply(body)) ||
+        { ok: false, reason: refusalCode(body?.reason, "speech") };
+    }, VOICE_SIDE_DEADLINE_MS).catch((err) => ({ ok: false, reason: classifyFetchFailure(err) }));
+  }
+  if (isControlledConfiguration(method)) {
+    return dispatchControlledConfiguration(req, fetchImpl, endpoint);
+  }
+  if (method === VISUAL_PAIR_POLL || method === VISUAL_PAIR_ACK || method === VISUAL_PAIR_RECONCILE) {
+    return dispatchVisualPair(req, fetchImpl, endpoint);
+  }
   const params = (req && req.params) || {};
   const requestId = params.requestId || "";
   if (method === SELECTED_MATCH_PROTOCOL_V1 && params.controlled !== true) {
     provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "prepare-only" });
     return Promise.resolve({ disposition: "refused", reason: "prepare-only", hop: "side", category: "prepare-only", durable: false });
+  }
+  if (!req || req.protocolVersion !== 1) {
+    return Promise.resolve({ disposition: "refused", reason: "protocol-version", hop: "side", category: "transport", durable: false });
   }
   let body = null;
   if (method === SELECTED_MATCH_PROTOCOL_V1) {
@@ -1237,6 +1364,14 @@ export function dispatchSideRequest(req, fetchImpl, url) {
     provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "message" });
     return Promise.resolve({ disposition: "refused", reason: "message", hop: "side", category: "malformed", durable: false });
   }
+  const operation = method === SELECTED_MATCH_PROTOCOL_V1
+    ? "diagnostic." + body.operation
+    : gatewayOperation(req.route, body.operation);
+  if (!operation) {
+    provisionLog(null, { tx: "side", hop: "side", method: method, request: requestId, disposition: "refused", reason: "operation" });
+    return Promise.resolve({ disposition: "refused", reason: "operation", hop: "side", category: "transport", durable: false });
+  }
+  const packet = { ...body, protocolVersion: 1, operation: operation };
   const started = Date.now();
   provisionLog(null, {
     tx: "side",
@@ -1251,7 +1386,7 @@ export function dispatchSideRequest(req, fetchImpl, url) {
     url: endpoint,
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(packet),
   }), PROVISION_DEADLINE_MS).then((response) => {
     const elapsed = Date.now() - started;
     const phoneReason = phoneReasonCode(response);

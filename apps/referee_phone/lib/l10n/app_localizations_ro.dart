@@ -132,6 +132,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get awaitingWatch => 'Evenimentele de joc se înregistrează pe ceas.';
 
   @override
+  String get watchRehearsalReceived => 'Simulare primită de pe ceas';
+
+  @override
   String get kickOff => 'Start';
 
   @override
@@ -409,6 +412,111 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get watchPairConnect => 'Conectează ceasul';
+
+  @override
+  String get watchDocumentOffer => 'Oferă documentul meciului';
+
+  @override
+  String get watchDocumentChoose =>
+      'Selectează mai jos un meci salvat pentru a oferi configurația.';
+
+  @override
+  String get watchDocumentOffered =>
+      'Oferta este deschisă timp de cinci minute. O găsești în Documente meci pe ceas.';
+
+  @override
+  String get watchDocumentAssociation =>
+      'Este necesară o asociere vizuală verificată.';
+
+  @override
+  String get watchDocumentCapacity =>
+      'Sunt deja trei oferte deschise. Încearcă din nou după ce expiră una.';
+
+  @override
+  String get watchDocumentRecipient =>
+      'Acest document a fost emis pentru alt ceas.';
+
+  @override
+  String get watchDocumentUnavailable =>
+      'Acest meci nu poate fi oferit ca document de meci.';
+
+  @override
+  String get watchVisualOpen => 'Alege Asociază telefonul pe ceas.';
+
+  @override
+  String get watchVisualQuestion => 'Este același cod afișat pe ceas?';
+
+  @override
+  String get watchVisualYes => 'Da, conectează.';
+
+  @override
+  String get watchVisualNo => 'Nu, anulează.';
+
+  @override
+  String get watchVisualSaving =>
+      'Se așteaptă confirmarea salvării asocierii pe ceas.';
+
+  @override
+  String get watchVisualPaired => 'Asociere vizuală verificată.';
+
+  @override
+  String get watchVisualNotAssociated => 'Nicio asociere activă cu ceasul.';
+
+  @override
+  String get watchVisualEvidenceUncertain =>
+      'Asocierea cu ceasul nu poate fi verificată.';
+
+  @override
+  String get watchVisualVerifyConnection => 'Verifică conexiunea';
+
+  @override
+  String get watchVisualVerifyOnWatch => 'Alege Verifică conexiunea pe ceas.';
+
+  @override
+  String get watchVisualConnectionChecked =>
+      'Confirmarea de la ceas a fost primită.';
+
+  @override
+  String get watchVisualUnpair => 'Dezasociază ceasul';
+
+  @override
+  String get watchVisualUnpairExplanation =>
+      'Revoci conexiunea cu acest ceas? Meciurile și dispozitivele desemnate pentru înregistrare nu se vor modifica.';
+
+  @override
+  String get watchVisualRevoked => 'Conexiunea cu ceasul a fost revocată.';
+
+  @override
+  String get watchVisualRecover => 'Recuperează asocierea';
+
+  @override
+  String get watchVisualRecoverExplanation =>
+      'Începe o nouă verificare vizuală. Dovezile asocierii anterioare sunt păstrate, iar meciurile nu se modifică.';
+
+  @override
+  String get watchVisualVerify => 'Verifică vizual acest ceas';
+
+  @override
+  String get watchVisualLegacy =>
+      'Asocierea existentă este păstrată. Confirm-o vizual pentru actualizare.';
+
+  @override
+  String get watchVisualReplace => 'Înlocuiește ceasul asociat';
+
+  @override
+  String get watchVisualReplaceExplanation =>
+      'Se schimbă doar ceasul asociat. Ceasul autorizat pentru meciurile deja emise nu se schimbă.';
+
+  @override
+  String get watchVisualExpired =>
+      'Asocierea a expirat. Începe o sesiune nouă.';
+
+  @override
+  String get watchVisualCancelled => 'Asociere anulată.';
+
+  @override
+  String get watchVisualStorage =>
+      'Dovada asocierii nu a putut fi verificată. Nicio asociere nouă nu a fost confirmată.';
 
   @override
   String get watchPairHint => 'Apoi confirmă asocierea pe ceas.';

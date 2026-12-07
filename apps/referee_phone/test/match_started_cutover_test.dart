@@ -7,6 +7,8 @@ import 'package:referee_phone/infrastructure/identity/phone_capture_identity.dar
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/match_application/kick_off_authority.dart';
 import 'package:referee_phone/match_application/match_started_read_model.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart'
+    show deviceAssociationFileName;
 
 void main() {
   late Directory temp;
@@ -91,6 +93,26 @@ void main() {
     expect(second.originDeviceId, first.originDeviceId);
     expect(second.authorityPrincipalId, first.authorityPrincipalId);
     expect(first.authorityPrincipalId, isNot(contains(' ')));
+  });
+
+  test('retained association does not authorize a replacement phone identity',
+      () async {
+    final store = PhoneCaptureIdentityStore(temp);
+    final first = await store.loadOrCreate();
+    final retained = File('${temp.path}/$deviceAssociationFileName');
+    retained.writeAsStringSync('retained association evidence');
+    expect((await store.loadOrCreate()).originDeviceId, first.originDeviceId);
+
+    final identityFile = File('${temp.path}/forref_capture_identity.json');
+    identityFile.deleteSync();
+    await expectLater(store.loadOrCreate(), throwsFormatException);
+    expect(identityFile.existsSync(), isFalse);
+    expect(retained.readAsStringSync(), 'retained association evidence');
+
+    final unfinished = retained.renameSync('${retained.path}.tmp');
+    await expectLater(store.loadOrCreate(), throwsFormatException);
+    expect(identityFile.existsSync(), isFalse);
+    expect(unfinished.readAsStringSync(), 'retained association evidence');
   });
 
   test('kick-off UI path does not call legacy kickOff', () {

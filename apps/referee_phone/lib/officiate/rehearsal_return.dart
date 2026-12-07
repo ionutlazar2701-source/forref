@@ -1,0 +1,410 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:forref_match_core/forref_match_core.dart' as core;
+import 'package:sqlite3/sqlite3.dart';
+
+import '../infrastructure/database/local_match_database.dart';
+import 'minimal_watch_association.dart';
+
+typedef _Seal = ({String matchId, String documentHash, String head, int count});
+typedef _Issuance = ({
+  core.MatchDocumentV1 document,
+  String issuerInstallationId,
+});
+
+const _ids = {
+  'requestId',
+  'associationId',
+  'phoneInstallationId',
+  'watchInstallationId',
+  'matchId',
+};
+const _keys = {
+  ..._ids,
+  'protocolVersion',
+  'operation',
+  'documentHash',
+  'head',
+  'count',
+  'offset',
+  'steps',
+};
+final _hash = RegExp(r'^[a-f0-9]{64}$');
+final _ascii = RegExp(r'^[\x20-\x7f]+$');
+final _nonAscii = RegExp(r'[^\x00-\x7f]');
+final _reasonCode = RegExp(r'^[A-Z_]{1,64}$');
+const _maxSteps = 256;
+const _maxStepBytes = 2304;
+const _maxBatch = 6000;
+
+/// One ephemeral upload at a time; the only persisted data is a complete,
+/// independently scoped rehearsal replica. Nothing here writes Match Records
+/// or changes the legacy match, its official result, clock, or assignment.
+final class RehearsalReturn {
+  RehearsalReturn({
+    required this.root,
+    required this.database,
+    required this.pairing,
+  });
+
+  final Directory root;
+  final LocalMatchDatabase database;
+  final ActiveWatchAssociation pairing;
+  final _clock = Stopwatch()..start();
+  _Upload? _stage;
+  int _admitted = 0;
+
+  String get _file => '${root.path}/forref_rehearsal_replica_v1.sqlite';
+
+  Future<Map<String, Object?>> handle(
+    Map<String, Object?>? body,
+    Future<Map<String, Object?>> Function(
+      Future<Map<String, Object?>> Function(),
+    ) serialize,
+    void Function() onReceived,
+  ) async {
+    if (body == null ||
+        body.length != _keys.length ||
+        !_keys.every(body.containsKey) ||
+        body['protocolVersion'] != 1 ||
+        body['operation'] != 'rehearsal.return' ||
+        !_ids.every((key) {
+          final value = body[key];
+          return value is String && isMatchDocumentUuid(value);
+        })) {
+      return _refused('message');
+    }
+    final hash = body['documentHash'];
+    final head = body['head'];
+    final count = body['count'];
+    final offset = body['offset'];
+    final raw = body['steps'];
+    if (hash is! String ||
+        !_hash.hasMatch(hash) ||
+        head is! String ||
+        !_hash.hasMatch(head) ||
+        count is! int ||
+        count < 5 ||
+        count > _maxSteps ||
+        offset is! int ||
+        offset < 0 ||
+        raw is! List ||
+        offset + raw.length > count ||
+        (raw.isEmpty && offset != 0) ||
+        !raw.every(_isStep) ||
+        jsonEncode(raw).length > _maxBatch) {
+      return _refused('message');
+    }
+    final steps = raw.cast<String>();
+    final peer = VerifiedWatchAssociation(
+      associationId: body['associationId'] as String,
+      phoneInstallationId: body['phoneInstallationId'] as String,
+      watchInstallationId: body['watchInstallationId'] as String,
+    );
+    if (peer.phoneInstallationId == peer.watchInstallationId ||
+        pairing.readVerifiedAssociation() != peer) {
+      return _refused('association');
+    }
+    final seal = (
+      matchId: body['matchId'] as String,
+      documentHash: hash,
+      head: head,
+      count: count,
+    );
+    if (_admitted >= 4) return _refused('busy');
+    _admitted++;
+    try {
+      return await serialize(() async {
+        if (pairing.readVerifiedAssociation() != peer) {
+          return _refused('association');
+        }
+        final issuance = await database.readIssuedMatchDocumentBinding(
+          seal.matchId,
+        );
+        if (issuance == null ||
+            issuance.document.documentHash != seal.documentHash ||
+            issuance.issuerInstallationId != peer.phoneInstallationId ||
+            issuance.document.genesis.writerInstallationId !=
+                peer.watchInstallationId) {
+          return _refused('issuance');
+        }
+        if (pairing.readVerifiedAssociation() != peer) {
+          return _refused('association');
+        }
+        Map<String, Object?> reply(String state, int next) => {
+              'ok': true,
+              'disposition': state,
+              for (final key in _ids) key: body[key],
+              'head': head,
+              'documentHash': hash,
+              'count': count,
+              'next': next,
+            };
+        final committed = _read(seal.matchId, issuance);
+        if (committed != null) {
+          final (storedSeal, storedSteps) = committed;
+          if (storedSeal != seal || !_matches(storedSteps, offset, steps)) {
+            return _refused('replica-conflict');
+          }
+          return reply('received', count);
+        }
+        if (steps.isEmpty) return _refused('replica-missing');
+        var stage = _stage;
+        if (stage == null ||
+            stage.seal != seal ||
+            stage.peer != peer ||
+            _clock.elapsed >= stage.expires) {
+          if (offset != 0) return _refused('restart-transfer');
+          stage = _stage = _Upload(seal, peer);
+        }
+        final end = offset + steps.length;
+        if (offset > stage.steps.length ||
+            (offset < stage.steps.length &&
+                !_matches(stage.steps, offset, steps))) {
+          return _refused('batch-conflict');
+        }
+        if (offset == stage.steps.length) stage.steps.addAll(steps);
+        stage.expires = _clock.elapsed + const Duration(minutes: 2);
+        if (stage.steps.length < count) return reply('staged', end);
+        _stage = null;
+        if (!_verify(seal, issuance, stage.steps)) return _refused('chain');
+        _insert(seal, issuance, stage.steps);
+        onReceived();
+        return reply('received', count);
+      });
+    } on Object {
+      return _refused('storage');
+    } finally {
+      _admitted--;
+    }
+  }
+
+  /// Read-back after reopening checks the original issuance and digest, not
+  /// merely the presence of a row. No association is needed to view a receipt.
+  Future<bool> hasReceived(String matchId) async {
+    try {
+      if (!File(_file).existsSync()) return false;
+      final issuance = await database.readIssuedMatchDocumentBinding(matchId);
+      return issuance != null && _read(matchId, issuance) != null;
+    } on Object {
+      return false;
+    }
+  }
+
+  (_Seal, List<String>)? _read(String matchId, _Issuance issuance) {
+    if (!File(_file).existsSync()) return null;
+    final db = sqlite3.open(_file, mode: OpenMode.readOnly);
+    try {
+      return _readRow(db, matchId, issuance);
+    } finally {
+      db.close();
+    }
+  }
+
+  void _insert(_Seal seal, _Issuance issuance, List<String> steps) {
+    final db = sqlite3.open(_file);
+    try {
+      db.execute('''
+        CREATE TABLE IF NOT EXISTS rehearsal_exports (
+          match_id TEXT NOT NULL PRIMARY KEY,
+          phone_id TEXT NOT NULL,
+          watch_id TEXT NOT NULL,
+          document_hash TEXT NOT NULL,
+          head TEXT NOT NULL,
+          step_count INTEGER NOT NULL,
+          steps TEXT NOT NULL
+        )
+      ''');
+      db.execute('''
+        INSERT INTO rehearsal_exports VALUES (?, ?, ?, ?, ?, ?, ?)
+      ''', [
+        seal.matchId,
+        issuance.issuerInstallationId,
+        issuance.document.genesis.writerInstallationId,
+        seal.documentHash,
+        seal.head,
+        seal.count,
+        jsonEncode(steps),
+      ]);
+    } finally {
+      db.close();
+    }
+    final readBack = _read(seal.matchId, issuance);
+    if (readBack == null ||
+        readBack.$1 != seal ||
+        !_matches(readBack.$2, 0, steps)) {
+      throw StateError('rehearsal-readback');
+    }
+  }
+
+  (_Seal, List<String>)? _readRow(
+    Database db,
+    String matchId,
+    _Issuance issuance,
+  ) {
+    final table = db.select(
+      "SELECT 1 FROM sqlite_schema WHERE name = 'rehearsal_exports' AND type = 'table'",
+    );
+    // A process may have stopped before CREATE TABLE committed. No receipt
+    // could have been issued at that point.
+    if (table.isEmpty) return null;
+    final rows = db.select('''
+      SELECT phone_id, watch_id, document_hash, head, step_count,
+             CASE WHEN length(steps) <= ? THEN steps END AS steps
+      FROM rehearsal_exports WHERE match_id = ?
+    ''', [_maxSteps * (2 * _maxStepBytes + 3) + 1, matchId]);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    final seal = (
+      matchId: matchId,
+      documentHash: row['document_hash'] as String,
+      head: row['head'] as String,
+      count: row['step_count'] as int,
+    );
+    final list = jsonDecode(row['steps'] as String) as List;
+    if (row['phone_id'] != issuance.issuerInstallationId ||
+        row['watch_id'] != issuance.document.genesis.writerInstallationId ||
+        seal.documentHash != issuance.document.documentHash ||
+        !_hash.hasMatch(seal.head) ||
+        seal.count < 5 ||
+        seal.count > _maxSteps ||
+        list.length != seal.count ||
+        !list.every(_isStep) ||
+        !_verify(seal, issuance, list.cast<String>())) {
+      throw StateError('rehearsal-corrupt');
+    }
+    return (seal, list.cast<String>());
+  }
+}
+
+class _Upload {
+  _Upload(this.seal, this.peer);
+  final _Seal seal;
+  final VerifiedWatchAssociation peer;
+  final steps = <String>[];
+  Duration expires = Duration.zero;
+}
+
+bool _isStep(Object? raw) =>
+    raw is String && raw.length <= _maxStepBytes && _ascii.hasMatch(raw);
+
+bool _matches(List<String> stored, int offset, List<String> steps) =>
+    offset + steps.length <= stored.length &&
+    steps.indexed.every((step) => stored[step.$1 + offset] == step.$2);
+
+String _asciiJson(Object value) =>
+    jsonEncode(value).replaceAllMapped(_nonAscii, (match) {
+      final hex = match[0]!.codeUnitAt(0).toRadixString(16).padLeft(4, '0');
+      return '\\u$hex';
+    });
+
+bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
+  final document = issuance.document;
+  final header = core
+      .parseAssignmentEnvelopeV2(
+        document.headerCanonical,
+        requirePortableCanonical: true,
+      )
+      .document!;
+  var previous = seal.documentHash;
+  var lastAt = 0;
+  var phase = 'ready';
+  for (final (index, raw) in steps.indexed) {
+    final step = jsonDecode(raw) as Map<String, Object?>;
+    final action = step['action'];
+    final at = step['at'];
+    final team = step['team'];
+    final discipline = step['discipline'];
+    if (action is! String ||
+        at is! int ||
+        at < lastAt ||
+        at > 9007199254740991 ||
+        (action != 'DISCIPLINE' && raw.length > 1280)) {
+      return false;
+    }
+    final teamAction = action == 'SELECT_KICKOFF' ||
+        action == 'GOAL' ||
+        action == 'DISCIPLINE';
+    if (teamAction
+        ? team != header.homeTeamId && team != header.awayTeamId
+        : team != null) {
+      return false;
+    }
+    final next = switch ((phase, action)) {
+      ('ready', 'SELECT_KICKOFF') => 'selected',
+      ('ready', 'KICK_OFF') when index == 0 => 'first',
+      ('selected', 'START_GAME') || ('firstPaused', 'RESUME') => 'first',
+      ('first', 'PAUSE') => 'firstPaused',
+      ('first' || 'firstPaused', 'END_FIRST_HALF') => 'break',
+      ('break', 'START_SECOND_HALF') || ('secondPaused', 'RESUME') => 'second',
+      ('second', 'PAUSE') => 'secondPaused',
+      ('second' || 'secondPaused', 'FULL_TIME') => 'fullTime',
+      ('fullTime', 'FINISH') => 'finished',
+      ('first' || 'second' || 'firstPaused' || 'secondPaused', 'GOAL') => phase,
+      (
+        'first' ||
+            'second' ||
+            'firstPaused' ||
+            'secondPaused' ||
+            'break' ||
+            'fullTime',
+        'DISCIPLINE'
+      ) =>
+        phase,
+      _ => null,
+    };
+    if (next == null) return false;
+    if (action == 'DISCIPLINE' &&
+        (discipline is! Map ||
+            (discipline['sanction'] != 'YELLOW_CARD' &&
+                discipline['sanction'] != 'SEND_OFF') ||
+            (discipline['kind'] != 'PARTICIPANT' &&
+                discipline['kind'] != 'TEAM_OFFICIAL') ||
+            discipline['code'] is! String ||
+            !_reasonCode.hasMatch(discipline['code'] as String) ||
+            discipline['catalogueVersion'] != 'forref.rehearsal-law12.v1' ||
+            (discipline['participantId'] != null &&
+                (discipline['kind'] != 'PARTICIPANT' ||
+                    !(header.participants ?? const []).any((entry) =>
+                        entry.teamId == team &&
+                        entry.participantId ==
+                            discipline['participantId']))))) {
+      return false;
+    }
+    final canonical = _asciiJson({
+      'schema': 'forref.rehearsal-step.v1',
+      'matchId': seal.matchId,
+      'watchId': document.genesis.writerInstallationId,
+      'documentHash': seal.documentHash,
+      'seq': index + 1,
+      'previous': previous,
+      'action': action,
+      'at': at,
+      'team': team,
+      if (discipline is Map && action == 'DISCIPLINE')
+        'discipline': {
+          for (final key in [
+            'sanction',
+            'kind',
+            'participantId',
+            'code',
+            'catalogueVersion'
+          ])
+            key: discipline[key],
+        },
+    });
+    final digest = core.sha256Hex(canonical);
+    if (raw !=
+        '${canonical.substring(0, canonical.length - 1)},"digest":"$digest"}') {
+      return false;
+    }
+    lastAt = at;
+    previous = core.sha256Hex(raw);
+    phase = next;
+  }
+  return phase == 'finished' && previous == seal.head;
+}
+
+Map<String, Object?> _refused(String reason) =>
+    {'ok': false, 'disposition': 'refused', 'reason': reason};

@@ -338,6 +338,12 @@ abstract class AppLocalizations {
   /// **'Sporting events are recorded on the watch.'**
   String get awaitingWatch;
 
+  /// No description provided for @watchRehearsalReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Rehearsal received from Watch'**
+  String get watchRehearsalReceived;
+
   /// No description provided for @kickOff.
   ///
   /// In en, this message translates to:
@@ -859,6 +865,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect Watch'**
   String get watchPairConnect;
+
+  /// No description provided for @watchDocumentOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer Match Document'**
+  String get watchDocumentOffer;
+
+  /// No description provided for @watchDocumentChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a saved match below to offer its configuration.'**
+  String get watchDocumentChoose;
+
+  /// No description provided for @watchDocumentOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer open for five minutes. Find it in Match Docs on the watch.'**
+  String get watchDocumentOffered;
+
+  /// No description provided for @watchDocumentAssociation.
+  ///
+  /// In en, this message translates to:
+  /// **'A verified visual pairing is required.'**
+  String get watchDocumentAssociation;
+
+  /// No description provided for @watchDocumentCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Three offers are already open. Try again when one expires.'**
+  String get watchDocumentCapacity;
+
+  /// No description provided for @watchDocumentRecipient.
+  ///
+  /// In en, this message translates to:
+  /// **'This document was issued to a different watch.'**
+  String get watchDocumentRecipient;
+
+  /// No description provided for @watchDocumentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This match cannot be offered as a Match Document.'**
+  String get watchDocumentUnavailable;
+
+  /// No description provided for @watchVisualOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Pair Phone on your watch.'**
+  String get watchVisualOpen;
+
+  /// No description provided for @watchVisualQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this the same code displayed on your watch?'**
+  String get watchVisualQuestion;
+
+  /// No description provided for @watchVisualYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, connect.'**
+  String get watchVisualYes;
+
+  /// No description provided for @watchVisualNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No, cancel.'**
+  String get watchVisualNo;
+
+  /// No description provided for @watchVisualSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the watch to confirm it saved the pairing.'**
+  String get watchVisualSaving;
+
+  /// No description provided for @watchVisualPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual pairing verified.'**
+  String get watchVisualPaired;
+
+  /// No description provided for @watchVisualNotAssociated.
+  ///
+  /// In en, this message translates to:
+  /// **'No active Watch association.'**
+  String get watchVisualNotAssociated;
+
+  /// No description provided for @watchVisualEvidenceUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch association cannot be verified.'**
+  String get watchVisualEvidenceUncertain;
+
+  /// No description provided for @watchVisualVerifyConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify connection'**
+  String get watchVisualVerifyConnection;
+
+  /// No description provided for @watchVisualVerifyOnWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Verify connection on your watch.'**
+  String get watchVisualVerifyOnWatch;
+
+  /// No description provided for @watchVisualConnectionChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Peer confirmation received.'**
+  String get watchVisualConnectionChecked;
+
+  /// No description provided for @watchVisualUnpair.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpair Watch'**
+  String get watchVisualUnpair;
+
+  /// No description provided for @watchVisualUnpairExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke this Watch connection? Your matches and assigned writers will not change.'**
+  String get watchVisualUnpairExplanation;
+
+  /// No description provided for @watchVisualRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch connection revoked.'**
+  String get watchVisualRevoked;
+
+  /// No description provided for @watchVisualRecover.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover pairing'**
+  String get watchVisualRecover;
+
+  /// No description provided for @watchVisualRecoverExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a new visual comparison. The previous pairing evidence is kept; matches will not change.'**
+  String get watchVisualRecoverExplanation;
+
+  /// No description provided for @watchVisualVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify this watch visually'**
+  String get watchVisualVerify;
+
+  /// No description provided for @watchVisualLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing pairing kept. Confirm it visually to upgrade.'**
+  String get watchVisualLegacy;
+
+  /// No description provided for @watchVisualReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace associated watch'**
+  String get watchVisualReplace;
+
+  /// No description provided for @watchVisualReplaceExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'This changes the associated watch only. It does not change the authorized watch for any issued match.'**
+  String get watchVisualReplaceExplanation;
+
+  /// No description provided for @watchVisualExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing expired. Start a new session.'**
+  String get watchVisualExpired;
+
+  /// No description provided for @watchVisualCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing cancelled.'**
+  String get watchVisualCancelled;
+
+  /// No description provided for @watchVisualStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing evidence could not be verified. No new pairing confirmed.'**
+  String get watchVisualStorage;
 
   /// No description provided for @watchPairHint.
   ///

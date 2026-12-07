@@ -2,10 +2,12 @@ import {
   closeSync,
   O_APPEND,
   O_CREAT,
+  O_RDWR,
   O_WRONLY,
   openSync,
   readFileSync,
   readdirSync,
+  rmSync,
   statSync,
   writeFileSync,
   writeSync,
@@ -15,11 +17,26 @@ const live = [];
 
 export function resetWidgets() {
   live.splice(0, live.length);
+  gestureHandler = null;
+  keyHandler = null;
+  backs.splice(0, backs.length);
 }
 
 export function liveWidgets() {
   return live.slice();
 }
+
+export function createTimer(delay, repeat, callback) {
+  globalThis.forrefTimerCalls = (globalThis.forrefTimerCalls || 0) + 1;
+  if (globalThis.forrefDeferTimers === true) {
+    globalThis.forrefDeferredTimer = callback;
+    return 7;
+  }
+  if (typeof callback === "function") callback();
+  return 1;
+}
+
+export function stopTimer() {}
 
 export function createWidget(type, props) {
   const node = {
@@ -44,6 +61,7 @@ export const widget = {
   BUTTON: "button",
   STROKE_RECT: "stroke",
   ARC: "arc",
+  IMG: "image",
 };
 
 export const align = { CENTER_H: "center-h", CENTER_V: "center-v" };
@@ -53,9 +71,40 @@ export const prop = { TEXT: "text" };
 export const SCREEN_SHAPE_ROUND = 1;
 export const KEY_BACK = 1;
 export const KEY_EVENT_CLICK = 1;
+export const KEY_EVENT_LONG_PRESS = 2;
+export const KEY_SHORTCUT = 4;
+export const id = { PLAYER: "player", RECORDER: "recorder" };
+export const codec = { OPUS: "opus" };
+
+export function create() {
+  return {
+    event: { START: 1, STOP: 2 },
+    state: { IDLE: 0, RECORDING: 3 },
+    setFormat() {},
+    start() {},
+    stop() {},
+    getStatus() { return 0; },
+    addEventListener() {},
+  };
+}
+export const GESTURE_UP = "up";
+export const GESTURE_DOWN = "down";
+export const GESTURE_LEFT = "left";
+export const GESTURE_RIGHT = "right";
+
+let gestureHandler = null;
+let keyHandler = null;
+
+export function onGesture(options) {
+  gestureHandler = options && options.callback ? options.callback : null;
+}
+
+export function emitGesture(event) {
+  return gestureHandler ? gestureHandler(event) === true : false;
+}
 
 export function getDeviceInfo() {
-  return {
+  return globalThis.testDeviceInfo ?? {
     width: 390,
     height: 450,
     screenShape: 0,
@@ -87,28 +136,39 @@ export class LocalStorage {
   }
 }
 
-export function onKey() {}
+export function onKey(options) {
+  keyHandler = options && options.callback ? options.callback : null;
+}
+
+export function emitKey(key, event) {
+  return keyHandler ? keyHandler(key, event) === true : false;
+}
 
 export function appPlugin() {
-  return null;
+  return globalThis.testAppPlugin?.() ?? null;
 }
 
 export const pushes = [];
+export const backs = [];
 
 export function push(url) {
   pushes.push(url);
 }
 
-export function back() {}
+export function back() {
+  backs.push(true);
+}
 
 export {
   closeSync,
   O_APPEND,
   O_CREAT,
+  O_RDWR,
   O_WRONLY,
   openSync,
   readFileSync,
   readdirSync,
+  rmSync,
   statSync,
   writeFileSync,
   writeSync,

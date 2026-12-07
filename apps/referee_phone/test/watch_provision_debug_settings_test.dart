@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app.dart';
+import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/competition_rules/phone_match_capture_context.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
@@ -116,12 +117,61 @@ void main() {
     expect(find.text('Read enroll'), findsOneWidget);
     expect(find.text('Connect Watch'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), installationId);
-    await tester.tap(find.text('No saved match selected'));
+    final sync = AppScope.of(tester.element(find.text('Connect Watch'))).sync;
+    sync.provisionPort = 0;
+    expect(await tester.runAsync(sync.startVisualPairing), isTrue);
+    final visual = sync.visualPairing!;
+    final reply = visual.handle({
+      'protocolVersion': 2,
+      'operation': 'pair.visual.poll',
+      'watchInstallationId': installationId,
+    });
+    final shown =
+        Map<String, Object?>.of(reply['visual']! as Map<String, Object?>);
+    expect(shown.containsKey('mode'), isFalse);
+    expect(shown['phase'], 'compare');
+    await tester.pump();
+    expect(find.text(visual.code!), findsOneWidget);
+    expect(find.text('Is this the same code displayed on your watch?'),
+        findsOneWidget);
+    final yes = find.text('Yes, connect.');
+    await tester.ensureVisible(yes);
+    await tester.tap(yes);
+    await tester.pump();
+    expect(find.text('Visual pairing verified.'), findsNothing);
+    visual.handle({
+      'protocolVersion': 2,
+      'operation': 'pair.visual.ack',
+      'sessionId': shown['sessionId'],
+      'phoneInstallationId': shown['phoneInstallationId'],
+      'watchInstallationId': shown['watchInstallationId'],
+    });
+    await tester.pump();
+    expect(find.text('Visual pairing verified.'), findsOneWidget);
+    expect(find.text('Verify connection'), findsOneWidget);
+    final unpair = find.text('Unpair Watch');
+    await Scrollable.ensureVisible(tester.element(unpair), alignment: 0.5);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(match.matchId));
+    await tester.tap(unpair);
     await tester.pumpAndSettle();
-    expect(find.text(match.matchId), findsOneWidget);
-    expect(find.text('Prepare and listen'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    final dialog = find.byType(AlertDialog);
+    final confirmation = find.descendant(
+      of: dialog,
+      matching: find.widgetWithText(TextButton, 'Unpair Watch'),
+    );
+    expect(confirmation, findsOneWidget);
+    await tester.tap(find.descendant(
+      of: dialog,
+      matching: find.widgetWithText(TextButton, 'Back'),
+    ));
+    await tester.pumpAndSettle();
+    expect(visual.associationState, 'associated');
+    expect(await db.listNewestFirst(), hasLength(1));
+    expect(
+      await composition.boundary.durableStore
+          .readWatchProvisionStage(match.matchId),
+      isNull,
+    );
   });
 }

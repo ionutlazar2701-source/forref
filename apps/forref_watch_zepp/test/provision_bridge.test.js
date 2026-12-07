@@ -150,6 +150,8 @@ test("the side service posts the complete v2 receipt", async () => {
   let posted = "";
   const response = await dispatchSideRequest({
     method: ACK_WATCH_CONFIG_VERIFIED_V1,
+    protocolVersion: 1,
+    route: "configuration",
     params: receipt,
   }, (options) => {
     posted = options.body;
@@ -169,7 +171,8 @@ test("the side service posts the complete v2 receipt", async () => {
     });
   });
   const body = JSON.parse(posted);
-  assert.equal(body.operation, "verified");
+  assert.equal(body.protocolVersion, 1);
+  assert.equal(body.operation, "configuration.verified");
   assert.equal(body.type, "WATCH_PROVISION_VERIFIED_V1");
   assert.equal(body.assignmentHash, assignmentHash);
   assert.equal(body.principalId, "principal-1");
@@ -186,6 +189,39 @@ test("the side service posts the complete v2 receipt", async () => {
     readBack: true,
   });
   assert.equal(Object.hasOwn(historical, "assignmentHash"), false);
+});
+
+test("the side service routes explicit families without a fallback request", async () => {
+  const pending = {
+    method: GET_WATCH_PROVISION_V1,
+    protocolVersion: 1,
+    params: { installationId, requestId, generation: 1 },
+  };
+  const posts = [];
+  const fetch = async (options) => {
+    posts.push(JSON.parse(options.body));
+    return { status: 409, body: JSON.stringify({ disposition: "refused", reason: "missing" }) };
+  };
+  for (const route of ["pair", "configuration", "enrollment", "diagnostic"]) {
+    await dispatchSideRequest({ ...pending, route }, fetch);
+  }
+  assert.deepEqual(posts.map((body) => [body.protocolVersion, body.operation]), [
+    [1, "pair.pending"], [1, "configuration.pending"],
+    [1, "enrollment.pending"], [1, "diagnostic.pending"],
+  ]);
+  const crossed = await dispatchSideRequest({
+    ...pending, route: "pair", method: ACK_WATCH_CONFIG_VERIFIED_V1,
+    params: { ...pending.params, matchId: "match-001", contentHash: fixture.contentHash },
+  }, fetch);
+  assert.equal(crossed.reason, "operation");
+  assert.equal((await dispatchSideRequest({ ...pending, route: "memory" }, fetch)).reason, "operation");
+  assert.equal((await dispatchSideRequest(pending, fetch)).reason, "operation");
+  assert.equal((await dispatchSideRequest({ ...pending, route: "pair", protocolVersion: 2 }, fetch)).reason, "protocol-version");
+  assert.notEqual(GET_WATCH_PROVISION_V1, "GET_WATCH_PROVISION_V1");
+  assert.equal((await dispatchSideRequest({
+    ...pending, route: "pair", method: "GET_WATCH_PROVISION_V1",
+  }, fetch)).reason, "method");
+  assert.equal(posts.length, 4);
 });
 
 test("the side request does not attach a canonical document", () => {

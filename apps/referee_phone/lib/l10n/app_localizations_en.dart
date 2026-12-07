@@ -132,6 +132,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get awaitingWatch => 'Sporting events are recorded on the watch.';
 
   @override
+  String get watchRehearsalReceived => 'Rehearsal received from Watch';
+
+  @override
   String get kickOff => 'Kick-off';
 
   @override
@@ -405,6 +408,111 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchPairConnect => 'Connect Watch';
+
+  @override
+  String get watchDocumentOffer => 'Offer Match Document';
+
+  @override
+  String get watchDocumentChoose =>
+      'Select a saved match below to offer its configuration.';
+
+  @override
+  String get watchDocumentOffered =>
+      'Offer open for five minutes. Find it in Match Docs on the watch.';
+
+  @override
+  String get watchDocumentAssociation =>
+      'A verified visual pairing is required.';
+
+  @override
+  String get watchDocumentCapacity =>
+      'Three offers are already open. Try again when one expires.';
+
+  @override
+  String get watchDocumentRecipient =>
+      'This document was issued to a different watch.';
+
+  @override
+  String get watchDocumentUnavailable =>
+      'This match cannot be offered as a Match Document.';
+
+  @override
+  String get watchVisualOpen => 'Choose Pair Phone on your watch.';
+
+  @override
+  String get watchVisualQuestion =>
+      'Is this the same code displayed on your watch?';
+
+  @override
+  String get watchVisualYes => 'Yes, connect.';
+
+  @override
+  String get watchVisualNo => 'No, cancel.';
+
+  @override
+  String get watchVisualSaving =>
+      'Waiting for the watch to confirm it saved the pairing.';
+
+  @override
+  String get watchVisualPaired => 'Visual pairing verified.';
+
+  @override
+  String get watchVisualNotAssociated => 'No active Watch association.';
+
+  @override
+  String get watchVisualEvidenceUncertain =>
+      'Watch association cannot be verified.';
+
+  @override
+  String get watchVisualVerifyConnection => 'Verify connection';
+
+  @override
+  String get watchVisualVerifyOnWatch =>
+      'Choose Verify connection on your watch.';
+
+  @override
+  String get watchVisualConnectionChecked => 'Peer confirmation received.';
+
+  @override
+  String get watchVisualUnpair => 'Unpair Watch';
+
+  @override
+  String get watchVisualUnpairExplanation =>
+      'Revoke this Watch connection? Your matches and assigned writers will not change.';
+
+  @override
+  String get watchVisualRevoked => 'Watch connection revoked.';
+
+  @override
+  String get watchVisualRecover => 'Recover pairing';
+
+  @override
+  String get watchVisualRecoverExplanation =>
+      'Start a new visual comparison. The previous pairing evidence is kept; matches will not change.';
+
+  @override
+  String get watchVisualVerify => 'Verify this watch visually';
+
+  @override
+  String get watchVisualLegacy =>
+      'Existing pairing kept. Confirm it visually to upgrade.';
+
+  @override
+  String get watchVisualReplace => 'Replace associated watch';
+
+  @override
+  String get watchVisualReplaceExplanation =>
+      'This changes the associated watch only. It does not change the authorized watch for any issued match.';
+
+  @override
+  String get watchVisualExpired => 'Pairing expired. Start a new session.';
+
+  @override
+  String get watchVisualCancelled => 'Pairing cancelled.';
+
+  @override
+  String get watchVisualStorage =>
+      'Pairing evidence could not be verified. No new pairing confirmed.';
 
   @override
   String get watchPairHint => 'Then confirm pairing on the watch.';

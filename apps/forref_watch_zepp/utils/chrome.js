@@ -161,9 +161,9 @@ export function fullButton(m, label, y, h, onClick, fill) {
   return button(m.pad, y, m.contentW, h, label, onClick, fill);
 }
 
-// Full-bleed home zone. No radius, no label, canvas color in both states.
-// The title and subtitle are separate text widgets so their sizes can differ.
-export function zoneButton(x, y, w, h, onClick, name, info) {
+// Round keeps the legacy empty zone. Rectangular Home gives the tap target
+// its own label; a separate widget on top would intercept Zepp touch events.
+export function zoneButton(x, y, w, h, onClick, name, info, label) {
   const fit = info ? (inside(info, x, y, w, h) ? 1 : 0) : -1;
   if (name) {
     console.log("FORREF_HIT name=" + name + " x=" + x + " y=" + y + " w=" + w + " h=" + h + " fit=" + fit);
@@ -175,10 +175,11 @@ export function zoneButton(x, y, w, h, onClick, name, info) {
     h: h,
     radius: 0,
     normal_color: CANVAS,
-    press_color: CANVAS,
-    color: TEXT_PRIMARY,
-    text: "",
-    text_size: 16,
+    press_color: label ? styleFor("neutral").press : CANVAS,
+    color: label ? label.color : TEXT_PRIMARY,
+    text: label ? label.text : "",
+    text_size: label ? label.size : 16,
+    ...(label ? { font: label.font, text_w: w - 32 } : {}),
     click_func: onClick,
   });
   shellOwned.push(node);
@@ -195,6 +196,24 @@ export function rule(x, y, w, h, color) {
   });
   shellOwned.push(node);
   return node;
+}
+
+export function gradientRule({ x, y, w, h }, start, end) {
+  // Use native color fills so the two-pixel line does not depend on Zeus
+  // shrinking a one-pixel image and firmware scaling it back up.
+  const steps = Math.min(16, w);
+  for (let i = 0; i < steps; i++) {
+    const left = Math.floor(w * i / steps);
+    const right = Math.floor(w * (i + 1) / steps);
+    const mix = steps === 1 ? 0 : i / (steps - 1);
+    let color = 0;
+    for (const shift of [16, 8, 0]) {
+      const a = (start >> shift) & 255;
+      const b = (end >> shift) & 255;
+      color |= Math.round(a + (b - a) * mix) << shift;
+    }
+    rule(x + left, y, right - left, h, color);
+  }
 }
 
 export function bindBack(isRoot) {
@@ -223,7 +242,8 @@ export function stack(m, title, rows) {
       button(slot.x, slot.y, slot.w, slot.h, row.label, row.action, row.fill, row.name || "stack-" + index, m);
     } else {
       const size = row.fitText ? installationLineSize(slot.w, slot.h, row.label) : Math.round(m.width * 0.038);
-      textAt(slot.x, slot.y, slot.w, slot.h, row.label, size, row.color || TEXT_PRIMARY);
+      const node = textAt(slot.x, slot.y, slot.w, slot.h, row.label, size, row.color || TEXT_PRIMARY);
+      if (row.onText) row.onText(node);
     }
   });
 }

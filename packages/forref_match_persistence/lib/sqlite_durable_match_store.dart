@@ -881,7 +881,53 @@ final class SqliteDurableMatchStore
   Future<WatchProvisionStageWrite> saveWatchProvisionPrepared(
     WatchProvisionPhoneStage stage,
   ) {
-    return _serialized(() async => _saveWatchProvisionPrepared(stage));
+    return _serialized(() async {
+      if (!await allowsLegacyWatchProvision(stage.matchId)) {
+        return const WatchProvisionStageRefused('match-document-local');
+      }
+      return _saveWatchProvisionPrepared(stage);
+    });
+  }
+
+  Future<bool> Function(String)? _legacyWatchProvisionAllowed;
+
+  /// The phone's setup store owns the issuance mode. Keep legacy preparation
+  /// and replay away from document scopes without changing the legacy wire.
+  void bindLegacyWatchProvisionGate(Future<bool> Function(String) allows) {
+    if (_legacyWatchProvisionAllowed != null) {
+      throw StateError('legacy Watch provision gate already bound');
+    }
+    _legacyWatchProvisionAllowed = allows;
+  }
+
+  Future<bool> allowsLegacyWatchProvision(String matchId) async {
+    final allows = _legacyWatchProvisionAllowed;
+    return allows == null || await allows(matchId);
+  }
+
+  /// Fences the local seal against legacy provision/authority. The phone
+  /// callback verifies association under this fence. This transaction does not
+  /// write: the callback's setup DB owns the atomic seal.
+  Future<String?> guardMatchDocumentIssuance({
+    required String matchId,
+    required Future<void> Function() seal,
+  }) {
+    return _serialized(() async {
+      _db.execute('BEGIN IMMEDIATE');
+      try {
+        if (_readWatchProvisionStageLocked(matchId) != null ||
+            _readConfigurationBindingLocked(matchId) != null ||
+            _readGenerationOneAuthorityRootLocked(matchId) != null ||
+            _matchHasCommittedRecordsLocked(matchId) ||
+            _readIdentityEventsLocked(matchId).isNotEmpty) {
+          return 'document-legacy-evidence';
+        }
+        await seal();
+        return null;
+      } finally {
+        _rollbackIfNeeded();
+      }
+    });
   }
 
   /// Removes CONFIG_PREPARED when no root and no sporting history exist.
@@ -1860,6 +1906,11 @@ final class SqliteDurableMatchStore
     required String principalId,
     bool selectedMatchAdmission = false,
   }) async {
+    if (!await allowsLegacyWatchProvision(matchId)) {
+      return const GenerationOneRootCommitFailure(
+        reason: 'match-document-local',
+      );
+    }
     var committed = false;
     var selectedReplay = false;
     _db.execute('BEGIN IMMEDIATE');

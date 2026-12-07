@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ACCENT, CANVAS, ROLES, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING, styleFor } from "../utils/theme.js";
@@ -21,6 +22,7 @@ const ROUTES = [
   "page/gt/ready/index.page",
   "page/gt/toss/index.page",
   "page/gt/match-live/index.page",
+  "page/gt/match-rehearsal/index.page",
   "page/gt/goal/index.page",
   "page/gt/match-controls/index.page",
   "page/gt/live/index.page",
@@ -149,11 +151,26 @@ test("filled turquoise and blue keep black labels in both states", () => {
   assert.ok(contrast(TEXT_PRIMARY, CANVAS) >= 7);
 });
 
+test("the launcher icon is the official mark for each screen shape", () => {
+  assert.equal(appJson.app.icon, "icon.png");
+  const official = {
+    "gt.s": ["124", "ecc4ea546921353177f88b9f19a301b1942970cedea5c02672f846f5c8498243"],
+    "gt.r": ["248", "626afe90626fa6d499b6b14de5b3bec8c4de7eafced730611280987dc611e52b"],
+  };
+  for (const [shape, [size, hash]] of Object.entries(official)) {
+    const bytes = readFileSync(new URL("../assets/" + shape + "/icon.png", import.meta.url));
+    const px = Number(size);
+    assert.equal(bytes.readUInt32BE(16), px);
+    assert.equal(bytes.readUInt32BE(20), px);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), hash);
+  }
+});
+
 test("the manifest still has the current routes and each one paints through the shared shell", () => {
   assert.deepEqual(appJson.targets.gt.module.page.pages, ROUTES);
   assert.equal(appJson.app.appId, 29566);
-  assert.equal(appJson.app.version.name, "1.0.48");
-  assert.equal(appJson.app.version.code, 48);
+  assert.equal(appJson.app.version.name, "1.0.122");
+  assert.equal(appJson.app.version.code, 122);
   for (const route of ROUTES) {
     const source = readFileSync(new URL("../" + route + ".js", import.meta.url), "utf8");
     assert.equal(source.includes("stack(") || source.includes("paintBase("), true, route);

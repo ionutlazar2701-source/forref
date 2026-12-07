@@ -1,0 +1,481 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forref_match_core/forref_match_core.dart';
+import 'package:match_core/match_core.dart';
+import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
+import 'package:referee_phone/infrastructure/database/local_match_database.dart';
+import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
+import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
+import 'package:referee_phone/match/new_match.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart';
+import 'package:referee_phone/officiate/watch_pairing_session.dart';
+import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
+import 'package:referee_phone/officiate/watch_transport_gateway.dart';
+import 'package:uuid/uuid.dart';
+
+const phone = '11111111-1111-4111-8111-111111111111';
+const watch = '22222222-2222-4222-8222-222222222222';
+const other = '33333333-3333-4333-8333-333333333333';
+const association = '44444444-4444-4444-8444-444444444444';
+const principal = 'referee-Ș';
+
+void main() {
+  late Directory root;
+  late LocalMatchDatabase db;
+  late MatchApplicationComposition composition;
+  late WatchSyncCoordinator sync;
+  late HttpClient http;
+
+  Future<void> start({
+    int port = 0,
+    void Function()? beforeRestore,
+  }) async {
+    sync = WatchSyncCoordinator()..provisionPort = port;
+    sync.bind(
+      storageRoot: root,
+      database: db,
+      boundary: composition.boundary,
+      phoneOriginDeviceId: phone,
+      principalId: principal,
+    );
+    beforeRestore?.call();
+    await sync.restore();
+  }
+
+  void storeAssociation({String recipient = watch, String id = association}) {
+    expect(
+        DeviceAssociationStore(root).commit(DeviceAssociationRecord(
+          associationId: id,
+          phoneInstallationId: phone,
+          watchInstallationId: recipient,
+          paired: true,
+        )),
+        isTrue);
+  }
+
+  setUp(() async {
+    root = Directory.systemTemp.createTempSync('forref-delivery-');
+    db = LocalMatchDatabase(NativeDatabase(File('${root.path}/setup.sqlite')));
+    composition = await MatchApplicationComposition.open(storageRoot: root);
+    MatchConfigurationBoundary(
+      database: db,
+      store: composition.boundary.durableStore,
+      rulesStore: MatchCompetitionRulesStore(root),
+      storageRoot: root,
+      localIssuerInstallationId: phone,
+      localPrincipalId: principal,
+    ).bind();
+    http = HttpClient();
+    await start();
+  });
+
+  tearDown(() async {
+    http.close(force: true);
+    await sync.close();
+    await db.close();
+    await composition.close();
+    root.deleteSync(recursive: true);
+  });
+
+  Future<Match> draft(String label, int minutes) async {
+    final seed = await db.createMatchDraft(DateTime.utc(2026, 12, 6));
+    final match = seed.copyWith(
+      teams: Teams(
+        home: seed.teams.home.copyWith(name: '$label Știința ⚽\uFFFD'),
+        away: seed.teams.away.copyWith(name: '$label Oaspeți'),
+      ),
+      settings: MatchSettings(halfDurationSeconds: minutes * 60),
+    );
+    await db.upsertMatch(match);
+    return match;
+  }
+
+  Map<String, Object?> packet({
+    String? matchId,
+    String? requestId,
+    String watchId = watch,
+    String associationId = association,
+  }) =>
+      {
+        'protocolVersion': 1,
+        'operation':
+            matchId == null ? 'configuration.list' : 'configuration.fetch',
+        'requestId': requestId ?? const Uuid().v4(),
+        'phoneInstallationId': phone,
+        'watchInstallationId': watchId,
+        'associationId': associationId,
+        if (matchId != null) 'matchId': matchId,
+      };
+
+  Future<Map<String, Object?>> post(Map<String, Object?> body) async {
+    final request = await http.postUrl(Uri.parse(
+      'http://${sync.endpoint}$forrefWatchTransportPath',
+    ));
+    request.write(jsonEncode(body));
+    final response = await request.close();
+    final text = await response.transform(utf8.decoder).join();
+    expect(text, isNot(contains('\uFFFD')));
+    final reply = jsonDecode(text) as Map<String, Object?>;
+    expect(response.statusCode,
+        ['prepared', 'verified'].contains(reply['disposition']) ? 200 : 409);
+    return reply;
+  }
+
+  test('explicit A45/B35/C30 offers and exact local loopback delivery',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final a = await draft('A45', 45);
+    final b = await draft('B35', 35);
+    final c = await draft('C30', 30);
+    final ids = [a.matchId, b.matchId, c.matchId];
+    expect(sync.listenerBinds, 1);
+    expect((await post(packet(matchId: a.matchId)))['reason'], 'not-offered');
+    for (final id in ids) {
+      expect(await sync.offerMatchDocument(id), 'offered');
+      expect(await db.readIssuedMatchDocument(id), isNull);
+    }
+    final listed = (await post(packet()))['matches']! as List;
+    expect(listed.map((entry) => (entry as Map)['matchId']), ids);
+    final bReply = await post(packet(matchId: b.matchId));
+    expect(bReply.containsKey('saved'), isFalse);
+    expect(bReply.containsKey('receipt'), isFalse);
+    expect(await db.readIssuedMatchDocument(a.matchId), isNull);
+    expect(await db.readIssuedMatchDocument(c.matchId), isNull);
+    for (final (match, minutes) in [(a, 45), (b, 35), (c, 30)]) {
+      final request = packet(matchId: match.matchId);
+      final received = await post(request);
+      expect(received['requestId'], request['requestId']);
+      expect(received['associationId'], association);
+      expect(received['documentHash'],
+          (await db.readIssuedMatchDocument(match.matchId))!.documentHash);
+      final doc = parseMatchDocumentV1(
+        received['canonical']! as String,
+        expectedRecipientInstallationId: watch,
+        expectedMatchId: match.matchId,
+      )!;
+      final header = parseAssignmentEnvelopeV2(doc.headerCanonical).document!;
+      expect(header.halfDurationMs, minutes * 60000);
+      expect(header.homeName, contains('Știința ⚽\uFFFD'));
+      expect(doc.genesis.recordCount, 0);
+      final store = composition.boundary.durableStore;
+      expect(await store.readCommittedForMatch(match.matchId), isEmpty);
+      expect(await store.readWatchProvisionStage(match.matchId), isNull);
+      expect(await store.readGenerationOneAuthorityRoot(match.matchId), isNull);
+      expect((await db.getMatch(match.matchId))!.events, isEmpty);
+    }
+    expect(sync.listenerBinds, 1);
+    expect((await post({...packet(), 'operation': 'memory.return'}))['reason'],
+        'disabled');
+    expect(
+        (await post({
+          ...packet(matchId: a.matchId),
+          'operation': 'configuration.verified'
+        }))['reason'],
+        'missing');
+  });
+
+  test('concurrent explicit offers never exceed the three-match catalogue',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final matches = [
+      for (final label in ['A45', 'B35', 'C30', 'D25']) await draft(label, 30)
+    ];
+    final results = await Future.wait(
+        matches.map((m) => sync.offerMatchDocument(m.matchId)));
+    expect(results.where((result) => result == 'offered'), hasLength(3));
+    expect(results.where((result) => result == 'capacity'), hasLength(1));
+    expect((await post(packet()))['matches'], hasLength(3));
+  });
+
+  test('phone restart binds the same endpoint and syncs without pairing',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final match = await draft('C30', 30);
+    final endpoint = Uri.parse('http://${sync.endpoint}');
+    final associationFile = DeviceAssociationStore(root).file;
+    final originalAssociation = associationFile.readAsStringSync();
+    expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    final original = await post(packet(matchId: match.matchId));
+    await sync.close();
+    http.close(force: true);
+    http = HttpClient();
+    await start(port: endpoint.port);
+
+    expect(sync.endpoint, endpoint.authority);
+    expect(sync.visualPairing!.sessionId, isNull);
+    expect(sync.visualPairing!.activeSessionId, association);
+    // Temporary offers expire across process restart; the pairing and issued
+    // document do not. Selecting the match again must replay the same bytes.
+    expect((await post(packet()))['matches'], isEmpty);
+    expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    final replay = await post(packet(matchId: match.matchId));
+    expect(replay['canonical'], original['canonical']);
+    expect(replay['documentHash'], original['documentHash']);
+    expect(associationFile.readAsStringSync(), originalAssociation);
+    expect(sync.listenerBinds, 1);
+  });
+
+  test('a temporarily busy startup port recovers without opening Settings',
+      () async {
+    storeAssociation();
+    await sync.close();
+    final blocker = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final port = blocker.port;
+    Future<void>? release;
+    try {
+      await start(
+        port: port,
+        beforeRestore: () => sync.visualPairing!.addListener(() {
+          if (sync.visualPairing!.status == 'offline') {
+            release ??= blocker.close(force: true);
+          }
+        }),
+      );
+      expect(release, isNotNull);
+      await release;
+      expect(sync.visualPairing!.activeSessionId, association);
+      expect(sync.visualPairing!.sessionId, isNull);
+      expect(sync.visualPairing!.status, 'idle');
+      expect(sync.listenerBinds, 1);
+      expect((await post(packet()))['disposition'], 'prepared');
+    } finally {
+      await (release ?? blocker.close(force: true));
+    }
+  });
+
+  test(
+      'HW-004 synthetic roster approaches the software cap without crossing it',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    TeamSquad squad(int count) => TeamSquad(players: [
+          for (var n = 1; n <= count; n++)
+            Player(
+              playerId: const Uuid().v4(),
+              shirtNumber: n,
+              name:
+                  '${List.filled(78, 'Ș').join()}${n.toString().padLeft(2, '0')}',
+            ),
+        ]);
+    final near = await draft('Near', 45);
+    final over = await draft('Over', 45);
+    await db.upsertMatch(
+        near.copyWith(squads: Squads(home: squad(24), away: squad(24))));
+    await db.upsertMatch(
+        over.copyWith(squads: Squads(home: squad(25), away: squad(25))));
+    for (final match in [near, over]) {
+      expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    }
+    final reply = await post(packet(matchId: near.matchId));
+    final size = utf8.encode(reply['canonical']! as String).length;
+    expect(size, inInclusiveRange(15500, maxMatchDocumentCanonicalBytes));
+    expect(
+        (await post(packet(matchId: over.matchId)))['reason'], 'document-size');
+    expect(await db.readIssuedMatchDocument(over.matchId), isNull);
+  });
+
+  test('wrong, missing, corrupt and stale association refuse both routes',
+      () async {
+    final a = await draft('A45', 45);
+    final legacy = newLocalMatch(DateTime.utc(2026, 12, 6)).copyWith(
+      teams: const Teams(
+        home: Team(teamId: pairHomeTeamId, name: 'Legacy home'),
+        away: Team(teamId: pairAwayTeamId, name: 'Legacy away'),
+      ),
+    );
+    await db.upsertMatch(legacy);
+    final legacyFile = File('${root.path}/$pairWatchCorrelationName');
+    final legacyBytes = jsonEncode({'matchId': legacy.matchId});
+    legacyFile.writeAsStringSync(legacyBytes, flush: true);
+    expect(await sync.offerMatchDocument(a.matchId), 'association');
+    final historical = File('${root.path}/forref_watch_visual_pair_v1.json');
+    historical.writeAsStringSync('historical-vpc', flush: true);
+    // Opening the listener can start a comparison. It does not write the
+    // current association, and neither the legacy proof nor the historical
+    // VPC file can admit a document.
+    expect(await sync.startVisualPairing(), isTrue);
+    expect((await post(packet()))['reason'], 'association-pending');
+    expect(
+        File('${root.path}/$deviceAssociationFileName').existsSync(), isFalse);
+    expect(historical.readAsStringSync(), 'historical-vpc');
+    storeAssociation();
+    await sync.restore();
+    expect(await sync.offerMatchDocument(a.matchId), 'offered');
+    expect(
+        (await post(packet(watchId: other)))['reason'], 'association-mismatch');
+    expect(
+        (await post(
+            packet(matchId: a.matchId, associationId: other)))['reason'],
+        'association-mismatch');
+    expect(
+        (await post({...packet(), 'matchId': a.matchId}))['reason'], 'message');
+    expect(
+        (await post(
+            {...packet(matchId: a.matchId), 'protocolVersion': 2}))['reason'],
+        'protocol-version');
+    final file = DeviceAssociationStore(root).file;
+    file.writeAsStringSync('{"partial":true}', flush: true);
+    expect((await post(packet(matchId: a.matchId)))['reason'],
+        'association-storage');
+    expect(await db.readIssuedMatchDocument(a.matchId), isNull);
+    expect(legacyFile.readAsStringSync(), legacyBytes);
+    expect(await db.readMatchDocumentOrigin(legacy.matchId), isNull);
+  });
+
+  test('revocation survives restart; only a newly approved peer may discover',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final draftMatch = await draft('A45', 45);
+    final id = draftMatch.matchId;
+    expect(await sync.offerMatchDocument(id), 'offered');
+    final issued = await post(packet(matchId: id));
+
+    Map<String, Object?> reconcile(String session,
+            {String candidate = watch, bool revoked = false}) =>
+        {
+          'protocolVersion': 2,
+          'operation': 'pair.visual.reconcile',
+          'sessionId': session,
+          'phoneInstallationId': phone,
+          'watchInstallationId': candidate,
+          'revoked': revoked,
+        };
+
+    expect(await sync.unpairVisualWatch(association), isTrue);
+    expect((await post(packet()))['reason'], 'association-revoked');
+    await sync.close();
+    await start();
+    expect((await post(reconcile(association)))['revoked'], isTrue);
+    expect((await post(packet(matchId: id)))['reason'], 'association-revoked');
+
+    Future<String> approve(String candidate) async {
+      expect(await sync.startVisualPairing(), isTrue);
+      final preview = await post({
+        'protocolVersion': 2,
+        'operation': 'pair.visual.poll',
+        'watchInstallationId': candidate,
+      });
+      final visual = (preview['visual']! as Map).cast<String, Object?>();
+      expect(visual.containsKey('mode'), isFalse);
+      expect(visual['phase'], 'compare');
+      final session = visual['sessionId']! as String;
+      expect(sync.visualPairing!.confirm(session), isTrue);
+      expect(
+          (await post({
+            'protocolVersion': 2,
+            'operation': 'pair.visual.ack',
+            'sessionId': session,
+            'phoneInstallationId': phone,
+            'watchInstallationId': candidate,
+          }))['disposition'],
+          'verified');
+      return session;
+    }
+
+    final same = await approve(watch);
+    expect(same, isNot(association));
+    expect((await post(packet()))['reason'], 'association-mismatch');
+    expect((await post(reconcile(association, revoked: true)))['reason'],
+        'association-mismatch');
+    expect(
+        (await post(
+            reconcile(same, candidate: other, revoked: true)))['reason'],
+        'association-mismatch');
+    expect(await sync.offerMatchDocument(id), 'offered');
+    expect((await post(packet(associationId: same)))['matches'], hasLength(1));
+    final replay = await post(packet(matchId: id, associationId: same));
+    expect(replay['canonical'], issued['canonical']);
+    expect(replay['documentHash'], issued['documentHash']);
+
+    expect((await post(reconcile(same, revoked: true)))['revoked'], isTrue);
+    expect((await post(packet(associationId: same)))['reason'],
+        'association-revoked');
+    final replacement = await approve(other);
+    expect(await sync.offerMatchDocument(id), 'recipient');
+    expect(
+        (await post(packet(
+            matchId: id,
+            watchId: other,
+            associationId: replacement)))['reason'],
+        'not-offered');
+    expect(
+        (await db.readIssuedMatchDocument(id))!.canonical, issued['canonical']);
+    expect(await composition.boundary.durableStore.readCommittedForMatch(id),
+        isEmpty);
+    expect(sync.listenerBinds, 1);
+  });
+
+  test('interrupted seal, lost response and fresh exchange keep exact bytes',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final a = await draft('A45', 45);
+    expect(await sync.offerMatchDocument(a.matchId), 'offered');
+    db.beforeDocumentSealCommitForTest = () async => throw StateError('cut');
+    expect((await post(packet(matchId: a.matchId)))['reason'], 'storage');
+    expect(await db.readIssuedMatchDocument(a.matchId), isNull);
+    expect(
+        (await db.readMatchDocumentOrigin(a.matchId))!.issuanceBinding, isNull);
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    db.beforeDocumentSealCommitForTest = () async {
+      entered.complete();
+      await release.future;
+    };
+    final lost = await http.postUrl(Uri.parse(
+      'http://${sync.endpoint}$forrefWatchTransportPath',
+    ));
+    lost.write(jsonEncode(packet(matchId: a.matchId)));
+    final interrupted = expectLater(lost.close(), throwsA(isA<StateError>()));
+    await entered.future;
+    lost.abort(StateError('receiver disconnected'));
+    release.complete();
+    await interrupted;
+    final retry = await post(packet(matchId: a.matchId));
+    db.beforeDocumentSealCommitForTest = null;
+    final exact = (await db.readIssuedMatchDocument(a.matchId))!;
+    expect(retry['documentHash'], exact.documentHash);
+    expect(retry['canonical'], exact.canonical);
+    await sync.close();
+    await start();
+    expect((await post(packet(matchId: a.matchId)))['reason'], 'not-offered');
+    expect(await sync.offerMatchDocument(a.matchId), 'offered');
+    expect(
+        (await post(packet(matchId: a.matchId)))['canonical'], exact.canonical);
+  });
+
+  test('a reused outstanding correlation cannot consume another match',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final a = await draft('A45', 45);
+    final b = await draft('B35', 35);
+    expect(await sync.offerMatchDocument(a.matchId), 'offered');
+    expect(await sync.offerMatchDocument(b.matchId), 'offered');
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    db.beforeDocumentSealCommitForTest = () async {
+      entered.complete();
+      await release.future;
+    };
+    final request = packet(matchId: a.matchId);
+    final inflight = post(request);
+    await entered.future;
+    try {
+      final crossed = await post({...request, 'matchId': b.matchId});
+      expect(crossed['reason'], 'request-conflict');
+    } finally {
+      release.complete();
+    }
+    expect((await inflight)['matchId'], a.matchId);
+    expect(await db.readIssuedMatchDocument(b.matchId), isNull);
+  });
+}

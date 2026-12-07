@@ -1,26 +1,39 @@
 import { getDeviceInfo } from "@zos/device";
-import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
-import { back } from "@zos/router";
+import { closeSync, openSync, O_APPEND, O_CREAT, O_RDWR, O_WRONLY, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from "@zos/fs";
+import { back, push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
-import { bindBack, button, clear, logDevice, paintBase, textAt } from "../../../utils/chrome";
+import { bindBack, button, clear, logDevice, paintBase, stack, textAt } from "../../../utils/chrome";
+import { createControlledDocumentFetch } from "../../../utils/controlled_document_fetch";
+import { checkDevice, connectDevice, createDeviceAssociation } from "../../../utils/device_association";
 import { PROVISION_ADMISSION_FILE, PROVISION_ROOT_FILE } from "../../../utils/goal_admission";
 import { readStoredText } from "../../../utils/goal_journal";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { createWatchProvisionAdmission } from "../../../utils/watch_provision";
-import { attachDeviceMessaging, nextLinkVisit, retireLinkVisit } from "../../../utils/device_messaging";
+import {
+  attachDeviceMessaging, isTemporaryLinkFailure, nextLinkVisit, requestWithLinkRecovery, retireLinkVisit,
+} from "../../../utils/device_messaging";
 import { deviceBuildLine } from "../../../utils/build_stamp";
 import { MATCH_REGISTRY_FILE } from "../../../utils/match_registry";
-import { ENROLL_ADMISSION_FILE, ENROLL_CORRELATION_FILE, ENROLL_ROOT_FILE, PAIR_ADMISSION_FILE, PAIR_CORRELATION_FILE, PAIR_ROOT_FILE, PROVISION_CORRELATION_FILE, PROVISION_PAGE_TIMEOUT_MS, TRANSFER_ADMISSION_FILE, TRANSFER_CORRELATION_FILE, TRANSFER_ROOT_FILE, confirmPairing, readProvisionEvidence, receiveMatch, runPrepare } from "../../../utils/provision_bridge";
+import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
+import { ENROLL_ADMISSION_FILE, ENROLL_CORRELATION_FILE, ENROLL_ROOT_FILE, PROVISION_CORRELATION_FILE, PROVISION_PAGE_TIMEOUT_MS, TRANSFER_ADMISSION_FILE, TRANSFER_CORRELATION_FILE, TRANSFER_ROOT_FILE, readProvisionEvidence, receiveMatch, runPrepare } from "../../../utils/provision_bridge";
 import {
   installationLineSize,
   resolveInstallationCard,
   splitInstallationId,
 } from "../../../utils/installation_label";
 import { witnessFromInfo } from "../../../utils/identity_witness";
-import { durablePath, readDurableText, resolveInstallation } from "../../../utils/installation_continuity";
+import { durablePath, readDurableInstallation, readDurableText, resolveInstallation } from "../../../utils/installation_continuity";
 import { place } from "../../../utils/geometry";
 import { t } from "../../../utils/text";
 import { ACCENT, TEXT_PRIMARY, TEXT_WARNING } from "../../../utils/theme";
+import { runVpcFsQualification } from "../../../utils/vpc_fs_qualification";
+import { runFesFileCheck } from "../../../utils/fes_file_record";
+
+const exchangeFs = { readFileSync, readdirSync, statSync, writeFileSync };
+const pairStore = createDeviceAssociation(exchangeFs);
+const receivedDocuments = createReceivedMatchDocuments(exchangeFs);
+const probeFs = { closeSync, openSync, O_APPEND, O_CREAT, O_RDWR, O_WRONLY, readFileSync, rmSync, statSync, writeFileSync, writeSync };
+const PAIR_POLL_MS = 1000;
 
 function fileStore(name) {
   const path = durablePath(name);
@@ -78,6 +91,21 @@ function statusLabel(status) {
   if (status === "conflict") return t("configKept");
   if (status === "phone-unreachable") return t("pairUnreachable");
   if (status === "writer-kept") return t("pairWriterKept");
+  if (status === "pair-checking") return t("pairChecking");
+  if (status === "pair-retry") return t("pairRetry");
+  if (status === "pair-failed") return t("pairFailed");
+  if (status === "pair-expired") return t("pairExpired");
+  if (status === "pair-kept") return t("pairKept");
+  if (status === "pair-unpaired") return t("pairUnpaired");
+  if (status === "pair-recovered") return t("pairRecovered");
+  if (status === "pair-verified") return t("pairConnectionVerified");
+  if (status === "pair-revocation-verified") return t("pairRevocationVerified");
+  if (status === "pair-peer-revoked") return t("pairPeerRevoked");
+  if (status === "pair-peer-evidence") return t("documentPairPhoneEvidence");
+  if (status === "pair-new-code") return t("pairNewCode");
+  if (status === "pair-cancelled") return t("pairComparisonClosed");
+  if (status === "pair-mismatch") return t("pairMismatch");
+  if (status === "paired") return t("paired");
   if (status === "locked") return t("stageLocked");
   if (status === "activated") return t("stageActivated");
   if (status === "recovery-required") return t("recoveryRequired");
@@ -123,11 +151,49 @@ function diagnosticCode(value, fallback) {
     : fallback;
 }
 
+function offerLabel(row, index) {
+  const display = row.label.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ");
+  const characters = Array.from(display);
+  const label = characters.length > 29
+    ? characters.slice(0, 20).join("") + "…" + characters.slice(-8).join("")
+    : display;
+  return (index + 1) + ". " + label;
+}
+
+const documentAssociationStatus = {
+  "association-installation": "documentPairInstallation",
+  "association-absent": "documentPairAbsent",
+  "association-unreadable": "documentPairUnreadable",
+  "association-conflict": "documentPairConflict",
+  "association-pending": "documentPairPending",
+  "association-mismatch": "documentPairMismatch",
+  "association-revoked": "documentPairRevoked",
+  "association-phone-evidence": "documentPairPhoneEvidence",
+};
+
+function watchAssociation(watchId) {
+  const installation = readDurableInstallation(exchangeFs);
+  if (!installation.ok || installation.id !== watchId) return { reason: "association-installation" };
+  const state = pairStore.read(watchId);
+  if (state.status !== "paired") {
+    return { reason: state.status === "uncertain" ? "association-unreadable" :
+      state.status === "revoked" ? "association-revoked" : "association-absent" };
+  }
+  const { sessionId, phoneInstallationId, watchInstallationId } = state.tuple;
+  return { peer: { associationId: sessionId, phoneInstallationId, watchInstallationId } };
+}
+
 Page({
   onInit() {
     this._view = { ok: false, id: "", reason: "", status: "" };
     this._busy = false;
     this._closed = false;
+    this._comparison = null;
+    this._pairPoll = null;
+    this._pairExpiry = null;
+    this._pairing = null;
+    this._documents = null;
+    this._documentClient = createControlledDocumentFetch({ fs: exchangeFs, association: watchAssociation });
     this._visit = 0;
     try {
       this._visit = nextLinkVisit(runningApp());
@@ -138,6 +204,10 @@ Page({
   },
   onDestroy() {
     this._closed = true;
+    this._documentClient.invalidate();
+    this._documents = null;
+    this._pairing = null;
+    this.clearPairComparison();
     console.log("FORREF_PROVISION page=destroy visit=" + this._visit);
     try {
       const retired = retireLinkVisit(runningApp(), this._visit);
@@ -203,6 +273,14 @@ Page({
   paint() {
     const m = logDevice("provision");
     clear();
+    if (this._documents) {
+      this.paintConfiguration(m);
+      return;
+    }
+    if (this._pairing) {
+      this.paintPhoneConnection(m);
+      return;
+    }
     paintBase(m);
     const view = this._view || { ok: false, id: "", reason: "exception", status: "unavailable" };
     const card = resolveInstallationCard(m);
@@ -249,10 +327,14 @@ Page({
       textAt(card.status.x, card.status.y, card.status.w, card.status.h, t("installationUnavailable"), 18, TEXT_WARNING);
     }
     button(card.action.x, card.action.y, card.action.w, card.action.h, t("provision"), () => this.start(), null, "provision-start", m);
-    button(card.back.x, card.back.y, card.back.w, card.back.h, t("back"), () => back(), null, "provision-back", m);
+    const gap = 6;
+    const backWidth = Math.floor((card.back.w - gap) / 3);
+    button(card.back.x, card.back.y, backWidth, card.back.h, t("back"), () => back(), null, "provision-back", m);
+    button(card.back.x + backWidth + gap, card.back.y, card.back.w - backWidth - gap, card.back.h,
+      t("matchDocuments"), () => this.openConfiguration(), null, "provision-documents", m);
     const confirm = place(m, card.back.y + card.back.h + 6, 40, card.back.w);
     if (confirm.ok) {
-      button(confirm.x, confirm.y, confirm.w, confirm.h, t("confirmPairing"), () => this.confirmPairing(), null, "provision-confirm", m);
+      button(confirm.x, confirm.y, confirm.w, confirm.h, t("phoneConnection"), () => this.openPhoneConnection(), null, "provision-phone", m);
       const receive = place(m, confirm.y + confirm.h + 6, 40, confirm.w);
       if (receive.ok) {
         button(receive.x, receive.y, receive.w, receive.h, t("receiveMatch"), () => this.receiveMatch(), null, "provision-receive", m);
@@ -278,11 +360,380 @@ Page({
   start() {
     this.begin("historical");
   },
-  confirmPairing() {
-    const before = historicalCorrelationSnapshot();
-    this._historicalText = before.text;
-    console.log("FORREF_PAIR tx=preflight historical=" + before.status + " bytes=" + before.bytes);
-    this.begin("pair");
+  openConfiguration() {
+    if (this._closed || this._busy || this._pairing || this._documents) return;
+    this._documents = { status: "documentTrial", catalogue: null };
+    this.paint();
+  },
+  closeConfiguration() {
+    if (this._closed || !this._documents) return;
+    this._documentClient.invalidate();
+    this._documents = null;
+    this._busy = false;
+    this.paint();
+  },
+  paintConfiguration(m) {
+    const at = this._documents;
+    if (at.local) return this.paintReceivedDocuments(m, at);
+    const rows = [{ label: t(at.status), color: TEXT_WARNING }];
+    if (!this._busy) {
+      rows.push({ label: t("listDocumentOffers"), action: () => this.requestConfiguration(at), name: "provision-documents-list" });
+      rows.push({ label: t("receivedMatches"), action: () => {
+        if (at !== this._documents || this._busy) return;
+        at.local = { ids: receivedDocuments.ids(), offset: 0 };
+        this.paint();
+      }, name: "provision-documents-local" });
+      if (at.managePairing) {
+        rows.push({ label: t("phoneConnection"), action: () => {
+          if (this._documents === at) this.openPhoneConnection();
+        }, name: "provision-documents-phone" });
+      }
+      const { catalogue } = at;
+      if (catalogue) {
+        catalogue.matches.forEach((row, index) => {
+          rows.push({
+            label: offerLabel(row, index),
+            action: () => {
+              if (catalogue === at.catalogue) return this.requestConfiguration(at, row.matchId);
+            },
+            name: "provision-document-offer-" + index,
+          });
+        });
+      }
+    }
+    rows.push({ label: t("back"), action: () => this.closeConfiguration(), name: "provision-documents-back" });
+    stack(m, t("matchDocuments"), rows);
+  },
+  paintReceivedDocuments(m, at) {
+    const local = at.local;
+    const backRow = {
+      label: t("back"), name: "provision-document-local-back", action: () => {
+        if (this._documents !== at || at.local !== local) return;
+        if (local.matchId) local.matchId = null;
+        else at.local = null;
+        this.paint();
+      },
+    };
+    const installation = readDurableInstallation(exchangeFs);
+    if (!installation.ok || installation.id !== this._view.id || !local.ids) {
+      return stack(m, t("receivedMatches"), [{ label: t("documentStorageUncertain") }, backRow]);
+    }
+    const read = (matchId) => receivedDocuments.read(installation.id, matchId).header;
+    if (local.matchId) {
+      const matchId = local.matchId;
+      const header = read(matchId);
+      return stack(m, t("receivedMatches"), header ? [
+        { label: header.homeName, fitText: true }, { label: header.awayName, fitText: true },
+        { label: (header.halfDurationMs / 60000) + " + " + (header.halfDurationMs / 60000) + "′" },
+        { label: t("receivedReadOnly"), color: TEXT_WARNING, fitText: true },
+        { label: t("rehearsalOpen"), name: "provision-open-rehearsal", action: () => {
+          if (at !== this._documents || local !== at.local || matchId !== local.matchId) return;
+          push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
+        } }, backRow,
+      ] : [{ label: t("documentStorageUncertain") }, backRow]);
+    }
+    const rows = local.ids.slice(local.offset, local.offset + 3).map((matchId, index) => {
+      const header = read(matchId);
+      const label = header ? header.homeName + " – " + header.awayName + " · " + (header.halfDurationMs / 60000) + "′"
+        : t("documentStorageUncertain");
+      return {
+        label: offerLabel({ label }, local.offset + index), name: "provision-local-match-" + index,
+        action: () => {
+          if (at !== this._documents || local !== at.local) return;
+          local.matchId = matchId;
+          this.paint();
+        },
+      };
+    });
+    if (!rows.length) rows.push({ label: t("noReceivedMatches") });
+    for (const [offset, label] of [[local.offset - 3, "receivedPrevious"], [local.offset + 3, "receivedNext"]]) {
+      if (offset >= 0 && offset < local.ids.length) rows.push({
+        label: t(label), action: () => {
+          if (at !== this._documents || local !== at.local) return;
+          local.offset = offset;
+          this.paint();
+        }, name: "provision-" + label,
+      });
+    }
+    stack(m, t("receivedMatches"), [...rows, backRow]);
+  },
+  async requestConfiguration(at, matchId) {
+    const app = runningApp();
+    const isCurrent = () => !this._closed && this._documents === at && app === runningApp() &&
+      !!app?.globalData && app.globalData.linkVisit === this._visit;
+    if (this._busy || !isCurrent()) return;
+    const watchId = this._view.id;
+    this._busy = true;
+    at.status = "checkingDocumentOffers";
+    at.managePairing = false;
+    if (!matchId) at.catalogue = null;
+    this.paint();
+    const options = {
+      watchId,
+      isCurrent,
+      request: (message) => requestWithLinkRecovery({
+        app, plugin: appPlugin, visit: this._visit, message, timeout: PROVISION_PAGE_TIMEOUT_MS,
+        isCurrent: () => {
+          if (!isCurrent()) return false;
+          const current = watchAssociation(watchId).peer;
+          return !!current && current.associationId === message.params.associationId &&
+            current.phoneInstallationId === message.params.phoneInstallationId &&
+            current.watchInstallationId === message.params.watchInstallationId;
+        },
+      }),
+    };
+    let result;
+    try {
+      result = matchId ? await this._documentClient.fetch({ ...options, matchId, offers: at.catalogue }) :
+        await this._documentClient.list(options);
+    } catch {
+      result = { ok: false };
+    }
+    if (!isCurrent()) return;
+    this._busy = false;
+    if (result.ok && result.catalogue) {
+      at.catalogue = result.catalogue;
+      at.status = result.catalogue.matches.length ? "chooseDocumentOffer" : "noDocumentOffers";
+    } else if (result.ok && result.verified) {
+      const current = watchAssociation(watchId).peer;
+      at.status = current?.associationId === result.verified.associationId &&
+          current.phoneInstallationId === result.verified.phoneInstallationId &&
+          receivedDocuments.retain(result.verified) ? "documentStoredOnWatch" : "documentStorageUncertain";
+    } else if (Object.prototype.hasOwnProperty.call(documentAssociationStatus, result.reason)) {
+      at.catalogue = null;
+      at.status = documentAssociationStatus[result.reason];
+      at.managePairing = true;
+    } else if (result.reason === "selection") {
+      at.catalogue = null;
+      at.status = "documentListAgain";
+    } else if (result.reason === "legacy-scope" || result.reason === "legacy-evidence") {
+      at.status = "documentLegacyKept";
+    } else if (isTemporaryLinkFailure(result.reason)) {
+      at.status = "documentLinkUnavailable";
+    } else {
+      at.status = "documentNotVerified";
+    }
+    this.paint();
+  },
+  openPhoneConnection() {
+    if (this._closed || this._busy || this._pairing) return;
+    this._documentClient.invalidate();
+    this._pairing = { watchId: this._view.id, status: "", intent: null, documents: !!this._documents };
+    this._documents = null;
+    this.paint();
+  },
+  closePhoneConnection(at) {
+    if (this._closed || this._pairing !== at) return;
+    this._pairing = null;
+    this._busy = false;
+    this.clearPairComparison();
+    if (at.documents) this.openConfiguration();
+    else this.paint();
+  },
+  ownsPairInstallation(at) {
+    if (this._closed || this._pairing !== at) return false;
+    const current = readDurableInstallation(exchangeFs);
+    return current.ok && current.id === at.watchId;
+  },
+  paintPhoneConnection(m) {
+    const at = this._pairing;
+    if (at.fileRecordOpen) {
+      this.paintFileRecord(m, at);
+      return;
+    }
+    if (at.fsQualification) {
+      this.paintFsQualification(m, at);
+      return;
+    }
+    const installed = this.ownsPairInstallation(at);
+    const state = installed && pairStore.read(at.watchId);
+    const stateLabel = !state ? "installationUnavailable" :
+      state.status === "uncertain" ? "documentPairUnreadable" :
+      state.status === "paired" ? "associationKept" : "documentPairAbsent";
+    const rows = [{ label: t(stateLabel), color: TEXT_WARNING }];
+    const action = (label, callback, name) => rows.push({ label: t(label), action: callback, name: "provision-phone-" + name });
+    if (at.intent) {
+      const intent = at.intent;
+      rows.push({ label: t("pairUnpairPrompt"), color: TEXT_WARNING });
+      if (installed) action("pairConfirmUnpair", () => this.completePairChange(at, intent), "confirm");
+      action("back", () => {
+        if (this._pairing !== at || at.intent !== intent) return;
+        at.intent = null;
+        this.paint();
+      }, "cancel");
+    } else {
+      const comparison = this._comparison && Date.now() < this._comparison.deadline ? this._comparison : null;
+      if (comparison) {
+        if (comparison.approved) rows.push({ label: t("pairChecking") });
+        else rows.push({ label: comparison.tuple.code, fitText: true }, { label: t("pairCompare"), color: TEXT_WARNING });
+      } else if (at.status) {
+        rows.push({ label: statusLabel(at.status), color: TEXT_WARNING });
+      }
+      if (!this._busy && state && !comparison) {
+        action("pairPhone", () => this.confirmPairing(at), "pair");
+        if (state.tuple) {
+          action("pairVerifyConnection", () => this.confirmPairing(at, true), "verify");
+        }
+        if (state.status === "paired") {
+          action("pairUnpairPhone", () => this.beginPairChange(at), "unpair");
+        }
+      }
+      if (comparison && !comparison.approved) action("pairCancelComparison", () => {
+        if (this._comparison === comparison) this.finishVisualPair(at, "pair-cancelled");
+      }, "cancel-comparison");
+      if (!this._busy && !comparison) action("fesFileRecord", () => {
+        if (this._pairing !== at || this._busy) return;
+        at.fileRecordOpen = true;
+        this.paint();
+      }, "file-record");
+      if (!this._busy && !comparison) action("pairFsQualification", () => {
+        if (this._pairing !== at || this._busy) return;
+        at.fsQualification = true;
+        this.paint();
+      }, "fs-qualification");
+      action("back", () => this.closePhoneConnection(at), "back");
+    }
+    stack(m, t("phoneConnection"), rows);
+  },
+  paintFileRecord(m, at) {
+    const report = at.fileReport || { classification: "not-run", bytes: "-", stat: "-", trailing: "-", writeReturn: "-" };
+    const run = (action) => {
+      if (this._closed || this._busy || this._pairing !== at || !at.fileRecordOpen) return;
+      at.fileReport = runFesFileCheck(probeFs, action);
+      const shown = at.fileReport;
+      console.log("FORREF_FES_FILE class=" + shown.classification + " bytes=" + shown.bytes + " stat=" + shown.stat +
+        " tail=" + shown.trailing + " write=" + shown.writeReturn);
+      this.paint();
+    };
+    stack(m, t("fesFileRecord"), [
+      { label: report.classification, color: TEXT_WARNING },
+      { label: report.bytes + "/" + report.stat + " · tail " + report.trailing + " · write " + report.writeReturn, fitText: true },
+      { label: t("fesFileMissing"), action: () => run("missing"), name: "provision-file-missing" },
+      { label: t("fesFileLong"), action: () => run("long"), name: "provision-file-long" },
+      { label: t("fesFileShort"), action: () => run("short"), name: "provision-file-short" },
+      { label: t("fesFileInvalid"), action: () => run("invalid"), name: "provision-file-invalid" },
+      { label: t("fesFileRead"), action: () => run("read"), name: "provision-file-read" },
+      { label: t("back"), action: () => { if (this._pairing === at) { at.fileRecordOpen = false; this.paint(); } }, name: "provision-file-back" },
+    ]);
+  },
+  paintFsQualification(m, at) {
+    const report = at.fsReport;
+    const backRow = { label: t("back"), action: () => {
+      if (this._pairing !== at) return;
+      at.fsQualification = false;
+      this.paint();
+    }, name: "provision-phone-fs-back" };
+    if (!report) {
+      stack(m, t("pairFsQualification"), [
+        { label: t("pairFsScratchOnly"), color: TEXT_WARNING },
+        { label: t("pairFsRun"), action: () => {
+          if (this._closed || this._busy || this._pairing !== at || !at.fsQualification || at.fsReport) return;
+          at.fsReport = runVpcFsQualification(probeFs);
+          at.fsIndex = 0;
+          this.paint();
+        }, name: "provision-phone-fs-run" },
+        backRow,
+      ]);
+      return;
+    }
+    const row = report[at.fsIndex];
+    const lines = (label, run) => run ? [
+      { label: label + " · " + run.stage + " · " + run.openType + " / " + run.error, fitText: true },
+      { label: "W " + run.requested + "/" + run.written + " · C " + run.close + " · R " + run.read +
+        " · P " + run.prefix + " · E " + run.exact, fitText: true },
+    ] : [];
+    stack(m, t("pairFsQualification") + " " + row.id + "/" + report.length, [
+      { label: row.pathKind + " · " + row.mode + " C" + (row.append ? " A" : "") },
+      { label: "flag " + (row.flag ?? "-") + " (" + row.bits.join("/") + ")" },
+      ...(row.flag === null ? [{ label: "flag-bindings-invalid", color: TEXT_WARNING }] : []),
+      ...lines(t("pairFsNew"), row.create),
+      ...lines(t("pairFsExisting"), row.existing),
+      { label: t("pairFsNext"), action: () => {
+        if (this._pairing !== at || !at.fsQualification) return;
+        at.fsIndex = (at.fsIndex + 1) % report.length;
+        this.paint();
+      }, name: "provision-phone-fs-next" },
+      backRow,
+    ]);
+  },
+  beginPairChange(at) {
+    if (this._busy || !this.ownsPairInstallation(at) || at.intent) return;
+    const current = pairStore.read(at.watchId);
+    if (current.status !== "paired") return;
+    at.intent = current.tuple;
+    this.paint();
+  },
+  completePairChange(at, intent) {
+    if (!intent || at.intent !== intent || !this.ownsPairInstallation(at)) return;
+    at.intent = null;
+    const revoked = pairStore.revoke(at.watchId, intent);
+    this.finishVisualPair(at, revoked ? "pair-unpaired" : "pair-failed");
+  },
+  async confirmPairing(at, verify = false) {
+    if (this._busy || !this.ownsPairInstallation(at) || at.intent || at.fileRecordOpen || at.fsQualification) return;
+    const app = runningApp();
+    const operation = {};
+    at.operation = operation;
+    const isCurrent = () => at.operation === operation && this.ownsPairInstallation(at) &&
+      runningApp() === app && app?.globalData?.linkVisit === this._visit;
+    this._busy = true;
+    const comparison = this._comparison;
+    at.status = "pair-checking";
+    this.paint();
+    const options = {
+      store: pairStore, watchId: at.watchId, isCurrent,
+      request: (message) => {
+        if (verify) return requestWithLinkRecovery({
+          app, plugin: appPlugin, visit: this._visit, message, timeout: PROVISION_PAGE_TIMEOUT_MS,
+          isCurrent: () => {
+            if (!isCurrent()) return false;
+            const current = pairStore.read(at.watchId);
+            return current.tuple?.sessionId === message.params.sessionId &&
+              current.tuple.phoneInstallationId === message.params.phoneInstallationId &&
+              current.tuple.watchInstallationId === message.params.watchInstallationId &&
+              (current.status === "revoked") === message.params.revoked;
+          },
+        });
+        const messaging = attachDeviceMessaging(app, appPlugin, this._visit);
+        if (!messaging) throw new Error("transport");
+        return messaging.request(message, { timeout: PROVISION_PAGE_TIMEOUT_MS });
+      },
+    };
+    let view;
+    try {
+      view = await (verify ? checkDevice(options) : connectDevice({ ...options, comparison }));
+    } catch {
+      view = { result: "pair-failed" };
+    }
+    if (this._closed || this._pairing !== at || at.operation !== operation) return;
+    if (!isCurrent()) return this.finishVisualPair(at, "pair-kept");
+    this.clearPairComparison();
+    if (view.comparison && Date.now() < view.comparison.deadline) {
+      this._comparison = view.comparison;
+      const remaining = view.comparison.deadline - Date.now();
+      this._pairExpiry = setTimeout(() => this.finishVisualPair(at, "pair-expired"), remaining);
+      if (remaining > PAIR_POLL_MS) this._pairPoll = setTimeout(() => this.confirmPairing(at), PAIR_POLL_MS);
+      this._busy = false;
+      at.status = "";
+      this.paint();
+      return;
+    }
+    this.finishVisualPair(at, view.comparison ? "pair-expired" : view.result);
+  },
+  clearPairComparison() {
+    if (this._pairPoll != null) clearTimeout(this._pairPoll);
+    if (this._pairExpiry != null) clearTimeout(this._pairExpiry);
+    this._pairPoll = null;
+    this._pairExpiry = null;
+    this._comparison = null;
+  },
+  finishVisualPair(at, status) {
+    if (this._closed || this._pairing !== at) return;
+    at.operation = null;
+    this._busy = false;
+    this.clearPairComparison();
+    at.status = status;
+    this.paint();
   },
   receiveMatch() {
     const before = historicalCorrelationSnapshot();
@@ -297,7 +748,8 @@ Page({
     this.begin("enroll");
   },
   begin(kind) {
-    if (this._busy || this._closed) return;
+    if (this._busy || this._closed || this._documents || this._pairing) return;
+    this.clearPairComparison();
     this._busy = true;
     const kept = this._view && this._view.ok && this._view.id ? this._view.id : "";
     if (!kept) {
@@ -306,9 +758,8 @@ Page({
       return;
     }
     const enroll = kind === "enroll";
-    const pairing = kind === "pair";
     const transfer = kind === "transfer";
-    const isolated = enroll || pairing || transfer;
+    const isolated = enroll || transfer;
     const app = runningApp();
     if (!app || !app.globalData) {
       this.finishPrepare(kept, { ok: false, reason: "app" }, transfer);
@@ -324,17 +775,15 @@ Page({
       this.finishPrepare(kept, { ok: false, reason: "device:messaging", hop: "device", category: "messaging" }, transfer);
       return;
     }
-    const namespace = transfer ? "transfer" : pairing ? "pair" : enroll ? "enroll" : "historical";
+    const namespace = transfer ? "transfer" : enroll ? "enroll" : "historical";
     console.log("FORREF_PROVISION messaging=ready visit=" + this._visit + " installation=" + kept + " namespace=" + namespace);
     const requestStore = transfer
       ? fileStore(TRANSFER_CORRELATION_FILE)
-      : pairing
-        ? fileStore(PAIR_CORRELATION_FILE)
-        : enroll
-          ? fileStore(ENROLL_CORRELATION_FILE)
-          : fileStore(PROVISION_CORRELATION_FILE);
-    const rootFile = transfer ? TRANSFER_ROOT_FILE : pairing ? PAIR_ROOT_FILE : enroll ? ENROLL_ROOT_FILE : PROVISION_ROOT_FILE;
-    const admissionFile = transfer ? TRANSFER_ADMISSION_FILE : pairing ? PAIR_ADMISSION_FILE : enroll ? ENROLL_ADMISSION_FILE : PROVISION_ADMISSION_FILE;
+      : enroll
+        ? fileStore(ENROLL_CORRELATION_FILE)
+        : fileStore(PROVISION_CORRELATION_FILE);
+    const rootFile = transfer ? TRANSFER_ROOT_FILE : enroll ? ENROLL_ROOT_FILE : PROVISION_ROOT_FILE;
+    const admissionFile = transfer ? TRANSFER_ADMISSION_FILE : enroll ? ENROLL_ADMISSION_FILE : PROVISION_ADMISSION_FILE;
     const deps = {
       loadInstallation: () => ({ ok: true, id: kept, reason: "" }),
       requestStore: requestStore,
@@ -355,7 +804,8 @@ Page({
         else resolve();
       }),
     };
-    const pending = transfer ? receiveMatch(deps) : pairing ? confirmPairing(deps) : runPrepare({
+    const pending = transfer ? receiveMatch(deps) : runPrepare({
+      route: enroll ? "enrollment" : "diagnostic",
       loadInstallation: deps.loadInstallation,
       requestStore: deps.requestStore,
       admission: deps.admission,

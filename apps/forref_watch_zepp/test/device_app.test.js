@@ -31,7 +31,7 @@ function listJs(dir, acc) {
   return acc;
 }
 
-test("the watch device bundle does not load ZML and registers App directly", () => {
+test("Watch boot stays ZML-free and only explicit transport pages import its plugin", () => {
   const app = readFileSync(join(root, "app.js"), "utf8");
   assert.equal(app.includes("App({"), true);
   assert.equal(app.includes("openDeviceApp"), false);
@@ -46,12 +46,15 @@ test("the watch device bundle does not load ZML and registers App directly", () 
   const link = join(root, "page/gt/link/index.page.js");
   const provision = join(root, "page/gt/provision/index.page.js");
   const select = join(root, "page/gt/select/index.page.js");
+  const rehearsal = join(root, "page/gt/match-rehearsal/index.page.js");
+  const transportPages = new Set([link, provision, select, rehearsal]);
   const specs = files
-    .filter((file) => file !== link && file !== provision && file !== select)
+    .filter((file) => !transportPages.has(file))
     .flatMap((file) => importSpecifiers(readFileSync(file, "utf8")));
   const offenders = specs.filter((spec) => spec.includes("@zeppos/zml") || spec.includes("device_messaging") || spec.includes("device_app"));
   assert.deepEqual(offenders, []);
-  for (const source of [readFileSync(link, "utf8"), readFileSync(provision, "utf8"), readFileSync(select, "utf8")]) {
+  for (const file of transportPages) {
+    const source = readFileSync(file, "utf8");
     assert.equal(source.includes('from "@zeppos/zml/3.0/module/messaging/plugin/app"'), true);
     assert.equal(source.includes("base-app"), false);
   }

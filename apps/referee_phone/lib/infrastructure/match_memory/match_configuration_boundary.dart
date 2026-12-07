@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:forref_match_core/forref_match_core.dart';
 import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
+import 'package:referee_phone/officiate/minimal_watch_association.dart';
+import 'package:referee_phone/officiate/verified_assignment_store.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
+import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
 export 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 
@@ -17,16 +22,90 @@ final class MatchConfigurationBoundary {
     required this.database,
     required this.store,
     required this.rulesStore,
+    this.storageRoot,
+    this.localIssuerInstallationId,
+    this.localPrincipalId,
   });
 
   final LocalMatchDatabase database;
   final SqliteDurableMatchStore store;
   final MatchCompetitionRulesStore rulesStore;
+  final Directory? storageRoot;
+  final String? localIssuerInstallationId;
+  final String? localPrincipalId;
 
   void bind() {
     database.bindConfigurationCommit(commitMatch);
     rulesStore.bindConfigurationCommit(commitRules);
+    rulesStore.bindDocumentRulesReader(database.readDocumentRules);
+    database.bindMatchDocumentIssuance(_issueDocument);
+    store.bindLegacyWatchProvisionGate(
+      (matchId) async => !await database.hasMatchDocumentScope(matchId),
+    );
     store.observeConfiguration = _observeStored;
+  }
+
+  Future<MatchDocumentV1> _issueDocument({
+    required String matchId,
+    required String recipientInstallationId,
+    required String principalId,
+    required String issuerInstallationId,
+    required String associationId,
+    required Future<MatchDocumentV1> Function() seal,
+  }) async {
+    final root = storageRoot;
+    if (root == null || issuerInstallationId != localIssuerInstallationId) {
+      throw ConfigurationFrozen('document-issuer');
+    }
+    if (principalId != localPrincipalId) {
+      throw ConfigurationFrozen('document-pairing');
+    }
+    if (!await database.hasMatchDocumentScope(matchId)) {
+      throw ConfigurationFrozen('document-origin');
+    }
+    late MatchDocumentV1 document;
+    final refusal = await store.guardMatchDocumentIssuance(
+      matchId: matchId,
+      seal: () async {
+        VerifiedWatchAssociation? pair;
+        try {
+          pair = DeviceAssociationStore(root).readVerified(
+            phoneInstallationId: issuerInstallationId,
+          );
+        } on Object {
+          throw ConfigurationFrozen('document-pairing');
+        }
+        if (pair == null ||
+            pair.associationId != associationId ||
+            pair.phoneInstallationId != issuerInstallationId ||
+            pair.watchInstallationId != recipientInstallationId) {
+          throw ConfigurationFrozen('document-pairing');
+        }
+        _requireNoLegacyOffer(root, matchId);
+        document = await seal();
+      },
+    );
+    if (refusal != null) throw ConfigurationFrozen(refusal);
+    return document;
+  }
+
+  void _requireNoLegacyOffer(Directory root, String matchId) {
+    bool absent(String path) =>
+        FileSystemEntity.typeSync(path, followLinks: false) ==
+        FileSystemEntityType.notFound;
+    final assignment =
+        '${root.path}/${VerifiedAssignmentStore.fileNameFor(matchId)}';
+    if (!absent(assignment) || !absent('$assignment.tmp')) {
+      throw ConfigurationFrozen('document-legacy-evidence');
+    }
+    final registry = File('${root.path}/${WatchTransferRegistry.fileName}');
+    if (!absent(registry.path) &&
+        (FileSystemEntity.typeSync(registry.path, followLinks: false) !=
+                FileSystemEntityType.file ||
+            WatchTransferRegistry(registry).resolveUnique(matchId)
+                is! WatchTransferAbsent)) {
+      throw ConfigurationFrozen('document-legacy-evidence');
+    }
   }
 
   Future<void> commitMatch(Match match, Future<void> Function() persist) async {
@@ -50,6 +129,18 @@ final class MatchConfigurationBoundary {
       matchId: matchId,
       propose: (stage) async {
         final match = await database.getMatch(matchId);
+        final documentRules = await database.readDocumentRules(matchId);
+        if (documentRules is CompetitionRulesUncertain) {
+          return _uncertain(match, stage);
+        }
+        if (documentRules is CompetitionRulesFound) {
+          return _observation(
+            match,
+            stage,
+            ensureOnly ? documentRules.rules : rules,
+            rulesExplicit: true,
+          );
+        }
         final snapshot = await rulesStore.readFileSnapshot();
         if (snapshot is RulesFileUncertain) return _uncertain(match, stage);
         if (_protectedRulesMissing(snapshot)) return _uncertain(match, stage);
@@ -67,7 +158,15 @@ final class MatchConfigurationBoundary {
           rulesExplicit: evidence is CompetitionRulesFound,
         );
       },
-      apply: persist,
+      apply: () async {
+        if (!await database.updateDocumentRules(
+          matchId,
+          rules,
+          ensureOnly: ensureOnly,
+        )) {
+          await persist();
+        }
+      },
     );
     if (result is ConfigurationChangeRefused) {
       throw ConfigurationFrozen(result.reason);

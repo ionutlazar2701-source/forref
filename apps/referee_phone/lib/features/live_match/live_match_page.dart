@@ -1,3 +1,4 @@
+import 'package:referee_phone/officiate/rehearsal_receipt_notice.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -276,6 +277,7 @@ class _LiveMatchPageState extends State<LiveMatchPage> {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              RehearsalReceiptNotice(matchId: widget.matchId),
               Text(
                 '$clock  $temporalLabel',
                 style: Theme.of(context).textTheme.headlineSmall,

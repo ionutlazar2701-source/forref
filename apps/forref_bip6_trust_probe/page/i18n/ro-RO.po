@@ -1,0 +1,53 @@
+msgid "idle"
+msgstr "Fără operații cripto la pornire"
+
+msgid "manual"
+msgstr "Teste cripto manuale"
+
+msgid "marker_empty"
+msgstr "Nicio încercare înregistrată"
+
+msgid "marker_uncertain"
+msgstr "Marcajul nu poate fi citit"
+
+msgid "marker_interrupted"
+msgstr "Incomplet"
+
+msgid "marker_recorded"
+msgstr "Înregistrat"
+
+msgid "api"
+msgstr "Verifică API-ul cripto"
+
+msgid "aes-create"
+msgstr "Creează instanța AES"
+
+msgid "aes-key"
+msgstr "Generează cheia AES"
+
+msgid "hmac-create"
+msgstr "Creează instanța HMAC"
+
+msgid "hmac-compute"
+msgstr "Calculează HMAC"
+
+msgid "puf-wrap"
+msgstr "Încapsulează prin PUF"
+
+msgid "puf-hmac-create"
+msgstr "Creează HMAC pentru PUF"
+
+msgid "puf-hmac-compute"
+msgstr "Calculează HMAC pentru PUF"
+
+msgid "qr_button"
+msgstr "Arată codul QR de test"
+
+msgid "qr_title"
+msgstr "Probă publică · fără secrete"
+
+msgid "qr_widget"
+msgstr "Widget QR"
+
+msgid "phone_scan"
+msgstr "Scanare pe telefon"

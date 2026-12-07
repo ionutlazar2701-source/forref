@@ -10,7 +10,6 @@ import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_transfer.dart';
-import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 
@@ -23,29 +22,22 @@ class WatchProvisionDebugSection extends StatefulWidget {
       _WatchProvisionDebugSectionState();
 }
 
-class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
-    with WidgetsBindingObserver {
+class _WatchProvisionDebugSectionState
+    extends State<WatchProvisionDebugSection> {
   final TextEditingController _installation = TextEditingController();
   WatchProvisionDebugBridge? _bridge;
-  WatchProvisionDebugBridge? _enrollBridge;
+  WatchProvisionDebugBridge? _observedTransfer;
   WatchSyncCoordinator? _sync;
   String _transferStatus = '';
+  ({String matchId, String status})? _documentOffer;
   List<Match> _matches = const [];
   String? _matchId;
   String _status = '';
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _installation.dispose();
-    _bridge?.stop();
-    _enrollBridge?.stop();
+    _observedTransfer?.removeListener(_onTransfer);
     _sync?.removeListener(_onSync);
     _sync?.detachUi();
     super.dispose();
@@ -76,14 +68,6 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _sync?.resumePairing();
-      _sync?.resumeTransfer();
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     if (!kDebugMode) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
@@ -91,6 +75,22 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
     final boundary = scope.matchApplication;
     final identity = scope.captureIdentity;
     final storage = scope.storageRoot;
+    final visual = _sync?.visualPairing;
+    final session = visual?.sessionId;
+    final association = visual?.associationState;
+    final attempt = switch (visual?.status) {
+      'waiting' => l10n.watchVisualOpen,
+      'compare' => l10n.watchVisualQuestion,
+      'approved' => l10n.watchVisualSaving,
+      'expired' => l10n.watchVisualExpired,
+      'cancelled' => l10n.watchVisualCancelled,
+      'storage' => l10n.watchVisualStorage,
+      'offline' => l10n.watchLinkOffline,
+      'checking' => l10n.watchVisualVerifyOnWatch,
+      'verified' => l10n.watchVisualConnectionChecked,
+      'unpaired' => l10n.watchVisualRevoked,
+      _ => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -99,14 +99,75 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
           ListTile(title: Text(l10n.watchProvisionUnavailable))
         else ...[
           ListTile(
-            title: Text(l10n.watchPairConnect),
-            subtitle: Text(_pairSubtitle(l10n)),
-            onTap: _connectWatch,
+            title: Text(switch (association) {
+              'associated' => l10n.watchVisualPaired,
+              'uncertain' => l10n.watchVisualEvidenceUncertain,
+              'revoked' => l10n.watchVisualNotAssociated,
+              'legacy' => l10n.watchVisualLegacy,
+              _ => l10n.watchVisualNotAssociated,
+            }),
+            subtitle: attempt == null ? null : Text(attempt),
           ),
+          if (association == 'associated' || association == 'revoked')
+            ListTile(
+              title: Text(l10n.watchVisualVerifyConnection),
+              onTap: session == null
+                  ? () => _sync?.verifyVisualConnection()
+                  : null,
+            ),
+          if (association == 'associated')
+            ListTile(
+              title: Text(l10n.watchVisualUnpair),
+              onTap: () => _confirmVisualAction(recover: false),
+            ),
+          if (association == 'uncertain')
+            ListTile(
+              title: Text(l10n.watchVisualRecover),
+              onTap: session == null
+                  ? () => _confirmVisualAction(recover: true)
+                  : null,
+            )
+          else
+            ListTile(
+              title: Text(l10n.watchPairConnect),
+              onTap: session == null ? () => _startVisual() : null,
+            ),
+          if (visual?.code case final String code)
+            ListTile(
+              title: SelectableText(code,
+                  style: Theme.of(context).textTheme.headlineMedium),
+              subtitle:
+                  visual!.replacing ? Text(l10n.watchVisualReplace) : null,
+            ),
+          if (session != null && visual!.canConfirm)
+            ListTile(
+              title: Text(l10n.watchVisualYes),
+              onTap: () => visual.confirm(session),
+            ),
+          if (session != null && visual!.canCancel)
+            ListTile(
+              title: Text(l10n.watchVisualNo),
+              onTap: () => visual.cancel(session),
+            ),
           ListTile(
             title: Text(l10n.watchTransferSend),
             subtitle: Text(_transferSubtitle(l10n)),
             onTap: _sendToWatch,
+          ),
+          ListTile(
+            title: Text(l10n.watchDocumentOffer),
+            subtitle: Text(
+                _documentOffer == null || _documentOffer?.matchId != _matchId
+                    ? l10n.watchDocumentChoose
+                    : switch (_documentOffer?.status) {
+                        'offered' => l10n.watchDocumentOffered,
+                        'association' => l10n.watchDocumentAssociation,
+                        'capacity' => l10n.watchDocumentCapacity,
+                        'offline' => l10n.watchLinkOffline,
+                        'recipient' => l10n.watchDocumentRecipient,
+                        _ => l10n.watchDocumentUnavailable,
+                      }),
+            onTap: _matchId == null ? null : _offerDocument,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -210,27 +271,6 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
     setState(() => _matchId = selected);
   }
 
-  String _pairSubtitle(AppLocalizations l10n) {
-    final link = _sync?.link ?? '';
-    if (link == 'offline') return l10n.watchLinkOffline;
-    if (link == 'reconnecting') return l10n.watchLinkReconnecting;
-    final result = _sync?.pairBridge?.pairingResult;
-    if (result == null) {
-      if (link == 'ready') return l10n.watchLinkReady;
-      if (link == 'paired') return l10n.watchLinkPaired;
-      return l10n.watchPairHint;
-    }
-    final stored = watchInstallationPreview(result.storedWriter);
-    final request = watchInstallationPreview(result.requestInstallation);
-    return switch (result.code) {
-      'waiting' => l10n.watchPairWaiting,
-      'verified' => l10n.watchPairVerified(request),
-      'replay' => l10n.watchPairReplay(request),
-      'writer-kept' => l10n.watchPairWriterKept(stored, request),
-      _ => l10n.watchPairFailed(result.reason),
-    };
-  }
-
   String _transferSubtitle(AppLocalizations l10n) {
     final result = _sync?.transferBridge?.transferResult;
     final stored = _sync?.entryFor(_matchId);
@@ -283,27 +323,20 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
       principalId: identity.authorityPrincipalId,
     );
     sync.noteLink('reconnecting');
-    await _bridge?.stop();
-    await _enrollBridge?.stop();
     final bridge = sync.requireTransferBridge();
-    bridge.removeListener(_onTransfer);
+    _observedTransfer?.removeListener(_onTransfer);
+    _observedTransfer = bridge;
     bridge.addListener(_onTransfer);
-    final opened = await sendMatchToWatch(
-      storageRoot: root,
-      database: database,
-      boundary: boundary,
-      phoneOriginDeviceId: identity.originDeviceId,
-      principalId: identity.authorityPrincipalId,
-      match: match,
-      transferBridge: bridge,
-      historicalBridge: _bridge,
-      pairBridge: sync.pairBridge,
-      enrollBridge: _enrollBridge,
-    );
-    final channel =
-        bridge.disposition == WatchProvisionBridgeDisposition.listening ||
-            sync.pairBridge?.disposition ==
-                WatchProvisionBridgeDisposition.listening;
+    final opened = await sync.serializeSession(() => sendMatchToWatch(
+          storageRoot: root,
+          database: database,
+          boundary: boundary,
+          phoneOriginDeviceId: identity.originDeviceId,
+          principalId: identity.authorityPrincipalId,
+          match: match,
+          transferBridge: bridge,
+        ));
+    final channel = sync.endpoint.isNotEmpty;
     if (opened.status == 'unpaired') {
       sync.noteLink('unpaired');
     } else if (channel) {
@@ -325,52 +358,54 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
     setState(() {});
   }
 
-  Future<void> _connectWatch() async {
-    final scope = AppScope.of(context);
-    final boundary = scope.matchApplication;
-    final identity = scope.captureIdentity;
-    final root = scope.storageRoot;
-    final database = scope.database;
-    final sync = _sync;
-    if (boundary == null || identity == null || root == null || sync == null) {
-      setState(() => _status = 'missing');
-      return;
-    }
-    sync.bind(
-      storageRoot: root,
-      boundary: boundary,
-      database: database,
-      phoneOriginDeviceId: identity.originDeviceId,
-      principalId: identity.authorityPrincipalId,
-    );
-    sync.noteLink('reconnecting');
-    await _bridge?.stop();
-    await _enrollBridge?.stop();
-    await sync.transferBridge?.stop();
-    final bridge = sync.requirePairBridge();
-    bridge.removeListener(_onPairing);
-    bridge.addListener(_onPairing);
-    final opened = await openWatchPairing(
-      storageRoot: root,
-      database: database,
-      boundary: boundary,
-      phoneOriginDeviceId: identity.originDeviceId,
-      principalId: identity.authorityPrincipalId,
-      pairBridge: bridge,
-      historicalBridge: _bridge,
-    );
-    sync.noteLink(
-      bridge.disposition == WatchProvisionBridgeDisposition.listening
-          ? 'ready'
-          : 'offline',
-    );
-    if (!mounted) return;
-    setState(() => _status = opened.line);
+  Future<void> _startVisual({bool recover = false}) async {
+    await _sync?.startVisualPairing(recover: recover);
   }
 
-  void _onPairing() {
-    if (!mounted) return;
-    setState(() {});
+  Future<void> _offerDocument() async {
+    final sync = _sync;
+    final matchId = _matchId;
+    if (sync == null || matchId == null) return;
+    final status = await sync.offerMatchDocument(matchId);
+    if (mounted) {
+      setState(() => _documentOffer = (matchId: matchId, status: status));
+    }
+  }
+
+  Future<void> _confirmVisualAction({required bool recover}) async {
+    final sync = _sync;
+    final associationId = sync?.visualPairing?.activeSessionId;
+    if (sync == null || (!recover && associationId == null)) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final l10n = AppLocalizations.of(context);
+        return AlertDialog(
+          title:
+              Text(recover ? l10n.watchVisualRecover : l10n.watchVisualUnpair),
+          content: Text(recover
+              ? l10n.watchVisualRecoverExplanation
+              : l10n.watchVisualUnpairExplanation),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.back),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                  recover ? l10n.watchVisualRecover : l10n.watchVisualUnpair),
+            ),
+          ],
+        );
+      },
+    );
+    if (!mounted || approved != true) return;
+    if (recover) {
+      await _startVisual(recover: true);
+    } else {
+      await sync.unpairVisualWatch(associationId!);
+    }
   }
 
   Future<void> _prepare() async {
@@ -383,16 +418,9 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
       if (item.matchId == _matchId) match = item;
     }
     final root = scope.storageRoot;
-    if (root == null || !mounted) return;
-    await _enrollBridge?.stop();
-    final bridge = _bridge ??
-        WatchProvisionDebugBridge(
-          boundary: boundary,
-          phoneOriginDeviceId: identity.originDeviceId,
-          correlationFile: File(
-            '${root.path}/forref_watch_provision_correlation_v1.json',
-          ),
-        );
+    final sync = _sync;
+    if (root == null || sync == null || !mounted) return;
+    final bridge = sync.diagnosticBridge;
     _bridge = bridge;
     if (match == null) {
       setState(() => _status = 'missing');
@@ -425,19 +453,16 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
     final identity = scope.captureIdentity;
     final root = scope.storageRoot;
     final match = _selectedMatch();
-    if (boundary == null || identity == null || root == null || match == null) {
+    final sync = _sync;
+    if (boundary == null ||
+        identity == null ||
+        root == null ||
+        match == null ||
+        sync == null) {
       setState(() => _status = 'missing');
       return;
     }
-    await _enrollBridge?.stop();
-    final bridge = _bridge ??
-        WatchProvisionDebugBridge(
-          boundary: boundary,
-          phoneOriginDeviceId: identity.originDeviceId,
-          correlationFile: File(
-            '${root.path}/forref_watch_provision_correlation_v1.json',
-          ),
-        );
+    final bridge = sync.diagnosticBridge;
     _bridge = bridge;
     final listening = await bridge.start(match.matchId);
     if (!mounted) return;
@@ -488,17 +513,12 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
     final identity = scope.captureIdentity;
     final root = scope.storageRoot;
     final database = scope.database;
-    if (boundary == null || identity == null || root == null) {
+    final sync = _sync;
+    if (boundary == null || identity == null || root == null || sync == null) {
       setState(() => _status = 'missing');
       return;
     }
-    final enroll = _enrollBridge ??
-        WatchProvisionDebugBridge(
-          boundary: boundary,
-          phoneOriginDeviceId: identity.originDeviceId,
-          correlationFile: File('${root.path}/$enrollWatchCorrelationName'),
-        );
-    _enrollBridge = enroll;
+    final enroll = sync.enrollmentBridge;
     final opened = await openWatchEnrollment(
       storageRoot: root,
       database: database,
@@ -507,7 +527,6 @@ class _WatchProvisionDebugSectionState extends State<WatchProvisionDebugSection>
       principalId: identity.authorityPrincipalId,
       installationId: _installation.text.trim(),
       enrollBridge: enroll,
-      historicalBridge: _bridge,
     );
     if (!mounted) return;
     setState(() => _status = opened.line);

@@ -6,6 +6,7 @@ export const TEXT_PRIMARY = 0xffffff;
 export const TEXT_SECONDARY = 0xb3cbd7;
 export const TEXT_WARNING = 0xc4a35a;
 export const ACCENT = 0x3fc3be;
+export const DIVIDER = 0x2796d6;
 
 export const ROLES = {
   primary: { normal: 0x3fc3be, press: 0xd7f6f5, text: 0x000000 },

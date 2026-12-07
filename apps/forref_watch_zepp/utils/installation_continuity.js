@@ -12,6 +12,11 @@ const ENROLL_ADMISSION_FILE = "forref_watch_enroll_v1.admission";
 const PAIR_CORRELATION_FILE = "forref_watch_pair_correlation_v1.txt";
 const PAIR_ROOT_FILE = "forref_watch_pair_v1.root";
 const PAIR_ADMISSION_FILE = "forref_watch_pair_v1.admission";
+export const PAIR_VISUAL_STAGE_FILE = "forref_watch_pair_v1.visual-stage";
+export const PAIR_VISUAL_RECEIPTS_FILE = "forref_watch_pair_v1.visual-receipts";
+export const PAIR_VISUAL_RECOVERY_PREFIX = "forref_watch_pair_v2.visual-";
+export const DEVICE_ASSOCIATION_FILE = "forref_device_association_v2.json";
+export const RECEIVED_DOCUMENT_PREFIX = "forref_received_document_v1.";
 const TRANSFER_CORRELATION_FILE = "forref_watch_transfer_correlation_v1.txt";
 const MATCH_REGISTRY_FILE = "forref_watch_match_registry_v1.txt";
 const TRANSFER_ROOT_FILE = "forref_watch_transfer_v1.root";
@@ -103,6 +108,9 @@ function survivingArtifact(name) {
     || name.indexOf("forref_watch_goal_") === 0
     || name.indexOf("forref_watch_controlled_") === 0
     || name.indexOf("forref_watch_lifecycle_") === 0
+    || name.indexOf(PAIR_VISUAL_RECOVERY_PREFIX) === 0
+    || name.indexOf(RECEIVED_DOCUMENT_PREFIX) === 0
+    || name === DEVICE_ASSOCIATION_FILE
     || name.indexOf("forref_watch_transfer_v1.") === 0
     || name === "forref_capture_bridge_001.journal";
 }
@@ -251,6 +259,8 @@ export function resolveInstallation(fs) {
   const pairCorrelation = filePair(fs, PAIR_CORRELATION_FILE);
   const pairRoot = filePair(fs, PAIR_ROOT_FILE);
   const pairAdmission = filePair(fs, PAIR_ADMISSION_FILE);
+  const pairVisual = combinePresence(pairPresence(filePair(fs, PAIR_VISUAL_STAGE_FILE)), pairPresence(filePair(fs, PAIR_VISUAL_RECEIPTS_FILE)));
+  const currentAssociation = pairPresence(filePair(fs, DEVICE_ASSOCIATION_FILE));
   const transferCorrelation = filePair(fs, TRANSFER_CORRELATION_FILE);
   const transferRoot = filePair(fs, TRANSFER_ROOT_FILE);
   const transferAdmission = filePair(fs, TRANSFER_ADMISSION_FILE);
@@ -270,7 +280,7 @@ export function resolveInstallation(fs) {
     journal: journalPresent ? (pairPresence(journal) === "unreadable" ? "unreadable" : "present") : "absent",
     context: pairPresence(context),
     enroll: enrollPresence(enrollCorrelation, enrollRoot, enrollAdmission),
-    pair: enrollPresence(pairCorrelation, pairRoot, pairAdmission),
+    pair: combinePresence(combinePresence(enrollPresence(pairCorrelation, pairRoot, pairAdmission), pairVisual), currentAssociation),
     transfer: combinePresence(enrollPresence(transferCorrelation, transferRoot, transferAdmission), pairPresence(transferRegistry)),
   };
   const admissionText = admission.data.text || admission.legacy.text;

@@ -11,16 +11,11 @@ import 'package:referee_phone/infrastructure/database/local_match_database.dart'
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/verified_assignment_store.dart';
+import 'package:referee_phone/officiate/watch_transport_gateway.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
-/// Debug loopback for the watch provision handshake.
-///
-/// The Zepp Side Service calls this port. The body is the canonical watch
-/// provision already stored by [MatchApplicationBoundary]. This is not a
-/// production transport.
-const int forrefWatchProvisionPort = 47221;
-
-const String forrefWatchProvisionPath = '/watch-provision/v1';
+export 'package:referee_phone/officiate/watch_transport_gateway.dart'
+    show forrefWatchProvisionPath, forrefWatchProvisionPort;
 
 final RegExp _uuid = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
@@ -84,6 +79,7 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     this.storageRoot,
     this.database,
     this.controlledSelectedActivation = false,
+    this.gateway,
     bool Function()? debugPermitted,
   }) : _debugPermitted = debugPermitted ?? (() => true) {
     _loadCorrelation();
@@ -91,10 +87,13 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
 
   final MatchApplicationBoundary boundary;
   final String phoneOriginDeviceId;
+
+  /// Standalone legacy loopback port, used by regression fixtures only.
   final int port;
   final File? correlationFile;
   final Directory? storageRoot;
   final LocalMatchDatabase? database;
+  final WatchTransportGateway? gateway;
 
   /// Development-only selected-match activation. General lock and activation
   /// requests stay on the historical handler and the watch side service.
@@ -113,7 +112,7 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
 
   final bool Function() _debugPermitted;
 
-  HttpServer? _server;
+  WatchLoopback? _standaloneLoopback;
   String? _matchId;
   String? _requestId;
   String? _installationId;
@@ -145,7 +144,9 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
 
   WatchProvisionBridgeDisposition get disposition => _disposition;
 
-  bool get isListening => _server != null;
+  bool get isListening =>
+      _disposition == WatchProvisionBridgeDisposition.listening &&
+      loopbackEndpoint.isNotEmpty;
 
   bool get acceptingFirstWriter => _acceptFirstWriter;
 
@@ -155,11 +156,8 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
 
   WatchTransferResult? get transferResult => _transferResult;
 
-  String get loopbackEndpoint {
-    final server = _server;
-    if (server == null) return '';
-    return '127.0.0.1:${server.port}';
-  }
+  String get loopbackEndpoint =>
+      gateway?.endpoint ?? _standaloneLoopback?.endpoint ?? '';
 
   Future<WatchProvisionDecision> prepareSavedMatch({
     required Match match,
@@ -196,52 +194,66 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     );
   }
 
-  Future<WatchProvisionBridgeDisposition> start(String matchId) async {
-    if (!_permitted) return _set(WatchProvisionBridgeDisposition.refused);
+  Future<WatchProvisionBridgeDisposition> start(String matchId) =>
+      _enqueue(() async {
+        final armed = await _armPrepared(matchId);
+        if (armed != null) return _set(armed);
+        return _bindLoopback();
+      });
+
+  Future<WatchProvisionBridgeDisposition> resumePairing() => _enqueue(() async {
+        if (!_acceptFirstWriter || _matchId == null) return _disposition;
+        return _bindLoopback();
+      });
+
+  Future<WatchProvisionBridgeDisposition?> _armPrepared(String matchId) async {
+    if (!_permitted) return WatchProvisionBridgeDisposition.refused;
+    if (!await boundary.durableStore.allowsLegacyWatchProvision(matchId)) {
+      return WatchProvisionBridgeDisposition.refused;
+    }
     final stage = await boundary.durableStore.readWatchProvisionStage(matchId);
-    if (stage == null) return _set(WatchProvisionBridgeDisposition.missing);
+    if (stage == null) return WatchProvisionBridgeDisposition.missing;
     if (_requestId != null && _matchId != null && _matchId != matchId) {
-      return _set(WatchProvisionBridgeDisposition.refused);
+      return WatchProvisionBridgeDisposition.refused;
     }
     _matchId = matchId;
-    return _bindLoopback();
+    return null;
   }
 
   /// Listens before a writer exists. The first valid watch request supplies it.
   Future<WatchProvisionBridgeDisposition> listenForPairing({
     required Match match,
     required String principalId,
-  }) async {
-    if (!_permitted) return _set(WatchProvisionBridgeDisposition.refused);
-    if (_requestId != null && _matchId != null && _matchId != match.matchId) {
-      return _set(WatchProvisionBridgeDisposition.refused);
-    }
-    _matchId = match.matchId;
-    _pairingMatch = match;
-    _pairingPrincipalId = principalId;
-    _acceptFirstWriter = true;
-    _notePairing(
-      code: 'waiting',
-      reason: '',
-      matchId: match.matchId,
-      requestInstallation: '',
-      storedWriter: '',
-    );
-    return _bindLoopback();
-  }
-
-  /// Restarts the pairing listener after the debug process resumes.
-  Future<WatchProvisionBridgeDisposition> resumePairing() {
-    if (!_acceptFirstWriter || _matchId == null || _matchId!.isEmpty) {
-      return Future<WatchProvisionBridgeDisposition>.value(_disposition);
-    }
-    return _bindLoopback();
-  }
+  }) =>
+      _enqueue(() async {
+        if (!_permitted) return _set(WatchProvisionBridgeDisposition.refused);
+        if (_requestId != null &&
+            _matchId != null &&
+            _matchId != match.matchId) {
+          return _set(WatchProvisionBridgeDisposition.refused);
+        }
+        _matchId = match.matchId;
+        _pairingMatch = match;
+        _pairingPrincipalId = principalId;
+        _acceptFirstWriter = true;
+        if (!isListening) {
+          _notePairing(
+            code: 'waiting',
+            reason: '',
+            matchId: match.matchId,
+            requestInstallation: '',
+            storedWriter: '',
+          );
+        }
+        return _bindLoopback();
+      });
 
   /// Archives the active transfer and clears it so the next match can start.
   ///
   /// The archived record stays in the registry. The stage row is not deleted.
-  Future<bool> releaseForNextMatch() async {
+  Future<bool> releaseForNextMatch() => _enqueue(_releaseForNextMatch);
+
+  Future<bool> _releaseForNextMatch() async {
     if (correlationNamespace != 'transfer') return false;
     if (_matchId == null || _matchId!.isEmpty) return true;
     final phase = _phase == 'verified' ? 'verified' : 'retry';
@@ -259,6 +271,7 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     _contentHash = null;
     _matchId = null;
     _phase = '';
+    _set(WatchProvisionBridgeDisposition.stopped);
     return true;
   }
 
@@ -268,69 +281,59 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
   /// only after `verified`. This does not lock or activate.
   Future<WatchProvisionBridgeDisposition> listenForTransfer(
     String matchId,
-  ) async {
-    _acceptTransferAck = true;
-    if (_matchId != null && _matchId!.isNotEmpty && _matchId != matchId) {
-      final released = await releaseForNextMatch();
-      if (!released) return _set(WatchProvisionBridgeDisposition.refused);
-    }
-    final started = await start(matchId);
-    if (started != WatchProvisionBridgeDisposition.listening) return started;
-    final stage = await boundary.durableStore.readWatchProvisionStage(matchId);
-    final document =
-        stage == null ? null : parseWatchProvisionV1(stage.canonical).document;
-    _contentHash = stage?.contentHash ?? _contentHash;
-    final remembered = _rememberVerified(matchId, stage?.contentHash ?? '');
-    _noteTransfer(
-      code: remembered || _phase == 'verified' ? 'replay' : 'waiting',
-      reason: _phase == 'verified' ? 'stored' : '',
-      matchId: matchId,
-      homeName: document?.homeName ?? '',
-      awayName: document?.awayName ?? '',
-      halfDurationMs: document?.halfDurationMs ?? 0,
-      contentHash: stage?.contentHash ?? '',
-    );
-    if (_phase != 'verified' && !await _saveRegistry('waiting')) {
-      return _set(WatchProvisionBridgeDisposition.refused);
-    }
-    return started;
-  }
-
-  /// Rebinds a transfer listener. A stored verification stays verified.
-  Future<WatchProvisionBridgeDisposition> resumeTransfer() {
-    if (!_acceptTransferAck || _matchId == null || _matchId!.isEmpty) {
-      return Future<WatchProvisionBridgeDisposition>.value(_disposition);
-    }
-    return listenForTransfer(_matchId!);
-  }
+  ) =>
+      _enqueue(() async {
+        _acceptTransferAck = true;
+        if (_matchId != null && _matchId!.isNotEmpty && _matchId != matchId) {
+          final released = await _releaseForNextMatch();
+          if (!released) return _set(WatchProvisionBridgeDisposition.refused);
+        }
+        final armed = await _armPrepared(matchId);
+        if (armed != null) return _set(armed);
+        final stage =
+            await boundary.durableStore.readWatchProvisionStage(matchId);
+        final document = stage == null
+            ? null
+            : parseWatchProvisionV1(stage.canonical).document;
+        _contentHash = stage?.contentHash ?? _contentHash;
+        final remembered = _rememberVerified(matchId, stage?.contentHash ?? '');
+        _noteTransfer(
+          code: remembered || _phase == 'verified' ? 'replay' : 'waiting',
+          reason: _phase == 'verified' ? 'stored' : '',
+          matchId: matchId,
+          homeName: document?.homeName ?? '',
+          awayName: document?.awayName ?? '',
+          halfDurationMs: document?.halfDurationMs ?? 0,
+          contentHash: stage?.contentHash ?? '',
+        );
+        if (_phase != 'verified' && !await _saveRegistry('waiting')) {
+          return _set(WatchProvisionBridgeDisposition.refused);
+        }
+        return _bindLoopback();
+      });
 
   Future<WatchProvisionBridgeDisposition> _bindLoopback() async {
-    if (_server != null) return _set(WatchProvisionBridgeDisposition.listening);
-    try {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
-      if (!server.address.isLoopback || server.address.address != '127.0.0.1') {
-        await server.close(force: true);
-        return _set(WatchProvisionBridgeDisposition.failed);
-      }
-      _server = server;
-      server.listen(_answer, onError: (Object _) {});
-      debugPrint(
-          'FORREF_PROVISION listening=$loopbackEndpoint match=$_matchId');
-      return _set(WatchProvisionBridgeDisposition.listening);
-    } on Object {
-      return _set(WatchProvisionBridgeDisposition.failed);
-    }
+    final shared = gateway;
+    final ready = shared != null
+        ? await shared.start()
+        : await (_standaloneLoopback ??=
+                WatchLoopback(port, path: forrefWatchProvisionPath))
+            .start(
+            handle,
+            diagnosticMatchId: () => _matchId ?? '',
+          );
+    return _set(ready
+        ? WatchProvisionBridgeDisposition.listening
+        : WatchProvisionBridgeDisposition.failed);
   }
 
-  Future<void> stop() async {
-    final server = _server;
-    _server = null;
-    if (server != null) {
-      debugPrint('FORREF_PROVISION stopped match=$_matchId');
-      await server.close(force: true);
-    }
-    _set(WatchProvisionBridgeDisposition.stopped);
-  }
+  /// Disarms a handler without closing the application gateway.
+  Future<void> stop() => _enqueue(() async {
+        final loopback = _standaloneLoopback;
+        _standaloneLoopback = null;
+        await loopback?.close();
+        _set(WatchProvisionBridgeDisposition.stopped);
+      });
 
   bool get _permitted => kDebugMode && _debugPermitted();
 
@@ -340,75 +343,31 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     return value;
   }
 
-  Future<void> _answer(HttpRequest request) async {
-    final response = request.response;
-    final started = DateTime.now();
-    try {
-      response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
-      response.headers.contentType = ContentType.json;
-      if (request.method == 'GET' &&
-          (request.uri.path == '/' ||
-              request.uri.path == forrefWatchProvisionPath)) {
-        response.statusCode = HttpStatus.ok;
-        _write(response, {
-          'disposition': 'listening',
-          'reason': 'listening',
-          'writes': 0,
-          'matchId': _matchId ?? '',
-          'saved': false,
-          'd1Certified': false,
-        });
-        debugPrint(
-          'FORREF_PROVISION tx=listen method=GET match=${_matchId ?? ''} writes=0',
-        );
-        return;
-      }
-      if (request.method != 'POST' ||
-          request.uri.path != forrefWatchProvisionPath) {
-        response.statusCode = HttpStatus.notFound;
-        _write(response, const {
-          'disposition': 'refused',
-          'reason': 'path',
-          'saved': false,
-          'd1Certified': false,
-        });
-        return;
-      }
-      final body = await _readBody(request);
-      final answer = await handle(body);
-      final disposition = answer['disposition'];
-      response.statusCode = disposition == 'prepared' ||
-              disposition == 'verified' ||
-              disposition == 'locked' ||
-              disposition == 'recorded'
-          ? HttpStatus.ok
-          : disposition == 'unavailable'
-              ? HttpStatus.serviceUnavailable
-              : HttpStatus.conflict;
-      _write(response, answer);
-      debugPrint(
-        'FORREF_PROVISION tx=response disposition=$disposition reason=${answer['reason'] ?? ''} http=${response.statusCode} elapsed=${DateTime.now().difference(started).inMilliseconds}',
-      );
-    } on Object {
-      response.statusCode = HttpStatus.internalServerError;
-      _write(response, const {
-        'disposition': 'unavailable',
-        'reason': 'bridge',
-        'durable': false,
-        'saved': false,
-        'd1Certified': false,
-      });
-      debugPrint('FORREF_PROVISION tx=recover reason=bridge http=500');
-    } finally {
-      await response.close();
-    }
-  }
-
-  Future<Map<String, Object?>> handle(Map<String, Object?>? body) {
-    final run = _serial.then((_) => _handle(body));
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final run = _serial.then((_) => action());
     _serial = run.then((_) {}, onError: (Object _, StackTrace __) {});
     return run;
   }
+
+  Future<Map<String, Object?>> handle(Map<String, Object?>? body) =>
+      _enqueue(() => _handle(body));
+
+  Future<Map<String, Object?>> handleRouted(
+    Map<String, Object?>? body, {
+    bool diagnostic = false,
+  }) =>
+      _enqueue(() async {
+        if (!isListening) return _refused('missing');
+        final matchId = _matchId;
+        if (diagnostic && matchId != null) {
+          final refusal = _historicalAuthorityRefusal(matchId);
+          if (refusal != null) return _refused(refusal);
+          if (_assignmentEvidence(matchId) is! AssignmentEvidenceAbsent) {
+            return _refused('historical-authority');
+          }
+        }
+        return _handle(body);
+      });
 
   Future<Map<String, Object?>> _handle(Map<String, Object?>? body) async {
     if (_correlationBroken) return _refused('correlation-corrupt');
@@ -430,6 +389,11 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     }
     if (operation == 'selected-lock' || operation == 'selected-activation') {
       if (!_selectedActivationOpen) return _refused('prepare-only');
+      final selected = body['matchId'];
+      if (selected is String &&
+          !await boundary.durableStore.allowsLegacyWatchProvision(selected)) {
+        return _refused('match-document-local');
+      }
       return answerSelectedWatchAdmission(
         operation: operation,
         body: body,
@@ -442,6 +406,9 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
     }
     final matchId = _matchId;
     if (matchId == null) return _refused('missing');
+    if (!await boundary.durableStore.allowsLegacyWatchProvision(matchId)) {
+      return _refused('match-document-local');
+    }
     final hintedMatch = body['matchId'];
     final successorHint = _acceptTransferAck &&
         operation == 'pending' &&
@@ -1517,26 +1484,4 @@ _WitnessClaim _witnessClaim(Object? witness) {
     digestVersion: version as int,
     sourceBuilds: sourceBuilds,
   );
-}
-
-Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
-  final chunks = <int>[];
-  await for (final chunk in request) {
-    chunks.addAll(chunk);
-    if (chunks.length > 16384) return null;
-  }
-  if (chunks.isEmpty) return null;
-  try {
-    final decoded = jsonDecode(utf8.decode(chunks));
-    if (decoded is Map) return decoded.cast<String, Object?>();
-  } on FormatException {
-    return null;
-  }
-  return null;
-}
-
-void _write(HttpResponse response, Map<String, Object?> body) {
-  final bytes = utf8.encode(jsonEncode(body));
-  response.contentLength = bytes.length;
-  response.add(bytes);
 }

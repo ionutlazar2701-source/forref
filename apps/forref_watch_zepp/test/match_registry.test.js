@@ -12,7 +12,7 @@ import {
   transferRootName,
 } from "../utils/match_registry.js";
 import { canonicalAssignmentEnvelopeV2 } from "../utils/assignment_envelope.js";
-import { receiveMatch } from "../utils/provision_bridge.js";
+import { GET_WATCH_PROVISION_V1, receiveMatch } from "../utils/provision_bridge.js";
 import { canonicalWatchProvisionV1 } from "../utils/watch_provision.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import { platformFile, platformPaths, readFileSync as watchRead, resetPlatformFiles, statSync, writeFileSync } from "./platform/fs_backend.js";
@@ -123,7 +123,7 @@ test("successive receives keep A45, B35 and C30 memory and score isolated", asyn
       assignmentFs,
       registry: registry,
       request: (message) => {
-        if (message.method === "GET_WATCH_PROVISION_V1") {
+        if (message.method === GET_WATCH_PROVISION_V1) {
           return Promise.resolve({
             disposition: "prepared",
             schema: "forref.watch-provision.v1",
@@ -187,7 +187,7 @@ test("successive receives keep A45, B35 and C30 memory and score isolated", asyn
   const page = readFileSync(new URL("../page/gt/select/index.page.js", import.meta.url), "utf8");
   assert.equal(page.includes("readOperationalCatalogue"), true);
   assert.equal(page.includes("readMatchRegistry"), false);
-  assert.equal(page.includes("availableMatches"), true);
+  assert.equal(page.includes('t("matchesList")'), true);
   assert.equal(page.includes("configVerified"), true);
   assert.equal(page.includes('t("fixture")'), false);
   assert.equal(page.includes("SUBMIT_WATCH_LOCK_V1"), false);

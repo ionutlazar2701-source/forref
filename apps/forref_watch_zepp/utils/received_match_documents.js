@@ -1,0 +1,78 @@
+import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
+import { MAX_DOCUMENT_BYTES } from "./controlled_document_wire.js";
+import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
+import { durablePath, RECEIVED_DOCUMENT_PREFIX } from "./installation_continuity.js";
+import { parseMatchDocumentV1 } from "./match_document_v1.js";
+import { readRehearsalReceipt } from "./rehearsal_archive.js";
+import { utf8Bytes } from "./sha256_hex.js";
+import { validVisualId } from "./visual_pair_wire.js";
+
+const schema = "forref.received-document.v1";
+const limit = MAX_DOCUMENT_BYTES * 3 + 512; // ASCII-escaped UTF-8 content and envelope.
+const suffix = ".json";
+const pathFor = (id) => durablePath(RECEIVED_DOCUMENT_PREFIX + id + suffix);
+
+function encode(phoneId, document) {
+  return JSON.stringify({
+    schema, phoneInstallationId: phoneId, documentHash: document.documentHash, canonical: document.canonical,
+  }).replace(/[^\x00-\x7f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+}
+
+function parse(canonical, watchId, matchId) {
+  if (typeof canonical !== "string" || utf8Bytes(canonical).length > MAX_DOCUMENT_BYTES) return null;
+  return parseMatchDocumentV1(canonical, { expectedRecipientInstallationId: watchId, expectedMatchId: matchId });
+}
+
+// Configuration copies are not a Match Memory port, receipt, or readiness
+// proof. This namespace has no sporting writer and is never read by one.
+export function createReceivedMatchDocuments(fs) {
+  function read(watchId, matchId) {
+    if (!validVisualId(matchId) || !validVisualId(watchId)) return { status: "uncertain" };
+    const stored = readExchangeFile(fs, pathFor(matchId), limit);
+    if (stored.status !== "read") return stored;
+    try {
+      const { canonical, phoneInstallationId } = JSON.parse(stored.text);
+      const document = parse(canonical, watchId, matchId);
+      if (document && validVisualId(phoneInstallationId) && phoneInstallationId !== watchId &&
+          encode(phoneInstallationId, document) === stored.text) {
+        const { document: header } = parseAssignmentEnvelopeV2(document.headerCanonical, true);
+        return { status: "read", document, header, phoneInstallationId };
+      }
+    } catch { /* Leave uncertain bytes in place. */ }
+    return { status: "uncertain" };
+  }
+  return {
+    read,
+    ids() {
+      try {
+        const files = fs.readdirSync({ path: "data://" });
+        if (!Array.isArray(files)) return null;
+        const ids = new Set();
+        for (const entry of files) {
+          if (typeof entry !== "string") return null;
+          const name = entry.split("/").pop();
+          if (!name.startsWith(RECEIVED_DOCUMENT_PREFIX)) continue;
+          const id = name.slice(RECEIVED_DOCUMENT_PREFIX.length, -suffix.length);
+          if (!name.endsWith(suffix) || !validVisualId(id)) return null;
+          ids.add(id);
+        }
+        return [...ids].sort();
+      } catch {
+        return null;
+      }
+    },
+    retain({ phoneInstallationId, watchInstallationId, matchId, document }) {
+      if (!validVisualId(phoneInstallationId) || !validVisualId(watchInstallationId) ||
+          phoneInstallationId === watchInstallationId || !validVisualId(matchId)) return false;
+      const verified = parse(document?.canonical, watchInstallationId, matchId);
+      if (!verified || verified.documentHash !== document.documentHash) return false;
+      const previous = read(watchInstallationId, matchId);
+      if (previous.status === "read") {
+        return previous.document.canonical === verified.canonical && previous.phoneInstallationId === phoneInstallationId;
+      }
+      if (previous.status !== "absent" ||
+          readRehearsalReceipt(fs, matchId).status !== "absent") return false;
+      return writeExchangeFile(fs, pathFor(matchId), encode(phoneInstallationId, verified), limit);
+    },
+  };
+}
