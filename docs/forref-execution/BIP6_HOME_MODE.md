@@ -8,6 +8,16 @@ Each label belongs to its native button; no text widget covers the touch area. T
 
 The launcher icon is the official FORREF mark from the design library. Square watches, including Bip 6, use the 124×124 file because that is the Bip 6 launcher size, so the packager keeps it instead of scaling another image. Round watches use the 248×248 file.
 
+## Bip 6 preview 126
+
+Officiate and Settings draw before they read match files. Officiate shows **MATCHES LIST** and **LOADING MATCHES**, then fills the verified rows from one catalogue read. Opening the list again in the same session draws those remembered rows first and reads again after the screen is up. Settings shows its menu with **ACTIVATION TEST READING**, then replaces that line from the gate file. Train is unchanged. The matches page still carries the match reader, so its package is larger than Train; the catalogue read is no longer in front of the first paint. Opening a match still checks that match's own files.
+
+Install **in place** via **Zepp → Profile → Amazfit Bip 6 → Developer Mode** using `FORREF-1.0.126-Bip6-install.png`. It expires **15 December 2026 at 00:38:35 EET (Europe/Bucharest)**. Do not uninstall or clear storage. App ID `29566`; this updates the prior UI-only preview and does not include the experimental watch-to-phone voice request.
+
+The package stamp is `bip6-list-126` at functional revision `a56c283cd765b368db38402c6b308e2f2c2a2003` on the isolated preview source. `29566-FORREF-1.0.126-20261207223830.zab` has SHA-256 `07f9b8fb41ee3e2653877bcaea0cc8d1948d64aa29faa93da6f47b5815b856cf`.
+
+**LOCAL GATE REQUIRED:** On a physical Bip 6, from Home, tap Train, then Officiate, then Settings, returning Home between taps. Train stays immediate. Officiate shows MATCHES LIST at once and then the stored matches. Settings shows its menu at once and then the stored activation line. Open one listed match and confirm it is the real match. No phone app update is needed.
+
 ## Bip 6 preview 125
 
 Install **in place** via **Zepp → Profile → Amazfit Bip 6 → Developer Mode** using `FORREF-1.0.125-Bip6-install.png`. It expires **14 December 2026 at 21:32:40 EET (Europe/Bucharest)**. Do not uninstall or clear storage. App ID `29566`; this updates the prior UI-only preview and does not include the experimental watch-to-phone voice request.
