@@ -257,7 +257,7 @@ export function layoutHome(info) {
 }
 
 // Figma Shape=Rectangular: equal primary rows, a shorter Settings row, and
-// two hairlines. Fit below the native status bar without scrolling on Bip 6.
+// two dividers. Fit below the native status bar without scrolling on Bip 6.
 export function layoutRectHome(info) {
   const inset = Math.min(32, Math.max(SAFE_MARGIN, Math.floor((info.width - 216) / 2)));
   const bottom = info.height - 32;
@@ -272,13 +272,13 @@ export function layoutRectHome(info) {
   const rect = (y, h) => ({ x: inset, y, w, h });
   const divider = (y) => {
     const width = Math.min(320, w);
-    return { x: Math.floor((info.width - width) / 2), y, w: width, h: 1 };
+    return { x: Math.floor((info.width - width) / 2), y, w: width, h: gap > 0 ? 2 : 1 };
   };
   const train = rect(top + (bottom - top - fixed) % 2, primaryH);
   const first = divider(train.y + train.h + gap);
-  const officiate = rect(first.y + first.h + gap, primaryH);
+  const officiate = rect(first.y + 1 + gap, primaryH);
   const second = divider(officiate.y + officiate.h + gap);
-  const settings = rect(second.y + second.h + gap, settingsH);
+  const settings = rect(second.y + 1 + gap, settingsH);
   return { train, officiate, settings, dividers: [first, second] };
 }
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { statSync } from "node:fs";
 import { register } from "node:module";
 import { inside } from "../utils/geometry.js";
-import { ACCENT, CANVAS, TEXT_PRIMARY, TEXT_SECONDARY } from "../utils/theme.js";
+import { ACCENT, CANVAS, DIVIDER, TEXT_PRIMARY, TEXT_SECONDARY } from "../utils/theme.js";
 import { emitKey, KEY_BACK, KEY_EVENT_CLICK, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
 
 register("./platform/zos_hooks.js", import.meta.url);
@@ -28,43 +28,59 @@ function render(t, { locale = "", device } = {}) {
 
 test("Bip 6 paints the three Figma rows and each full touch target opens the right page", (t) => {
   const widgets = render(t);
-  const labels = widgets("text");
-  assert.deepEqual(labels.map((label) => label.text), ["Train", "Officiate", "Settings"]);
-  assert.deepEqual(labels.map((label) => [label.text_size, label.h, label.color]), [
-    [32, 40, TEXT_PRIMARY], [32, 40, TEXT_PRIMARY], [20, 28, TEXT_SECONDARY],
-  ]);
-  assert.ok(labels.every((label) => label.align_h === "center-h" && label.align_v === "center-v"));
   const rows = widgets("button");
+  assert.deepEqual(rows.map(({ text }) => text), ["Train", "Officiate", "Settings"]);
+  assert.deepEqual(rows.map(({ text_size, color }) => [text_size, color]), [
+    [32, TEXT_PRIMARY], [32, TEXT_PRIMARY], [20, TEXT_SECONDARY],
+  ]);
+  assert.equal(widgets("text").length, 0, "no text layer can cover a touch target");
+  assert.equal(widgets("image").length, 0);
   assert.deepEqual(rows.map(({ x, y, w, h }) => [x, y, w, h]), [
     [32, 96, 326, 96], [32, 225, 326, 96], [32, 354, 326, 64],
   ]);
-  rows.forEach((row, i) => {
-    const label = labels[i];
-    assert.ok(inside({ width: 390, height: 450 }, row.x, row.y, row.w, row.h));
-    assert.equal(label.y + label.h / 2, row.y + row.h / 2);
-    assert.equal(label.x + label.w / 2, row.x + row.w / 2);
-    assert.equal(row.normal_color, CANVAS);
-    row.click_func();
+  const targets = ["page/gt/train/index.page", "page/gt/select/index.page", "page/gt/settings/index.page"];
+  const tap = (x, y) => {
+    const top = liveWidgets().reverse().find(({ props: p }) =>
+      p.x <= x && x < p.x + p.w && p.y <= y && y < p.y + p.h);
+    top?.props.click_func?.();
+  };
+  rows.forEach(({ x, y, w, h, font, normal_color, press_color }, i) => {
+    assert.ok(inside({ width: 390, height: 450 }, x, y, w, h));
+    assert.equal(normal_color, CANVAS);
+    assert.notEqual(press_color, normal_color, "a tap has visible pressed feedback");
+    assert.equal(font, "fonts/home-mode-medium.ttf");
+    assert.ok(statSync(new URL("../assets/gt.s/" + font, import.meta.url)).size > 0);
+    for (const [tapX, tapY] of [[x, y], [x + w / 2, y + h / 2], [x + w - 1, y + h - 1]]) {
+      tap(tapX, tapY);
+      assert.deepEqual(pushes.splice(0), [{ url: targets[i] }]);
+    }
   });
-  assert.deepEqual(pushes.map(({ url }) => url), [
-    "page/gt/train/index.page", "page/gt/select/index.page", "page/gt/settings/index.page",
-  ]);
   assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), false);
-  assert.deepEqual(widgets("image").map(({ x, y, w, h }) => [x, y, w, h]), [
-    [35, 208, 320, 1], [35, 337, 320, 1],
-  ]);
-  assert.equal(widgets("fill").length, 1);
-  assert.equal(widgets("fill")[0].color, CANVAS);
-  const assets = [...labels.map(({ font }) => font), ...widgets("image").map(({ src }) => src)];
-  assert.deepEqual([...new Set(assets)], ["fonts/home-mode-medium.ttf", "image/home-gradient-divider.png"]);
-  for (const asset of new Set(assets)) {
-    assert.ok(statSync(new URL("../assets/gt.s/" + asset, import.meta.url)).size > 0);
+  const [canvas, ...strips] = widgets("fill");
+  assert.equal(canvas.color, CANVAS);
+  assert.ok(strips.every(({ y }) => y === 208 || y === 337));
+  for (const y of [208, 337]) {
+    const line = strips.filter((strip) => strip.y === y);
+    assert.equal(line[0].color, ACCENT);
+    assert.equal(line.at(-1).color, DIVIDER);
+    let next = 35;
+    for (const { x, w, h } of line) {
+      assert.equal(x, next);
+      assert.equal(h, 2);
+      next += w;
+    }
+    assert.equal(next, 355);
+    tap(195, y);
+    assert.equal(pushes.length, 0);
   }
+  const count = liveWidgets().length;
+  page.build();
+  assert.equal(liveWidgets().length, count, "returning home does not stack input widgets");
 });
 
 test("rectangular home has Romanian labels", (t) => {
   const widgets = render(t, { locale: "ro-RO" });
-  assert.deepEqual(widgets("text").map(({ text }) => text), ["Antrenament", "Arbitraj", "Setări"]);
+  assert.deepEqual(widgets("button").map(({ text }) => text), ["Antrenează", "Arbitrează", "Setări"]);
 });
 
 test("round home keeps its old order, subtitles and solid rules", (t) => {

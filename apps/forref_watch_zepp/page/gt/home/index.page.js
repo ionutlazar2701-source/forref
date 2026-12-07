@@ -1,11 +1,10 @@
 import { push } from "@zos/router";
-import { logDevice, bindBack, clear, paintBase, textAt, zoneButton, rule, imageAt } from "../../../utils/chrome";
+import { logDevice, bindBack, clear, paintBase, textAt, zoneButton, rule, gradientRule } from "../../../utils/chrome";
 import { layoutHome, layoutRectHome } from "../../../utils/geometry";
 import { t, language } from "../../../utils/text";
-import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY } from "../../../utils/theme";
+import { ACCENT, DIVIDER, TEXT_PRIMARY, TEXT_SECONDARY } from "../../../utils/theme";
 
 const homeFont = "fonts/home-mode-medium.ttf";
-const homeDivider = "image/home-gradient-divider.png";
 
 function openOfficiate() { push({ url: "page/gt/select/index.page" }); }
 function openTrain() { push({ url: "page/gt/train/index.page" }); }
@@ -13,10 +12,10 @@ function openSettings() { push({ url: "page/gt/settings/index.page" }); }
 
 function paintModeOption(m, zone, label, onClick, name, secondary) {
   const { x, y, w, h } = zone;
-  const line = secondary ? 28 : 40;
-  zoneButton(x, y, w, h, onClick, name, m);
-  textAt(x + 16, y + Math.floor((h - line) / 2), w - 32, line,
-    t(label), secondary ? 20 : 32, secondary ? TEXT_SECONDARY : TEXT_PRIMARY, false, homeFont);
+  zoneButton(x, y, w, h, onClick, name, m, {
+    text: t(label), size: secondary ? 20 : 32,
+    color: secondary ? TEXT_SECONDARY : TEXT_PRIMARY, font: homeFont,
+  });
 }
 
 function paintRectHome(m) {
@@ -24,7 +23,7 @@ function paintRectHome(m) {
   paintModeOption(m, lay.train, "homeTrain", openTrain, "home-train", false);
   paintModeOption(m, lay.officiate, "homeOfficiate", openOfficiate, "home-officiate", false);
   paintModeOption(m, lay.settings, "homeSettings", openSettings, "home-settings", true);
-  for (const mark of lay.dividers) imageAt(mark.x, mark.y, mark.w, mark.h, homeDivider);
+  for (const mark of lay.dividers) gradientRule(mark, ACCENT, DIVIDER);
 }
 
 function paintZone(m, lay, zone, lines, title, body, onClick, name) {
