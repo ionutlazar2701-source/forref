@@ -6,6 +6,16 @@ On the 390×450 Bip 6 the layout leaves the native status bar clear and fits two
 
 Each label belongs to its native button; no text widget covers the touch area. The button gives pressed feedback. The two dividers use native fills from Figma's `#3FC3BE` to `#2796D6`, avoiding the scaled image used in preview 123. This does not change touchscreen sensitivity, sporting controls, or round Home.
 
+The launcher icon is the official FORREF mark from the design library. Square watches, including Bip 6, use the 124×124 file because that is the Bip 6 launcher size, so the packager keeps it instead of scaling another image. Round watches use the 248×248 file.
+
+## Bip 6 preview 125
+
+Install **in place** via **Zepp → Profile → Amazfit Bip 6 → Developer Mode** using `FORREF-1.0.125-Bip6-install.png`. It expires **14 December 2026 at 21:32:40 EET (Europe/Bucharest)**. Do not uninstall or clear storage. App ID `29566`; this updates the prior UI-only preview and does not include the experimental watch-to-phone voice request.
+
+The package stamp is `bip6-icon-125` at functional revision `b583ad98d68bed0b1b70ff6aea18a979f1efc4ee` on the isolated preview source. `29566-FORREF-1.0.125-20261207193236.zab` has SHA-256 `deff85df5b7acd4ae3c770bdea7c5d326d7143fe4e60f11fb959a00ca926083f`.
+
+**LOCAL GATE REQUIRED:** On a physical Bip 6, open the app list and confirm the FORREF icon is the navy circle with the white and turquoise mark. No phone app update is needed.
+
 ## Bip 6 preview 124
 
 Install **in place** via **Zepp → Profile → Amazfit Bip 6 → Developer Mode** using `FORREF-1.0.124-Bip6-install.png`. It expires **14 December 2026 at 21:00:03 EET (Europe/Bucharest)**. Do not uninstall or clear storage. App ID `29566`; this updates the prior UI-only preview and does not include the experimental watch-to-phone voice request.
