@@ -49,6 +49,7 @@ export const widget = {
   BUTTON: "button",
   STROKE_RECT: "stroke",
   ARC: "arc",
+  IMG: "image",
 };
 
 export const align = { CENTER_H: "center-h", CENTER_V: "center-v" };
@@ -91,7 +92,7 @@ export function emitGesture(event) {
 }
 
 export function getDeviceInfo() {
-  return {
+  return globalThis.testDeviceInfo ?? {
     width: 390,
     height: 450,
     screenShape: 0,

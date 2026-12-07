@@ -107,7 +107,7 @@ export function setWidgetText(node, value) {
   return true;
 }
 
-export function textAt(x, y, w, h, value, size, color, digits) {
+export function textAt(x, y, w, h, value, size, color, digits, font) {
   const node = hmUI.createWidget(hmUI.widget.TEXT, {
     x: x,
     y: y,
@@ -119,6 +119,7 @@ export function textAt(x, y, w, h, value, size, color, digits) {
     align_h: hmUI.align.CENTER_H,
     align_v: hmUI.align.CENTER_V,
     text_style: hmUI.text_style.WRAP,
+    ...(font ? { font } : {}),
   });
   (digits === true ? digitOwned : shellOwned).push(node);
   return node;
@@ -162,7 +163,7 @@ export function fullButton(m, label, y, h, onClick, fill) {
 }
 
 // Full-bleed home zone. No radius, no label, canvas color in both states.
-// The title and subtitle are separate text widgets so their sizes can differ.
+// The labels are separate text widgets so their typography can vary by row.
 export function zoneButton(x, y, w, h, onClick, name, info) {
   const fit = info ? (inside(info, x, y, w, h) ? 1 : 0) : -1;
   if (name) {
@@ -192,6 +193,14 @@ export function rule(x, y, w, h, color) {
     w: w,
     h: h,
     color: color,
+  });
+  shellOwned.push(node);
+  return node;
+}
+
+export function imageAt(x, y, w, h, src) {
+  const node = hmUI.createWidget(hmUI.widget.IMG, {
+    x, y, w, h, src, auto_scale: true, auto_scale_obj_fit: true,
   });
   shellOwned.push(node);
   return node;
