@@ -3871,6 +3871,1158 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Counts distinct available competition labels stored with the selected matches. Unknown competitions remain visible in the distribution.'**
   String get perfCompetitionMethod;
+
+  /// No description provided for @accountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Account'**
+  String get accountTitle;
+
+  /// No description provided for @accountProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee Profile'**
+  String get accountProfile;
+
+  /// No description provided for @accountSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Up Profile'**
+  String get accountSetUp;
+
+  /// No description provided for @accountEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Profile'**
+  String get accountEdit;
+
+  /// No description provided for @accountLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local profile'**
+  String get accountLocal;
+
+  /// No description provided for @accountLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved name · profile setup available'**
+  String get accountLegacy;
+
+  /// No description provided for @accountNoProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile not set up'**
+  String get accountNoProfile;
+
+  /// No description provided for @accountPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get accountPersonal;
+
+  /// No description provided for @accountDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get accountDevices;
+
+  /// No description provided for @accountSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices & Sync'**
+  String get accountSync;
+
+  /// No description provided for @accountWatchPrefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch Preferences'**
+  String get accountWatchPrefs;
+
+  /// No description provided for @accountDataSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & Security'**
+  String get accountDataSecurity;
+
+  /// No description provided for @accountPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & Privacy'**
+  String get accountPrivacy;
+
+  /// No description provided for @accountBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & Restore'**
+  String get accountBackup;
+
+  /// No description provided for @accountDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics & Recovery'**
+  String get accountDiagnostics;
+
+  /// No description provided for @accountSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & Support'**
+  String get accountSupport;
+
+  /// No description provided for @accountGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Field Guide'**
+  String get accountGuide;
+
+  /// No description provided for @accountAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About FORREF'**
+  String get accountAbout;
+
+  /// No description provided for @accountAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Attention'**
+  String get accountAttention;
+
+  /// No description provided for @accountLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited Visibility'**
+  String get accountLimited;
+
+  /// No description provided for @accountRecoveryRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery Required'**
+  String get accountRecoveryRequired;
+
+  /// No description provided for @accountUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available in this build'**
+  String get accountUnavailable;
+
+  /// No description provided for @accountReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Local information could not be read.'**
+  String get accountReadFailed;
+
+  /// No description provided for @accountSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes could not be saved.'**
+  String get accountSaveFailed;
+
+  /// No description provided for @accountSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone'**
+  String get accountSaved;
+
+  /// No description provided for @accountFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get accountFirst;
+
+  /// No description provided for @accountLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last name'**
+  String get accountLast;
+
+  /// No description provided for @accountCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get accountCountry;
+
+  /// No description provided for @accountAssociation.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee association'**
+  String get accountAssociation;
+
+  /// No description provided for @accountRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary referee role'**
+  String get accountRole;
+
+  /// No description provided for @accountLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Competition level'**
+  String get accountLevel;
+
+  /// No description provided for @accountGrassroots.
+  ///
+  /// In en, this message translates to:
+  /// **'Grassroots'**
+  String get accountGrassroots;
+
+  /// No description provided for @accountRegional.
+  ///
+  /// In en, this message translates to:
+  /// **'Regional'**
+  String get accountRegional;
+
+  /// No description provided for @accountNational.
+  ///
+  /// In en, this message translates to:
+  /// **'National'**
+  String get accountNational;
+
+  /// No description provided for @accountInternational.
+  ///
+  /// In en, this message translates to:
+  /// **'International'**
+  String get accountInternational;
+
+  /// No description provided for @accountOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get accountOther;
+
+  /// No description provided for @accountFourth.
+  ///
+  /// In en, this message translates to:
+  /// **'Fourth official'**
+  String get accountFourth;
+
+  /// No description provided for @accountSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Refereeing since'**
+  String get accountSince;
+
+  /// No description provided for @accountInvalidYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid year up to this year.'**
+  String get accountInvalidYear;
+
+  /// No description provided for @accountRequiredName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get accountRequiredName;
+
+  /// No description provided for @accountNameLength.
+  ///
+  /// In en, this message translates to:
+  /// **'First and last names together may contain up to 80 characters.'**
+  String get accountNameLength;
+
+  /// No description provided for @accountLicence.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee licence number'**
+  String get accountLicence;
+
+  /// No description provided for @accountLicenceGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence numbers require an approved data protection policy.'**
+  String get accountLicenceGate;
+
+  /// No description provided for @accountSelfDeclared.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile is self-declared and stored on this phone.'**
+  String get accountSelfDeclared;
+
+  /// No description provided for @accountUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard your unsaved changes?'**
+  String get accountUnsaved;
+
+  /// No description provided for @accountSaveProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Profile'**
+  String get accountSaveProfile;
+
+  /// No description provided for @accountAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & Localization'**
+  String get accountAppearance;
+
+  /// No description provided for @accountTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get accountTheme;
+
+  /// No description provided for @accountLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get accountLight;
+
+  /// No description provided for @accountDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get accountDark;
+
+  /// No description provided for @accountSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get accountSystem;
+
+  /// No description provided for @accountTimeFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Time format'**
+  String get accountTimeFormat;
+
+  /// No description provided for @account24.
+  ///
+  /// In en, this message translates to:
+  /// **'24-hour'**
+  String get account24;
+
+  /// No description provided for @account12.
+  ///
+  /// In en, this message translates to:
+  /// **'12-hour'**
+  String get account12;
+
+  /// No description provided for @accountUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurement units'**
+  String get accountUnits;
+
+  /// No description provided for @accountMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'Metric'**
+  String get accountMetric;
+
+  /// No description provided for @accountImperial.
+  ///
+  /// In en, this message translates to:
+  /// **'Imperial'**
+  String get accountImperial;
+
+  /// No description provided for @accountPace.
+  ///
+  /// In en, this message translates to:
+  /// **'Pace'**
+  String get accountPace;
+
+  /// No description provided for @accountDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get accountDuration;
+
+  /// No description provided for @accountSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Average speed'**
+  String get accountSpeed;
+
+  /// No description provided for @accountPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get accountPreview;
+
+  /// No description provided for @accountEmptyOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get accountEmptyOption;
+
+  /// No description provided for @accountYourWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Watch'**
+  String get accountYourWatch;
+
+  /// No description provided for @accountAddDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Device'**
+  String get accountAddDevice;
+
+  /// No description provided for @accountManageDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Device'**
+  String get accountManageDevice;
+
+  /// No description provided for @accountCapabilities.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Capabilities'**
+  String get accountCapabilities;
+
+  /// No description provided for @accountDeviceInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Information'**
+  String get accountDeviceInfo;
+
+  /// No description provided for @accountRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Device'**
+  String get accountRename;
+
+  /// No description provided for @accountNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Device nickname'**
+  String get accountNickname;
+
+  /// No description provided for @accountRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Device'**
+  String get accountRemove;
+
+  /// No description provided for @accountRemoveGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Removal requires proof that the watch is idle and that no records are unresolved. Mobile cannot verify both states.'**
+  String get accountRemoveGate;
+
+  /// No description provided for @accountTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Associated installation'**
+  String get accountTarget;
+
+  /// No description provided for @accountModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch model'**
+  String get accountModel;
+
+  /// No description provided for @accountWatchVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch app version'**
+  String get accountWatchVersion;
+
+  /// No description provided for @accountWatchStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Available Watch storage'**
+  String get accountWatchStorage;
+
+  /// No description provided for @accountAssociationState.
+  ///
+  /// In en, this message translates to:
+  /// **'Association'**
+  String get accountAssociationState;
+
+  /// No description provided for @accountConnectionState.
+  ///
+  /// In en, this message translates to:
+  /// **'Current connection'**
+  String get accountConnectionState;
+
+  /// No description provided for @accountConnectionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Watch reachability is unverified.'**
+  String get accountConnectionUnknown;
+
+  /// No description provided for @accountLastContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Last confirmed communication'**
+  String get accountLastContact;
+
+  /// No description provided for @accountLastTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Last observed transfer'**
+  String get accountLastTransfer;
+
+  /// No description provided for @accountSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to Watch'**
+  String get accountSend;
+
+  /// No description provided for @accountReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive from Watch'**
+  String get accountReceive;
+
+  /// No description provided for @accountTransferHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer History'**
+  String get accountTransferHistory;
+
+  /// No description provided for @accountOfferPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Offered · storage unconfirmed'**
+  String get accountOfferPending;
+
+  /// No description provided for @accountPreparedReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Document prepared for the Watch · Watch storage unconfirmed'**
+  String get accountPreparedReply;
+
+  /// No description provided for @accountSyncGate.
+  ///
+  /// In en, this message translates to:
+  /// **'The existing Watch exchange is available in supported debug builds.'**
+  String get accountSyncGate;
+
+  /// No description provided for @accountRecordSource.
+  ///
+  /// In en, this message translates to:
+  /// **'The Watch initiates result transfer. Results received by Mobile open in Matches and Training History.'**
+  String get accountRecordSource;
+
+  /// No description provided for @accountTrainingRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'The current Watch training exchange removes its local copy after Mobile acknowledges receipt. A receive workflow that keeps both copies is unavailable.'**
+  String get accountTrainingRetention;
+
+  /// No description provided for @accountNoTransfers.
+  ///
+  /// In en, this message translates to:
+  /// **'No transfer evidence is available on this phone.'**
+  String get accountNoTransfers;
+
+  /// No description provided for @accountFreshSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the five characters on the Watch and confirm only if they match this phone.'**
+  String get accountFreshSetup;
+
+  /// No description provided for @accountDeviceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Association establishes the device identity. Official execution and physical capabilities require separate evidence.'**
+  String get accountDeviceWarning;
+
+  /// No description provided for @accountNotEstablished.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Established'**
+  String get accountNotEstablished;
+
+  /// No description provided for @accountSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported'**
+  String get accountSupported;
+
+  /// No description provided for @accountIndependentTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent match timing'**
+  String get accountIndependentTime;
+
+  /// No description provided for @accountSportingCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Match event recording'**
+  String get accountSportingCapture;
+
+  /// No description provided for @accountDurability.
+  ///
+  /// In en, this message translates to:
+  /// **'Durable local storage'**
+  String get accountDurability;
+
+  /// No description provided for @accountTrainExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Training execution'**
+  String get accountTrainExecution;
+
+  /// No description provided for @accountConfigTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration transfer'**
+  String get accountConfigTransfer;
+
+  /// No description provided for @accountResultTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded result transfer'**
+  String get accountResultTransfer;
+
+  /// No description provided for @accountHaptics.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptics'**
+  String get accountHaptics;
+
+  /// No description provided for @accountGesture.
+  ///
+  /// In en, this message translates to:
+  /// **'Gesture Capture'**
+  String get accountGesture;
+
+  /// No description provided for @accountVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Record'**
+  String get accountVoice;
+
+  /// No description provided for @accountWatchDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get accountWatchDisplay;
+
+  /// No description provided for @accountWatchElapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Elapsed'**
+  String get accountWatchElapsed;
+
+  /// No description provided for @accountWatchRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get accountWatchRemaining;
+
+  /// No description provided for @accountWatchSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'Second Half Display'**
+  String get accountWatchSecond;
+
+  /// No description provided for @accountWatchContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous'**
+  String get accountWatchContinuous;
+
+  /// No description provided for @accountWatchRelative.
+  ///
+  /// In en, this message translates to:
+  /// **'Period-relative'**
+  String get accountWatchRelative;
+
+  /// No description provided for @accountWatchTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen timeout'**
+  String get accountWatchTimeout;
+
+  /// No description provided for @accountWatchWrist.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake on wrist'**
+  String get accountWatchWrist;
+
+  /// No description provided for @accountWatchOrientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen orientation'**
+  String get accountWatchOrientation;
+
+  /// No description provided for @accountWatchVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration intensity'**
+  String get accountWatchVibration;
+
+  /// No description provided for @accountWatchTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch feedback'**
+  String get accountWatchTouch;
+
+  /// No description provided for @accountWatchEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Event confirmation'**
+  String get accountWatchEvent;
+
+  /// No description provided for @accountWatchAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get accountWatchAlerts;
+
+  /// No description provided for @accountWatchCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical warnings remain mandatory.'**
+  String get accountWatchCritical;
+
+  /// No description provided for @accountWatchHapticGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Interaction, saved event, reminder, critical warning and failed action are separate feedback categories.'**
+  String get accountWatchHapticGuide;
+
+  /// No description provided for @accountWatchDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save local draft'**
+  String get accountWatchDraft;
+
+  /// No description provided for @accountWatchDraftOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a Mobile draft. Mobile cannot read or apply confirmed Watch preferences with the current exchange.'**
+  String get accountWatchDraftOnly;
+
+  /// No description provided for @accountWatchApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to Watch'**
+  String get accountWatchApply;
+
+  /// No description provided for @accountWatchRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read Current Watch Preferences'**
+  String get accountWatchRead;
+
+  /// No description provided for @accountWatchBeyond.
+  ///
+  /// In en, this message translates to:
+  /// **'After the configured regulation boundary'**
+  String get accountWatchBeyond;
+
+  /// No description provided for @accountWatchUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporal evidence uncertain'**
+  String get accountWatchUncertain;
+
+  /// No description provided for @accountWatchExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustration: 45-minute halves · second half'**
+  String get accountWatchExample;
+
+  /// No description provided for @accountWatchSecondary.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible for elapsed time. The saved half preference is retained.'**
+  String get accountWatchSecondary;
+
+  /// No description provided for @accountLocalData.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Data'**
+  String get accountLocalData;
+
+  /// No description provided for @accountStorageMetrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical measurements'**
+  String get accountStorageMetrics;
+
+  /// No description provided for @accountStorageProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile and settings'**
+  String get accountStorageProfile;
+
+  /// No description provided for @accountStorageTemporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary data'**
+  String get accountStorageTemporary;
+
+  /// No description provided for @accountEmbedded.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored inside training executions and counted under Training.'**
+  String get accountEmbedded;
+
+  /// No description provided for @accountStorageScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured sizes cover recognized files in app storage.'**
+  String get accountStorageScope;
+
+  /// No description provided for @accountPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get accountPermissions;
+
+  /// No description provided for @accountNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth / Nearby Devices'**
+  String get accountNearby;
+
+  /// No description provided for @accountLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get accountLocation;
+
+  /// No description provided for @accountFileAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'File access'**
+  String get accountFileAccess;
+
+  /// No description provided for @accountPermissionGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get accountPermissionGranted;
+
+  /// No description provided for @accountPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get accountPermissionDenied;
+
+  /// No description provided for @accountPermissionUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'This build does not request this permission.'**
+  String get accountPermissionUnused;
+
+  /// No description provided for @accountSystemSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open System Settings'**
+  String get accountSystemSettings;
+
+  /// No description provided for @accountExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Available Data'**
+  String get accountExport;
+
+  /// No description provided for @accountExportGate.
+  ///
+  /// In en, this message translates to:
+  /// **'No approved file export is available for this source. You can consult your records in Matches and Train.'**
+  String get accountExportGate;
+
+  /// No description provided for @accountClearTemp.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Temporary Data'**
+  String get accountClearTemp;
+
+  /// No description provided for @accountClearGate.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible regenerable files have been identified.'**
+  String get accountClearGate;
+
+  /// No description provided for @accountLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave FORREF'**
+  String get accountLeave;
+
+  /// No description provided for @accountRemovalPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent removal requires an approved privacy and retention policy.'**
+  String get accountRemovalPolicy;
+
+  /// No description provided for @accountOfflinePrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches, training, profiles and settings use local application storage. Intentional Watch exchange and sharing are separate actions.'**
+  String get accountOfflinePrivacy;
+
+  /// No description provided for @accountProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Local storage does not establish archive encryption. Review what you choose to share.'**
+  String get accountProtection;
+
+  /// No description provided for @accountCreateBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Backup'**
+  String get accountCreateBackup;
+
+  /// No description provided for @accountRestoreBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Backup'**
+  String get accountRestoreBackup;
+
+  /// No description provided for @accountLastBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Last verified backup'**
+  String get accountLastBackup;
+
+  /// No description provided for @accountFullBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed full backup'**
+  String get accountFullBackup;
+
+  /// No description provided for @accountEssentialBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed essential backup'**
+  String get accountEssentialBackup;
+
+  /// No description provided for @accountFullScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile, preferences, team library, match history, training plans, results and available measurements.'**
+  String get accountFullScope;
+
+  /// No description provided for @accountEssentialScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile, preferences and records needed to preserve historical integrity.'**
+  String get accountEssentialScope;
+
+  /// No description provided for @accountBackupGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive protection, recovery password handling and verified restoration are awaiting approval. Records held only on Watch are outside a Mobile backup.'**
+  String get accountBackupGate;
+
+  /// No description provided for @accountRestoreGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore requires a verified empty destination and a compatible protected archive. Device credentials and current authority require separate reconciliation.'**
+  String get accountRestoreGate;
+
+  /// No description provided for @accountRunChecks.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Available Checks'**
+  String get accountRunChecks;
+
+  /// No description provided for @accountLastCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Last completed check'**
+  String get accountLastCheck;
+
+  /// No description provided for @accountCheckRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Readable local records'**
+  String get accountCheckRecords;
+
+  /// No description provided for @accountPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending transfer'**
+  String get accountPending;
+
+  /// No description provided for @accountWatchPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch-only records and executions'**
+  String get accountWatchPending;
+
+  /// No description provided for @accountReconciliation.
+  ///
+  /// In en, this message translates to:
+  /// **'Record reconciliation'**
+  String get accountReconciliation;
+
+  /// No description provided for @accountRecoveryHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery History'**
+  String get accountRecoveryHistory;
+
+  /// No description provided for @accountNoRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'No recoveries are recorded by this build.'**
+  String get accountNoRecovery;
+
+  /// No description provided for @accountLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost or Unavailable Watch'**
+  String get accountLost;
+
+  /// No description provided for @accountLostHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreturned records may remain on the Watch. Keep historical records and re-check the device if available. A controlled retirement process is unavailable.'**
+  String get accountLostHelp;
+
+  /// No description provided for @accountDiagnosticReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic Report'**
+  String get accountDiagnosticReport;
+
+  /// No description provided for @accountShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Diagnostic Report'**
+  String get accountShare;
+
+  /// No description provided for @accountSafeReport.
+  ///
+  /// In en, this message translates to:
+  /// **'This report contains technical status and issue categories only.'**
+  String get accountSafeReport;
+
+  /// No description provided for @accountNoIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'No Known Issues'**
+  String get accountNoIssues;
+
+  /// No description provided for @accountCheckLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Local files and existing receipt evidence were inspected. Live reachability, free storage and record completeness remain separate checks.'**
+  String get accountCheckLimit;
+
+  /// No description provided for @accountTroubleshoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Troubleshooting'**
+  String get accountTroubleshoot;
+
+  /// No description provided for @accountContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Support'**
+  String get accountContact;
+
+  /// No description provided for @accountVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile app version'**
+  String get accountVersion;
+
+  /// No description provided for @accountLegal.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of Use'**
+  String get accountLegal;
+
+  /// No description provided for @accountLicences.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party licences'**
+  String get accountLicences;
+
+  /// No description provided for @accountMotto.
+  ///
+  /// In en, this message translates to:
+  /// **'Precision. Authority. Calm.'**
+  String get accountMotto;
+
+  /// No description provided for @accountBuilt.
+  ///
+  /// In en, this message translates to:
+  /// **'Built for referees.'**
+  String get accountBuilt;
+
+  /// No description provided for @accountMission.
+  ///
+  /// In en, this message translates to:
+  /// **'To equip referees with reliable tools that strengthen their preparation, support their authority on the field and empower their professional development.'**
+  String get accountMission;
+
+  /// No description provided for @accountGuideStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting Started'**
+  String get accountGuideStart;
+
+  /// No description provided for @accountGuideOfficiating.
+  ///
+  /// In en, this message translates to:
+  /// **'Officiating'**
+  String get accountGuideOfficiating;
+
+  /// No description provided for @accountGuideTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get accountGuideTraining;
+
+  /// No description provided for @accountGuidePerformance.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance'**
+  String get accountGuidePerformance;
+
+  /// No description provided for @accountGuideReliability.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission Reliability'**
+  String get accountGuideReliability;
+
+  /// No description provided for @accountGuideData.
+  ///
+  /// In en, this message translates to:
+  /// **'Protecting Your Data'**
+  String get accountGuideData;
+
+  /// No description provided for @accountGuideStartText.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a local profile in My Account. In Devices & Sync, use the visual code to associate a Watch when the existing exchange is available. Mobile prepares the match; Watch carries out the on-field workflow.'**
+  String get accountGuideStartText;
+
+  /// No description provided for @accountGuideOfficiatingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare teams and squads from Matches, choose your role, and use Select Myself to copy your saved name into the fixture. Offer the prepared match from Match Details and review the evidence shown there.'**
+  String get accountGuideOfficiatingText;
+
+  /// No description provided for @accountGuideTrainingText.
+  ///
+  /// In en, this message translates to:
+  /// **'In Train, build an ordered plan with timed, manual and repeat blocks. Save locally, then choose Prepare for Watch to review compatibility. Synchronized results open individually in Training History.'**
+  String get accountGuideTrainingText;
+
+  /// No description provided for @accountGuidePerformanceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an analysis period and open Metric Details to see source records, eligibility and coverage. A measured zero, partial coverage and missing data have different meanings.'**
+  String get accountGuidePerformanceText;
+
+  /// No description provided for @accountGuideReliabilityText.
+  ///
+  /// In en, this message translates to:
+  /// **'A verified association identifies the device. Match document preparation, Watch storage and recorded results are separate evidence. Use Diagnostics & Recovery when a confirmation is missing.'**
+  String get accountGuideReliabilityText;
+
+  /// No description provided for @accountGuideDataText.
+  ///
+  /// In en, this message translates to:
+  /// **'Review local storage and permissions in Data & Privacy. Check backup availability before relying on it. Preview any diagnostic summary before choosing to share.'**
+  String get accountGuideDataText;
+
+  /// No description provided for @accountTopSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Top speed'**
+  String get accountTopSpeed;
 }
 
 class _AppLocalizationsDelegate

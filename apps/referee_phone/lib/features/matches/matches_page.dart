@@ -1,3 +1,4 @@
+import '../../account/mobile_format.dart';
 import 'package:flutter/material.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app_scope.dart';
@@ -145,14 +146,21 @@ class _MatchesPageState extends State<MatchesPage> {
           ),
           IconButton(
             tooltip: l10n.perfTitle,
-            onPressed: () => Navigator.of(context).pushNamed(AppRouter.performancePath),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRouter.performancePath),
             icon: const Icon(Icons.insights_outlined),
           ),
           IconButton(
-            tooltip: l10n.settings,
+            tooltip: l10n.accountSync,
             onPressed: () =>
-                Navigator.of(context).pushNamed(AppRouter.settingsPath),
-            icon: const Icon(Icons.settings_outlined),
+                Navigator.of(context).pushNamed(AppRouter.devicesSyncPath),
+            icon: const Icon(Icons.watch_outlined),
+          ),
+          IconButton(
+            tooltip: l10n.accountTitle,
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRouter.accountPath),
+            icon: const Icon(Icons.account_circle_outlined),
           ),
         ],
       ),
@@ -246,7 +254,8 @@ class _MatchCard extends StatelessWidget {
       if (date != null)
         MaterialLocalizations.of(context).formatCompactDate(date),
       if (time != null)
-        TimeOfDay(hour: time ~/ 60, minute: time % 60).format(context),
+        formatMobileTime(
+            context, TimeOfDay(hour: time ~/ 60, minute: time % 60)),
       if (match.competition != null) match.competition!,
       if (prep?.role case final role?) refereeRoleLabel(role, l10n),
     ];

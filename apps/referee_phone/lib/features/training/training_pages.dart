@@ -1,3 +1,5 @@
+import '../../account/mobile_format.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -81,7 +83,7 @@ int? _planDuration(TrainingJson plan) =>
 String _date(BuildContext context, DateTime date) =>
     MaterialLocalizations.of(context).formatMediumDate(date);
 String _stamp(BuildContext context, DateTime date) =>
-    '${_date(context, date)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(date))}';
+    '${_date(context, date)} · ${formatMobileTime(context, TimeOfDay.fromDateTime(date))}';
 
 String _prep(BuildContext context, String id) {
   final l = _l(context);
@@ -169,7 +171,8 @@ class _TrainingPageState extends State<TrainingPage> {
       appBar: AppBar(title: Text(l.trainingTitle), actions: [
         IconButton(
           tooltip: l.perfTitle,
-          onPressed: () => Navigator.of(context).pushNamed(AppRouter.performancePath),
+          onPressed: () =>
+              Navigator.of(context).pushNamed(AppRouter.performancePath),
           icon: const Icon(Icons.insights_outlined),
         ),
       ]),
@@ -547,7 +550,13 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
   Widget build(BuildContext context) {
     final l = _l(context);
     return Scaffold(
-        appBar: AppBar(title: Text(l.trainPrepare)),
+        appBar: AppBar(title: Text(l.trainPrepare), actions: [
+          IconButton(
+              tooltip: l.accountSync,
+              icon: const Icon(Icons.watch_outlined),
+              onPressed: () =>
+                  Navigator.of(context).pushNamed(AppRouter.devicesSyncPath)),
+        ]),
         body: _refreshing(context, () {
           final saved = _read(() => _store(context).savedPlan(widget.planId));
           if (saved == null) return _body([_info(l.trainLocalError)]);

@@ -11,6 +11,9 @@ import 'package:referee_phone/match_application/match_application_boundary.dart'
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 import 'package:referee_phone/routing/app_router.dart';
 
+import 'account/account_store.dart';
+import 'account/mobile_account.dart';
+
 class RefereeApp extends StatefulWidget {
   const RefereeApp({
     super.key,
@@ -42,11 +45,13 @@ class RefereeApp extends StatefulWidget {
 class _RefereeAppState extends State<RefereeApp> with WidgetsBindingObserver {
   final ValueNotifier<Locale?> locale = ValueNotifier<Locale?>(null);
   final WatchSyncCoordinator sync = WatchSyncCoordinator();
+  late final MobileAccount account;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    account = MobileAccount(widget.storageRoot);
     _restoreSync();
   }
 
@@ -77,43 +82,66 @@ class _RefereeAppState extends State<RefereeApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     sync.close();
     locale.dispose();
+    account.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AppScope(
-      database: widget.database,
-      locale: locale,
-      matchApplication: widget.matchApplication,
-      captureIdentity: widget.captureIdentity,
-      matchCaptureContext: widget.matchCaptureContext,
-      temporalEvidence: widget.temporalEvidence,
-      storageRoot: widget.storageRoot,
-      sync: sync,
-      child: ValueListenableBuilder<Locale?>(
-        valueListenable: locale,
-        builder: (context, resolved, _) {
-          return MaterialApp(
+    return ListenableBuilder(
+      listenable: Listenable.merge([account, locale]),
+      builder: (context, _) {
+        final preferences = account.presentation;
+        final resolved = locale.value ??
+            switch (preferences.language) {
+              AccountLanguage.system => null,
+              AccountLanguage.english => const Locale('en'),
+              AccountLanguage.romanian => const Locale('ro'),
+            };
+        return AppScope(
+          database: widget.database,
+          locale: locale,
+          matchApplication: widget.matchApplication,
+          captureIdentity: widget.captureIdentity,
+          matchCaptureContext: widget.matchCaptureContext,
+          temporalEvidence: widget.temporalEvidence,
+          storageRoot: widget.storageRoot,
+          sync: sync,
+          account: account,
+          presentation: preferences,
+          child: MaterialApp(
             onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
             supportedLocales: AppLocalizations.supportedLocales,
             locale: resolved,
             localeResolutionCallback: (device, supported) {
               if (resolved != null) return resolved;
-              if (device == null) return const Locale('en');
-              for (final locale in supported) {
-                if (locale.languageCode == device.languageCode) {
-                  return locale;
+              if (device != null) {
+                for (final language in supported) {
+                  if (language.languageCode == device.languageCode) {
+                    return language;
+                  }
                 }
               }
               return const Locale('en');
             },
+            theme: ThemeData.light(),
+            darkTheme: ThemeData.dark(),
+            themeMode: switch (preferences.appearance) {
+              MobileAppearance.light => ThemeMode.light,
+              MobileAppearance.dark => ThemeMode.dark,
+              MobileAppearance.system => ThemeMode.system,
+            },
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(alwaysUse24HourFormat: preferences.use24Hour),
+              child: child!,
+            ),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             onGenerateRoute: AppRouter.onGenerateRoute,
             initialRoute: AppRouter.matches,
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

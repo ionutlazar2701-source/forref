@@ -1,3 +1,4 @@
+import '../../account/mobile_format.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -113,7 +114,7 @@ class _PerformancePageState extends State<PerformancePage> {
         _matchRows(matches, (_) => const Measurement.included(1));
     final warmupMatches =
         _matchRows(matches, (entry) => data.warmupPresence(entry.id));
-    final view = _MetricScope(range, _selection.imperial);
+    final view = _MetricScope(range);
     final measure = [l.perfDuration, l.perfSessions, l.perfMatches][_series];
     final units =
         _series == 0 ? PerformanceUnit.minutes : PerformanceUnit.count;
@@ -135,7 +136,7 @@ class _PerformancePageState extends State<PerformancePage> {
             reduction: _series == 0 ? Reduction.sum : Reduction.count,
             emptyIsZero: true,
           ),
-          _MetricScope(bin, _selection.imperial));
+          _MetricScope(bin));
     }).toList();
     return [
       if (data.matchesPartiallyRead) _notice(l.perfUndated),
@@ -185,7 +186,7 @@ class _PerformanceSettings extends ChangeNotifier {
       if (file == null || !file.existsSync()) return;
       final data = jsonDecode(file.readAsStringSync());
       if (data is! Map) return;
-      imperial = data['imperial'] == true;
+      _legacyUnits = data['imperial'];
       final first = DateTime.tryParse('${data['seasonFirst']}');
       final last = DateTime.tryParse('${data['seasonLast']}');
       if (first != null && last != null && !last.isBefore(first)) {
@@ -200,7 +201,7 @@ class _PerformanceSettings extends ChangeNotifier {
   final _today = DateTime.now();
   PerformancePeriod period = PerformancePeriod.fourWeeks;
   PerformanceRange? season;
-  bool imperial = false;
+  Object? _legacyUnits;
   bool preferencesUnavailable = false;
   PerformanceRole? refereeRole;
   String? competition;
@@ -221,11 +222,6 @@ class _PerformanceSettings extends ChangeNotifier {
     _save();
   }
 
-  void units(bool useImperial) {
-    imperial = useImperial;
-    _save();
-  }
-
   void _save() {
     final file = _file;
     if (file != null) {
@@ -233,7 +229,7 @@ class _PerformanceSettings extends ChangeNotifier {
         final next = File('${file.path}.tmp');
         next.writeAsStringSync(
             jsonEncode({
-              'imperial': imperial,
+              if (_legacyUnits is bool) 'imperial': _legacyUnits,
               'seasonFirst': season?.first.toIso8601String(),
               'seasonLast': season?.last.toIso8601String(),
             }),
@@ -283,21 +279,6 @@ class _PeriodControl extends StatelessWidget {
             if (context.mounted && result != null) settings.setSeason(result);
           },
         ),
-      ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(l.perfUnits),
-        subtitle:
-            Text(settings.imperial ? l.perfImperialUnits : l.perfMetricUnits),
-        trailing: PopupMenuButton<bool>(
-          tooltip: l.perfUnits,
-          onSelected: settings.units,
-          itemBuilder: (context) => [
-            PopupMenuItem(value: false, child: Text(l.perfMetricUnits)),
-            PopupMenuItem(value: true, child: Text(l.perfImperialUnits)),
-          ],
-        ),
-      ),
       if (settings.preferencesUnavailable) _notice(l.perfOffline),
     ]);
   }
@@ -350,33 +331,23 @@ String _rangeLabel(BuildContext context, PerformanceRange range) =>
     '${_date(context, range.first)} – ${_date(context, range.last)}';
 
 class _MetricScope {
-  const _MetricScope(this.range, this.imperial, {this.filters = ''});
+  const _MetricScope(this.range, {this.filters = ''});
   final PerformanceRange range;
-  final bool imperial;
   final String filters;
 
   String value(BuildContext context, num? value, PerformanceUnit unit) {
     if (value == null) return _local(context).perfUnavailable;
-    final distance = imperial ? value / 1609.344 : value / 1000;
-    final digits = switch (unit) {
-      PerformanceUnit.count => 0,
-      PerformanceUnit.meters => distance != 0 && distance.abs() < .01 ? 4 : 2,
-      _ => 1,
-    };
     final localized = NumberFormat.decimalPatternDigits(
       locale: _local(context).localeName,
-      decimalDigits: digits,
+      decimalDigits: unit == PerformanceUnit.count ? 0 : 1,
     );
-    final speed = imperial ? value / 1.609344 : value;
     return switch (unit) {
       PerformanceUnit.time => formatTrainingClock(value.round()),
       PerformanceUnit.minutes =>
         '${localized.format(value / 60000)} ${_local(context).perfMinutes.toLowerCase()}',
       PerformanceUnit.count || PerformanceUnit.rate => localized.format(value),
-      PerformanceUnit.meters =>
-        '${localized.format(distance)} ${imperial ? 'mi' : 'km'}',
-      PerformanceUnit.kmh =>
-        '${localized.format(speed)} ${imperial ? 'mph' : 'km/h'}',
+      PerformanceUnit.meters => formatMobileDistance(context, value),
+      PerformanceUnit.kmh => formatMobileSpeed(context, value),
       PerformanceUnit.bpm => '${localized.format(value)} bpm',
       PerformanceUnit.percent => '${localized.format(value)}%',
     };

@@ -22,9 +22,7 @@ class _TrainingPerformanceState extends State<_TrainingPerformance> {
         builder: (context, _) {
           final range = widget.settings.range;
           final all = range == null ? null : widget.data.independent(range);
-          final scope = range == null
-              ? null
-              : _MetricScope(range, widget.settings.imperial);
+          final scope = range == null ? null : _MetricScope(range);
           return _list([
             _PeriodControl(settings: widget.settings),
             _choices([l.perfVolume, l.perfDistance, l.perfSpeed, l.perfHeart],
@@ -58,7 +56,7 @@ class _TrainingPerformanceState extends State<_TrainingPerformance> {
     final frequencies = <_GraphPoint>[];
     for (final bin in bins) {
       final matched = rows.where((row) => bin.includes(row.date!)).toList();
-      final range = _MetricScope(bin, scope.imperial);
+      final range = _MetricScope(bin);
       final title = _rangeLabel(context, bin);
       durations.add(_GraphPoint(
           title,
@@ -123,8 +121,7 @@ class _TrainingPerformanceState extends State<_TrainingPerformance> {
                     _trainingRows(records, (row) => row.duration),
                     l.perfDurationMethod,
                   ),
-                  _MetricScope(scope.range, scope.imperial,
-                      filters: _category(l, category))),
+                  _MetricScope(scope.range, filters: _category(l, category))),
         ]),
     ];
   }
@@ -156,7 +153,7 @@ class _TrainingPerformanceState extends State<_TrainingPerformance> {
                 l.perfDistanceMethod,
                 note: l.perfDistanceMethod,
               ),
-              _MetricScope(bin, scope.imperial)),
+              _MetricScope(bin)),
       ]),
     ];
   }
@@ -195,8 +192,7 @@ class _TrainingPerformanceState extends State<_TrainingPerformance> {
         .toList();
     final description =
         '${structure.recording.name} · ${l.perfStructure} · ${l.perfRevision} $revision';
-    final selected =
-        _MetricScope(scope.range, scope.imperial, filters: description);
+    final selected = _MetricScope(scope.range, filters: description);
     final units = heart ? PerformanceUnit.bpm : PerformanceUnit.kmh;
     final rows = _trainingRows(
         records, (item) => heart ? item.heartAverage : item.speed)!;

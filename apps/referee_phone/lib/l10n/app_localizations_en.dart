@@ -1979,4 +1979,580 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get perfCompetitionMethod => 'Counts distinct available competition labels stored with the selected matches. Unknown competitions remain visible in the distribution.';
+
+  @override
+  String get accountTitle => 'My Account';
+
+  @override
+  String get accountProfile => 'Referee Profile';
+
+  @override
+  String get accountSetUp => 'Set Up Profile';
+
+  @override
+  String get accountEdit => 'Edit Profile';
+
+  @override
+  String get accountLocal => 'Local profile';
+
+  @override
+  String get accountLegacy => 'Saved name · profile setup available';
+
+  @override
+  String get accountNoProfile => 'Profile not set up';
+
+  @override
+  String get accountPersonal => 'Personal';
+
+  @override
+  String get accountDevices => 'Devices';
+
+  @override
+  String get accountSync => 'Devices & Sync';
+
+  @override
+  String get accountWatchPrefs => 'Watch Preferences';
+
+  @override
+  String get accountDataSecurity => 'Data & Security';
+
+  @override
+  String get accountPrivacy => 'Data & Privacy';
+
+  @override
+  String get accountBackup => 'Backup & Restore';
+
+  @override
+  String get accountDiagnostics => 'Diagnostics & Recovery';
+
+  @override
+  String get accountSupport => 'Help & Support';
+
+  @override
+  String get accountGuide => 'Field Guide';
+
+  @override
+  String get accountAbout => 'About FORREF';
+
+  @override
+  String get accountAttention => 'Needs Attention';
+
+  @override
+  String get accountLimited => 'Limited Visibility';
+
+  @override
+  String get accountRecoveryRequired => 'Recovery Required';
+
+  @override
+  String get accountUnavailable => 'Not available in this build';
+
+  @override
+  String get accountReadFailed => 'Local information could not be read.';
+
+  @override
+  String get accountSaveFailed => 'Changes could not be saved.';
+
+  @override
+  String get accountSaved => 'Saved on this phone';
+
+  @override
+  String get accountFirst => 'First name';
+
+  @override
+  String get accountLast => 'Last name';
+
+  @override
+  String get accountCountry => 'Country';
+
+  @override
+  String get accountAssociation => 'Referee association';
+
+  @override
+  String get accountRole => 'Primary referee role';
+
+  @override
+  String get accountLevel => 'Competition level';
+
+  @override
+  String get accountGrassroots => 'Grassroots';
+
+  @override
+  String get accountRegional => 'Regional';
+
+  @override
+  String get accountNational => 'National';
+
+  @override
+  String get accountInternational => 'International';
+
+  @override
+  String get accountOther => 'Other';
+
+  @override
+  String get accountFourth => 'Fourth official';
+
+  @override
+  String get accountSince => 'Refereeing since';
+
+  @override
+  String get accountInvalidYear => 'Enter a valid year up to this year.';
+
+  @override
+  String get accountRequiredName => 'Enter a name.';
+
+  @override
+  String get accountNameLength => 'First and last names together may contain up to 80 characters.';
+
+  @override
+  String get accountLicence => 'Referee licence number';
+
+  @override
+  String get accountLicenceGate => 'Licence numbers require an approved data protection policy.';
+
+  @override
+  String get accountSelfDeclared => 'Your profile is self-declared and stored on this phone.';
+
+  @override
+  String get accountUnsaved => 'Discard your unsaved changes?';
+
+  @override
+  String get accountSaveProfile => 'Save Profile';
+
+  @override
+  String get accountAppearance => 'Appearance & Localization';
+
+  @override
+  String get accountTheme => 'Appearance';
+
+  @override
+  String get accountLight => 'Light';
+
+  @override
+  String get accountDark => 'Dark';
+
+  @override
+  String get accountSystem => 'System';
+
+  @override
+  String get accountTimeFormat => 'Time format';
+
+  @override
+  String get account24 => '24-hour';
+
+  @override
+  String get account12 => '12-hour';
+
+  @override
+  String get accountUnits => 'Measurement units';
+
+  @override
+  String get accountMetric => 'Metric';
+
+  @override
+  String get accountImperial => 'Imperial';
+
+  @override
+  String get accountPace => 'Pace';
+
+  @override
+  String get accountDuration => 'Duration';
+
+  @override
+  String get accountSpeed => 'Average speed';
+
+  @override
+  String get accountPreview => 'Preview';
+
+  @override
+  String get accountEmptyOption => 'Unspecified';
+
+  @override
+  String get accountYourWatch => 'Your Watch';
+
+  @override
+  String get accountAddDevice => 'Add a Device';
+
+  @override
+  String get accountManageDevice => 'Manage Device';
+
+  @override
+  String get accountCapabilities => 'Device Capabilities';
+
+  @override
+  String get accountDeviceInfo => 'Device Information';
+
+  @override
+  String get accountRename => 'Rename Device';
+
+  @override
+  String get accountNickname => 'Device nickname';
+
+  @override
+  String get accountRemove => 'Remove Device';
+
+  @override
+  String get accountRemoveGate => 'Removal requires proof that the watch is idle and that no records are unresolved. Mobile cannot verify both states.';
+
+  @override
+  String get accountTarget => 'Associated installation';
+
+  @override
+  String get accountModel => 'Watch model';
+
+  @override
+  String get accountWatchVersion => 'Watch app version';
+
+  @override
+  String get accountWatchStorage => 'Available Watch storage';
+
+  @override
+  String get accountAssociationState => 'Association';
+
+  @override
+  String get accountConnectionState => 'Current connection';
+
+  @override
+  String get accountConnectionUnknown => 'Current Watch reachability is unverified.';
+
+  @override
+  String get accountLastContact => 'Last confirmed communication';
+
+  @override
+  String get accountLastTransfer => 'Last observed transfer';
+
+  @override
+  String get accountSend => 'Send to Watch';
+
+  @override
+  String get accountReceive => 'Receive from Watch';
+
+  @override
+  String get accountTransferHistory => 'Transfer History';
+
+  @override
+  String get accountOfferPending => 'Offered · storage unconfirmed';
+
+  @override
+  String get accountPreparedReply => 'Document prepared for the Watch · Watch storage unconfirmed';
+
+  @override
+  String get accountSyncGate => 'The existing Watch exchange is available in supported debug builds.';
+
+  @override
+  String get accountRecordSource => 'The Watch initiates result transfer. Results received by Mobile open in Matches and Training History.';
+
+  @override
+  String get accountTrainingRetention => 'The current Watch training exchange removes its local copy after Mobile acknowledges receipt. A receive workflow that keeps both copies is unavailable.';
+
+  @override
+  String get accountNoTransfers => 'No transfer evidence is available on this phone.';
+
+  @override
+  String get accountFreshSetup => 'Review the five characters on the Watch and confirm only if they match this phone.';
+
+  @override
+  String get accountDeviceWarning => 'Association establishes the device identity. Official execution and physical capabilities require separate evidence.';
+
+  @override
+  String get accountNotEstablished => 'Not Established';
+
+  @override
+  String get accountSupported => 'Supported';
+
+  @override
+  String get accountIndependentTime => 'Independent match timing';
+
+  @override
+  String get accountSportingCapture => 'Match event recording';
+
+  @override
+  String get accountDurability => 'Durable local storage';
+
+  @override
+  String get accountTrainExecution => 'Training execution';
+
+  @override
+  String get accountConfigTransfer => 'Configuration transfer';
+
+  @override
+  String get accountResultTransfer => 'Recorded result transfer';
+
+  @override
+  String get accountHaptics => 'Haptics';
+
+  @override
+  String get accountGesture => 'Gesture Capture';
+
+  @override
+  String get accountVoice => 'Voice Record';
+
+  @override
+  String get accountWatchDisplay => 'Display';
+
+  @override
+  String get accountWatchElapsed => 'Elapsed';
+
+  @override
+  String get accountWatchRemaining => 'Remaining';
+
+  @override
+  String get accountWatchSecond => 'Second Half Display';
+
+  @override
+  String get accountWatchContinuous => 'Continuous';
+
+  @override
+  String get accountWatchRelative => 'Period-relative';
+
+  @override
+  String get accountWatchTimeout => 'Screen timeout';
+
+  @override
+  String get accountWatchWrist => 'Wake on wrist';
+
+  @override
+  String get accountWatchOrientation => 'Screen orientation';
+
+  @override
+  String get accountWatchVibration => 'Vibration intensity';
+
+  @override
+  String get accountWatchTouch => 'Touch feedback';
+
+  @override
+  String get accountWatchEvent => 'Event confirmation';
+
+  @override
+  String get accountWatchAlerts => 'Alerts';
+
+  @override
+  String get accountWatchCritical => 'Critical warnings remain mandatory.';
+
+  @override
+  String get accountWatchHapticGuide => 'Interaction, saved event, reminder, critical warning and failed action are separate feedback categories.';
+
+  @override
+  String get accountWatchDraft => 'Save local draft';
+
+  @override
+  String get accountWatchDraftOnly => 'This is a Mobile draft. Mobile cannot read or apply confirmed Watch preferences with the current exchange.';
+
+  @override
+  String get accountWatchApply => 'Apply to Watch';
+
+  @override
+  String get accountWatchRead => 'Read Current Watch Preferences';
+
+  @override
+  String get accountWatchBeyond => 'After the configured regulation boundary';
+
+  @override
+  String get accountWatchUncertain => 'Temporal evidence uncertain';
+
+  @override
+  String get accountWatchExample => 'Illustration: 45-minute halves · second half';
+
+  @override
+  String get accountWatchSecondary => 'Visible for elapsed time. The saved half preference is retained.';
+
+  @override
+  String get accountLocalData => 'Local Data';
+
+  @override
+  String get accountStorageMetrics => 'Physical measurements';
+
+  @override
+  String get accountStorageProfile => 'Profile and settings';
+
+  @override
+  String get accountStorageTemporary => 'Temporary data';
+
+  @override
+  String get accountEmbedded => 'Stored inside training executions and counted under Training.';
+
+  @override
+  String get accountStorageScope => 'Measured sizes cover recognized files in app storage.';
+
+  @override
+  String get accountPermissions => 'Permissions';
+
+  @override
+  String get accountNearby => 'Bluetooth / Nearby Devices';
+
+  @override
+  String get accountLocation => 'Location';
+
+  @override
+  String get accountFileAccess => 'File access';
+
+  @override
+  String get accountPermissionGranted => 'Granted';
+
+  @override
+  String get accountPermissionDenied => 'Denied';
+
+  @override
+  String get accountPermissionUnused => 'This build does not request this permission.';
+
+  @override
+  String get accountSystemSettings => 'Open System Settings';
+
+  @override
+  String get accountExport => 'Export Available Data';
+
+  @override
+  String get accountExportGate => 'No approved file export is available for this source. You can consult your records in Matches and Train.';
+
+  @override
+  String get accountClearTemp => 'Clear Temporary Data';
+
+  @override
+  String get accountClearGate => 'No eligible regenerable files have been identified.';
+
+  @override
+  String get accountLeave => 'Leave FORREF';
+
+  @override
+  String get accountRemovalPolicy => 'Permanent removal requires an approved privacy and retention policy.';
+
+  @override
+  String get accountOfflinePrivacy => 'Matches, training, profiles and settings use local application storage. Intentional Watch exchange and sharing are separate actions.';
+
+  @override
+  String get accountProtection => 'Local storage does not establish archive encryption. Review what you choose to share.';
+
+  @override
+  String get accountCreateBackup => 'Create Backup';
+
+  @override
+  String get accountRestoreBackup => 'Restore Backup';
+
+  @override
+  String get accountLastBackup => 'Last verified backup';
+
+  @override
+  String get accountFullBackup => 'Proposed full backup';
+
+  @override
+  String get accountEssentialBackup => 'Proposed essential backup';
+
+  @override
+  String get accountFullScope => 'Profile, preferences, team library, match history, training plans, results and available measurements.';
+
+  @override
+  String get accountEssentialScope => 'Profile, preferences and records needed to preserve historical integrity.';
+
+  @override
+  String get accountBackupGate => 'Archive protection, recovery password handling and verified restoration are awaiting approval. Records held only on Watch are outside a Mobile backup.';
+
+  @override
+  String get accountRestoreGate => 'Restore requires a verified empty destination and a compatible protected archive. Device credentials and current authority require separate reconciliation.';
+
+  @override
+  String get accountRunChecks => 'Run Available Checks';
+
+  @override
+  String get accountLastCheck => 'Last completed check';
+
+  @override
+  String get accountCheckRecords => 'Readable local records';
+
+  @override
+  String get accountPending => 'Pending transfer';
+
+  @override
+  String get accountWatchPending => 'Watch-only records and executions';
+
+  @override
+  String get accountReconciliation => 'Record reconciliation';
+
+  @override
+  String get accountRecoveryHistory => 'Recovery History';
+
+  @override
+  String get accountNoRecovery => 'No recoveries are recorded by this build.';
+
+  @override
+  String get accountLost => 'Lost or Unavailable Watch';
+
+  @override
+  String get accountLostHelp => 'Unreturned records may remain on the Watch. Keep historical records and re-check the device if available. A controlled retirement process is unavailable.';
+
+  @override
+  String get accountDiagnosticReport => 'Diagnostic Report';
+
+  @override
+  String get accountShare => 'Share Diagnostic Report';
+
+  @override
+  String get accountSafeReport => 'This report contains technical status and issue categories only.';
+
+  @override
+  String get accountNoIssues => 'No Known Issues';
+
+  @override
+  String get accountCheckLimit => 'Local files and existing receipt evidence were inspected. Live reachability, free storage and record completeness remain separate checks.';
+
+  @override
+  String get accountTroubleshoot => 'Troubleshooting';
+
+  @override
+  String get accountContact => 'Contact Support';
+
+  @override
+  String get accountVersion => 'Mobile app version';
+
+  @override
+  String get accountLegal => 'Terms of Use';
+
+  @override
+  String get accountLicences => 'Third-party licences';
+
+  @override
+  String get accountMotto => 'Precision. Authority. Calm.';
+
+  @override
+  String get accountBuilt => 'Built for referees.';
+
+  @override
+  String get accountMission => 'To equip referees with reliable tools that strengthen their preparation, support their authority on the field and empower their professional development.';
+
+  @override
+  String get accountGuideStart => 'Getting Started';
+
+  @override
+  String get accountGuideOfficiating => 'Officiating';
+
+  @override
+  String get accountGuideTraining => 'Training';
+
+  @override
+  String get accountGuidePerformance => 'Performance';
+
+  @override
+  String get accountGuideReliability => 'Mission Reliability';
+
+  @override
+  String get accountGuideData => 'Protecting Your Data';
+
+  @override
+  String get accountGuideStartText => 'Create a local profile in My Account. In Devices & Sync, use the visual code to associate a Watch when the existing exchange is available. Mobile prepares the match; Watch carries out the on-field workflow.';
+
+  @override
+  String get accountGuideOfficiatingText => 'Prepare teams and squads from Matches, choose your role, and use Select Myself to copy your saved name into the fixture. Offer the prepared match from Match Details and review the evidence shown there.';
+
+  @override
+  String get accountGuideTrainingText => 'In Train, build an ordered plan with timed, manual and repeat blocks. Save locally, then choose Prepare for Watch to review compatibility. Synchronized results open individually in Training History.';
+
+  @override
+  String get accountGuidePerformanceText => 'Choose an analysis period and open Metric Details to see source records, eligibility and coverage. A measured zero, partial coverage and missing data have different meanings.';
+
+  @override
+  String get accountGuideReliabilityText => 'A verified association identifies the device. Match document preparation, Watch storage and recorded results are separate evidence. Use Diagnostics & Recovery when a confirmation is missing.';
+
+  @override
+  String get accountGuideDataText => 'Review local storage and permissions in Data & Privacy. Check backup availability before relying on it. Preview any diagnostic summary before choosing to share.';
+
+  @override
+  String get accountTopSpeed => 'Top speed';
 }

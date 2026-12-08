@@ -533,6 +533,8 @@ class TrainingMeasure {
     this.hrAvg,
     this.distanceKm,
     this.speedKmh,
+    this.distanceMeters,
+    this.topSpeedMps,
     this.trackPoints = 0,
     this.trackPartial = false,
   });
@@ -541,6 +543,8 @@ class TrainingMeasure {
   final int? hrAvg;
   final String? distanceKm;
   final String? speedKmh;
+  final int? distanceMeters;
+  final num? topSpeedMps;
   final int trackPoints;
   final bool trackPartial;
 
@@ -554,6 +558,8 @@ TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
   int? hrAvg;
   String? distanceKm;
   String? speedKmh;
+  int? distanceMeters;
+  num? topSpeedMps;
   var partial = false;
   if (raw is Map) {
     final samples = raw['hrSamples'];
@@ -572,10 +578,12 @@ TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
     }
     final meters = raw['distanceMeters'];
     if (meters is int && meters > 0 && meters <= 200000) {
+      distanceMeters = meters;
       distanceKm = (meters / 1000).toStringAsFixed(2);
     }
     final mps = raw['maxSpeedMps'];
     if (mps is num && mps > 0 && mps <= 12) {
+      topSpeedMps = mps;
       speedKmh = (mps * 3.6).toStringAsFixed(1);
     }
     partial = raw['trackTruncated'] == true;
@@ -592,6 +600,8 @@ TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
     hrAvg: hrAvg,
     distanceKm: distanceKm,
     speedKmh: speedKmh,
+    distanceMeters: distanceMeters,
+    topSpeedMps: topSpeedMps,
     trackPoints: trackPoints,
     trackPartial: partial && trackPoints > 0,
   );

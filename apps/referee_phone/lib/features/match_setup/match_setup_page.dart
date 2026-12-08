@@ -1,3 +1,8 @@
+import '../../account/account_store.dart';
+import '../../account/mobile_format.dart';
+import '../../routing/app_router.dart';
+import '../account/account_page.dart';
+
 import 'package:flutter/material.dart';
 import 'package:forref_match_core/forref_match_core.dart' as core;
 import 'package:match_core/match_core.dart';
@@ -556,43 +561,22 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
   }
 
   Future<void> _useProfile() async {
-    final library = _library;
     final selected = _role;
-    if (library == null || selected == null) return;
+    final scope = AppScope.of(context);
+    final root = scope.storageRoot;
+    if (selected == null || root == null) return;
     final l10n = _l10n;
     try {
-      String name = library.readProfile() ?? '';
-      if (name.isEmpty) {
-        final entered = await showDialog<String>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(l10n.matchSetProfile),
-            content: TextFormField(
-              maxLength: 80,
-              decoration: InputDecoration(labelText: l10n.matchProfileName),
-              onChanged: (value) => name = value.trim(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l10n.back),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (name.isNotEmpty) Navigator.pop(context, name);
-                },
-                child: Text(MaterialLocalizations.of(context).okButtonLabel),
-              ),
-            ],
-          ),
-        );
-        if (!mounted || entered == null) return;
-        library.saveProfile(entered);
-        name = entered;
-      }
+      final store = scope.account?.store ?? AccountStore(root);
+      var name = store.readDisplayName(year: DateTime.now().year);
+      name ??=
+          await Navigator.of(context).push<String>(MaterialPageRoute<String>(
+        builder: (context) => const RefereeProfilePage(forMatch: true),
+      ));
+      if (!mounted || name == null || selected != _role) return;
       _crew[selected]!.text = name;
-    } catch (_) {
-      if (mounted) _notify(l10n.matchSaveFailed);
+    } on Exception {
+      if (mounted) _notify(l10n.accountReadFailed);
     }
   }
 
@@ -725,7 +709,13 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.setupTitle)),
+      appBar: AppBar(title: Text(l10n.setupTitle), actions: [
+        IconButton(
+            tooltip: l10n.accountSync,
+            icon: const Icon(Icons.watch_outlined),
+            onPressed: () =>
+                Navigator.of(context).pushNamed(AppRouter.devicesSyncPath)),
+      ]),
       body: Form(
         key: _form,
         child: SingleChildScrollView(
@@ -769,7 +759,9 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
               ListTile(
                 title: Text(l10n.matchKickoffTime),
                 subtitle: Text(
-                  _kickoff?.format(context) ?? l10n.matchOptionalNotSupplied,
+                  _kickoff == null
+                      ? l10n.matchOptionalNotSupplied
+                      : formatMobileTime(context, _kickoff!),
                 ),
                 trailing: _kickoff == null
                     ? const Icon(Icons.schedule)
@@ -783,9 +775,9 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
                 onTap: _saving
                     ? null
                     : () async {
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime: _kickoff ?? TimeOfDay.now(),
+                        final picked = await pickMobileTime(
+                          context,
+                          initial: _kickoff ?? TimeOfDay.now(),
                         );
                         if (mounted && picked != null) {
                           setState(() => _kickoff = picked);

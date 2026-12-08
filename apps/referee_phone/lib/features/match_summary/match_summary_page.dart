@@ -1,3 +1,4 @@
+import '../../account/mobile_format.dart';
 import 'package:flutter/material.dart';
 import 'package:forref_match_core/forref_match_core.dart' as core;
 import 'package:match_core/match_core.dart';
@@ -209,10 +210,8 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
         l10n.matchKickoffTime,
         minutes == null
             ? null
-            : TimeOfDay(
-                hour: minutes ~/ 60,
-                minute: minutes % 60,
-              ).format(context),
+            : formatMobileTime(
+                context, TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60)),
         l10n,
       ),
       _fact(l10n.venue, match.venue, l10n),

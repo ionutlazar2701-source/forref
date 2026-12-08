@@ -232,8 +232,8 @@ class _RecordingTile extends StatelessWidget {
         _stamp(context, record.date),
         record.completed ? l.trainingCompleted : l.trainingEndedEarly,
         l.trainingRecorded(formatTrainingClock(record.recorded)),
-        if (measures.distanceKm case final distance?)
-          l.trainingDistanceSummary(distance),
+        if (measures.distanceMeters case final distance?)
+          '${l.perfDistance} ${formatMobileDistance(context, distance)}',
         if (measures.hrAvg case final hr?) '${l.trainHeartAvg} $hr bpm',
         l.trainSource,
       ].join(' · ')),
@@ -262,10 +262,7 @@ class TrainingSessionPage extends StatelessWidget {
               .where((w) => w.executionId == executionId)
               .firstOrNull);
           final measure = record.measures;
-          final sampled = record.track.movement(
-              0,
-              ((record.execution['end'] as Map)['atUtc'] as int) -
-                  record.start);
+          final sampled = record.observedMovement;
           final intervals = record.blocks
               .where((block) =>
                   block.step['role'] == 'work' ||
@@ -279,12 +276,17 @@ class TrainingSessionPage extends StatelessWidget {
             _info(l.trainingSnapshot),
             _value(l.trainPlanned, _duration(l, record.planned)),
             _value(l.trainRecorded, formatTrainingClock(record.recorded)),
-            _info(measure.distanceKm == null
+            _info(measure.distanceMeters == null
                 ? l.trainingDistanceUnavailable
-                : l.trainingDistanceSummary(measure.distanceKm!)),
+                : '${l.perfDistance} ${formatMobileDistance(context, measure.distanceMeters!)}'),
             _info(sampled == null
                 ? l.trainingSpeedUnavailable
-                : '${l.trainSampledSpeed} ${sampled.speedKmh.toStringAsFixed(1)} km/h'),
+                : '${l.trainSampledSpeed} ${formatMobileSpeed(context, sampled.speedKmh)}'),
+            if (sampled != null && sampled.meters > 0)
+              _value(
+                  l.accountPace,
+                  formatMobilePace(
+                      context, sampled.meters, sampled.observedMs)),
             if (warmup != null)
               FutureBuilder(
                 future: AppScope.of(context).database.getMatch(warmup.matchId),
@@ -313,9 +315,9 @@ class TrainingSessionPage extends StatelessWidget {
               _map(context, record.track, heat: true),
             ] else
               _info(l.trainingRouteUnavailable),
-            _info(measure.speedKmh == null
+            _info(measure.topSpeedMps == null
                 ? l.trainingSpeedUnavailable
-                : l.trainingSpeedSummary(measure.speedKmh!)),
+                : '${l.accountTopSpeed} ${formatMobileSpeed(context, measure.topSpeedMps! * 3.6)}'),
             _heading(context, l.trainIntervalsAnalysis),
             if (intervals.isEmpty) _info(l.trainNoIntervals),
             for (var i = 0; i < intervals.length; i++)
@@ -375,12 +377,12 @@ Widget _observedTile(BuildContext context, TrainingRecording record,
             l.trainSampledDistance,
             sampled == null
                 ? l.dataUnavailable
-                : '${sampled.meters.toStringAsFixed(1)} m'),
+                : formatMobileDistance(context, sampled.meters)),
         _value(
             l.trainSampledSpeed,
             sampled == null
                 ? l.dataUnavailable
-                : '${sampled.speedKmh.toStringAsFixed(1)} km/h'),
+                : formatMobileSpeed(context, sampled.speedKmh)),
         _value(l.trainHeartAvg, l.dataUnavailable),
       ],
     ],
@@ -414,7 +416,7 @@ Widget _intervalCharts(BuildContext context, TrainingRecording record,
       ExpansionTile(title: Text(l.trainSpeedChart), children: [
         for (var i = 0; i < work.length; i++)
           _bar(context, '${i + 1}. ${work[i].step['name']}', speeds[i],
-              maxSpeed, (value) => '${value.toStringAsFixed(1)} km/h'),
+              maxSpeed, (value) => formatMobileSpeed(context, value)),
       ]),
   ]);
 }
@@ -583,8 +585,8 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
           final firstMovement = a.fullyCoveredMovement;
           final secondMovement = b.fullyCoveredMovement;
           String seconds(num v) => '${v.toStringAsFixed(1)} s';
-          String speed(num v) => '${v.toStringAsFixed(1)} km/h';
-          String distance(num v) => '${v.toStringAsFixed(1)} m';
+          String speed(num v) => formatMobileSpeed(context, v);
+          String distance(num v) => formatMobileDistance(context, v);
           String beats(num v) => '${v.toStringAsFixed(0)} bpm';
           String count(num v) => '${v.toInt()}';
           return _body([
@@ -651,7 +653,7 @@ Widget _compareInterval(
       aGps?.observedMs == first.activeMs &&
       bGps?.observedMs == second.activeMs;
   final max = math.max(aGps?.speedKmh ?? 0, bGps?.speedKmh ?? 0);
-  String speed(num v) => '${v.toStringAsFixed(1)} km/h';
+  String speed(num v) => formatMobileSpeed(context, v);
   return Card(
       child: Padding(
           padding: const EdgeInsets.all(12),

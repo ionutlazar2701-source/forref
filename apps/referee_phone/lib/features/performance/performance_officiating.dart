@@ -45,10 +45,8 @@ class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
                 ? l.perfAllCompetitions
                 : _competitionLabel(l, choice),
           ].join(' · ');
-          final scope = range == null
-              ? null
-              : _MetricScope(range, widget.settings.imperial,
-                  filters: contextLabel);
+          final scope =
+              range == null ? null : _MetricScope(range, filters: contextLabel);
           return _list([
             _PeriodControl(settings: widget.settings),
             DropdownButtonFormField<PerformanceRole>(
@@ -150,7 +148,7 @@ class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
                 l.perfMatchScope,
                 reduction: Reduction.count,
               ),
-              _MetricScope(bin, scope.imperial, filters: scope.filters)),
+              _MetricScope(bin, filters: scope.filters)),
       ]),
       _graph(context, l.perfRoleSplit, [
         for (final role in PerformanceRole.values)
@@ -163,7 +161,7 @@ class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
                 l.perfMatchScope,
                 reduction: Reduction.count,
               ),
-              _MetricScope(scope.range, scope.imperial,
+              _MetricScope(scope.range,
                   filters: '${scope.filters} · ${_roleLabel(l, role)}')),
       ]),
       _graph(context, l.perfCompetitionSplit, [
@@ -177,7 +175,7 @@ class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
                 l.perfMatchScope,
                 reduction: Reduction.count,
               ),
-              _MetricScope(scope.range, scope.imperial,
+              _MetricScope(scope.range,
                   filters:
                       '${scope.filters} · ${_competitionLabel(l, competition)}')),
       ]),
@@ -187,7 +185,7 @@ class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
   List<Widget> _events(
       BuildContext context, List<MatchEvidence> matches, _MetricScope scope) {
     final l = _local(context);
-    final selected = _MetricScope(scope.range, scope.imperial,
+    final selected = _MetricScope(scope.range,
         filters: '${scope.filters} · ${_eventLabel(l, _event)}');
     final known = _matchRows(matches, (row) => row.event(_event).known)!;
     final verified = _matchRows(matches, (row) => row.event(_event).verified)!;

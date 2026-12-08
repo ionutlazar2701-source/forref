@@ -1983,4 +1983,580 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get perfCompetitionMethod => 'Numără denumirile distincte disponibile ale competițiilor din meciurile selectate. Competițiile necunoscute rămân vizibile în distribuție.';
+
+  @override
+  String get accountTitle => 'Contul meu';
+
+  @override
+  String get accountProfile => 'Profilul arbitrului';
+
+  @override
+  String get accountSetUp => 'Configurează profilul';
+
+  @override
+  String get accountEdit => 'Editează profilul';
+
+  @override
+  String get accountLocal => 'Profil local';
+
+  @override
+  String get accountLegacy => 'Nume salvat · configurează profilul';
+
+  @override
+  String get accountNoProfile => 'Profil neconfigurat';
+
+  @override
+  String get accountPersonal => 'Personal';
+
+  @override
+  String get accountDevices => 'Dispozitive';
+
+  @override
+  String get accountSync => 'Dispozitive și sincronizare';
+
+  @override
+  String get accountWatchPrefs => 'Preferințele ceasului';
+
+  @override
+  String get accountDataSecurity => 'Date și securitate';
+
+  @override
+  String get accountPrivacy => 'Date și confidențialitate';
+
+  @override
+  String get accountBackup => 'Copiere și restaurare';
+
+  @override
+  String get accountDiagnostics => 'Diagnostic și recuperare';
+
+  @override
+  String get accountSupport => 'Ajutor și asistență';
+
+  @override
+  String get accountGuide => 'Ghid practic';
+
+  @override
+  String get accountAbout => 'Despre FORREF';
+
+  @override
+  String get accountAttention => 'Necesită atenție';
+
+  @override
+  String get accountLimited => 'Vizibilitate limitată';
+
+  @override
+  String get accountRecoveryRequired => 'Recuperare necesară';
+
+  @override
+  String get accountUnavailable => 'Indisponibil în această versiune';
+
+  @override
+  String get accountReadFailed => 'Informațiile locale nu au putut fi citite.';
+
+  @override
+  String get accountSaveFailed => 'Modificările nu au putut fi salvate.';
+
+  @override
+  String get accountSaved => 'Salvat pe acest telefon';
+
+  @override
+  String get accountFirst => 'Prenume';
+
+  @override
+  String get accountLast => 'Nume';
+
+  @override
+  String get accountCountry => 'Țară';
+
+  @override
+  String get accountAssociation => 'Asociația de arbitri';
+
+  @override
+  String get accountRole => 'Rolul principal';
+
+  @override
+  String get accountLevel => 'Nivel competițional';
+
+  @override
+  String get accountGrassroots => 'De bază';
+
+  @override
+  String get accountRegional => 'Regional';
+
+  @override
+  String get accountNational => 'Național';
+
+  @override
+  String get accountInternational => 'Internațional';
+
+  @override
+  String get accountOther => 'Altul';
+
+  @override
+  String get accountFourth => 'Al patrulea oficial';
+
+  @override
+  String get accountSince => 'Arbitrează din';
+
+  @override
+  String get accountInvalidYear => 'Introdu un an valid, până la anul curent.';
+
+  @override
+  String get accountRequiredName => 'Introdu un nume.';
+
+  @override
+  String get accountNameLength => 'Numele și prenumele pot avea împreună cel mult 80 de caractere.';
+
+  @override
+  String get accountLicence => 'Numărul licenței de arbitru';
+
+  @override
+  String get accountLicenceGate => 'Numărul licenței necesită o politică aprobată de protecție a datelor.';
+
+  @override
+  String get accountSelfDeclared => 'Profilul este declarat de tine și stocat pe acest telefon.';
+
+  @override
+  String get accountUnsaved => 'Renunți la modificările nesalvate?';
+
+  @override
+  String get accountSaveProfile => 'Salvează profilul';
+
+  @override
+  String get accountAppearance => 'Aspect și localizare';
+
+  @override
+  String get accountTheme => 'Aspect';
+
+  @override
+  String get accountLight => 'Luminos';
+
+  @override
+  String get accountDark => 'Întunecat';
+
+  @override
+  String get accountSystem => 'Sistem';
+
+  @override
+  String get accountTimeFormat => 'Format orar';
+
+  @override
+  String get account24 => '24 de ore';
+
+  @override
+  String get account12 => '12 ore';
+
+  @override
+  String get accountUnits => 'Unități de măsură';
+
+  @override
+  String get accountMetric => 'Metric';
+
+  @override
+  String get accountImperial => 'Imperial';
+
+  @override
+  String get accountPace => 'Ritm';
+
+  @override
+  String get accountDuration => 'Durată';
+
+  @override
+  String get accountSpeed => 'Viteză medie';
+
+  @override
+  String get accountPreview => 'Previzualizare';
+
+  @override
+  String get accountEmptyOption => 'Nespecificat';
+
+  @override
+  String get accountYourWatch => 'Ceasul tău';
+
+  @override
+  String get accountAddDevice => 'Adaugă un dispozitiv';
+
+  @override
+  String get accountManageDevice => 'Gestionează dispozitivul';
+
+  @override
+  String get accountCapabilities => 'Capabilitățile dispozitivului';
+
+  @override
+  String get accountDeviceInfo => 'Informații despre dispozitiv';
+
+  @override
+  String get accountRename => 'Redenumește dispozitivul';
+
+  @override
+  String get accountNickname => 'Porecla dispozitivului';
+
+  @override
+  String get accountRemove => 'Elimină dispozitivul';
+
+  @override
+  String get accountRemoveGate => 'Eliminarea necesită dovada că ceasul este inactiv și că nicio înregistrare nu este nerezolvată. Telefonul nu poate verifica ambele stări.';
+
+  @override
+  String get accountTarget => 'Instalare asociată';
+
+  @override
+  String get accountModel => 'Modelul ceasului';
+
+  @override
+  String get accountWatchVersion => 'Versiunea aplicației ceasului';
+
+  @override
+  String get accountWatchStorage => 'Spațiu disponibil pe ceas';
+
+  @override
+  String get accountAssociationState => 'Asociere';
+
+  @override
+  String get accountConnectionState => 'Conexiune curentă';
+
+  @override
+  String get accountConnectionUnknown => 'Accesibilitatea curentă a ceasului nu este verificată.';
+
+  @override
+  String get accountLastContact => 'Ultima comunicare confirmată';
+
+  @override
+  String get accountLastTransfer => 'Ultimul transfer observat';
+
+  @override
+  String get accountSend => 'Trimite la ceas';
+
+  @override
+  String get accountReceive => 'Primește de la ceas';
+
+  @override
+  String get accountTransferHistory => 'Istoricul transferurilor';
+
+  @override
+  String get accountOfferPending => 'Oferit · stocare neconfirmată';
+
+  @override
+  String get accountPreparedReply => 'Document pregătit pentru ceas · stocare neconfirmată';
+
+  @override
+  String get accountSyncGate => 'Schimbul existent cu ceasul este disponibil în versiunile de depanare compatibile.';
+
+  @override
+  String get accountRecordSource => 'Ceasul inițiază transferul de rezultate. Rezultatele primite pe telefon se deschid în Meciuri și în Istoricul antrenamentelor.';
+
+  @override
+  String get accountTrainingRetention => 'Schimbul actual de antrenamente șterge copia de pe ceas după confirmarea primirii pe telefon. Un flux care păstrează ambele copii nu este disponibil.';
+
+  @override
+  String get accountNoTransfers => 'Nu există dovezi de transfer pe acest telefon.';
+
+  @override
+  String get accountFreshSetup => 'Verifică cele cinci caractere de pe ceas și confirmă doar dacă se potrivesc cu cele de pe telefon.';
+
+  @override
+  String get accountDeviceWarning => 'Asocierea stabilește identitatea dispozitivului. Execuția oficială și capabilitățile fizice necesită dovezi separate.';
+
+  @override
+  String get accountNotEstablished => 'Nestabilit';
+
+  @override
+  String get accountSupported => 'Compatibil';
+
+  @override
+  String get accountIndependentTime => 'Cronometrare independentă a meciului';
+
+  @override
+  String get accountSportingCapture => 'Înregistrarea evenimentelor de meci';
+
+  @override
+  String get accountDurability => 'Stocare locală durabilă';
+
+  @override
+  String get accountTrainExecution => 'Execuția antrenamentului';
+
+  @override
+  String get accountConfigTransfer => 'Transfer de configurații';
+
+  @override
+  String get accountResultTransfer => 'Transfer de rezultate';
+
+  @override
+  String get accountHaptics => 'Feedback haptic';
+
+  @override
+  String get accountGesture => 'Captură prin gesturi';
+
+  @override
+  String get accountVoice => 'Înregistrare vocală';
+
+  @override
+  String get accountWatchDisplay => 'Afișaj';
+
+  @override
+  String get accountWatchElapsed => 'Timp scurs';
+
+  @override
+  String get accountWatchRemaining => 'Timp rămas';
+
+  @override
+  String get accountWatchSecond => 'Afișaj în repriza a doua';
+
+  @override
+  String get accountWatchContinuous => 'Continuu';
+
+  @override
+  String get accountWatchRelative => 'Relativ la repriză';
+
+  @override
+  String get accountWatchTimeout => 'Timp de stingere a ecranului';
+
+  @override
+  String get accountWatchWrist => 'Activare la ridicarea încheieturii';
+
+  @override
+  String get accountWatchOrientation => 'Orientarea ecranului';
+
+  @override
+  String get accountWatchVibration => 'Intensitatea vibrațiilor';
+
+  @override
+  String get accountWatchTouch => 'Feedback la atingere';
+
+  @override
+  String get accountWatchEvent => 'Confirmarea evenimentelor';
+
+  @override
+  String get accountWatchAlerts => 'Alerte';
+
+  @override
+  String get accountWatchCritical => 'Avertizările critice rămân obligatorii.';
+
+  @override
+  String get accountWatchHapticGuide => 'Interacțiunea, evenimentul salvat, mementoul, avertizarea critică și eșecul sunt categorii separate.';
+
+  @override
+  String get accountWatchDraft => 'Salvează schița locală';
+
+  @override
+  String get accountWatchDraftOnly => 'Aceasta este o schiță pe telefon. Schimbul actual nu permite citirea sau aplicarea preferințelor confirmate de ceas.';
+
+  @override
+  String get accountWatchApply => 'Aplică pe ceas';
+
+  @override
+  String get accountWatchRead => 'Citește preferințele actuale ale ceasului';
+
+  @override
+  String get accountWatchBeyond => 'După limita timpului regulamentar configurat';
+
+  @override
+  String get accountWatchUncertain => 'Dovezi temporale incerte';
+
+  @override
+  String get accountWatchExample => 'Exemplu: reprize de 45 de minute · repriza a doua';
+
+  @override
+  String get accountWatchSecondary => 'Disponibil pentru timpul scurs. Preferința salvată pentru repriză este păstrată.';
+
+  @override
+  String get accountLocalData => 'Date locale';
+
+  @override
+  String get accountStorageMetrics => 'Măsurători fizice';
+
+  @override
+  String get accountStorageProfile => 'Profil și setări';
+
+  @override
+  String get accountStorageTemporary => 'Date temporare';
+
+  @override
+  String get accountEmbedded => 'Stocate în execuțiile de antrenament și contorizate la Antrenament.';
+
+  @override
+  String get accountStorageScope => 'Dimensiunile măsurate acoperă fișierele recunoscute din stocarea aplicației.';
+
+  @override
+  String get accountPermissions => 'Permisiuni';
+
+  @override
+  String get accountNearby => 'Bluetooth / Dispozitive din apropiere';
+
+  @override
+  String get accountLocation => 'Locație';
+
+  @override
+  String get accountFileAccess => 'Acces la fișiere';
+
+  @override
+  String get accountPermissionGranted => 'Acordată';
+
+  @override
+  String get accountPermissionDenied => 'Refuzată';
+
+  @override
+  String get accountPermissionUnused => 'Această versiune nu solicită această permisiune.';
+
+  @override
+  String get accountSystemSettings => 'Deschide setările sistemului';
+
+  @override
+  String get accountExport => 'Exportă datele disponibile';
+
+  @override
+  String get accountExportGate => 'Nu există export aprobat pentru această sursă. Poți consulta înregistrările în Meciuri și Antrenament.';
+
+  @override
+  String get accountClearTemp => 'Șterge datele temporare';
+
+  @override
+  String get accountClearGate => 'Nu au fost identificate fișiere regenerabile eligibile.';
+
+  @override
+  String get accountLeave => 'Părăsește FORREF';
+
+  @override
+  String get accountRemovalPolicy => 'Ștergerea permanentă necesită o politică aprobată de confidențialitate și retenție.';
+
+  @override
+  String get accountOfflinePrivacy => 'Meciurile, antrenamentele, profilurile și setările folosesc stocarea locală. Schimbul cu ceasul și partajarea sunt acțiuni separate și deliberate.';
+
+  @override
+  String get accountProtection => 'Stocarea locală nu confirmă criptarea arhivei. Verifică informațiile pe care alegi să le partajezi.';
+
+  @override
+  String get accountCreateBackup => 'Creează copie de siguranță';
+
+  @override
+  String get accountRestoreBackup => 'Restaurează copia de siguranță';
+
+  @override
+  String get accountLastBackup => 'Ultima copie verificată';
+
+  @override
+  String get accountFullBackup => 'Copie completă propusă';
+
+  @override
+  String get accountEssentialBackup => 'Copie esențială propusă';
+
+  @override
+  String get accountFullScope => 'Profil, preferințe, bibliotecă de echipe, istoric de meci, planuri, rezultate și măsurători disponibile.';
+
+  @override
+  String get accountEssentialScope => 'Profil, preferințe și înregistrări necesare păstrării integrității istorice.';
+
+  @override
+  String get accountBackupGate => 'Protecția arhivei, gestionarea parolei de recuperare și restaurarea verificată necesită aprobare. Înregistrările aflate doar pe ceas nu fac parte din copia telefonului.';
+
+  @override
+  String get accountRestoreGate => 'Restaurarea necesită o destinație verificată și goală și o arhivă protejată compatibilă. Datele de autentificare și autoritatea necesită reconciliere separată.';
+
+  @override
+  String get accountRunChecks => 'Rulează verificările disponibile';
+
+  @override
+  String get accountLastCheck => 'Ultima verificare finalizată';
+
+  @override
+  String get accountCheckRecords => 'Înregistrări locale lizibile';
+
+  @override
+  String get accountPending => 'Transfer în așteptare';
+
+  @override
+  String get accountWatchPending => 'Înregistrări și execuții aflate doar pe ceas';
+
+  @override
+  String get accountReconciliation => 'Reconcilierea înregistrărilor';
+
+  @override
+  String get accountRecoveryHistory => 'Istoricul recuperării';
+
+  @override
+  String get accountNoRecovery => 'Această versiune nu înregistrează recuperări.';
+
+  @override
+  String get accountLost => 'Ceas pierdut sau indisponibil';
+
+  @override
+  String get accountLostHelp => 'Pe ceas pot rămâne înregistrări nereturnate. Păstrează istoricul și verifică din nou ceasul dacă este disponibil. Retragerea controlată nu este disponibilă.';
+
+  @override
+  String get accountDiagnosticReport => 'Raport de diagnostic';
+
+  @override
+  String get accountShare => 'Partajează raportul de diagnostic';
+
+  @override
+  String get accountSafeReport => 'Acest raport conține doar stări tehnice și categorii de probleme.';
+
+  @override
+  String get accountNoIssues => 'Nicio problemă cunoscută';
+
+  @override
+  String get accountCheckLimit => 'Au fost verificate fișierele locale și dovezile primirii. Accesibilitatea în timp real, spațiul liber și exhaustivitatea rămân verificări separate.';
+
+  @override
+  String get accountTroubleshoot => 'Depanare';
+
+  @override
+  String get accountContact => 'Contactează asistența';
+
+  @override
+  String get accountVersion => 'Versiunea aplicației mobile';
+
+  @override
+  String get accountLegal => 'Termeni de utilizare';
+
+  @override
+  String get accountLicences => 'Licențe pentru componente terțe';
+
+  @override
+  String get accountMotto => 'Precizie. Autoritate. Calm.';
+
+  @override
+  String get accountBuilt => 'Construit pentru arbitri.';
+
+  @override
+  String get accountMission => 'Să le oferim arbitrilor instrumente fiabile pentru pregătire, autoritate pe teren și dezvoltare profesională.';
+
+  @override
+  String get accountGuideStart => 'Primii pași';
+
+  @override
+  String get accountGuideOfficiating => 'Arbitraj';
+
+  @override
+  String get accountGuideTraining => 'Antrenament';
+
+  @override
+  String get accountGuidePerformance => 'Performanță';
+
+  @override
+  String get accountGuideReliability => 'Fiabilitate operațională';
+
+  @override
+  String get accountGuideData => 'Protejarea datelor';
+
+  @override
+  String get accountGuideStartText => 'Creează un profil local în Contul meu. În Dispozitive și sincronizare, folosește codul vizual pentru asocierea ceasului când schimbul este disponibil. Telefonul pregătește meciul; ceasul gestionează activitatea de pe teren.';
+
+  @override
+  String get accountGuideOfficiatingText => 'Pregătește echipele și loturile din Meciuri, alege rolul, apoi folosește Selectează-mă pentru a copia numele salvat. Oferă meciul pregătit din Detalii și verifică dovezile afișate.';
+
+  @override
+  String get accountGuideTrainingText => 'În Antrenament, construiește un plan ordonat cu blocuri cronometrate, manuale și repetări. Salvează local și alege Pregătește pentru ceas ca să verifici compatibilitatea. Rezultatele sincronizate se deschid individual în Istoric.';
+
+  @override
+  String get accountGuidePerformanceText => 'Alege perioada de analiză și deschide detaliile indicatorului pentru surse, eligibilitate și acoperire. Zero măsurat, acoperirea parțială și lipsa datelor au semnificații diferite.';
+
+  @override
+  String get accountGuideReliabilityText => 'Asocierea verificată identifică dispozitivul. Pregătirea documentului de meci, stocarea pe ceas și rezultatele înregistrate sunt dovezi separate. Folosește Diagnostic și recuperare când lipsește o confirmare.';
+
+  @override
+  String get accountGuideDataText => 'Verifică stocarea locală și permisiunile în Date și confidențialitate. Verifică disponibilitatea copiei de siguranță înainte de a te baza pe ea. Consultă raportul de diagnostic înainte de a-l partaja.';
+
+  @override
+  String get accountTopSpeed => 'Viteză maximă';
 }
