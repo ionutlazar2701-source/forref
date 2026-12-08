@@ -15,6 +15,7 @@ enum WatchTransportRoute {
   configuration,
   configurationDocument,
   rehearsalReturn,
+  training,
   voiceTranscript,
   fixtureMemoryReturn,
   enrollment,
@@ -100,6 +101,18 @@ final class WatchTransportGateway {
       'rehearsal.return' => (
           WatchTransportRoute.rehearsalReturn,
           'rehearsal.return'
+        ),
+      'training.plan.pull' => (
+          WatchTransportRoute.training,
+          'training.plan.pull'
+        ),
+      'training.plan.stored' => (
+          WatchTransportRoute.training,
+          'training.plan.stored'
+        ),
+      'training.result.push' => (
+          WatchTransportRoute.training,
+          'training.result.push'
         ),
       'voice.transcribe' => (
           WatchTransportRoute.voiceTranscript,
@@ -240,6 +253,8 @@ Future<void> _answer(
       'recorded' ||
       'staged' ||
       'received' ||
+      'stored' ||
+      'duplicate' ||
       'transcript' =>
         HttpStatus.ok,
       'unavailable' => HttpStatus.serviceUnavailable,

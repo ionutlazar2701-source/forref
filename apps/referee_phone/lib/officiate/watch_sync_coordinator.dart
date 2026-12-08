@@ -13,7 +13,9 @@ import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_provision_debug_bridge.dart';
 import 'package:referee_phone/officiate/voice_engine.dart';
 import 'package:referee_phone/officiate/voice_transcript.dart';
+import 'package:referee_phone/officiate/training_exchange.dart';
 import 'package:referee_phone/officiate/watch_transport_gateway.dart';
+import 'package:referee_phone/training/training_store.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
 /// Application-owned pairing and match sync.
@@ -35,8 +37,11 @@ class WatchSyncCoordinator extends ChangeNotifier {
   MinimalWatchAssociation? visualPairing;
   WatchMatchDocumentDelivery? _documentDelivery;
   RehearsalReturn? _rehearsalReturn;
+  TrainingExchange? _training;
+  TrainingStore? trainingStore;
   final _voice = VoiceTranscript(transcribe: readClosedCard);
   final rehearsalReceipts = ValueNotifier<int>(0);
+  final trainingReceipts = ValueNotifier<int>(0);
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
   String link = 'unpaired';
@@ -62,6 +67,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
     required String principalId,
   }) {
     _root = storageRoot;
+    trainingStore = TrainingStore(storageRoot);
     _boundary = boundary;
     _database = database;
     _origin = phoneOriginDeviceId;
@@ -81,8 +87,17 @@ class WatchSyncCoordinator extends ChangeNotifier {
         database: database,
         pairing: visualPairing!,
       );
+      _training = TrainingExchange(store: trainingStore!, pairing: visualPairing!);
     }
   }
+
+  Future<String> offerTrainingPlan(String planId) => serializeSession(() async {
+        final exchange = _training;
+        if (_closed || exchange == null) return 'disabled';
+        final status = exchange.store.offer(planId);
+        if (status != 'offered' || _closed) return status;
+        return await _startVisualListener() ? 'offered' : 'offline';
+      });
 
   void _visualChanged() {
     if (!_closed) notifyListeners();
@@ -173,6 +188,13 @@ class WatchSyncCoordinator extends ChangeNotifier {
     gateway.register(WatchTransportRoute.voiceTranscript, (body) {
       if (_closed || !kDebugMode) return Future.value(_deliveryDisabled);
       return _voice.handle(body);
+    });
+    gateway.register(WatchTransportRoute.training, (body) {
+      final exchange = _training;
+      if (_closed || exchange == null) return Future.value(_deliveryDisabled);
+      final result = exchange.handle(body);
+      if (!_closed && result['ok'] == true) trainingReceipts.value++;
+      return Future.value(result);
     });
     gateway.register(WatchTransportRoute.rehearsalReturn, (body) {
       final receiver = _rehearsalReturn;
@@ -380,6 +402,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
     visualPairing?.dispose();
     await _gateway?.close();
     rehearsalReceipts.dispose();
+    trainingReceipts.dispose();
   }
 }
 
