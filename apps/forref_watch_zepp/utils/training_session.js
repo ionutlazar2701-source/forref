@@ -272,7 +272,7 @@ export function startTraining(plan, executionId, now) {
 }
 
 function copy(execution, patch) {
-  return {
+  const next = {
     schema: execution.schema,
     executionId: execution.executionId,
     planId: execution.planId,
@@ -284,6 +284,35 @@ function copy(execution, patch) {
     confirms: patch.confirms || execution.confirms,
     end: Object.prototype.hasOwnProperty.call(patch, "end") ? patch.end : execution.end,
     steps: execution.steps,
+  };
+  if (execution.metrics) next.metrics = execution.metrics;
+  return next;
+}
+
+function parseMetrics(value) {
+  if (value == null) return null;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const hrSamples = value.hrSamples;
+  const hrSum = value.hrSum;
+  if (!Number.isInteger(hrSamples) || hrSamples < 0 || hrSamples > 100000) return null;
+  if (!Number.isInteger(hrSum) || hrSum < 0 || hrSum > hrSamples * 230) return null;
+  let hrMax = value.hrMax == null ? null : value.hrMax;
+  if (hrSamples === 0) {
+    if (hrMax != null || hrSum !== 0) return null;
+  } else if (!Number.isInteger(hrMax) || hrMax < 30 || hrMax > 230) return null;
+  if (!Number.isInteger(value.distanceMeters) || value.distanceMeters < 0 || value.distanceMeters > 200000) return null;
+  let maxSpeedMps = value.maxSpeedMps == null ? null : value.maxSpeedMps;
+  if (maxSpeedMps != null && (typeof maxSpeedMps !== "number" || !isFinite(maxSpeedMps) || maxSpeedMps <= 0 || maxSpeedMps > 12)) return null;
+  if (!Number.isInteger(value.trackPoints) || value.trackPoints < 0 || value.trackPoints > 1200) return null;
+  if (typeof value.trackTruncated !== "boolean") return null;
+  return {
+    hrSamples: hrSamples,
+    hrSum: hrSum,
+    hrMax: hrMax,
+    distanceMeters: value.distanceMeters,
+    maxSpeedMps: maxSpeedMps,
+    trackPoints: value.trackPoints,
+    trackTruncated: value.trackTruncated,
   };
 }
 
@@ -395,6 +424,8 @@ export function parseTrainingExecution(value) {
     end: end,
     steps: steps,
   };
+  const metrics = parseMetrics(value.metrics);
+  if (metrics) execution.metrics = metrics;
   const openPause = !end && pauses.length && pauses[pauses.length - 1].resumedAtUtc == null
     ? pauses[pauses.length - 1].atUtc
     : null;

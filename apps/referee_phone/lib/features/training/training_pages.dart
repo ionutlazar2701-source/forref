@@ -164,6 +164,7 @@ class _HistoryTile extends StatelessWidget {
     final at = end is Map ? end['atUtc'] : null;
     final view = at is int ? projectTraining(execution, at) : const <String, Object?>{'ok': false, 'uncertain': true};
     final reliable = view['ok'] == true && view['uncertain'] != true;
+    final measure = readTrainingMeasure(execution);
     final reason = end is Map ? end['reason'] : null;
     final status = !reliable
         ? l10n.trainingUncertain
@@ -184,10 +185,22 @@ class _HistoryTile extends StatelessWidget {
           ListTile(title: Text(l10n.trainingBlocks(view['completedSteps'] as int? ?? 0, view['totalSteps'] as int? ?? 0))),
           ListTile(title: Text(l10n.trainingRepetitionsDone(view['repeatDone'] as int? ?? 0, view['repeatSeen'] as int? ?? 0))),
           ListTile(title: Text(l10n.trainingSnapshot)),
-          ListTile(title: Text(l10n.trainingHeartUnavailable)),
-          ListTile(title: Text(l10n.trainingRouteUnavailable)),
-          ListTile(title: Text(l10n.trainingDistanceUnavailable)),
-          ListTile(title: Text(l10n.trainingSpeedUnavailable)),
+          if (measure.hrMax != null)
+            ListTile(title: Text(l10n.trainingHeartSummary(measure.hrMax!, measure.hrAvg!)))
+          else
+            ListTile(title: Text(l10n.trainingHeartUnavailable)),
+          if (measure.hasTrack)
+            ListTile(title: Text(measure.trackPartial ? l10n.trainingTrackPartial(measure.trackPoints) : l10n.trainingTrackStored(measure.trackPoints)))
+          else
+            ListTile(title: Text(l10n.trainingRouteUnavailable)),
+          if (measure.distanceKm != null)
+            ListTile(title: Text(l10n.trainingDistanceSummary(measure.distanceKm!)))
+          else
+            ListTile(title: Text(l10n.trainingDistanceUnavailable)),
+          if (measure.speedKmh != null)
+            ListTile(title: Text(l10n.trainingSpeedSummary(measure.speedKmh!)))
+          else
+            ListTile(title: Text(l10n.trainingSpeedUnavailable)),
         ],
       ],
     );

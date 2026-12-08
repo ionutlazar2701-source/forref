@@ -734,13 +734,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trainingHeartUnavailable => 'Heart rate unavailable';
 
   @override
+  String trainingHeartSummary(int max, int avg) {
+    return 'Heart rate $max bpm max, $avg bpm average';
+  }
+
+  @override
   String get trainingRouteUnavailable => 'GPS route unavailable';
+
+  @override
+  String trainingTrackStored(int count) {
+    return 'Track stored, $count points';
+  }
+
+  @override
+  String trainingTrackPartial(int count) {
+    return 'Track stored, $count points. The path is partial.';
+  }
 
   @override
   String get trainingDistanceUnavailable => 'Distance unavailable';
 
   @override
+  String trainingDistanceSummary(String km) {
+    return 'Distance $km km';
+  }
+
+  @override
   String get trainingSpeedUnavailable => 'Speed unavailable';
+
+  @override
+  String trainingSpeedSummary(String speed) {
+    return 'Top speed $speed km/h';
+  }
 
   @override
   String get trainingRemove => 'Remove';

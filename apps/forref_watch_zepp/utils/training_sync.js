@@ -5,8 +5,15 @@ import {
   trainingExecutions,
   trainingLink,
   trainingRequestId,
+  trainingTrack,
 } from "./training_store.js";
 import { TRAINING_PULL, TRAINING_RESULT, TRAINING_STORED } from "./training_wire.js";
+
+function withTrack(execution) {
+  const track = trainingTrack(execution.executionId);
+  if (!track || !track.points.length) return execution;
+  return Object.assign({}, execution, { track: track.points });
+}
 
 function confirmed(execution, reply) {
   return !!(reply && reply.ok === true && reply.synced === true &&
@@ -57,7 +64,7 @@ export function syncTraining(ask) {
       let removedAll = true;
       let chain = Promise.resolve();
       finished.forEach((execution) => {
-        chain = chain.then(() => ask(TRAINING_RESULT, { ...scope(), execution: execution }).then((reply) => {
+        chain = chain.then(() => ask(TRAINING_RESULT, { ...scope(), execution: withTrack(execution) }).then((reply) => {
           const accepted = confirmed(execution, reply);
           const removed = accepted && removeTrainingExecution(execution.executionId);
           if (!removed) removedAll = false;

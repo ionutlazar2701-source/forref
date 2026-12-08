@@ -738,13 +738,38 @@ class AppLocalizationsRo extends AppLocalizations {
   String get trainingHeartUnavailable => 'Puls indisponibil';
 
   @override
+  String trainingHeartSummary(int max, int avg) {
+    return 'Puls maxim $max bpm, medie $avg bpm';
+  }
+
+  @override
   String get trainingRouteUnavailable => 'Traseu GPS indisponibil';
+
+  @override
+  String trainingTrackStored(int count) {
+    return 'Traseu stocat, $count puncte';
+  }
+
+  @override
+  String trainingTrackPartial(int count) {
+    return 'Traseu stocat, $count puncte. Traseul este parțial.';
+  }
 
   @override
   String get trainingDistanceUnavailable => 'Distanță indisponibilă';
 
   @override
+  String trainingDistanceSummary(String km) {
+    return 'Distanță $km km';
+  }
+
+  @override
   String get trainingSpeedUnavailable => 'Viteză indisponibilă';
+
+  @override
+  String trainingSpeedSummary(String speed) {
+    return 'Viteză maximă $speed km/h';
+  }
 
   @override
   String get trainingRemove => 'Elimină';

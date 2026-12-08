@@ -4,6 +4,7 @@ import { attachDeviceMessaging } from "../../../utils/device_messaging";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
 import { t } from "../../../utils/text";
 import { formatTrainingClock, projectTraining } from "../../../utils/training_session";
+import { formatTrainingMeasure } from "../../../utils/training_metrics";
 import { trainingExecution } from "../../../utils/training_store";
 import { syncTraining } from "../../../utils/training_sync";
 import { TEXT_WARNING } from "../../../utils/theme";
@@ -54,6 +55,7 @@ Page({
         status: status,
         warning: session.end.reason !== "completed",
         recorded: t("trainRecorded") + " " + formatTrainingClock(view.activeMs),
+        measure: formatTrainingMeasure(session.metrics, { hr: t("trainHr"), km: t("trainKm"), kmh: t("trainKmh") }, null),
         blocks: t("trainBlocks") + " " + view.completedSteps + "/" + view.totalSteps,
         reps: view.repeatSeen ? t("trainRep") + " " + view.repeatDone + "/" + view.repeatSeen : t("trainBody"),
       };
@@ -69,6 +71,7 @@ Page({
     const rows = [
       { label: summary.status, color: summary.warning ? TEXT_WARNING : undefined },
       { label: summary.recorded },
+      { label: summary.measure, fitText: true },
       { label: summary.blocks },
       { label: summary.reps },
     ];
