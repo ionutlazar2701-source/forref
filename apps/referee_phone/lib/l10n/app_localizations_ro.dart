@@ -629,7 +629,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get trainingTitle => 'Antrenament';
 
   @override
-  String get trainingNew => 'Plan nou';
+  String get trainingNew => 'Antrenament nou';
 
   @override
   String get trainingTemplate => 'Intervale de 30 de minute';
@@ -1105,4 +1105,486 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get matchRulesDisabled => 'Dezactivată';
+
+  @override
+  String get trainNext => 'Următoarea sesiune';
+
+  @override
+  String get trainWeek => 'Săptămâna aceasta';
+
+  @override
+  String get trainLatest => 'Ultima sesiune';
+
+  @override
+  String get trainPlans => 'Planurile mele';
+
+  @override
+  String get trainTemplates => 'Bibliotecă de șabloane';
+
+  @override
+  String get trainNoNext => 'Nu există sesiuni de antrenament programate.';
+
+  @override
+  String get trainNoRecord => 'Nicio sesiune înregistrată. Activitatea fără o înregistrare pe ceas nu apare aici.';
+
+  @override
+  String get trainPlanned => 'Planificat';
+
+  @override
+  String get trainRecorded => 'Înregistrat';
+
+  @override
+  String get trainUnknownDuration => 'Durata depinde de finalizarea manuală';
+
+  @override
+  String get trainSchedule => 'Dată programată';
+
+  @override
+  String get trainUnscheduled => 'Fără dată programată';
+
+  @override
+  String get trainBuilder => 'Editor de antrenament';
+
+  @override
+  String get trainCategory => 'Categorie';
+
+  @override
+  String get trainIntervals => 'Intervale';
+
+  @override
+  String get trainSpeed => 'Viteză';
+
+  @override
+  String get trainEndurance => 'Rezistență';
+
+  @override
+  String get trainAgility => 'Agilitate';
+
+  @override
+  String get trainRecovery => 'Recuperare';
+
+  @override
+  String get trainFitnessTest => 'Test fizic';
+
+  @override
+  String get trainAllCategories => 'Toate categoriile';
+
+  @override
+  String get trainSearch => 'Caută';
+
+  @override
+  String get trainNoResults => 'Niciun rezultat nu corespunde filtrelor.';
+
+  @override
+  String get trainLocalError => 'Datele locale de antrenament nu au putut fi citite.';
+
+  @override
+  String get trainResume => 'Continuă schița';
+
+  @override
+  String get trainDraft => 'Salvează schița';
+
+  @override
+  String get trainDraftSaved => 'Schița a fost salvată';
+
+  @override
+  String get trainDiscard => 'Renunță la modificări';
+
+  @override
+  String get trainContinue => 'Continuă editarea';
+
+  @override
+  String get trainUnsaved => 'Salvează schița sau renunță la modificări înainte de a ieși.';
+
+  @override
+  String get trainSaveSession => 'Salvează sesiunea';
+
+  @override
+  String get trainNameRequired => 'Introdu un nume.';
+
+  @override
+  String get trainCategoryRequired => 'Alege o categorie.';
+
+  @override
+  String get trainBlocksRequired => 'Adaugă cel puțin un bloc.';
+
+  @override
+  String get trainInvalidPlan => 'Structura nu respectă formatul de antrenament acceptat.';
+
+  @override
+  String get trainBlockRole => 'Tip de bloc';
+
+  @override
+  String get trainGroupName => 'Numele grupului';
+
+  @override
+  String get trainCompletion => 'Metodă de finalizare';
+
+  @override
+  String get trainTimed => 'Cu cronometru';
+
+  @override
+  String get trainDurationInvalid => 'Introdu o durată pozitivă de cel mult 3 ore și secunde între 0 și 59.';
+
+  @override
+  String get trainRepeatInvalid => 'Introdu între 2 și 30 de repetări.';
+
+  @override
+  String get trainEasyRun => 'Alergare ușoară';
+
+  @override
+  String get trainRun => 'Alergare';
+
+  @override
+  String get trainSprint => 'Sprint';
+
+  @override
+  String get trainWalk => 'Mers';
+
+  @override
+  String get trainMobility => 'Mobilitate dinamică';
+
+  @override
+  String get trainLateral => 'Deplasare laterală';
+
+  @override
+  String get trainBackward => 'Alergare cu spatele';
+
+  @override
+  String get trainChangeDirection => 'Schimbare de direcție';
+
+  @override
+  String get trainStanding => 'Recuperare în picioare';
+
+  @override
+  String get trainStretch => 'Stretching';
+
+  @override
+  String get trainCustom => 'Activitate personalizată';
+
+  @override
+  String get trainSaveChanges => 'Salvează modificările';
+
+  @override
+  String get trainAddGroup => 'Adaugă grup cu repetări';
+
+  @override
+  String get trainEdit => 'Editează planul';
+
+  @override
+  String get trainDuplicate => 'Duplică planul';
+
+  @override
+  String get trainDuplicateBlock => 'Duplică blocul';
+
+  @override
+  String get trainMoveUp => 'Mută mai sus';
+
+  @override
+  String get trainMoveDown => 'Mută mai jos';
+
+  @override
+  String get trainPreview => 'Previzualizarea structurii';
+
+  @override
+  String get trainOneRepetition => 'O repetare';
+
+  @override
+  String get trainGroupTotal => 'Total grup';
+
+  @override
+  String get trainPlanDetails => 'Detaliile planului';
+
+  @override
+  String get trainSort => 'Sortează după';
+
+  @override
+  String get trainRecent => 'Folosite recent';
+
+  @override
+  String get trainAZ => 'Nume A–Z';
+
+  @override
+  String get trainDuration => 'Durată';
+
+  @override
+  String get trainExecutions => 'Execuții înregistrate';
+
+  @override
+  String get trainLastExecution => 'Ultima execuție';
+
+  @override
+  String get trainViewExecutions => 'Vezi execuțiile';
+
+  @override
+  String get trainViewPlan => 'Vezi planul';
+
+  @override
+  String get trainArchive => 'Arhivează planul';
+
+  @override
+  String get trainArchived => 'Arhivat';
+
+  @override
+  String get trainUseTemplate => 'Folosește șablonul';
+
+  @override
+  String get trainTemplateIntervals => 'Pregătire cu intervale';
+
+  @override
+  String get trainTemplateIntervalsDesc => 'Șase intervale de alergare cu recuperare prin mers.';
+
+  @override
+  String get trainTemplateSprints => 'Sprinturi repetate';
+
+  @override
+  String get trainTemplateSprintsDesc => 'Sprinturi scurte cu mers între eforturi.';
+
+  @override
+  String get trainTemplateEndurance => 'Rezistență aerobă';
+
+  @override
+  String get trainTemplateEnduranceDesc => 'Alergare constantă cu încălzire și revenire ușoară.';
+
+  @override
+  String get trainTemplateAgility => 'Schimbare de direcție';
+
+  @override
+  String get trainTemplateAgilityDesc => 'Repetă schimbări de direcție cu recuperare în picioare.';
+
+  @override
+  String get trainTemplateRecovery => 'Sesiune de recuperare';
+
+  @override
+  String get trainTemplateRecoveryDesc => 'Mișcare ușoară cu mers și stretching.';
+
+  @override
+  String get trainTemplateFitness => 'Pregătire pentru testul fizic';
+
+  @override
+  String get trainTemplateFitnessDesc => 'Exersează alternarea efortului cronometrat cu recuperarea.';
+
+  @override
+  String get trainPrepare => 'Pregătește pentru ceas';
+
+  @override
+  String get trainPrepareUpdated => 'Pregătește planul actualizat';
+
+  @override
+  String get trainReviewCompatibility => 'Verifică compatibilitatea';
+
+  @override
+  String get trainCompatible => 'Compatibil cu formatul actual de antrenament al ceasului.';
+
+  @override
+  String get trainTooManySteps => 'Formatul de execuție al ceasului acceptă cel mult 400 de activități după extindere. Redu numărul de blocuri sau de repetări.';
+
+  @override
+  String get trainTarget => 'Ceas selectat';
+
+  @override
+  String get trainPairMissing => 'Nicio asociere verificată cu un ceas.';
+
+  @override
+  String get trainExchangeDisabled => 'Transferul antrenamentelor nu este disponibil în această versiune.';
+
+  @override
+  String get trainListenerReady => 'Serviciul de pe telefon este disponibil. Conexiunea cu ceasul nu este confirmată.';
+
+  @override
+  String get trainListenerOffline => 'Serviciul de pe telefon nu este disponibil.';
+
+  @override
+  String get trainReceiptPending => 'Trimis spre preluare. Stocarea pe ceas nu este confirmată.';
+
+  @override
+  String get trainOutdated => 'O versiune anterioară a fost confirmată pe acest ceas.';
+
+  @override
+  String get trainOfferChanged => 'Planul s-a modificat. Verifică versiunea curentă înainte de trimitere.';
+
+  @override
+  String get trainVersion => 'Versiunea planului';
+
+  @override
+  String get trainList => 'Listă';
+
+  @override
+  String get trainCalendar => 'Calendar';
+
+  @override
+  String get trainDateRange => 'Interval de date';
+
+  @override
+  String get trainPrevious => 'Luna anterioară';
+
+  @override
+  String get trainNextMonth => 'Luna următoare';
+
+  @override
+  String get trainSelectCompare => 'Selectează pentru comparație';
+
+  @override
+  String get trainCompare => 'Compară sesiunile';
+
+  @override
+  String get trainSelectTwo => 'Selectează două sesiuni înregistrate distincte pentru comparație.';
+
+  @override
+  String get trainDetails => 'Detaliile sesiunii';
+
+  @override
+  String get trainOverview => 'Prezentare generală';
+
+  @override
+  String get trainExecution => 'Execuția antrenamentului';
+
+  @override
+  String get trainMovement => 'Analiza deplasării';
+
+  @override
+  String get trainRoute => 'Traseu GPS';
+
+  @override
+  String get trainHeatmap => 'Densitatea pozițiilor GPS';
+
+  @override
+  String get trainRouteScope => 'Această reprezentare folosește pozițiile GPS înregistrate. Golurile rămân vizibile.';
+
+  @override
+  String get trainSampledSpeed => 'Viteză medie pe segmentele GPS observate';
+
+  @override
+  String get trainSampledDistance => 'Distanță pe segmentele GPS observate';
+
+  @override
+  String get trainCoverage => 'Surse și acoperire';
+
+  @override
+  String get trainSource => 'Ceas FORREF';
+
+  @override
+  String get trainPartial => 'Acoperire parțială a înregistrării';
+
+  @override
+  String get trainGpsCoverage => 'Distanța și viteza maximă descriu segmentele GPS acceptate.';
+
+  @override
+  String get trainIntervalsAnalysis => 'Analiza intervalelor';
+
+  @override
+  String get trainNoIntervals => 'Această înregistrare nu conține intervale de efort sau recuperare.';
+
+  @override
+  String get trainHeart => 'Analiza pulsului';
+
+  @override
+  String get trainHeartAvg => 'Puls mediu';
+
+  @override
+  String get trainHeartMax => 'Puls maxim';
+
+  @override
+  String get trainHeartScope => 'Valorile medii și maxime descriu măsurătorile înregistrate. Formatul nu include marcaje temporale sau măsurători ale pulsului pe bloc.';
+
+  @override
+  String get trainUnobserved => 'Neobservat';
+
+  @override
+  String get trainRepeatRecorded => 'Repetări înregistrate';
+
+  @override
+  String get trainReference => 'Sesiune de referință';
+
+  @override
+  String get trainComparison => 'Sesiune comparată';
+
+  @override
+  String get trainSameStructure => 'Sesiunile au aceeași structură planificată.';
+
+  @override
+  String get trainDifferentStructure => 'Sesiunile au structuri planificate diferite. Diferențele dintre intervale nu sunt disponibile.';
+
+  @override
+  String get trainNotComparable => 'Măsurătoare comparabilă indisponibilă';
+
+  @override
+  String get trainDifference => 'Diferență';
+
+  @override
+  String get trainChangeSession => 'Schimbă sesiunea selectată';
+
+  @override
+  String get trainPercentUnavailable => 'Procent indisponibil pentru o valoare de referință zero.';
+
+  @override
+  String get trainWarmupAssign => 'Asociază încălzirea cu meciul';
+
+  @override
+  String get trainWarmupChange => 'Schimbă încălzirea asociată';
+
+  @override
+  String get trainWarmupRemove => 'Elimină asocierea';
+
+  @override
+  String get trainWarmupCreate => 'Creează plan de încălzire';
+
+  @override
+  String get trainWarmupPrepare => 'Pregătește încălzirea pentru ceas';
+
+  @override
+  String get trainWarmupLink => 'Asociază încălzirea înregistrată';
+
+  @override
+  String get trainWarmupNoExecution => 'Nicio încălzire înregistrată nu este asociată acestui meci.';
+
+  @override
+  String get trainWarmupNoEligible => 'Nicio execuție înregistrată neasociată nu corespunde acestei versiuni a planului.';
+
+  @override
+  String get trainWarmupRevision => 'Versiunea asociată diferă de planul curent. Asociază planul actualizat pentru a-l pregăti.';
+
+  @override
+  String get trainAssociatedMatch => 'Meci asociat';
+
+  @override
+  String get trainConfirm => 'Confirmă';
+
+  @override
+  String trainWeekSummary(int count, String duration) {
+    return '$count sesiuni înregistrate · $duration înregistrate';
+  }
+
+  @override
+  String get trainWarmupAssociationHelp => 'Formatul actual al ceasului înregistrează planul de antrenament. Selectează execuția efectuată ca încălzire pentru acest meci.';
+
+  @override
+  String get trainShowArchived => 'Arată planurile arhivate';
+
+  @override
+  String get trainUnknownCategory => 'Categorie indisponibilă';
+
+  @override
+  String get trainRouteMap => 'Reprezentare geografică';
+
+  @override
+  String get trainDurationChart => 'Durată planificată și înregistrată';
+
+  @override
+  String get trainSpeedChart => 'Viteza GPS observată pe intervale de efort';
+
+  @override
+  String get trainReferenceSelect => 'Alege sesiunea de referință';
+
+  @override
+  String get trainComparisonSelect => 'Alege sesiunea comparată';
+
+  @override
+  String get trainDraftRetained => 'Sesiunea a fost salvată. Schița anterioară nu a putut fi eliminată.';
+
+  @override
+  String get trainEditBlock => 'Editează blocul';
+
+  @override
+  String get trainWatchCapacity => 'Înregistrarea extinsă a planului depășește capacitatea de stocare a ceasului. Redu structura sau numărul de repetări.';
 }

@@ -2,7 +2,12 @@ import '../training/training_session.dart';
 import '../training/training_store.dart';
 import 'minimal_watch_association.dart';
 
-const _ids = {'requestId', 'associationId', 'phoneInstallationId', 'watchInstallationId'};
+const _ids = {
+  'requestId',
+  'associationId',
+  'phoneInstallationId',
+  'watchInstallationId'
+};
 
 /// Training plans and results travel on the existing watch link.
 /// Nothing here writes a match, a match clock, or Match Memory.
@@ -15,10 +20,13 @@ class TrainingExchange {
   Map<String, Object?> handle(Map<String, Object?>? body) {
     if (body == null || body['protocolVersion'] != 1) return _refuse('message');
     final operation = body['operation'];
-    if (operation != 'training.plan.pull' && operation != 'training.plan.stored' && operation != 'training.result.push') {
+    if (operation != 'training.plan.pull' &&
+        operation != 'training.plan.stored' &&
+        operation != 'training.result.push') {
       return _refuse('operation');
     }
-    if (!_ids.every((key) => body[key] is String && _uuid.hasMatch(body[key] as String))) {
+    if (!_ids.every(
+        (key) => body[key] is String && _uuid.hasMatch(body[key] as String))) {
       return _refuse('message');
     }
     final pair = pairing.readVerifiedAssociation();
@@ -28,9 +36,21 @@ class TrainingExchange {
         pair.watchInstallationId != body['watchInstallationId']) {
       return _refuse(pairing.associationFailure);
     }
+    final target = (
+      association: pair.associationId,
+      installation: pair.watchInstallationId
+    );
+    try {
+      return _exchange(operation as String, body, target);
+    } on Exception {
+      return _refuse('storage');
+    }
+  }
+
+  Map<String, Object?> _exchange(
+      String operation, Map<String, Object?> body, TrainingWatchTarget target) {
     if (operation == 'training.plan.pull') {
-      final plans = store.offeredPlans();
-      if (plans == null) return _refuse("storage");
+      final plans = store.offeredPlans(target: target);
       return {
         'ok': true,
         'disposition': 'received',
@@ -42,11 +62,20 @@ class TrainingExchange {
       final planId = body['planId'];
       final revision = body['revision'];
       final hash = body['planHash'];
-      if (planId is! String || revision is! int || hash is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
+      if (planId is! String ||
+          revision is! int ||
+          hash is! String ||
+          !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
         return _refuse('message');
       }
-      return store.markStored(planId, revision, hash)
-          ? {'ok': true, 'disposition': 'stored', 'stored': true, 'planId': planId, 'revision': revision}
+      return store.markStored(planId, revision, hash, target: target)
+          ? {
+              'ok': true,
+              'disposition': 'stored',
+              'stored': true,
+              'planId': planId,
+              'revision': revision
+            }
           : _refuse('plan');
     }
     final execution = body['execution'];
@@ -57,11 +86,12 @@ class TrainingExchange {
     if (disposition == 'received' || disposition == 'duplicate') {
       final end = normalized['end'];
       final at = end is Map ? end['atUtc'] : null;
-      final view = at is int ? projectTraining(normalized, at) : const <String, Object?>{};
+      final view = at is int
+          ? projectTraining(normalized, at)
+          : const <String, Object?>{};
       return {
         'ok': true,
         'synced': true,
-        'requestId': body['requestId'],
         'disposition': disposition,
         'executionId': normalized['executionId'],
         'planName': normalized['planName'],
@@ -76,7 +106,8 @@ class TrainingExchange {
 
 Map<String, Object?> _refuse(String reason) => {'ok': false, 'reason': reason};
 
-final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+final _uuid = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
 
 Map<String, Object?>? _map(Map<Object?, Object?> value) {
   final mapped = <String, Object?>{};

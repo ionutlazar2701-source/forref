@@ -10,6 +10,7 @@ import 'package:referee_phone/routing/app_router.dart';
 
 import '../matches/match_review.dart';
 import '../matches/matches_page.dart' show KitColour;
+import '../training/training_pages.dart' show MatchTrainingWarmup;
 
 class MatchSummaryPage extends StatefulWidget {
   const MatchSummaryPage({super.key, required this.matchId});
@@ -122,7 +123,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
                 l10n.matchWarmup,
                 l10n.matchReport,
               ]
-            : [l10n.matchOverview];
+            : [l10n.matchOverview, l10n.matchWarmup];
         return DefaultTabController(
           key: ValueKey(tabs.length),
           length: tabs.length,
@@ -136,25 +137,29 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
                   icon: const Icon(Icons.refresh),
                 ),
               ],
-              bottom: tabs.length == 1
-                  ? null
-                  : TabBar(
-                      isScrollable: true,
-                      tabs: [for (final label in tabs) Tab(text: label)],
-                    ),
+              bottom: TabBar(
+                isScrollable: true,
+                tabs: [for (final label in tabs) Tab(text: label)],
+              ),
             ),
-            body: tabs.length == 1
-                ? _list(_overview(review, l10n))
-                : TabBarView(
-                    children: [
-                      _list(_overview(review, l10n)),
-                      _list(_events(review, l10n)),
-                      _list(_statistics(review, l10n)),
-                      _list([_notice(l10n.matchNoPhysical)]),
-                      _list([_notice(l10n.matchNoWarmup)]),
-                      _list(_report(review, l10n)),
-                    ],
-                  ),
+            body: TabBarView(children: [
+              _list(_overview(review, l10n)),
+              if (review.isRecorded) ...[
+                _list(_events(review, l10n)),
+                _list(_statistics(review, l10n)),
+                _list([_notice(l10n.matchNoPhysical)]),
+              ],
+              _list([
+                MatchTrainingWarmup(
+                  matchId: widget.matchId,
+                  canAssign: !review.isRecorded &&
+                      review.prepared &&
+                      review.hasDocumentScope &&
+                      !review.uncertainHistory,
+                ),
+              ]),
+              if (review.isRecorded) _list(_report(review, l10n)),
+            ]),
           ),
         );
       },
@@ -375,7 +380,6 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
         if (!review.prepared && review.canEdit) Text(l10n.matchWatchSaveFirst),
         Text(l10n.matchLocalOnlyFields),
         const SizedBox(height: 8),
-        Text(l10n.matchWarmupSource),
       ],
     ];
   }

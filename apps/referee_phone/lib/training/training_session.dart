@@ -23,7 +23,8 @@ String canonicalJson(Object? value) {
   return jsonEncode(value);
 }
 
-String trainingHash(Object? value) => sha256.convert(utf8.encode(canonicalJson(value))).toString();
+String trainingHash(Object? value) =>
+    sha256.convert(utf8.encode(canonicalJson(value))).toString();
 
 /// The watch rejects an empty instruction string. The hash uses the normalized
 /// plan, which always carries that field after parsing.
@@ -34,7 +35,8 @@ Map<String, Object?> trainingWirePlan(Map<String, Object?> plan) {
     final children = copy['blocks'];
     if (children is List) {
       copy['blocks'] = [
-        for (final child in children) block((child as Map).cast<String, Object?>()),
+        for (final child in children)
+          if (child is Map) block(child.cast<String, Object?>()) else child,
       ];
     }
     return copy;
@@ -44,7 +46,8 @@ Map<String, Object?> trainingWirePlan(Map<String, Object?> plan) {
   final blocks = wired['blocks'];
   if (blocks is List) {
     wired['blocks'] = [
-      for (final child in blocks) block((child as Map).cast<String, Object?>()),
+      for (final child in blocks)
+        if (child is Map) block(child.cast<String, Object?>()) else child,
     ];
   }
   return wired;
@@ -55,14 +58,17 @@ String formatTrainingClock(int ms) {
   final hours = total ~/ 3600;
   final minutes = (total % 3600) ~/ 60;
   final seconds = total % 60;
-  final body = '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  final body =
+      '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   return hours == 0 ? body : '$hours:$body';
 }
 
 String? _text(Object? value, int max) {
   if (value is! String) return null;
   final trimmed = value.trim();
-  if (trimmed.isEmpty || trimmed.length > max || trimmed.runes.any((code) => code < 32 || code == 127)) {
+  if (trimmed.isEmpty ||
+      trimmed.length > max ||
+      trimmed.runes.any((code) => code < 32 || code == 127)) {
     return null;
   }
   return trimmed;
@@ -71,10 +77,15 @@ String? _text(Object? value, int max) {
 bool _exact(Map<Object?, Object?> value, List<String> keys) =>
     value.length == keys.length && keys.every(value.containsKey);
 
-Map<String, Object?>? _block(Map<Object?, Object?> block, Set<String> ids, bool nested) {
+Map<String, Object?>? _block(
+    Map<Object?, Object?> block, Set<String> ids, bool nested) {
   final role = block['role'];
   final id = block['id'];
-  if (role is! String || !_roles.contains(role) || id is! String || !_uuid.hasMatch(id) || !ids.add(id)) {
+  if (role is! String ||
+      !_roles.contains(role) ||
+      id is! String ||
+      !_uuid.hasMatch(id) ||
+      !ids.add(id)) {
     return null;
   }
   final name = _text(block['name'], 40);
@@ -86,8 +97,12 @@ Map<String, Object?>? _block(Map<Object?, Object?> block, Set<String> ids, bool 
   if (role == 'repeat') {
     final repetitions = block['repetitions'];
     final children = block['blocks'];
-    if (nested || repetitions is! int || repetitions < 2 || repetitions > 30) return null;
-    if (children is! List || children.isEmpty || children.length > 6) return null;
+    if (nested || repetitions is! int || repetitions < 2 || repetitions > 30) {
+      return null;
+    }
+    if (children is! List || children.isEmpty || children.length > 6) {
+      return null;
+    }
     final keys = ['blocks', 'id', 'name', 'repetitions', 'role'];
     if (instruction.isNotEmpty) keys.add('instruction');
     if (!_exact(block, keys)) return null;
@@ -109,7 +124,10 @@ Map<String, Object?>? _block(Map<Object?, Object?> block, Set<String> ids, bool 
   }
   final manual = !block.containsKey('durationMs');
   final durationMs = block['durationMs'];
-  if (!manual && (durationMs is! int || durationMs < _minMs || durationMs > _maxMs)) return null;
+  if (!manual &&
+      (durationMs is! int || durationMs < _minMs || durationMs > _maxMs)) {
+    return null;
+  }
   final keys = ['id', 'name', 'role'];
   if (!manual) keys.add('durationMs');
   if (instruction.isNotEmpty) keys.add('instruction');
@@ -127,16 +145,23 @@ Map<String, Object?>? _block(Map<Object?, Object?> block, Set<String> ids, bool 
 Map<String, Object?>? parseTrainingPlan(Object? value) {
   if (value is! Map) return null;
   final plan = trainingWirePlan(
-    Map<String, Object?>.from(value.map((key, item) => MapEntry(key.toString(), item))),
+    Map<String, Object?>.from(
+        value.map((key, item) => MapEntry(key.toString(), item))),
   ).cast<Object?, Object?>();
-  if (!_exact(plan, ['blocks', 'name', 'planId', 'revision', 'schema'])) return null;
-  if (plan['schema'] != trainingPlanSchema || plan['planId'] is! String || !_uuid.hasMatch(plan['planId'] as String)) {
+  if (!_exact(plan, ['blocks', 'name', 'planId', 'revision', 'schema'])) {
+    return null;
+  }
+  if (plan['schema'] != trainingPlanSchema ||
+      plan['planId'] is! String ||
+      !_uuid.hasMatch(plan['planId'] as String)) {
     return null;
   }
   final revision = plan['revision'];
   final name = _text(plan['name'], 40);
   final blocks = plan['blocks'];
-  if (revision is! int || revision < 1 || revision > 1000 || name == null) return null;
+  if (revision is! int || revision < 1 || revision > 1000 || name == null) {
+    return null;
+  }
   if (blocks is! List || blocks.isEmpty || blocks.length > 12) return null;
   final ids = <String>{};
   final parsedBlocks = <Map<String, Object?>>[];
@@ -167,10 +192,12 @@ List<Map<String, Object?>> expandTrainingPlan(Map<String, Object?> plan) {
         }
       } else {
         steps.add({
-          'key': repeatTotal == null ? block['id'] : '${block['id']}:$repeatIndex',
+          'key':
+              repeatTotal == null ? block['id'] : '${block['id']}:$repeatIndex',
           'role': block['role'],
           'name': block['name'],
-          'durationMs': block.containsKey('durationMs') ? block['durationMs'] : null,
+          'durationMs':
+              block.containsKey('durationMs') ? block['durationMs'] : null,
           'instruction': block['instruction'] ?? '',
           'repeatIndex': repeatIndex,
           'repeatTotal': repeatTotal,
@@ -183,10 +210,44 @@ List<Map<String, Object?>> expandTrainingPlan(Map<String, Object?> plan) {
   return steps;
 }
 
-int plannedDurationMs(Map<String, Object?> plan) => expandTrainingPlan(plan).fold<int>(
+int plannedDurationMs(Map<String, Object?> plan) =>
+    expandTrainingPlan(plan).fold<int>(
       0,
       (sum, step) => sum + ((step['durationMs'] as int?) ?? 0),
     );
+
+/// Static compatibility with the current Zepp v1 parser and training store.
+String? watchCompatibility(Map<String, Object?> plan) {
+  final parsed = parseTrainingPlan(plan);
+  if (parsed == null) return 'invalid';
+  final steps = expandTrainingPlan(parsed);
+  if (steps.length > 400) return 'steps';
+  final at = DateTime.now().millisecondsSinceEpoch;
+  // Match the existing Watch serialization and its 16,000 UTF-16 code-unit
+  // limit. Runtime pauses and measurements can take additional storage.
+  const limit = 16000;
+  final completed = {
+    'schema': trainingExecutionSchema,
+    'executionId': parsed['planId'],
+    'planId': parsed['planId'],
+    'planRevision': parsed['revision'],
+    'planHash': trainingHash(parsed),
+    'planName': parsed['name'],
+    'startedAtUtc': at,
+    'steps': steps,
+    'pauses': [],
+    'confirms': [
+      for (final step in steps)
+        if (step['durationMs'] == null) {'key': step['key'], 'atUtc': at},
+    ],
+    'end': {'atUtc': at, 'reason': 'completed'},
+  };
+  if (jsonEncode(parsed).length > limit ||
+      jsonEncode(completed).length > limit) {
+    return 'storage';
+  }
+  return null;
+}
 
 int? _activeBetween(List<Map<String, Object?>> pauses, int from, int to) {
   if (to < from) return null;
@@ -237,43 +298,100 @@ int? _utcAfterActive(List<Map<String, Object?>> pauses, int from, int need) {
 }
 
 int? _confirmAt(Map<String, Object?> execution, String key) {
-  for (final mark in (execution['confirms'] as List).cast<Map<String, Object?>>()) {
+  for (final mark
+      in (execution['confirms'] as List).cast<Map<String, Object?>>()) {
     if (mark['key'] == key) return mark['atUtc'] as int;
   }
   return null;
 }
 
-Map<String, Object?> projectTraining(Map<String, Object?> execution, int now) {
+Map<String, Object?> projectTraining(Map<String, Object?> execution, int now) =>
+    _projectTraining(execution, now);
+
+typedef RecordedTrainingBlock = ({
+  Map<String, Object?> step,
+  int? from,
+  int? to,
+  int? activeMs,
+  bool completed,
+});
+
+List<RecordedTrainingBlock> recordedTrainingBlocks(
+    Map<String, Object?> execution) {
+  final observed = <RecordedTrainingBlock>[];
+  final end = execution['end'] as Map;
+  final view =
+      _projectTraining(execution, end['atUtc'] as int, observe: observed.add);
+  if (view['ok'] != true) return [];
+  final steps = (execution['steps'] as List).cast<Map<String, Object?>>();
+  return [
+    ...observed,
+    for (final step in steps.skip(observed.length))
+      (step: step, from: null, to: null, activeMs: null, completed: false),
+  ];
+}
+
+Map<String, Object?> _projectTraining(
+  Map<String, Object?> execution,
+  int now, {
+  void Function(RecordedTrainingBlock)? observe,
+}) {
   const uncertain = {'ok': false, 'uncertain': true};
   final steps = execution['steps'];
   final started = execution['startedAtUtc'];
-  if (execution['schema'] != trainingExecutionSchema || steps is! List || steps.isEmpty) return uncertain;
+  if (execution['schema'] != trainingExecutionSchema ||
+      steps is! List ||
+      steps.isEmpty) {
+    return uncertain;
+  }
   if (started is! int || now < started) return uncertain;
-  if (execution['pauses'] is! List || execution['confirms'] is! List) return uncertain;
+  if (execution['pauses'] is! List || execution['confirms'] is! List) {
+    return uncertain;
+  }
   final end = execution['end'];
-  if (end != null && (end is! Map || (end['reason'] != 'completed' && end['reason'] != 'ended-early'))) {
+  if (end != null &&
+      (end is! Map ||
+          (end['reason'] != 'completed' && end['reason'] != 'ended-early'))) {
     return uncertain;
   }
   final progress = _progressAt(execution, now);
   if (progress == null) return uncertain;
   final pauses = (execution['pauses'] as List).cast<Map<String, Object?>>();
   var cursor = started;
+  void report(Map<String, Object?> step, int until, bool complete) {
+    if (observe == null) return;
+    final active = _activeBetween(pauses, cursor, until);
+    final observed = complete || (active != null && active > 0);
+    observe((
+      step: step,
+      from: observed ? cursor : null,
+      to: observed ? until : null,
+      activeMs: observed ? active : null,
+      completed: complete,
+    ));
+  }
+
   var completed = 0;
   var repeatDone = 0;
   var repeatSeen = 0;
   for (var i = 0; i < steps.length; i++) {
     final step = (steps[i] as Map).cast<String, Object?>();
     final repeatTotal = step['repeatTotal'] as int?;
-    if (repeatTotal != null && repeatTotal > repeatSeen) repeatSeen = repeatTotal;
+    if (repeatTotal != null && repeatTotal > repeatSeen) {
+      repeatSeen = repeatTotal;
+    }
     if (step['durationMs'] == null) {
       final confirmed = _confirmAt(execution, step['key'] as String);
       if (confirmed == null) {
         final elapsed = _activeBetween(pauses, cursor, progress.at);
         if (elapsed == null) return uncertain;
-        return _present(execution, progress, step, i, null, elapsed, completed, repeatDone, repeatSeen, false, null);
+        report(step, progress.at, false);
+        return _present(execution, progress, step, i, null, elapsed, completed,
+            repeatDone, repeatSeen, false, null);
       }
       if (confirmed < cursor) return uncertain;
       if (_activeBetween(pauses, cursor, confirmed) == null) return uncertain;
+      report(step, confirmed, true);
       cursor = confirmed;
       completed++;
       if (step['repeatIndex'] != null) repeatDone = step['repeatIndex'] as int;
@@ -284,13 +402,17 @@ Map<String, Object?> projectTraining(Map<String, Object?> execution, int now) {
     if (finish == null || finish > progress.at) {
       final elapsed = _activeBetween(pauses, cursor, progress.at);
       if (elapsed == null || elapsed > duration) return uncertain;
-      return _present(execution, progress, step, i, duration - elapsed, elapsed, completed, repeatDone, repeatSeen, false, null);
+      report(step, progress.at, false);
+      return _present(execution, progress, step, i, duration - elapsed, elapsed,
+          completed, repeatDone, repeatSeen, false, null);
     }
+    report(step, finish, true);
     cursor = finish;
     completed++;
     if (step['repeatIndex'] != null) repeatDone = step['repeatIndex'] as int;
   }
-  return _present(execution, progress, null, steps.length, 0, 0, completed, repeatDone, repeatSeen, true, cursor);
+  return _present(execution, progress, null, steps.length, 0, 0, completed,
+      repeatDone, repeatSeen, true, cursor);
 }
 
 Map<String, Object?> _present(
@@ -307,7 +429,9 @@ Map<String, Object?> _present(
   int? finishedAtUtc,
 ) {
   final steps = execution['steps'] as List;
-  final next = step != null && index + 1 < steps.length ? (steps[index + 1] as Map).cast<String, Object?>() : null;
+  final next = step != null && index + 1 < steps.length
+      ? (steps[index + 1] as Map).cast<String, Object?>()
+      : null;
   final end = execution['end'] as Map<String, Object?>?;
   var status = 'running';
   if (end != null) {
@@ -319,7 +443,8 @@ Map<String, Object?> _present(
   }
   final pauses = (execution['pauses'] as List).cast<Map<String, Object?>>();
   final until = end == null ? progress.at : end['atUtc'] as int;
-  final active = _activeBetween(pauses, execution['startedAtUtc'] as int, until);
+  final active =
+      _activeBetween(pauses, execution['startedAtUtc'] as int, until);
   return {
     'ok': true,
     'uncertain': false,
@@ -337,11 +462,16 @@ Map<String, Object?> _present(
     'repeatSeen': repeatSeen,
     'next': next == null
         ? null
-        : {'name': next['name'], 'durationMs': next['durationMs'], 'role': next['role']},
+        : {
+            'name': next['name'],
+            'durationMs': next['durationMs'],
+            'role': next['role']
+          },
   };
 }
 
-Map<String, Object?>? startTraining(Map<String, Object?> plan, String executionId, int now) {
+Map<String, Object?>? startTraining(
+    Map<String, Object?> plan, String executionId, int now) {
   final parsed = parseTrainingPlan(plan);
   if (parsed == null || !_uuid.hasMatch(executionId)) return null;
   final steps = expandTrainingPlan(parsed);
@@ -363,15 +493,29 @@ Map<String, Object?>? startTraining(Map<String, Object?> plan, String executionI
 
 Map<String, Object?>? pauseTraining(Map<String, Object?> execution, int now) {
   final view = projectTraining(execution, now);
-  if (view['ok'] != true || view['status'] != 'running' || view['finished'] == true) return null;
+  if (view['ok'] != true ||
+      view['status'] != 'running' ||
+      view['finished'] == true) {
+    return null;
+  }
   final pauses = (execution['pauses'] as List).cast<Map<String, Object?>>();
-  return {...execution, 'pauses': [...pauses, {'atUtc': now, 'resumedAtUtc': null}]};
+  return {
+    ...execution,
+    'pauses': [
+      ...pauses,
+      {'atUtc': now, 'resumedAtUtc': null}
+    ]
+  };
 }
 
 Map<String, Object?>? resumeTraining(Map<String, Object?> execution, int now) {
   final view = projectTraining(execution, now);
   final pauses = (execution['pauses'] as List).cast<Map<String, Object?>>();
-  if (view['ok'] != true || view['status'] != 'paused' || now < (pauses.last['atUtc'] as int)) return null;
+  if (view['ok'] != true ||
+      view['status'] != 'paused' ||
+      now < (pauses.last['atUtc'] as int)) {
+    return null;
+  }
   return {
     ...execution,
     'pauses': [
@@ -415,10 +559,16 @@ TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
     final samples = raw['hrSamples'];
     final sum = raw['hrSum'];
     final max = raw['hrMax'];
-    if (samples is int && samples > 0 && sum is int && max is int && max >= 30 && max <= 230 && sum >= 0) {
+    if (samples is int &&
+        samples > 0 &&
+        sum is int &&
+        max is int &&
+        max >= 30 &&
+        max <= 230 &&
+        sum >= 30 * samples + max - 30 &&
+        sum <= max * samples) {
       hrMax = max;
-      final average = (sum / samples).round();
-      hrAvg = average < 30 ? 30 : average > 230 ? 230 : average;
+      hrAvg = (sum / samples).round();
     }
     final meters = raw['distanceMeters'];
     if (meters is int && meters > 0 && meters <= 200000) {
@@ -447,14 +597,121 @@ TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
   );
 }
 
-Map<String, Object?>? endTraining(Map<String, Object?> execution, int now, String reason) {
+Map<String, Object?>? endTraining(
+    Map<String, Object?> execution, int now, String reason) {
   final view = projectTraining(execution, now);
   if (view['ok'] != true || execution['end'] != null) return null;
   if (reason == 'completed') {
     final at = view['finishedAtUtc'];
     if (view['finished'] != true || at is! int) return null;
-    return {...execution, 'end': {'atUtc': at, 'reason': 'completed'}};
+    return {
+      ...execution,
+      'end': {'atUtc': at, 'reason': 'completed'}
+    };
   }
   if (reason != 'ended-early' || view['finished'] == true) return null;
-  return {...execution, 'end': {'atUtc': now, 'reason': 'ended-early'}};
+  return {
+    ...execution,
+    'end': {'atUtc': now, 'reason': 'ended-early'}
+  };
+}
+
+/// Validates the existing Watch training snapshot before storing or displaying
+/// it. Missing optional sensors do not invalidate the execution.
+bool validRecordedTraining(Map<String, Object?> execution) {
+  final id = execution['executionId'];
+  final planId = execution['planId'];
+  final hash = execution['planHash'];
+  final revision = execution['planRevision'];
+  final start = execution['startedAtUtc'];
+  final end = execution['end'];
+  final steps = execution['steps'];
+  final pauses = execution['pauses'];
+  final confirms = execution['confirms'];
+  if (execution['schema'] != trainingExecutionSchema ||
+      id is! String ||
+      !_uuid.hasMatch(id) ||
+      planId is! String ||
+      !_uuid.hasMatch(planId) ||
+      hash is! String ||
+      !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash) ||
+      revision is! int ||
+      revision < 1 ||
+      revision > 1000 ||
+      _text(execution['planName'], 40) == null ||
+      start is! int ||
+      start < 0 ||
+      end is! Map ||
+      steps is! List ||
+      steps.isEmpty ||
+      steps.length > 400 ||
+      pauses is! List ||
+      confirms is! List) {
+    return false;
+  }
+  final at = end['atUtc'];
+  final reason = end['reason'];
+  if (at is! int ||
+      at < start ||
+      at > 8640000000000000 ||
+      (reason != 'completed' && reason != 'ended-early')) {
+    return false;
+  }
+  final stepKeys = <String>{};
+  final manualKeys = <String>{};
+  for (final step in steps) {
+    if (step is! Map<String, Object?>) return false;
+    final key = step['key'];
+    final role = step['role'];
+    final duration = step['durationMs'];
+    final repeat = step['repeatIndex'];
+    final total = step['repeatTotal'];
+    if (key is! String ||
+        !stepKeys.add(key) ||
+        !_roles.contains(role) ||
+        role == 'repeat' ||
+        _text(step['name'], 40) == null ||
+        duration != null &&
+            (duration is! int || duration < _minMs || duration > _maxMs) ||
+        (repeat == null) != (total == null) ||
+        repeat != null &&
+            (repeat is! int ||
+                total is! int ||
+                repeat < 1 ||
+                repeat > total ||
+                total > 30)) {
+      return false;
+    }
+    if (duration == null) manualKeys.add(key);
+  }
+  int? boundary = start;
+  for (final pause in pauses) {
+    if (pause is! Map<String, Object?> || boundary == null) return false;
+    final began = pause['atUtc'];
+    final resumed = pause['resumedAtUtc'];
+    if (began is! int ||
+        began < boundary ||
+        began > at ||
+        resumed != null &&
+            (resumed is! int || resumed < began || resumed > at)) {
+      return false;
+    }
+    boundary = resumed as int?;
+  }
+  for (final mark in confirms) {
+    if (mark is! Map<String, Object?>) return false;
+    final key = mark['key'];
+    final time = mark['atUtc'];
+    if (key is! String ||
+        !manualKeys.remove(key) ||
+        time is! int ||
+        time < start ||
+        time > at) {
+      return false;
+    }
+  }
+  final view = projectTraining(execution, at);
+  if (view['ok'] != true) return false;
+  if (reason == 'completed') return view['finishedAtUtc'] == at;
+  return view['finishedAtUtc'] == null;
 }

@@ -92,12 +92,36 @@ class WatchSyncCoordinator extends ChangeNotifier {
     }
   }
 
-  Future<String> offerTrainingPlan(String planId) => serializeSession(() async {
+  bool get trainingExchangeAvailable => !_closed && _training != null;
+
+  TrainingWatchTarget? get trainingWatchTarget {
+    final pair = visualPairing?.readVerifiedAssociation();
+    return pair == null
+        ? null
+        : (
+            association: pair.associationId,
+            installation: pair.watchInstallationId
+          );
+  }
+
+  Future<String> offerTrainingPlan(String planId, {String? expectedHash}) =>
+      serializeSession(() async {
         final exchange = _training;
         if (_closed || exchange == null) return 'disabled';
-        final status = exchange.store.offer(planId);
-        if (status != 'offered' || _closed) return status;
-        return await _startVisualListener() ? 'offered' : 'offline';
+        final target = trainingWatchTarget;
+        if (target == null) return 'unpaired';
+        if (!await _startVisualListener() || _closed) return 'offline';
+        if (trainingWatchTarget != target) return 'unpaired';
+        try {
+          final result = exchange.store
+              .offer(planId, target: target, expectedHash: expectedHash);
+          if (result == 'offered' || result == 'stored') {
+            trainingReceipts.value++;
+          }
+          return result;
+        } on Exception {
+          return 'storage';
+        }
       });
 
   void _visualChanged() {

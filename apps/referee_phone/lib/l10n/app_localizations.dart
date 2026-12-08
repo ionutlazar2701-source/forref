@@ -1217,7 +1217,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainingNew.
   ///
   /// In en, this message translates to:
-  /// **'New plan'**
+  /// **'New Training'**
   String get trainingNew;
 
   /// No description provided for @trainingTemplate.
@@ -2119,6 +2119,966 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disabled'**
   String get matchRulesDisabled;
+
+  /// No description provided for @trainNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Session'**
+  String get trainNext;
+
+  /// No description provided for @trainWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This Week'**
+  String get trainWeek;
+
+  /// No description provided for @trainLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest Session'**
+  String get trainLatest;
+
+  /// No description provided for @trainPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'My Plans'**
+  String get trainPlans;
+
+  /// No description provided for @trainTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Template Library'**
+  String get trainTemplates;
+
+  /// No description provided for @trainNoNext.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming training is scheduled.'**
+  String get trainNoNext;
+
+  /// No description provided for @trainNoRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded session. Activity without a Watch recording does not appear here.'**
+  String get trainNoRecord;
+
+  /// No description provided for @trainPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned'**
+  String get trainPlanned;
+
+  /// No description provided for @trainRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get trainRecorded;
+
+  /// No description provided for @trainUnknownDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration depends on manual completion'**
+  String get trainUnknownDuration;
+
+  /// No description provided for @trainSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled date'**
+  String get trainSchedule;
+
+  /// No description provided for @trainUnscheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'No date scheduled'**
+  String get trainUnscheduled;
+
+  /// No description provided for @trainBuilder.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Builder'**
+  String get trainBuilder;
+
+  /// No description provided for @trainCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get trainCategory;
+
+  /// No description provided for @trainIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals'**
+  String get trainIntervals;
+
+  /// No description provided for @trainSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get trainSpeed;
+
+  /// No description provided for @trainEndurance.
+  ///
+  /// In en, this message translates to:
+  /// **'Endurance'**
+  String get trainEndurance;
+
+  /// No description provided for @trainAgility.
+  ///
+  /// In en, this message translates to:
+  /// **'Agility'**
+  String get trainAgility;
+
+  /// No description provided for @trainRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery'**
+  String get trainRecovery;
+
+  /// No description provided for @trainFitnessTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitness Test'**
+  String get trainFitnessTest;
+
+  /// No description provided for @trainAllCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get trainAllCategories;
+
+  /// No description provided for @trainSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get trainSearch;
+
+  /// No description provided for @trainNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results match the current filters.'**
+  String get trainNoResults;
+
+  /// No description provided for @trainLocalError.
+  ///
+  /// In en, this message translates to:
+  /// **'Local training data could not be read.'**
+  String get trainLocalError;
+
+  /// No description provided for @trainResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume Draft'**
+  String get trainResume;
+
+  /// No description provided for @trainDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Draft'**
+  String get trainDraft;
+
+  /// No description provided for @trainDraftSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved'**
+  String get trainDraftSaved;
+
+  /// No description provided for @trainDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Changes'**
+  String get trainDiscard;
+
+  /// No description provided for @trainContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Editing'**
+  String get trainContinue;
+
+  /// No description provided for @trainUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your draft or discard your changes before leaving.'**
+  String get trainUnsaved;
+
+  /// No description provided for @trainSaveSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Session'**
+  String get trainSaveSession;
+
+  /// No description provided for @trainNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get trainNameRequired;
+
+  /// No description provided for @trainCategoryRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a category.'**
+  String get trainCategoryRequired;
+
+  /// No description provided for @trainBlocksRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one block.'**
+  String get trainBlocksRequired;
+
+  /// No description provided for @trainInvalidPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'The structure does not fit the supported training format.'**
+  String get trainInvalidPlan;
+
+  /// No description provided for @trainBlockRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Block type'**
+  String get trainBlockRole;
+
+  /// No description provided for @trainGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get trainGroupName;
+
+  /// No description provided for @trainCompletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion method'**
+  String get trainCompletion;
+
+  /// No description provided for @trainTimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed'**
+  String get trainTimed;
+
+  /// No description provided for @trainDurationInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive duration up to 3 hours and seconds from 0 to 59.'**
+  String get trainDurationInvalid;
+
+  /// No description provided for @trainRepeatInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter between 2 and 30 repetitions.'**
+  String get trainRepeatInvalid;
+
+  /// No description provided for @trainEasyRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy running'**
+  String get trainEasyRun;
+
+  /// No description provided for @trainRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get trainRun;
+
+  /// No description provided for @trainSprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sprint'**
+  String get trainSprint;
+
+  /// No description provided for @trainWalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Walking'**
+  String get trainWalk;
+
+  /// No description provided for @trainMobility.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic mobility'**
+  String get trainMobility;
+
+  /// No description provided for @trainLateral.
+  ///
+  /// In en, this message translates to:
+  /// **'Lateral movement'**
+  String get trainLateral;
+
+  /// No description provided for @trainBackward.
+  ///
+  /// In en, this message translates to:
+  /// **'Backward running'**
+  String get trainBackward;
+
+  /// No description provided for @trainChangeDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Change of direction'**
+  String get trainChangeDirection;
+
+  /// No description provided for @trainStanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Standing recovery'**
+  String get trainStanding;
+
+  /// No description provided for @trainStretch.
+  ///
+  /// In en, this message translates to:
+  /// **'Stretching'**
+  String get trainStretch;
+
+  /// No description provided for @trainCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom activity'**
+  String get trainCustom;
+
+  /// No description provided for @trainSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes'**
+  String get trainSaveChanges;
+
+  /// No description provided for @trainAddGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Repeat Group'**
+  String get trainAddGroup;
+
+  /// No description provided for @trainEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Plan'**
+  String get trainEdit;
+
+  /// No description provided for @trainDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate Plan'**
+  String get trainDuplicate;
+
+  /// No description provided for @trainDuplicateBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate Block'**
+  String get trainDuplicateBlock;
+
+  /// No description provided for @trainMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get trainMoveUp;
+
+  /// No description provided for @trainMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get trainMoveDown;
+
+  /// No description provided for @trainPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Structure Preview'**
+  String get trainPreview;
+
+  /// No description provided for @trainOneRepetition.
+  ///
+  /// In en, this message translates to:
+  /// **'One repetition'**
+  String get trainOneRepetition;
+
+  /// No description provided for @trainGroupTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Group total'**
+  String get trainGroupTotal;
+
+  /// No description provided for @trainPlanDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Plan Details'**
+  String get trainPlanDetails;
+
+  /// No description provided for @trainSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get trainSort;
+
+  /// No description provided for @trainRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently used'**
+  String get trainRecent;
+
+  /// No description provided for @trainAZ.
+  ///
+  /// In en, this message translates to:
+  /// **'Name A–Z'**
+  String get trainAZ;
+
+  /// No description provided for @trainDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get trainDuration;
+
+  /// No description provided for @trainExecutions.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded executions'**
+  String get trainExecutions;
+
+  /// No description provided for @trainLastExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Last execution'**
+  String get trainLastExecution;
+
+  /// No description provided for @trainViewExecutions.
+  ///
+  /// In en, this message translates to:
+  /// **'View Executions'**
+  String get trainViewExecutions;
+
+  /// No description provided for @trainViewPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'View Plan'**
+  String get trainViewPlan;
+
+  /// No description provided for @trainArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive Plan'**
+  String get trainArchive;
+
+  /// No description provided for @trainArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get trainArchived;
+
+  /// No description provided for @trainUseTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Template'**
+  String get trainUseTemplate;
+
+  /// No description provided for @trainTemplateIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval conditioning'**
+  String get trainTemplateIntervals;
+
+  /// No description provided for @trainTemplateIntervalsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Six running intervals with walking recoveries.'**
+  String get trainTemplateIntervalsDesc;
+
+  /// No description provided for @trainTemplateSprints.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated sprints'**
+  String get trainTemplateSprints;
+
+  /// No description provided for @trainTemplateSprintsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Short sprints with walking between efforts.'**
+  String get trainTemplateSprintsDesc;
+
+  /// No description provided for @trainTemplateEndurance.
+  ///
+  /// In en, this message translates to:
+  /// **'Aerobic endurance'**
+  String get trainTemplateEndurance;
+
+  /// No description provided for @trainTemplateEnduranceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Steady running with an easy warm-up and cooldown.'**
+  String get trainTemplateEnduranceDesc;
+
+  /// No description provided for @trainTemplateAgility.
+  ///
+  /// In en, this message translates to:
+  /// **'Change of direction'**
+  String get trainTemplateAgility;
+
+  /// No description provided for @trainTemplateAgilityDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat changes of direction with standing recovery.'**
+  String get trainTemplateAgilityDesc;
+
+  /// No description provided for @trainTemplateRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery session'**
+  String get trainTemplateRecovery;
+
+  /// No description provided for @trainTemplateRecoveryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy movement with walking and stretching.'**
+  String get trainTemplateRecoveryDesc;
+
+  /// No description provided for @trainTemplateFitness.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitness test preparation'**
+  String get trainTemplateFitness;
+
+  /// No description provided for @trainTemplateFitnessDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice alternating timed efforts and recovery.'**
+  String get trainTemplateFitnessDesc;
+
+  /// No description provided for @trainPrepare.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare for Watch'**
+  String get trainPrepare;
+
+  /// No description provided for @trainPrepareUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare Updated Plan'**
+  String get trainPrepareUpdated;
+
+  /// No description provided for @trainReviewCompatibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Compatibility'**
+  String get trainReviewCompatibility;
+
+  /// No description provided for @trainCompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Compatible with the current Watch training format.'**
+  String get trainCompatible;
+
+  /// No description provided for @trainTooManySteps.
+  ///
+  /// In en, this message translates to:
+  /// **'The Watch execution format supports up to 400 expanded activities. Reduce the number of blocks or repetitions.'**
+  String get trainTooManySteps;
+
+  /// No description provided for @trainTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target watch'**
+  String get trainTarget;
+
+  /// No description provided for @trainPairMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No verified watch association.'**
+  String get trainPairMissing;
+
+  /// No description provided for @trainExchangeDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Training exchange is unavailable in this build.'**
+  String get trainExchangeDisabled;
+
+  /// No description provided for @trainListenerReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone listener available. Watch connection is unconfirmed.'**
+  String get trainListenerReady;
+
+  /// No description provided for @trainListenerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone listener unavailable.'**
+  String get trainListenerOffline;
+
+  /// No description provided for @trainReceiptPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Offered. Watch storage is unconfirmed.'**
+  String get trainReceiptPending;
+
+  /// No description provided for @trainOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier revision was confirmed on this watch.'**
+  String get trainOutdated;
+
+  /// No description provided for @trainOfferChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan changed. Review the current revision before sending.'**
+  String get trainOfferChanged;
+
+  /// No description provided for @trainVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan revision'**
+  String get trainVersion;
+
+  /// No description provided for @trainList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get trainList;
+
+  /// No description provided for @trainCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get trainCalendar;
+
+  /// No description provided for @trainDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Date range'**
+  String get trainDateRange;
+
+  /// No description provided for @trainPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get trainPrevious;
+
+  /// No description provided for @trainNextMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get trainNextMonth;
+
+  /// No description provided for @trainSelectCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Select for comparison'**
+  String get trainSelectCompare;
+
+  /// No description provided for @trainCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare Sessions'**
+  String get trainCompare;
+
+  /// No description provided for @trainSelectTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Select two distinct recorded sessions to compare.'**
+  String get trainSelectTwo;
+
+  /// No description provided for @trainDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Details'**
+  String get trainDetails;
+
+  /// No description provided for @trainOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Overview'**
+  String get trainOverview;
+
+  /// No description provided for @trainExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Execution'**
+  String get trainExecution;
+
+  /// No description provided for @trainMovement.
+  ///
+  /// In en, this message translates to:
+  /// **'Movement Analysis'**
+  String get trainMovement;
+
+  /// No description provided for @trainRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS Route'**
+  String get trainRoute;
+
+  /// No description provided for @trainHeatmap.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS Fix Density'**
+  String get trainHeatmap;
+
+  /// No description provided for @trainRouteScope.
+  ///
+  /// In en, this message translates to:
+  /// **'This geographic view uses recorded fixes. Gaps remain open.'**
+  String get trainRouteScope;
+
+  /// No description provided for @trainSampledSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Average speed over observed GPS segments'**
+  String get trainSampledSpeed;
+
+  /// No description provided for @trainSampledDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance over observed GPS segments'**
+  String get trainSampledDistance;
+
+  /// No description provided for @trainCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Sources & Coverage'**
+  String get trainCoverage;
+
+  /// No description provided for @trainSource.
+  ///
+  /// In en, this message translates to:
+  /// **'FORREF Watch'**
+  String get trainSource;
+
+  /// No description provided for @trainPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial recording coverage'**
+  String get trainPartial;
+
+  /// No description provided for @trainGpsCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance and top speed describe accepted GPS segments.'**
+  String get trainGpsCoverage;
+
+  /// No description provided for @trainIntervalsAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval Analysis'**
+  String get trainIntervalsAnalysis;
+
+  /// No description provided for @trainNoIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'No work or recovery intervals in this recording.'**
+  String get trainNoIntervals;
+
+  /// No description provided for @trainHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart Rate Analysis'**
+  String get trainHeart;
+
+  /// No description provided for @trainHeartAvg.
+  ///
+  /// In en, this message translates to:
+  /// **'Average heart rate'**
+  String get trainHeartAvg;
+
+  /// No description provided for @trainHeartMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum heart rate'**
+  String get trainHeartMax;
+
+  /// No description provided for @trainHeartScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart-rate averages and maxima describe recorded samples. This format has no timestamps or per-block heart-rate measurements.'**
+  String get trainHeartScope;
+
+  /// No description provided for @trainUnobserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Unobserved'**
+  String get trainUnobserved;
+
+  /// No description provided for @trainRepeatRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded repetitions'**
+  String get trainRepeatRecorded;
+
+  /// No description provided for @trainReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference Session'**
+  String get trainReference;
+
+  /// No description provided for @trainComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparison Session'**
+  String get trainComparison;
+
+  /// No description provided for @trainSameStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'The sessions have the same planned structure.'**
+  String get trainSameStructure;
+
+  /// No description provided for @trainDifferentStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'The sessions have different planned structures. Interval differences are unavailable.'**
+  String get trainDifferentStructure;
+
+  /// No description provided for @trainNotComparable.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparable measurement unavailable'**
+  String get trainNotComparable;
+
+  /// No description provided for @trainDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference'**
+  String get trainDifference;
+
+  /// No description provided for @trainChangeSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Selected Session'**
+  String get trainChangeSession;
+
+  /// No description provided for @trainPercentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Percentage unavailable for a zero reference.'**
+  String get trainPercentUnavailable;
+
+  /// No description provided for @trainWarmupAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Warm-up to Match'**
+  String get trainWarmupAssign;
+
+  /// No description provided for @trainWarmupChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Assigned Warm-up'**
+  String get trainWarmupChange;
+
+  /// No description provided for @trainWarmupRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Assignment'**
+  String get trainWarmupRemove;
+
+  /// No description provided for @trainWarmupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Warm-up Plan'**
+  String get trainWarmupCreate;
+
+  /// No description provided for @trainWarmupPrepare.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare Warm-up for Watch'**
+  String get trainWarmupPrepare;
+
+  /// No description provided for @trainWarmupLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link Recorded Warm-up'**
+  String get trainWarmupLink;
+
+  /// No description provided for @trainWarmupNoExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded warm-up is linked to this match.'**
+  String get trainWarmupNoExecution;
+
+  /// No description provided for @trainWarmupNoEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'No unlinked recorded execution matches this exact plan revision.'**
+  String get trainWarmupNoEligible;
+
+  /// No description provided for @trainWarmupRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'The assigned revision differs from the current plan. Assign the updated plan to prepare it.'**
+  String get trainWarmupRevision;
+
+  /// No description provided for @trainAssociatedMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Associated match'**
+  String get trainAssociatedMatch;
+
+  /// No description provided for @trainConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get trainConfirm;
+
+  /// No description provided for @trainWeekSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recorded sessions · {duration} recorded'**
+  String trainWeekSummary(int count, String duration);
+
+  /// No description provided for @trainWarmupAssociationHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The current Watch format records the training plan. Select the execution that you performed as this match’s warm-up.'**
+  String get trainWarmupAssociationHelp;
+
+  /// No description provided for @trainShowArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Show archived plans'**
+  String get trainShowArchived;
+
+  /// No description provided for @trainUnknownCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category unavailable'**
+  String get trainUnknownCategory;
+
+  /// No description provided for @trainRouteMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Geographic view'**
+  String get trainRouteMap;
+
+  /// No description provided for @trainDurationChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned and recorded duration'**
+  String get trainDurationChart;
+
+  /// No description provided for @trainSpeedChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Observed GPS speed by work interval'**
+  String get trainSpeedChart;
+
+  /// No description provided for @trainReferenceSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Reference Session'**
+  String get trainReferenceSelect;
+
+  /// No description provided for @trainComparisonSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Comparison Session'**
+  String get trainComparisonSelect;
+
+  /// No description provided for @trainDraftRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'Session saved. The earlier draft could not be removed.'**
+  String get trainDraftRetained;
+
+  /// No description provided for @trainEditBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Block'**
+  String get trainEditBlock;
+
+  /// No description provided for @trainWatchCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'This plan’s expanded recording exceeds Watch storage capacity. Shorten the structure or reduce repetitions.'**
+  String get trainWatchCapacity;
 }
 
 class _AppLocalizationsDelegate

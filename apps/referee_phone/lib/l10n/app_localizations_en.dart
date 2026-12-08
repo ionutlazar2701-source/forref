@@ -625,7 +625,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trainingTitle => 'Training';
 
   @override
-  String get trainingNew => 'New plan';
+  String get trainingNew => 'New Training';
 
   @override
   String get trainingTemplate => '30-minute intervals';
@@ -1101,4 +1101,486 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get matchRulesDisabled => 'Disabled';
+
+  @override
+  String get trainNext => 'Next Session';
+
+  @override
+  String get trainWeek => 'This Week';
+
+  @override
+  String get trainLatest => 'Latest Session';
+
+  @override
+  String get trainPlans => 'My Plans';
+
+  @override
+  String get trainTemplates => 'Template Library';
+
+  @override
+  String get trainNoNext => 'No upcoming training is scheduled.';
+
+  @override
+  String get trainNoRecord => 'No recorded session. Activity without a Watch recording does not appear here.';
+
+  @override
+  String get trainPlanned => 'Planned';
+
+  @override
+  String get trainRecorded => 'Recorded';
+
+  @override
+  String get trainUnknownDuration => 'Duration depends on manual completion';
+
+  @override
+  String get trainSchedule => 'Scheduled date';
+
+  @override
+  String get trainUnscheduled => 'No date scheduled';
+
+  @override
+  String get trainBuilder => 'Training Builder';
+
+  @override
+  String get trainCategory => 'Category';
+
+  @override
+  String get trainIntervals => 'Intervals';
+
+  @override
+  String get trainSpeed => 'Speed';
+
+  @override
+  String get trainEndurance => 'Endurance';
+
+  @override
+  String get trainAgility => 'Agility';
+
+  @override
+  String get trainRecovery => 'Recovery';
+
+  @override
+  String get trainFitnessTest => 'Fitness Test';
+
+  @override
+  String get trainAllCategories => 'All categories';
+
+  @override
+  String get trainSearch => 'Search';
+
+  @override
+  String get trainNoResults => 'No results match the current filters.';
+
+  @override
+  String get trainLocalError => 'Local training data could not be read.';
+
+  @override
+  String get trainResume => 'Resume Draft';
+
+  @override
+  String get trainDraft => 'Save Draft';
+
+  @override
+  String get trainDraftSaved => 'Draft saved';
+
+  @override
+  String get trainDiscard => 'Discard Changes';
+
+  @override
+  String get trainContinue => 'Continue Editing';
+
+  @override
+  String get trainUnsaved => 'Save your draft or discard your changes before leaving.';
+
+  @override
+  String get trainSaveSession => 'Save Session';
+
+  @override
+  String get trainNameRequired => 'Enter a name.';
+
+  @override
+  String get trainCategoryRequired => 'Choose a category.';
+
+  @override
+  String get trainBlocksRequired => 'Add at least one block.';
+
+  @override
+  String get trainInvalidPlan => 'The structure does not fit the supported training format.';
+
+  @override
+  String get trainBlockRole => 'Block type';
+
+  @override
+  String get trainGroupName => 'Group name';
+
+  @override
+  String get trainCompletion => 'Completion method';
+
+  @override
+  String get trainTimed => 'Timed';
+
+  @override
+  String get trainDurationInvalid => 'Enter a positive duration up to 3 hours and seconds from 0 to 59.';
+
+  @override
+  String get trainRepeatInvalid => 'Enter between 2 and 30 repetitions.';
+
+  @override
+  String get trainEasyRun => 'Easy running';
+
+  @override
+  String get trainRun => 'Running';
+
+  @override
+  String get trainSprint => 'Sprint';
+
+  @override
+  String get trainWalk => 'Walking';
+
+  @override
+  String get trainMobility => 'Dynamic mobility';
+
+  @override
+  String get trainLateral => 'Lateral movement';
+
+  @override
+  String get trainBackward => 'Backward running';
+
+  @override
+  String get trainChangeDirection => 'Change of direction';
+
+  @override
+  String get trainStanding => 'Standing recovery';
+
+  @override
+  String get trainStretch => 'Stretching';
+
+  @override
+  String get trainCustom => 'Custom activity';
+
+  @override
+  String get trainSaveChanges => 'Save Changes';
+
+  @override
+  String get trainAddGroup => 'Add Repeat Group';
+
+  @override
+  String get trainEdit => 'Edit Plan';
+
+  @override
+  String get trainDuplicate => 'Duplicate Plan';
+
+  @override
+  String get trainDuplicateBlock => 'Duplicate Block';
+
+  @override
+  String get trainMoveUp => 'Move up';
+
+  @override
+  String get trainMoveDown => 'Move down';
+
+  @override
+  String get trainPreview => 'Structure Preview';
+
+  @override
+  String get trainOneRepetition => 'One repetition';
+
+  @override
+  String get trainGroupTotal => 'Group total';
+
+  @override
+  String get trainPlanDetails => 'Training Plan Details';
+
+  @override
+  String get trainSort => 'Sort by';
+
+  @override
+  String get trainRecent => 'Recently used';
+
+  @override
+  String get trainAZ => 'Name A–Z';
+
+  @override
+  String get trainDuration => 'Duration';
+
+  @override
+  String get trainExecutions => 'Recorded executions';
+
+  @override
+  String get trainLastExecution => 'Last execution';
+
+  @override
+  String get trainViewExecutions => 'View Executions';
+
+  @override
+  String get trainViewPlan => 'View Plan';
+
+  @override
+  String get trainArchive => 'Archive Plan';
+
+  @override
+  String get trainArchived => 'Archived';
+
+  @override
+  String get trainUseTemplate => 'Use Template';
+
+  @override
+  String get trainTemplateIntervals => 'Interval conditioning';
+
+  @override
+  String get trainTemplateIntervalsDesc => 'Six running intervals with walking recoveries.';
+
+  @override
+  String get trainTemplateSprints => 'Repeated sprints';
+
+  @override
+  String get trainTemplateSprintsDesc => 'Short sprints with walking between efforts.';
+
+  @override
+  String get trainTemplateEndurance => 'Aerobic endurance';
+
+  @override
+  String get trainTemplateEnduranceDesc => 'Steady running with an easy warm-up and cooldown.';
+
+  @override
+  String get trainTemplateAgility => 'Change of direction';
+
+  @override
+  String get trainTemplateAgilityDesc => 'Repeat changes of direction with standing recovery.';
+
+  @override
+  String get trainTemplateRecovery => 'Recovery session';
+
+  @override
+  String get trainTemplateRecoveryDesc => 'Easy movement with walking and stretching.';
+
+  @override
+  String get trainTemplateFitness => 'Fitness test preparation';
+
+  @override
+  String get trainTemplateFitnessDesc => 'Practice alternating timed efforts and recovery.';
+
+  @override
+  String get trainPrepare => 'Prepare for Watch';
+
+  @override
+  String get trainPrepareUpdated => 'Prepare Updated Plan';
+
+  @override
+  String get trainReviewCompatibility => 'Review Compatibility';
+
+  @override
+  String get trainCompatible => 'Compatible with the current Watch training format.';
+
+  @override
+  String get trainTooManySteps => 'The Watch execution format supports up to 400 expanded activities. Reduce the number of blocks or repetitions.';
+
+  @override
+  String get trainTarget => 'Target watch';
+
+  @override
+  String get trainPairMissing => 'No verified watch association.';
+
+  @override
+  String get trainExchangeDisabled => 'Training exchange is unavailable in this build.';
+
+  @override
+  String get trainListenerReady => 'Phone listener available. Watch connection is unconfirmed.';
+
+  @override
+  String get trainListenerOffline => 'Phone listener unavailable.';
+
+  @override
+  String get trainReceiptPending => 'Offered. Watch storage is unconfirmed.';
+
+  @override
+  String get trainOutdated => 'An earlier revision was confirmed on this watch.';
+
+  @override
+  String get trainOfferChanged => 'The plan changed. Review the current revision before sending.';
+
+  @override
+  String get trainVersion => 'Plan revision';
+
+  @override
+  String get trainList => 'List';
+
+  @override
+  String get trainCalendar => 'Calendar';
+
+  @override
+  String get trainDateRange => 'Date range';
+
+  @override
+  String get trainPrevious => 'Previous month';
+
+  @override
+  String get trainNextMonth => 'Next month';
+
+  @override
+  String get trainSelectCompare => 'Select for comparison';
+
+  @override
+  String get trainCompare => 'Compare Sessions';
+
+  @override
+  String get trainSelectTwo => 'Select two distinct recorded sessions to compare.';
+
+  @override
+  String get trainDetails => 'Session Details';
+
+  @override
+  String get trainOverview => 'Session Overview';
+
+  @override
+  String get trainExecution => 'Training Execution';
+
+  @override
+  String get trainMovement => 'Movement Analysis';
+
+  @override
+  String get trainRoute => 'GPS Route';
+
+  @override
+  String get trainHeatmap => 'GPS Fix Density';
+
+  @override
+  String get trainRouteScope => 'This geographic view uses recorded fixes. Gaps remain open.';
+
+  @override
+  String get trainSampledSpeed => 'Average speed over observed GPS segments';
+
+  @override
+  String get trainSampledDistance => 'Distance over observed GPS segments';
+
+  @override
+  String get trainCoverage => 'Data Sources & Coverage';
+
+  @override
+  String get trainSource => 'FORREF Watch';
+
+  @override
+  String get trainPartial => 'Partial recording coverage';
+
+  @override
+  String get trainGpsCoverage => 'Distance and top speed describe accepted GPS segments.';
+
+  @override
+  String get trainIntervalsAnalysis => 'Interval Analysis';
+
+  @override
+  String get trainNoIntervals => 'No work or recovery intervals in this recording.';
+
+  @override
+  String get trainHeart => 'Heart Rate Analysis';
+
+  @override
+  String get trainHeartAvg => 'Average heart rate';
+
+  @override
+  String get trainHeartMax => 'Maximum heart rate';
+
+  @override
+  String get trainHeartScope => 'Heart-rate averages and maxima describe recorded samples. This format has no timestamps or per-block heart-rate measurements.';
+
+  @override
+  String get trainUnobserved => 'Unobserved';
+
+  @override
+  String get trainRepeatRecorded => 'Recorded repetitions';
+
+  @override
+  String get trainReference => 'Reference Session';
+
+  @override
+  String get trainComparison => 'Comparison Session';
+
+  @override
+  String get trainSameStructure => 'The sessions have the same planned structure.';
+
+  @override
+  String get trainDifferentStructure => 'The sessions have different planned structures. Interval differences are unavailable.';
+
+  @override
+  String get trainNotComparable => 'Comparable measurement unavailable';
+
+  @override
+  String get trainDifference => 'Difference';
+
+  @override
+  String get trainChangeSession => 'Change Selected Session';
+
+  @override
+  String get trainPercentUnavailable => 'Percentage unavailable for a zero reference.';
+
+  @override
+  String get trainWarmupAssign => 'Assign Warm-up to Match';
+
+  @override
+  String get trainWarmupChange => 'Change Assigned Warm-up';
+
+  @override
+  String get trainWarmupRemove => 'Remove Assignment';
+
+  @override
+  String get trainWarmupCreate => 'Create Warm-up Plan';
+
+  @override
+  String get trainWarmupPrepare => 'Prepare Warm-up for Watch';
+
+  @override
+  String get trainWarmupLink => 'Link Recorded Warm-up';
+
+  @override
+  String get trainWarmupNoExecution => 'No recorded warm-up is linked to this match.';
+
+  @override
+  String get trainWarmupNoEligible => 'No unlinked recorded execution matches this exact plan revision.';
+
+  @override
+  String get trainWarmupRevision => 'The assigned revision differs from the current plan. Assign the updated plan to prepare it.';
+
+  @override
+  String get trainAssociatedMatch => 'Associated match';
+
+  @override
+  String get trainConfirm => 'Confirm';
+
+  @override
+  String trainWeekSummary(int count, String duration) {
+    return '$count recorded sessions · $duration recorded';
+  }
+
+  @override
+  String get trainWarmupAssociationHelp => 'The current Watch format records the training plan. Select the execution that you performed as this match’s warm-up.';
+
+  @override
+  String get trainShowArchived => 'Show archived plans';
+
+  @override
+  String get trainUnknownCategory => 'Category unavailable';
+
+  @override
+  String get trainRouteMap => 'Geographic view';
+
+  @override
+  String get trainDurationChart => 'Planned and recorded duration';
+
+  @override
+  String get trainSpeedChart => 'Observed GPS speed by work interval';
+
+  @override
+  String get trainReferenceSelect => 'Select Reference Session';
+
+  @override
+  String get trainComparisonSelect => 'Select Comparison Session';
+
+  @override
+  String get trainDraftRetained => 'Session saved. The earlier draft could not be removed.';
+
+  @override
+  String get trainEditBlock => 'Edit Block';
+
+  @override
+  String get trainWatchCapacity => 'This plan’s expanded recording exceeds Watch storage capacity. Shorten the structure or reduce repetitions.';
 }
