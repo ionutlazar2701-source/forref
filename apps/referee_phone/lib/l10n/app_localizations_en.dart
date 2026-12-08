@@ -620,4 +620,148 @@ class AppLocalizationsEn extends AppLocalizations {
   String clockWithAdded(String clock, int minutes) {
     return '$clock +$minutes';
   }
+
+  @override
+  String get trainingTitle => 'Training';
+
+  @override
+  String get trainingNew => 'New plan';
+
+  @override
+  String get trainingTemplate => '30-minute intervals';
+
+  @override
+  String get trainingEmpty => 'No training plans yet';
+
+  @override
+  String get trainingHistory => 'Training history';
+
+  @override
+  String get trainingPlanName => 'Plan name';
+
+  @override
+  String get trainingActivityName => 'Activity';
+
+  @override
+  String get trainingWarmup => 'Warm-up';
+
+  @override
+  String get trainingWork => 'Work';
+
+  @override
+  String get trainingRecovery => 'Recovery';
+
+  @override
+  String get trainingCooldown => 'Cooldown';
+
+  @override
+  String get trainingRepeat => 'Repeat';
+
+  @override
+  String get trainingMinutes => 'Minutes';
+
+  @override
+  String get trainingSeconds => 'Seconds';
+
+  @override
+  String get trainingRepetitions => 'Repetitions';
+
+  @override
+  String get trainingInstruction => 'Instruction';
+
+  @override
+  String get trainingAddBlock => 'Add block';
+
+  @override
+  String get trainingAddActivity => 'Add activity';
+
+  @override
+  String trainingPlanned(String clock) {
+    return 'Planned $clock';
+  }
+
+  @override
+  String get trainingSave => 'Save';
+
+  @override
+  String get trainingSend => 'Send to watch';
+
+  @override
+  String get trainingStored => 'Stored on the watch';
+
+  @override
+  String get trainingWaiting =>
+      'Open Train on the watch. This screen confirms when the plan is stored.';
+
+  @override
+  String get trainingNotPaired => 'Pair the watch before sending a plan.';
+
+  @override
+  String get trainingNotSaved => 'Not saved';
+
+  @override
+  String get trainingOnPhone => 'On this phone';
+
+  @override
+  String get trainingHistoryEmpty => 'No training results yet';
+
+  @override
+  String get trainingCompleted => 'Completed';
+
+  @override
+  String get trainingEndedEarly => 'Ended early';
+
+  @override
+  String trainingRecorded(String clock) {
+    return 'Recorded $clock';
+  }
+
+  @override
+  String trainingBlocks(int done, int total) {
+    return 'Blocks $done of $total';
+  }
+
+  @override
+  String trainingRepetitionsDone(int done, int total) {
+    return 'Repetitions $done of $total';
+  }
+
+  @override
+  String get trainingSnapshot =>
+      'This result keeps the plan that was executed.';
+
+  @override
+  String get trainingHeartUnavailable => 'Heart rate unavailable';
+
+  @override
+  String get trainingRouteUnavailable => 'GPS route unavailable';
+
+  @override
+  String get trainingDistanceUnavailable => 'Distance unavailable';
+
+  @override
+  String get trainingSpeedUnavailable => 'Speed unavailable';
+
+  @override
+  String get trainingRemove => 'Remove';
+
+  @override
+  String get trainingManual => 'Manual advance';
+
+  @override
+  String get trainingUncertain =>
+      'This session cannot be shown. The stored record is uncertain.';
+
+  @override
+  String trainingSyncedCompleted(String name, String clock) {
+    return '$name was completed and synchronized. Recorded $clock.';
+  }
+
+  @override
+  String trainingSyncedEarly(String name, String clock) {
+    return '$name was ended early and synchronized. Recorded $clock.';
+  }
+
+  @override
+  String get trainingSyncedFromWatch => 'Synchronized from the watch';
 }

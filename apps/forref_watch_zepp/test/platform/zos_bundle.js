@@ -38,6 +38,17 @@ export function createTimer(delay, repeat, callback) {
 
 export function stopTimer() {}
 
+export class Vibrator {
+  setMode() {}
+  start() {
+    globalThis.forrefVibrations = (globalThis.forrefVibrations || 0) + 1;
+  }
+  stop() {}
+}
+
+export const VIBRATOR_SCENE_SHORT_LIGHT = 1;
+export const VIBRATOR_SCENE_SHORT_STRONG = 2;
+
 export function createWidget(type, props) {
   const node = {
     type: type,
@@ -149,10 +160,15 @@ export function appPlugin() {
 }
 
 export const pushes = [];
+export const replaces = [];
 export const backs = [];
 
 export function push(url) {
   pushes.push(url);
+}
+
+export function replace(url) {
+  replaces.push(url);
 }
 
 export function back() {

@@ -624,4 +624,148 @@ class AppLocalizationsRo extends AppLocalizations {
   String clockWithAdded(String clock, int minutes) {
     return '$clock +$minutes';
   }
+
+  @override
+  String get trainingTitle => 'Antrenament';
+
+  @override
+  String get trainingNew => 'Plan nou';
+
+  @override
+  String get trainingTemplate => 'Intervale de 30 de minute';
+
+  @override
+  String get trainingEmpty => 'Niciun plan de antrenament';
+
+  @override
+  String get trainingHistory => 'Istoric antrenament';
+
+  @override
+  String get trainingPlanName => 'Numele planului';
+
+  @override
+  String get trainingActivityName => 'Activitate';
+
+  @override
+  String get trainingWarmup => 'Încălzire';
+
+  @override
+  String get trainingWork => 'Efort';
+
+  @override
+  String get trainingRecovery => 'Refacere';
+
+  @override
+  String get trainingCooldown => 'Revenire';
+
+  @override
+  String get trainingRepeat => 'Repetă';
+
+  @override
+  String get trainingMinutes => 'Minute';
+
+  @override
+  String get trainingSeconds => 'Secunde';
+
+  @override
+  String get trainingRepetitions => 'Repetări';
+
+  @override
+  String get trainingInstruction => 'Indicație';
+
+  @override
+  String get trainingAddBlock => 'Adaugă bloc';
+
+  @override
+  String get trainingAddActivity => 'Adaugă activitate';
+
+  @override
+  String trainingPlanned(String clock) {
+    return 'Planificat $clock';
+  }
+
+  @override
+  String get trainingSave => 'Salvează';
+
+  @override
+  String get trainingSend => 'Trimite către ceas';
+
+  @override
+  String get trainingStored => 'Salvat pe ceas';
+
+  @override
+  String get trainingWaiting =>
+      'Deschide Antrenament pe ceas. Acest ecran confirmă când planul este salvat.';
+
+  @override
+  String get trainingNotPaired => 'Asociază ceasul înainte să trimiți un plan.';
+
+  @override
+  String get trainingNotSaved => 'Nesalvat';
+
+  @override
+  String get trainingOnPhone => 'Pe acest telefon';
+
+  @override
+  String get trainingHistoryEmpty => 'Niciun rezultat de antrenament';
+
+  @override
+  String get trainingCompleted => 'Complet';
+
+  @override
+  String get trainingEndedEarly => 'Încheiat devreme';
+
+  @override
+  String trainingRecorded(String clock) {
+    return 'Înregistrat $clock';
+  }
+
+  @override
+  String trainingBlocks(int done, int total) {
+    return 'Blocuri $done din $total';
+  }
+
+  @override
+  String trainingRepetitionsDone(int done, int total) {
+    return 'Repetări $done din $total';
+  }
+
+  @override
+  String get trainingSnapshot =>
+      'Rezultatul păstrează planul care a fost executat.';
+
+  @override
+  String get trainingHeartUnavailable => 'Puls indisponibil';
+
+  @override
+  String get trainingRouteUnavailable => 'Traseu GPS indisponibil';
+
+  @override
+  String get trainingDistanceUnavailable => 'Distanță indisponibilă';
+
+  @override
+  String get trainingSpeedUnavailable => 'Viteză indisponibilă';
+
+  @override
+  String get trainingRemove => 'Elimină';
+
+  @override
+  String get trainingManual => 'Avans manual';
+
+  @override
+  String get trainingUncertain =>
+      'Sesiunea nu poate fi afișată. Înregistrarea stocată este nesigură.';
+
+  @override
+  String trainingSyncedCompleted(String name, String clock) {
+    return '$name a fost completat și sincronizat. Înregistrat $clock.';
+  }
+
+  @override
+  String trainingSyncedEarly(String name, String clock) {
+    return '$name a fost încheiat devreme și sincronizat. Înregistrat $clock.';
+  }
+
+  @override
+  String get trainingSyncedFromWatch => 'Sincronizat de pe ceas';
 }

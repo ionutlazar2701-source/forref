@@ -1,5 +1,6 @@
 import { BaseSideService } from "@zeppos/zml/base-side";
 import { sideBuildLine } from "../utils/build_stamp.js";
+import { trainingSideRequest } from "../utils/training_side.js";
 import { replyLink } from "../utils/link_channel.js";
 import {
   GET_SIDE_BUILD_V1,
@@ -31,6 +32,11 @@ AppSideService(
         return;
       }
       const method = req && req.method ? req.method : "";
+      const training = trainingSideRequest(req, (options) => this.fetch(options));
+      if (training) {
+        training.then((body) => res(null, body));
+        return;
+      }
       if (method === GET_SIDE_BUILD_V1) {
         console.log(sideBuildLine());
         res(null, sideBuildRecord());

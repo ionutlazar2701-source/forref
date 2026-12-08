@@ -1207,6 +1207,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{clock} +{minutes}'**
   String clockWithAdded(String clock, int minutes);
+
+  /// No description provided for @trainingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get trainingTitle;
+
+  /// No description provided for @trainingNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New plan'**
+  String get trainingNew;
+
+  /// No description provided for @trainingTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'30-minute intervals'**
+  String get trainingTemplate;
+
+  /// No description provided for @trainingEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No training plans yet'**
+  String get trainingEmpty;
+
+  /// No description provided for @trainingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Training history'**
+  String get trainingHistory;
+
+  /// No description provided for @trainingPlanName.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan name'**
+  String get trainingPlanName;
+
+  /// No description provided for @trainingActivityName.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get trainingActivityName;
+
+  /// No description provided for @trainingWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm-up'**
+  String get trainingWarmup;
+
+  /// No description provided for @trainingWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get trainingWork;
+
+  /// No description provided for @trainingRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery'**
+  String get trainingRecovery;
+
+  /// No description provided for @trainingCooldown.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooldown'**
+  String get trainingCooldown;
+
+  /// No description provided for @trainingRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get trainingRepeat;
+
+  /// No description provided for @trainingMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get trainingMinutes;
+
+  /// No description provided for @trainingSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Seconds'**
+  String get trainingSeconds;
+
+  /// No description provided for @trainingRepetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Repetitions'**
+  String get trainingRepetitions;
+
+  /// No description provided for @trainingInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Instruction'**
+  String get trainingInstruction;
+
+  /// No description provided for @trainingAddBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Add block'**
+  String get trainingAddBlock;
+
+  /// No description provided for @trainingAddActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Add activity'**
+  String get trainingAddActivity;
+
+  /// No description provided for @trainingPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned {clock}'**
+  String trainingPlanned(String clock);
+
+  /// No description provided for @trainingSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get trainingSave;
+
+  /// No description provided for @trainingSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to watch'**
+  String get trainingSend;
+
+  /// No description provided for @trainingStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored on the watch'**
+  String get trainingStored;
+
+  /// No description provided for @trainingWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Train on the watch. This screen confirms when the plan is stored.'**
+  String get trainingWaiting;
+
+  /// No description provided for @trainingNotPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair the watch before sending a plan.'**
+  String get trainingNotPaired;
+
+  /// No description provided for @trainingNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved'**
+  String get trainingNotSaved;
+
+  /// No description provided for @trainingOnPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'On this phone'**
+  String get trainingOnPhone;
+
+  /// No description provided for @trainingHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No training results yet'**
+  String get trainingHistoryEmpty;
+
+  /// No description provided for @trainingCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get trainingCompleted;
+
+  /// No description provided for @trainingEndedEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended early'**
+  String get trainingEndedEarly;
+
+  /// No description provided for @trainingRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded {clock}'**
+  String trainingRecorded(String clock);
+
+  /// No description provided for @trainingBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks {done} of {total}'**
+  String trainingBlocks(int done, int total);
+
+  /// No description provided for @trainingRepetitionsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Repetitions {done} of {total}'**
+  String trainingRepetitionsDone(int done, int total);
+
+  /// No description provided for @trainingSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'This result keeps the plan that was executed.'**
+  String get trainingSnapshot;
+
+  /// No description provided for @trainingHeartUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate unavailable'**
+  String get trainingHeartUnavailable;
+
+  /// No description provided for @trainingRouteUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS route unavailable'**
+  String get trainingRouteUnavailable;
+
+  /// No description provided for @trainingDistanceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance unavailable'**
+  String get trainingDistanceUnavailable;
+
+  /// No description provided for @trainingSpeedUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed unavailable'**
+  String get trainingSpeedUnavailable;
+
+  /// No description provided for @trainingRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get trainingRemove;
+
+  /// No description provided for @trainingManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual advance'**
+  String get trainingManual;
+
+  /// No description provided for @trainingUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'This session cannot be shown. The stored record is uncertain.'**
+  String get trainingUncertain;
+
+  /// No description provided for @trainingSyncedCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was completed and synchronized. Recorded {clock}.'**
+  String trainingSyncedCompleted(String name, String clock);
+
+  /// No description provided for @trainingSyncedEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was ended early and synchronized. Recorded {clock}.'**
+  String trainingSyncedEarly(String name, String clock);
+
+  /// No description provided for @trainingSyncedFromWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Synchronized from the watch'**
+  String get trainingSyncedFromWatch;
 }
 
 class _AppLocalizationsDelegate

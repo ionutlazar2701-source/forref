@@ -63,6 +63,11 @@ class _MatchesPageState extends State<MatchesPage> {
         actions: [
           TextButton(
             onPressed: () =>
+                Navigator.of(context).pushNamed(AppRouter.trainingPath),
+            child: Text(l10n.trainingTitle),
+          ),
+          TextButton(
+            onPressed: () =>
                 Navigator.of(context).pushNamed(AppRouter.settingsPath),
             child: Text(l10n.settings),
           ),
