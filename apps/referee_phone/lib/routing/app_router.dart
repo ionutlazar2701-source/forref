@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../features/match_setup/match_setup_page.dart';
 import '../features/match_summary/match_summary_page.dart';
 import '../features/matches/matches_page.dart';
+import '../features/performance/performance_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/training/training_pages.dart';
 
@@ -15,6 +16,7 @@ abstract final class AppRouter {
   static const trainingPath = '/training';
   static const trainingEditPath = '/training/edit';
   static const trainingHistoryPath = '/training/history';
+  static const performancePath = '/performance';
 
   static Route<void>? onGenerateRoute(RouteSettings routeSettings) {
     final arguments = routeSettings.arguments;
@@ -26,6 +28,7 @@ abstract final class AppRouter {
       matchSummary when matchId != null => MatchSummaryPage(matchId: matchId),
       settingsPath => const SettingsPage(),
       trainingPath => const TrainingPage(),
+      performancePath => const PerformancePage(),
       trainingEditPath => TrainingEditorPage(
           request: routeSettings.arguments is TrainingEditRequest
               ? routeSettings.arguments! as TrainingEditRequest

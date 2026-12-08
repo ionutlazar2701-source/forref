@@ -3079,6 +3079,798 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This plan’s expanded recording exceeds Watch storage capacity. Shorten the structure or reduce repetitions.'**
   String get trainWatchCapacity;
+
+  /// No description provided for @perfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance'**
+  String get perfTitle;
+
+  /// No description provided for @perfFour.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 4 weeks'**
+  String get perfFour;
+
+  /// No description provided for @perfEight.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 8 weeks'**
+  String get perfEight;
+
+  /// No description provided for @perfSeason.
+  ///
+  /// In en, this message translates to:
+  /// **'Season'**
+  String get perfSeason;
+
+  /// No description provided for @perfSeasonDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Set season dates'**
+  String get perfSeasonDates;
+
+  /// No description provided for @perfSeasonMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the first and last day of the season to analyze it.'**
+  String get perfSeasonMissing;
+
+  /// No description provided for @perfActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Activity'**
+  String get perfActivity;
+
+  /// No description provided for @perfTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity Over Time'**
+  String get perfTimeline;
+
+  /// No description provided for @perfTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Performance'**
+  String get perfTraining;
+
+  /// No description provided for @perfOfficiating.
+  ///
+  /// In en, this message translates to:
+  /// **'Officiating Activity'**
+  String get perfOfficiating;
+
+  /// No description provided for @perfMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get perfMinutes;
+
+  /// No description provided for @perfSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded training sessions'**
+  String get perfSessions;
+
+  /// No description provided for @perfMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded football matches'**
+  String get perfMatches;
+
+  /// No description provided for @perfDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded training duration'**
+  String get perfDuration;
+
+  /// No description provided for @perfWarmMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches with a recorded warm-up'**
+  String get perfWarmMatches;
+
+  /// No description provided for @perfVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get perfVolume;
+
+  /// No description provided for @perfDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get perfDistance;
+
+  /// No description provided for @perfSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get perfSpeed;
+
+  /// No description provided for @perfHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart Rate'**
+  String get perfHeart;
+
+  /// No description provided for @perfEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Event Statistics'**
+  String get perfEvents;
+
+  /// No description provided for @perfPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical'**
+  String get perfPhysical;
+
+  /// No description provided for @perfPreparation.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparation'**
+  String get perfPreparation;
+
+  /// No description provided for @perfOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Read errors affect some of these records.'**
+  String get perfOffline;
+
+  /// No description provided for @perfUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'Some match records cannot be placed in this period or verified.'**
+  String get perfUndated;
+
+  /// No description provided for @perfNoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded activity in this period.'**
+  String get perfNoActivity;
+
+  /// No description provided for @perfNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No records match the selected filters.'**
+  String get perfNoMatches;
+
+  /// No description provided for @perfUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unclassified'**
+  String get perfUnknown;
+
+  /// No description provided for @perfCategorySourceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Training categories could not be read.'**
+  String get perfCategorySourceMissing;
+
+  /// No description provided for @perfMeanWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Average recorded minutes per week'**
+  String get perfMeanWeek;
+
+  /// No description provided for @perfActiveWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Weeks with a recorded training session'**
+  String get perfActiveWeeks;
+
+  /// No description provided for @perfWeeklyDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly recorded training duration'**
+  String get perfWeeklyDuration;
+
+  /// No description provided for @perfWeeklySessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly recorded training sessions'**
+  String get perfWeeklySessions;
+
+  /// No description provided for @perfCategoryVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded duration by category'**
+  String get perfCategoryVolume;
+
+  /// No description provided for @perfTotalDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Total eligible distance'**
+  String get perfTotalDistance;
+
+  /// No description provided for @perfWeeklyDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly eligible distance'**
+  String get perfWeeklyDistance;
+
+  /// No description provided for @perfDistanceSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions with eligible distance'**
+  String get perfDistanceSessions;
+
+  /// No description provided for @perfPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Training plan'**
+  String get perfPlan;
+
+  /// No description provided for @perfStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparable structure'**
+  String get perfStructure;
+
+  /// No description provided for @perfRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision'**
+  String get perfRevision;
+
+  /// No description provided for @perfMeanSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean session average speed'**
+  String get perfMeanSpeed;
+
+  /// No description provided for @perfCombinedSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Combined eligible distance and time speed'**
+  String get perfCombinedSpeed;
+
+  /// No description provided for @perfLowSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest session average speed'**
+  String get perfLowSpeed;
+
+  /// No description provided for @perfHighSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest session average speed'**
+  String get perfHighSpeed;
+
+  /// No description provided for @perfFirstSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'First eligible session speed'**
+  String get perfFirstSpeed;
+
+  /// No description provided for @perfLastSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest eligible session speed'**
+  String get perfLastSpeed;
+
+  /// No description provided for @perfDelta.
+  ///
+  /// In en, this message translates to:
+  /// **'Change from first to latest'**
+  String get perfDelta;
+
+  /// No description provided for @perfPercentDelta.
+  ///
+  /// In en, this message translates to:
+  /// **'Percentage change from first to latest'**
+  String get perfPercentDelta;
+
+  /// No description provided for @perfMeanHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean session average heart rate'**
+  String get perfMeanHeart;
+
+  /// No description provided for @perfLowHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest session average heart rate'**
+  String get perfLowHeart;
+
+  /// No description provided for @perfHighHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest session average heart rate'**
+  String get perfHighHeart;
+
+  /// No description provided for @perfMaxHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum recorded heart rate'**
+  String get perfMaxHeart;
+
+  /// No description provided for @perfHeartTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Session heart rate over time'**
+  String get perfHeartTrend;
+
+  /// No description provided for @perfSpeedTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Session average speed over time'**
+  String get perfSpeedTrend;
+
+  /// No description provided for @perfPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed and heart rate for the same sessions'**
+  String get perfPaired;
+
+  /// No description provided for @perfAllRoles.
+  ///
+  /// In en, this message translates to:
+  /// **'All roles'**
+  String get perfAllRoles;
+
+  /// No description provided for @perfMainRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Main referee'**
+  String get perfMainRole;
+
+  /// No description provided for @perfAssistantRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant referee'**
+  String get perfAssistantRole;
+
+  /// No description provided for @perfOtherRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Other recorded role'**
+  String get perfOtherRole;
+
+  /// No description provided for @perfUnknownRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown role'**
+  String get perfUnknownRole;
+
+  /// No description provided for @perfAllCompetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'All competitions'**
+  String get perfAllCompetitions;
+
+  /// No description provided for @perfUnknownCompetition.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown competition'**
+  String get perfUnknownCompetition;
+
+  /// No description provided for @perfCompetitionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Distinct recorded competitions'**
+  String get perfCompetitionCount;
+
+  /// No description provided for @perfRoleSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches by role'**
+  String get perfRoleSplit;
+
+  /// No description provided for @perfCompetitionSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches by competition'**
+  String get perfCompetitionSplit;
+
+  /// No description provided for @perfPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible recorded playing time'**
+  String get perfPlaying;
+
+  /// No description provided for @perfMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded matches by month'**
+  String get perfMonthly;
+
+  /// No description provided for @perfOtherEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Other events'**
+  String get perfOtherEvents;
+
+  /// No description provided for @perfKnownEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Known accepted events'**
+  String get perfKnownEvents;
+
+  /// No description provided for @perfVerifiedEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified event total'**
+  String get perfVerifiedEvents;
+
+  /// No description provided for @perfMeanEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Average events per eligible match'**
+  String get perfMeanEvents;
+
+  /// No description provided for @perfEventCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified matches for this event category'**
+  String get perfEventCoverage;
+
+  /// No description provided for @perfMeanMatchDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean distance per eligible match'**
+  String get perfMeanMatchDistance;
+
+  /// No description provided for @perfMatchSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Match average speed'**
+  String get perfMatchSpeed;
+
+  /// No description provided for @perfMatchTopSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Match maximum speed'**
+  String get perfMatchTopSpeed;
+
+  /// No description provided for @perfMatchHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean recorded match heart rate'**
+  String get perfMatchHeart;
+
+  /// No description provided for @perfMatchPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum recorded match heart rate'**
+  String get perfMatchPeak;
+
+  /// No description provided for @perfWarmDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded warm-up duration'**
+  String get perfWarmDuration;
+
+  /// No description provided for @perfWarmCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded warm-up executions'**
+  String get perfWarmCount;
+
+  /// No description provided for @perfWarmAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average recorded warm-up duration'**
+  String get perfWarmAverage;
+
+  /// No description provided for @perfWarmRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Preparation'**
+  String get perfWarmRecent;
+
+  /// No description provided for @perfKnownVsVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Known and verified event totals are separate. Match coverage says how many matches contributed a verified total.'**
+  String get perfKnownVsVerified;
+
+  /// No description provided for @perfPhysicalMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This build has no eligible match sensor source for this metric.'**
+  String get perfPhysicalMissing;
+
+  /// No description provided for @perfPlayingMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'An exact, admitted playing duration is unavailable. Configured duration does not contribute.'**
+  String get perfPlayingMissing;
+
+  /// No description provided for @perfWarmMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'A missing warm-up record leaves preparation unknown.'**
+  String get perfWarmMissing;
+
+  /// No description provided for @perfWarmPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'The denominator for average warm-up duration has not been approved.'**
+  String get perfWarmPolicy;
+
+  /// No description provided for @perfComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare first and latest eligible sessions'**
+  String get perfComparison;
+
+  /// No description provided for @perfIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted or incomplete'**
+  String get perfIncomplete;
+
+  /// No description provided for @perfOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Committed Match Memory'**
+  String get perfOfficial;
+
+  /// No description provided for @perfArchiveSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Local match archive'**
+  String get perfArchiveSource;
+
+  /// No description provided for @perfUnknownDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date unavailable'**
+  String get perfUnknownDate;
+
+  /// No description provided for @perfMatchScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts known recorded matches once by the date in Match Details. Roles and competitions come from the stored match. Rehearsals and unplayed fixtures are excluded.'**
+  String get perfMatchScope;
+
+  /// No description provided for @perfTrainingScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts each independent recorded execution once, using its local start date. Explicitly linked warm-ups are excluded.'**
+  String get perfTrainingScope;
+
+  /// No description provided for @perfDurationMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds recorded active duration, excluding training pauses. Planned duration does not contribute.'**
+  String get perfDurationMethod;
+
+  /// No description provided for @perfWeekMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds recorded active duration. The weekly average divides by the full date range in days divided by seven. The chart starts at the selected range start.'**
+  String get perfWeekMethod;
+
+  /// No description provided for @perfDistanceMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds Watch-recorded distance only when accepted GPS edges cover the recorded active time. Partial distance stays visible with its source session and is excluded from totals.'**
+  String get perfDistanceMethod;
+
+  /// No description provided for @perfSpeedMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses average GPS speed over eligible recorded active time for sessions with the same plan and training structure. A mean gives each session equal weight.'**
+  String get perfSpeedMethod;
+
+  /// No description provided for @perfCombinedMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Divides the eligible GPS distance by the corresponding observed active time across contributing sessions. Longer sessions have greater weight.'**
+  String get perfCombinedMethod;
+
+  /// No description provided for @perfHeartMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses eligible heart-rate samples aggregated by the Watch. The mean gives each session equal weight. Sample timestamps and per-interval heart rate are unavailable; equal structure does not prove equal sampling coverage.'**
+  String get perfHeartMethod;
+
+  /// No description provided for @perfEventsMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads accepted Match Memory events. Goals use the existing effective-goal and score projections. The verified average uses only matches with category-specific verified evidence.'**
+  String get perfEventsMethod;
+
+  /// No description provided for @perfWarmMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts distinct recorded matches with a readable execution linked to the match. Duration sums the recorded active time of contributing warm-ups and remains separate from playing time.'**
+  String get perfWarmMethod;
+
+  /// No description provided for @perfCoveredMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Coverage describes the known records in this selection. It does not measure activity outside the available records or sensor accuracy.'**
+  String get perfCoveredMeaning;
+
+  /// No description provided for @perfMethodology.
+  ///
+  /// In en, this message translates to:
+  /// **'Methodology'**
+  String get perfMethodology;
+
+  /// No description provided for @perfMethodVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance methodology v1'**
+  String get perfMethodVersion;
+
+  /// No description provided for @perfRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get perfRecords;
+
+  /// No description provided for @perfCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Coverage'**
+  String get perfCoverage;
+
+  /// No description provided for @perfIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Included'**
+  String get perfIncluded;
+
+  /// No description provided for @perfPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial'**
+  String get perfPartial;
+
+  /// No description provided for @perfUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get perfUnavailable;
+
+  /// No description provided for @perfPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification pending'**
+  String get perfPending;
+
+  /// No description provided for @perfConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicting information'**
+  String get perfConflict;
+
+  /// No description provided for @perfVerifiedZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified zero'**
+  String get perfVerifiedZero;
+
+  /// No description provided for @perfIncludedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Included records only'**
+  String get perfIncludedOnly;
+
+  /// No description provided for @perfFilterContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied filters'**
+  String get perfFilterContext;
+
+  /// No description provided for @perfUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance and speed units'**
+  String get perfUnits;
+
+  /// No description provided for @perfMetricUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Kilometers and km/h'**
+  String get perfMetricUnits;
+
+  /// No description provided for @perfImperialUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Miles and mph'**
+  String get perfImperialUnits;
+
+  /// No description provided for @perfScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected date range'**
+  String get perfScope;
+
+  /// No description provided for @perfNoVerification.
+  ///
+  /// In en, this message translates to:
+  /// **'Category-specific completeness evidence is unavailable for this source.'**
+  String get perfNoVerification;
+
+  /// No description provided for @perfTrendContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Each observation is tied to a recorded session. Gaps remain unmeasured.'**
+  String get perfTrendContext;
+
+  /// No description provided for @perfNoWarmupLink.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable linked warm-up in this match.'**
+  String get perfNoWarmupLink;
+
+  /// No description provided for @perfMatchDurationContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Role is shown alongside the result. Comparisons requiring recorded playing time need eligible temporal evidence.'**
+  String get perfMatchDurationContext;
+
+  /// No description provided for @perfHeartVariation.
+  ///
+  /// In en, this message translates to:
+  /// **'Variation in session average heart rate'**
+  String get perfHeartVariation;
+
+  /// No description provided for @perfRequiresPair.
+  ///
+  /// In en, this message translates to:
+  /// **'At least two eligible sessions are required.'**
+  String get perfRequiresPair;
+
+  /// No description provided for @perfSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a comparable set of executions.'**
+  String get perfSelection;
+
+  /// No description provided for @perfRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee role'**
+  String get perfRole;
+
+  /// No description provided for @perfGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'Goals'**
+  String get perfGoals;
+
+  /// No description provided for @perfYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow cards'**
+  String get perfYellow;
+
+  /// No description provided for @perfRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red cards'**
+  String get perfRed;
+
+  /// No description provided for @perfSubstitutions.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitutions'**
+  String get perfSubstitutions;
+
+  /// No description provided for @perfActiveWeekMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts seven-day buckets containing at least one recorded independent session. The last bucket may contain fewer days.'**
+  String get perfActiveWeekMethod;
+
+  /// No description provided for @perfChangeMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtracts the first eligible value from the latest. Percentage divides the difference by the first value. Two eligible measurements and a nonzero reference are required for percentage change.'**
+  String get perfChangeMethod;
+
+  /// No description provided for @perfCompetitionMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts distinct available competition labels stored with the selected matches. Unknown competitions remain visible in the distribution.'**
+  String get perfCompetitionMethod;
 }
 
 class _AppLocalizationsDelegate

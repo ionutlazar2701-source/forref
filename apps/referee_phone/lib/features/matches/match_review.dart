@@ -69,6 +69,15 @@ class MatchReview {
       match.status != MatchStatus.setup && match.status != MatchStatus.ready;
   bool get prepared => preparation?.confirmed ?? false;
 
+  static Future<({List<core.MatchRecord> records, core.MatchProjectionState projection})?>
+      readHistory(AppScope scope, Match match) async =>
+        scope.matchApplication?.readProjectedHistory(
+          matchId: match.matchId,
+          evaluatedAuthorityGeneration: PhoneCaptureIdentity.initialAuthorityGeneration,
+          homeTeamId: core.MatchTeamId(match.teams.home.teamId),
+          awayTeamId: core.MatchTeamId(match.teams.away.teamId),
+        );
+
   static Future<MatchReview> load(
     AppScope scope,
     Match match, {
@@ -114,13 +123,7 @@ class MatchReview {
       try {
         final home = core.MatchTeamId(match.teams.home.teamId);
         final away = core.MatchTeamId(match.teams.away.teamId);
-        final history = await boundary.readProjectedHistory(
-          matchId: id,
-          evaluatedAuthorityGeneration:
-              PhoneCaptureIdentity.initialAuthorityGeneration,
-          homeTeamId: home,
-          awayTeamId: away,
-        );
+        final history = (await readHistory(scope, match))!;
         officialHistory = history.records.isNotEmpty;
         if (officialHistory) {
           final projection = history.projection;

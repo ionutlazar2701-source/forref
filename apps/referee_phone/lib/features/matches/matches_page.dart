@@ -144,6 +144,11 @@ class _MatchesPageState extends State<MatchesPage> {
             icon: const Icon(Icons.fitness_center_outlined),
           ),
           IconButton(
+            tooltip: l10n.perfTitle,
+            onPressed: () => Navigator.of(context).pushNamed(AppRouter.performancePath),
+            icon: const Icon(Icons.insights_outlined),
+          ),
+          IconButton(
             tooltip: l10n.settings,
             onPressed: () =>
                 Navigator.of(context).pushNamed(AppRouter.settingsPath),

@@ -1587,4 +1587,400 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get trainWatchCapacity => 'Înregistrarea extinsă a planului depășește capacitatea de stocare a ceasului. Redu structura sau numărul de repetări.';
+
+  @override
+  String get perfTitle => 'Performanță';
+
+  @override
+  String get perfFour => 'Ultimele 4 săptămâni';
+
+  @override
+  String get perfEight => 'Ultimele 8 săptămâni';
+
+  @override
+  String get perfSeason => 'Sezon';
+
+  @override
+  String get perfSeasonDates => 'Stabilește datele sezonului';
+
+  @override
+  String get perfSeasonMissing => 'Alege prima și ultima zi a sezonului pentru analiză.';
+
+  @override
+  String get perfActivity => 'Activitatea ta';
+
+  @override
+  String get perfTimeline => 'Activitate în timp';
+
+  @override
+  String get perfTraining => 'Performanță la antrenament';
+
+  @override
+  String get perfOfficiating => 'Activitate de arbitraj';
+
+  @override
+  String get perfMinutes => 'Minute';
+
+  @override
+  String get perfSessions => 'Antrenamente înregistrate';
+
+  @override
+  String get perfMatches => 'Meciuri de fotbal înregistrate';
+
+  @override
+  String get perfDuration => 'Durata înregistrată a antrenamentelor';
+
+  @override
+  String get perfWarmMatches => 'Meciuri cu încălzire înregistrată';
+
+  @override
+  String get perfVolume => 'Volum';
+
+  @override
+  String get perfDistance => 'Distanță';
+
+  @override
+  String get perfSpeed => 'Viteză';
+
+  @override
+  String get perfHeart => 'Puls';
+
+  @override
+  String get perfEvents => 'Statistici de joc';
+
+  @override
+  String get perfPhysical => 'Activitate fizică';
+
+  @override
+  String get perfPreparation => 'Pregătire';
+
+  @override
+  String get perfOffline => 'Unele înregistrări nu au putut fi citite.';
+
+  @override
+  String get perfUndated => 'Unele înregistrări de meci nu pot fi plasate în această perioadă sau verificate.';
+
+  @override
+  String get perfNoActivity => 'Nu există activitate înregistrată în această perioadă.';
+
+  @override
+  String get perfNoMatches => 'Nicio înregistrare nu corespunde filtrelor.';
+
+  @override
+  String get perfUnknown => 'Neclasificat';
+
+  @override
+  String get perfCategorySourceMissing => 'Categoriile de antrenament nu au putut fi citite.';
+
+  @override
+  String get perfMeanWeek => 'Media minutelor înregistrate pe săptămână';
+
+  @override
+  String get perfActiveWeeks => 'Săptămâni cu antrenamente înregistrate';
+
+  @override
+  String get perfWeeklyDuration => 'Durata săptămânală a antrenamentelor înregistrate';
+
+  @override
+  String get perfWeeklySessions => 'Antrenamente înregistrate pe săptămână';
+
+  @override
+  String get perfCategoryVolume => 'Durata înregistrată pe categorii';
+
+  @override
+  String get perfTotalDistance => 'Distanța totală eligibilă';
+
+  @override
+  String get perfWeeklyDistance => 'Distanța eligibilă pe săptămână';
+
+  @override
+  String get perfDistanceSessions => 'Sesiuni cu distanță eligibilă';
+
+  @override
+  String get perfPlan => 'Plan de antrenament';
+
+  @override
+  String get perfStructure => 'Structură comparabilă';
+
+  @override
+  String get perfRevision => 'Versiune';
+
+  @override
+  String get perfMeanSpeed => 'Media vitezelor medii pe sesiune';
+
+  @override
+  String get perfCombinedSpeed => 'Viteza pentru distanța și timpul eligibile cumulate';
+
+  @override
+  String get perfLowSpeed => 'Cea mai mică viteză medie pe sesiune';
+
+  @override
+  String get perfHighSpeed => 'Cea mai mare viteză medie pe sesiune';
+
+  @override
+  String get perfFirstSpeed => 'Viteza primei sesiuni eligibile';
+
+  @override
+  String get perfLastSpeed => 'Viteza ultimei sesiuni eligibile';
+
+  @override
+  String get perfDelta => 'Diferența dintre prima și ultima valoare';
+
+  @override
+  String get perfPercentDelta => 'Diferența procentuală dintre prima și ultima valoare';
+
+  @override
+  String get perfMeanHeart => 'Media pulsului mediu pe sesiune';
+
+  @override
+  String get perfLowHeart => 'Cel mai mic puls mediu pe sesiune';
+
+  @override
+  String get perfHighHeart => 'Cel mai mare puls mediu pe sesiune';
+
+  @override
+  String get perfMaxHeart => 'Pulsul maxim înregistrat';
+
+  @override
+  String get perfHeartTrend => 'Pulsul pe sesiune în timp';
+
+  @override
+  String get perfSpeedTrend => 'Viteza medie pe sesiune în timp';
+
+  @override
+  String get perfPaired => 'Viteza și pulsul pentru aceleași sesiuni';
+
+  @override
+  String get perfAllRoles => 'Toate rolurile';
+
+  @override
+  String get perfMainRole => 'Arbitru central';
+
+  @override
+  String get perfAssistantRole => 'Arbitru asistent';
+
+  @override
+  String get perfOtherRole => 'Alt rol înregistrat';
+
+  @override
+  String get perfUnknownRole => 'Rol necunoscut';
+
+  @override
+  String get perfAllCompetitions => 'Toate competițiile';
+
+  @override
+  String get perfUnknownCompetition => 'Competiție necunoscută';
+
+  @override
+  String get perfCompetitionCount => 'Competiții înregistrate distincte';
+
+  @override
+  String get perfRoleSplit => 'Meciuri pe roluri';
+
+  @override
+  String get perfCompetitionSplit => 'Meciuri pe competiții';
+
+  @override
+  String get perfPlaying => 'Timp de joc înregistrat eligibil';
+
+  @override
+  String get perfMonthly => 'Meciuri înregistrate pe lună';
+
+  @override
+  String get perfOtherEvents => 'Alte evenimente';
+
+  @override
+  String get perfKnownEvents => 'Evenimente cunoscute și acceptate';
+
+  @override
+  String get perfVerifiedEvents => 'Total verificat de evenimente';
+
+  @override
+  String get perfMeanEvents => 'Media evenimentelor pe meci eligibil';
+
+  @override
+  String get perfEventCoverage => 'Meciuri verificate pentru această categorie';
+
+  @override
+  String get perfMeanMatchDistance => 'Distanța medie pe meci eligibil';
+
+  @override
+  String get perfMatchSpeed => 'Viteza medie pe meci';
+
+  @override
+  String get perfMatchTopSpeed => 'Viteza maximă pe meci';
+
+  @override
+  String get perfMatchHeart => 'Pulsul mediu înregistrat în meciuri';
+
+  @override
+  String get perfMatchPeak => 'Pulsul maxim înregistrat în meciuri';
+
+  @override
+  String get perfWarmDuration => 'Durata încălzirilor înregistrate';
+
+  @override
+  String get perfWarmCount => 'Încălziri înregistrate';
+
+  @override
+  String get perfWarmAverage => 'Durata medie a încălzirilor înregistrate';
+
+  @override
+  String get perfWarmRecent => 'Pregătire recentă';
+
+  @override
+  String get perfKnownVsVerified => 'Totalurile de evenimente cunoscute și verificate sunt separate. Acoperirea arată câte meciuri au contribuit cu un total verificat.';
+
+  @override
+  String get perfPhysicalMissing => 'Această versiune nu are o sursă eligibilă de date de la senzori pentru acest indicator de meci.';
+
+  @override
+  String get perfPlayingMissing => 'Durata exactă a jocului cu dovezi acceptate este indisponibilă. Durata configurată nu contribuie.';
+
+  @override
+  String get perfWarmMissing => 'O încălzire fără înregistrare lasă pregătirea necunoscută.';
+
+  @override
+  String get perfWarmPolicy => 'Numitorul pentru durata medie a încălzirilor nu a fost aprobat.';
+
+  @override
+  String get perfComparison => 'Compară prima și ultima sesiune eligibilă';
+
+  @override
+  String get perfIncomplete => 'Întrerupt sau incomplet';
+
+  @override
+  String get perfOfficial => 'Memoria oficială a meciului';
+
+  @override
+  String get perfArchiveSource => 'Arhiva locală de meciuri';
+
+  @override
+  String get perfUnknownDate => 'Dată indisponibilă';
+
+  @override
+  String get perfMatchScope => 'Numără o singură dată meciurile înregistrate, după data din detalii. Rolul și competiția provin din meciul salvat. Repetițiile și meciurile nejucate sunt excluse.';
+
+  @override
+  String get perfTrainingScope => 'Numără o singură dată fiecare execuție independentă, după data locală de început. Încălzirile asociate explicit sunt excluse.';
+
+  @override
+  String get perfDurationMethod => 'Adună durata activă înregistrată, fără pauzele antrenamentului. Durata planificată nu contribuie.';
+
+  @override
+  String get perfWeekMethod => 'Adună durata activă înregistrată. Media săptămânală împarte durata la numărul de zile din interval împărțit la șapte. Graficul începe la prima zi selectată.';
+
+  @override
+  String get perfDistanceMethod => 'Adună distanțele înregistrate pe ceas numai când segmentele GPS acceptate acoperă timpul activ. Distanța parțială rămâne vizibilă în sesiunea sursă și este exclusă din totaluri.';
+
+  @override
+  String get perfSpeedMethod => 'Folosește viteza GPS medie pe timpul activ eligibil, pentru sesiuni cu același plan și aceeași structură. Media acordă fiecărei sesiuni aceeași pondere.';
+
+  @override
+  String get perfCombinedMethod => 'Împarte distanța GPS eligibilă la timpul activ observat corespunzător din sesiunile incluse. Sesiunile mai lungi au pondere mai mare.';
+
+  @override
+  String get perfHeartMethod => 'Folosește măsurătorile eligibile ale pulsului agregate de ceas. Media acordă fiecărei sesiuni aceeași pondere. Marcajele temporale și pulsul pe interval nu sunt disponibile; structura identică nu dovedește acoperirea identică.';
+
+  @override
+  String get perfEventsMethod => 'Citește evenimentele acceptate din Memoria Meciului. Pentru goluri, folosește proiecțiile existente ale golurilor valabile și scorului. Media verificată include doar meciuri cu dovezi verificate pentru categorie.';
+
+  @override
+  String get perfWarmMethod => 'Numără meciurile înregistrate cu o execuție lizibilă asociată. Durata însumează timpul activ al încălzirilor incluse și rămâne separată de timpul de joc.';
+
+  @override
+  String get perfCoveredMeaning => 'Acoperirea descrie înregistrările cunoscute din selecție. Nu măsoară activitatea din afara înregistrărilor disponibile sau precizia senzorului.';
+
+  @override
+  String get perfMethodology => 'Metodologie';
+
+  @override
+  String get perfMethodVersion => 'Metodologia Performanță v1';
+
+  @override
+  String get perfRecords => 'Înregistrări';
+
+  @override
+  String get perfCoverage => 'Acoperire';
+
+  @override
+  String get perfIncluded => 'Inclus';
+
+  @override
+  String get perfPartial => 'Parțial';
+
+  @override
+  String get perfUnavailable => 'Indisponibil';
+
+  @override
+  String get perfPending => 'Verificare în așteptare';
+
+  @override
+  String get perfConflict => 'Informații contradictorii';
+
+  @override
+  String get perfVerifiedZero => 'Zero verificat';
+
+  @override
+  String get perfIncludedOnly => 'Doar înregistrările incluse';
+
+  @override
+  String get perfFilterContext => 'Filtre aplicate';
+
+  @override
+  String get perfUnits => 'Unități pentru distanță și viteză';
+
+  @override
+  String get perfMetricUnits => 'Kilometri și km/h';
+
+  @override
+  String get perfImperialUnits => 'Mile și mph';
+
+  @override
+  String get perfScope => 'Intervalul selectat';
+
+  @override
+  String get perfNoVerification => 'Dovezile de exhaustivitate pentru categorie nu sunt disponibile în această sursă.';
+
+  @override
+  String get perfTrendContext => 'Fiecare observație corespunde unei sesiuni înregistrate. Golurile rămân nemăsurate.';
+
+  @override
+  String get perfNoWarmupLink => 'Meciul nu are o încălzire asociată care să poată fi citită.';
+
+  @override
+  String get perfMatchDurationContext => 'Rolul este afișat împreună cu rezultatul. Comparațiile care depind de timpul de joc necesită dovezi temporale eligibile.';
+
+  @override
+  String get perfHeartVariation => 'Variația pulsului mediu pe sesiune';
+
+  @override
+  String get perfRequiresPair => 'Sunt necesare cel puțin două sesiuni eligibile.';
+
+  @override
+  String get perfSelection => 'Selectează un grup comparabil de execuții.';
+
+  @override
+  String get perfRole => 'Rolul arbitrului';
+
+  @override
+  String get perfGoals => 'Goluri';
+
+  @override
+  String get perfYellow => 'Cartonașe galbene';
+
+  @override
+  String get perfRed => 'Cartonașe roșii';
+
+  @override
+  String get perfSubstitutions => 'Înlocuiri';
+
+  @override
+  String get perfActiveWeekMethod => 'Numără intervalele de șapte zile cu cel puțin o sesiune independentă înregistrată. Ultimul interval poate conține mai puține zile.';
+
+  @override
+  String get perfChangeMethod => 'Scade prima valoare eligibilă din ultima. Procentul împarte diferența la prima valoare. Variația procentuală necesită două măsurători eligibile și o referință nenulă.';
+
+  @override
+  String get perfCompetitionMethod => 'Numără denumirile distincte disponibile ale competițiilor din meciurile selectate. Competițiile necunoscute rămân vizibile în distribuție.';
 }

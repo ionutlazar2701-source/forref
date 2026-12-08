@@ -580,8 +580,8 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
               firstSamples is Map &&
               secondSamples is Map &&
               firstSamples['hrSamples'] == secondSamples['hrSamples'];
-          final firstMovement = _coveredMovement(a);
-          final secondMovement = _coveredMovement(b);
+          final firstMovement = a.fullyCoveredMovement;
+          final secondMovement = b.fullyCoveredMovement;
           String seconds(num v) => '${v.toStringAsFixed(1)} s';
           String speed(num v) => '${v.toStringAsFixed(1)} km/h';
           String distance(num v) => '${v.toStringAsFixed(1)} m';
@@ -637,13 +637,6 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
           ]);
         }));
   }
-}
-
-TrackMovement? _coveredMovement(TrainingRecording r) {
-  if (r.track.partial) return null;
-  final span = ((r.execution['end'] as Map)['atUtc'] as int) - r.start;
-  final movement = r.track.movement(0, span);
-  return movement?.observedMs == r.recorded ? movement : null;
 }
 
 Widget _compareInterval(

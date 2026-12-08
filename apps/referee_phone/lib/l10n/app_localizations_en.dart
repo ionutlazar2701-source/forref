@@ -1583,4 +1583,400 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trainWatchCapacity => 'This plan’s expanded recording exceeds Watch storage capacity. Shorten the structure or reduce repetitions.';
+
+  @override
+  String get perfTitle => 'Performance';
+
+  @override
+  String get perfFour => 'Last 4 weeks';
+
+  @override
+  String get perfEight => 'Last 8 weeks';
+
+  @override
+  String get perfSeason => 'Season';
+
+  @override
+  String get perfSeasonDates => 'Set season dates';
+
+  @override
+  String get perfSeasonMissing => 'Choose the first and last day of the season to analyze it.';
+
+  @override
+  String get perfActivity => 'Your Activity';
+
+  @override
+  String get perfTimeline => 'Activity Over Time';
+
+  @override
+  String get perfTraining => 'Training Performance';
+
+  @override
+  String get perfOfficiating => 'Officiating Activity';
+
+  @override
+  String get perfMinutes => 'Minutes';
+
+  @override
+  String get perfSessions => 'Recorded training sessions';
+
+  @override
+  String get perfMatches => 'Recorded football matches';
+
+  @override
+  String get perfDuration => 'Recorded training duration';
+
+  @override
+  String get perfWarmMatches => 'Matches with a recorded warm-up';
+
+  @override
+  String get perfVolume => 'Volume';
+
+  @override
+  String get perfDistance => 'Distance';
+
+  @override
+  String get perfSpeed => 'Speed';
+
+  @override
+  String get perfHeart => 'Heart Rate';
+
+  @override
+  String get perfEvents => 'Event Statistics';
+
+  @override
+  String get perfPhysical => 'Physical';
+
+  @override
+  String get perfPreparation => 'Preparation';
+
+  @override
+  String get perfOffline => 'Read errors affect some of these records.';
+
+  @override
+  String get perfUndated => 'Some match records cannot be placed in this period or verified.';
+
+  @override
+  String get perfNoActivity => 'No recorded activity in this period.';
+
+  @override
+  String get perfNoMatches => 'No records match the selected filters.';
+
+  @override
+  String get perfUnknown => 'Unclassified';
+
+  @override
+  String get perfCategorySourceMissing => 'Training categories could not be read.';
+
+  @override
+  String get perfMeanWeek => 'Average recorded minutes per week';
+
+  @override
+  String get perfActiveWeeks => 'Weeks with a recorded training session';
+
+  @override
+  String get perfWeeklyDuration => 'Weekly recorded training duration';
+
+  @override
+  String get perfWeeklySessions => 'Weekly recorded training sessions';
+
+  @override
+  String get perfCategoryVolume => 'Recorded duration by category';
+
+  @override
+  String get perfTotalDistance => 'Total eligible distance';
+
+  @override
+  String get perfWeeklyDistance => 'Weekly eligible distance';
+
+  @override
+  String get perfDistanceSessions => 'Sessions with eligible distance';
+
+  @override
+  String get perfPlan => 'Training plan';
+
+  @override
+  String get perfStructure => 'Comparable structure';
+
+  @override
+  String get perfRevision => 'Revision';
+
+  @override
+  String get perfMeanSpeed => 'Mean session average speed';
+
+  @override
+  String get perfCombinedSpeed => 'Combined eligible distance and time speed';
+
+  @override
+  String get perfLowSpeed => 'Lowest session average speed';
+
+  @override
+  String get perfHighSpeed => 'Highest session average speed';
+
+  @override
+  String get perfFirstSpeed => 'First eligible session speed';
+
+  @override
+  String get perfLastSpeed => 'Latest eligible session speed';
+
+  @override
+  String get perfDelta => 'Change from first to latest';
+
+  @override
+  String get perfPercentDelta => 'Percentage change from first to latest';
+
+  @override
+  String get perfMeanHeart => 'Mean session average heart rate';
+
+  @override
+  String get perfLowHeart => 'Lowest session average heart rate';
+
+  @override
+  String get perfHighHeart => 'Highest session average heart rate';
+
+  @override
+  String get perfMaxHeart => 'Maximum recorded heart rate';
+
+  @override
+  String get perfHeartTrend => 'Session heart rate over time';
+
+  @override
+  String get perfSpeedTrend => 'Session average speed over time';
+
+  @override
+  String get perfPaired => 'Speed and heart rate for the same sessions';
+
+  @override
+  String get perfAllRoles => 'All roles';
+
+  @override
+  String get perfMainRole => 'Main referee';
+
+  @override
+  String get perfAssistantRole => 'Assistant referee';
+
+  @override
+  String get perfOtherRole => 'Other recorded role';
+
+  @override
+  String get perfUnknownRole => 'Unknown role';
+
+  @override
+  String get perfAllCompetitions => 'All competitions';
+
+  @override
+  String get perfUnknownCompetition => 'Unknown competition';
+
+  @override
+  String get perfCompetitionCount => 'Distinct recorded competitions';
+
+  @override
+  String get perfRoleSplit => 'Matches by role';
+
+  @override
+  String get perfCompetitionSplit => 'Matches by competition';
+
+  @override
+  String get perfPlaying => 'Eligible recorded playing time';
+
+  @override
+  String get perfMonthly => 'Recorded matches by month';
+
+  @override
+  String get perfOtherEvents => 'Other events';
+
+  @override
+  String get perfKnownEvents => 'Known accepted events';
+
+  @override
+  String get perfVerifiedEvents => 'Verified event total';
+
+  @override
+  String get perfMeanEvents => 'Average events per eligible match';
+
+  @override
+  String get perfEventCoverage => 'Verified matches for this event category';
+
+  @override
+  String get perfMeanMatchDistance => 'Mean distance per eligible match';
+
+  @override
+  String get perfMatchSpeed => 'Match average speed';
+
+  @override
+  String get perfMatchTopSpeed => 'Match maximum speed';
+
+  @override
+  String get perfMatchHeart => 'Mean recorded match heart rate';
+
+  @override
+  String get perfMatchPeak => 'Maximum recorded match heart rate';
+
+  @override
+  String get perfWarmDuration => 'Recorded warm-up duration';
+
+  @override
+  String get perfWarmCount => 'Recorded warm-up executions';
+
+  @override
+  String get perfWarmAverage => 'Average recorded warm-up duration';
+
+  @override
+  String get perfWarmRecent => 'Recent Preparation';
+
+  @override
+  String get perfKnownVsVerified => 'Known and verified event totals are separate. Match coverage says how many matches contributed a verified total.';
+
+  @override
+  String get perfPhysicalMissing => 'This build has no eligible match sensor source for this metric.';
+
+  @override
+  String get perfPlayingMissing => 'An exact, admitted playing duration is unavailable. Configured duration does not contribute.';
+
+  @override
+  String get perfWarmMissing => 'A missing warm-up record leaves preparation unknown.';
+
+  @override
+  String get perfWarmPolicy => 'The denominator for average warm-up duration has not been approved.';
+
+  @override
+  String get perfComparison => 'Compare first and latest eligible sessions';
+
+  @override
+  String get perfIncomplete => 'Interrupted or incomplete';
+
+  @override
+  String get perfOfficial => 'Committed Match Memory';
+
+  @override
+  String get perfArchiveSource => 'Local match archive';
+
+  @override
+  String get perfUnknownDate => 'Date unavailable';
+
+  @override
+  String get perfMatchScope => 'Counts known recorded matches once by the date in Match Details. Roles and competitions come from the stored match. Rehearsals and unplayed fixtures are excluded.';
+
+  @override
+  String get perfTrainingScope => 'Counts each independent recorded execution once, using its local start date. Explicitly linked warm-ups are excluded.';
+
+  @override
+  String get perfDurationMethod => 'Adds recorded active duration, excluding training pauses. Planned duration does not contribute.';
+
+  @override
+  String get perfWeekMethod => 'Adds recorded active duration. The weekly average divides by the full date range in days divided by seven. The chart starts at the selected range start.';
+
+  @override
+  String get perfDistanceMethod => 'Adds Watch-recorded distance only when accepted GPS edges cover the recorded active time. Partial distance stays visible with its source session and is excluded from totals.';
+
+  @override
+  String get perfSpeedMethod => 'Uses average GPS speed over eligible recorded active time for sessions with the same plan and training structure. A mean gives each session equal weight.';
+
+  @override
+  String get perfCombinedMethod => 'Divides the eligible GPS distance by the corresponding observed active time across contributing sessions. Longer sessions have greater weight.';
+
+  @override
+  String get perfHeartMethod => 'Uses eligible heart-rate samples aggregated by the Watch. The mean gives each session equal weight. Sample timestamps and per-interval heart rate are unavailable; equal structure does not prove equal sampling coverage.';
+
+  @override
+  String get perfEventsMethod => 'Reads accepted Match Memory events. Goals use the existing effective-goal and score projections. The verified average uses only matches with category-specific verified evidence.';
+
+  @override
+  String get perfWarmMethod => 'Counts distinct recorded matches with a readable execution linked to the match. Duration sums the recorded active time of contributing warm-ups and remains separate from playing time.';
+
+  @override
+  String get perfCoveredMeaning => 'Coverage describes the known records in this selection. It does not measure activity outside the available records or sensor accuracy.';
+
+  @override
+  String get perfMethodology => 'Methodology';
+
+  @override
+  String get perfMethodVersion => 'Performance methodology v1';
+
+  @override
+  String get perfRecords => 'Records';
+
+  @override
+  String get perfCoverage => 'Coverage';
+
+  @override
+  String get perfIncluded => 'Included';
+
+  @override
+  String get perfPartial => 'Partial';
+
+  @override
+  String get perfUnavailable => 'Unavailable';
+
+  @override
+  String get perfPending => 'Verification pending';
+
+  @override
+  String get perfConflict => 'Conflicting information';
+
+  @override
+  String get perfVerifiedZero => 'Verified zero';
+
+  @override
+  String get perfIncludedOnly => 'Included records only';
+
+  @override
+  String get perfFilterContext => 'Applied filters';
+
+  @override
+  String get perfUnits => 'Distance and speed units';
+
+  @override
+  String get perfMetricUnits => 'Kilometers and km/h';
+
+  @override
+  String get perfImperialUnits => 'Miles and mph';
+
+  @override
+  String get perfScope => 'Selected date range';
+
+  @override
+  String get perfNoVerification => 'Category-specific completeness evidence is unavailable for this source.';
+
+  @override
+  String get perfTrendContext => 'Each observation is tied to a recorded session. Gaps remain unmeasured.';
+
+  @override
+  String get perfNoWarmupLink => 'No readable linked warm-up in this match.';
+
+  @override
+  String get perfMatchDurationContext => 'Role is shown alongside the result. Comparisons requiring recorded playing time need eligible temporal evidence.';
+
+  @override
+  String get perfHeartVariation => 'Variation in session average heart rate';
+
+  @override
+  String get perfRequiresPair => 'At least two eligible sessions are required.';
+
+  @override
+  String get perfSelection => 'Select a comparable set of executions.';
+
+  @override
+  String get perfRole => 'Referee role';
+
+  @override
+  String get perfGoals => 'Goals';
+
+  @override
+  String get perfYellow => 'Yellow cards';
+
+  @override
+  String get perfRed => 'Red cards';
+
+  @override
+  String get perfSubstitutions => 'Substitutions';
+
+  @override
+  String get perfActiveWeekMethod => 'Counts seven-day buckets containing at least one recorded independent session. The last bucket may contain fewer days.';
+
+  @override
+  String get perfChangeMethod => 'Subtracts the first eligible value from the latest. Percentage divides the difference by the first value. Two eligible measurements and a nonzero reference are required for percentage change.';
+
+  @override
+  String get perfCompetitionMethod => 'Counts distinct available competition labels stored with the selected matches. Unknown competitions remain visible in the distribution.';
 }

@@ -75,6 +75,16 @@ class TrainingRecording {
     return canonicalJson(shape(this)) == canonicalJson(shape(other));
   }
 
+  late final TrackMovement? observedMovement = track.movement(
+    0, ((execution['end'] as Map)['atUtc'] as int) - start,
+  );
+
+  TrackMovement? get fullyCoveredMovement {
+    if (track.partial || recorded <= 0) return null;
+    final movement = observedMovement;
+    return movement?.observedMs == recorded ? movement : null;
+  }
+
   TrackMovement? movementFor(RecordedTrainingBlock block) {
     final from = block.from;
     final to = block.to;

@@ -166,7 +166,13 @@ class _TrainingPageState extends State<TrainingPage> {
   Widget build(BuildContext context) {
     final l = _l(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l.trainingTitle)),
+      appBar: AppBar(title: Text(l.trainingTitle), actions: [
+        IconButton(
+          tooltip: l.perfTitle,
+          onPressed: () => Navigator.of(context).pushNamed(AppRouter.performancePath),
+          icon: const Icon(Icons.insights_outlined),
+        ),
+      ]),
       body: _refreshing(context, () {
         final plans = _read(() => _store(context)
             .readCatalog()
