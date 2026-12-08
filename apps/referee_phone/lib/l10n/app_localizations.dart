@@ -1412,11 +1412,29 @@ abstract class AppLocalizations {
   /// **'Heart rate unavailable'**
   String get trainingHeartUnavailable;
 
+  /// No description provided for @trainingHeartSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate {max} bpm max, {avg} bpm average'**
+  String trainingHeartSummary(int max, int avg);
+
   /// No description provided for @trainingRouteUnavailable.
   ///
   /// In en, this message translates to:
   /// **'GPS route unavailable'**
   String get trainingRouteUnavailable;
+
+  /// No description provided for @trainingTrackStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Track stored, {count} points'**
+  String trainingTrackStored(int count);
+
+  /// No description provided for @trainingTrackPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Track stored, {count} points. The path is partial.'**
+  String trainingTrackPartial(int count);
 
   /// No description provided for @trainingDistanceUnavailable.
   ///
@@ -1424,11 +1442,23 @@ abstract class AppLocalizations {
   /// **'Distance unavailable'**
   String get trainingDistanceUnavailable;
 
+  /// No description provided for @trainingDistanceSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance {km} km'**
+  String trainingDistanceSummary(String km);
+
   /// No description provided for @trainingSpeedUnavailable.
   ///
   /// In en, this message translates to:
   /// **'Speed unavailable'**
   String get trainingSpeedUnavailable;
+
+  /// No description provided for @trainingSpeedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Top speed {speed} km/h'**
+  String trainingSpeedSummary(String speed);
 
   /// No description provided for @trainingRemove.
   ///

@@ -158,6 +158,28 @@ export function getSettings() {
   return { screen: { status: 1 } };
 }
 
+export class Geolocation {
+  start() {}
+  stop() {}
+  onChange() {}
+  offChange() {}
+  onGnssChange() {}
+  offGnssChange() {}
+  getStatus() { return ""; }
+  getLatitude() { return null; }
+  getLongitude() { return null; }
+  getEnabled() { return true; }
+}
+
+export class HeartRate {
+  start() {}
+  stop() {}
+  onCurrentChange() {}
+  offCurrentChange() {}
+  getCurrent() { return null; }
+  getLast() { return null; }
+}
+
 export class Time {
   getTime() {
     return 1700000000;

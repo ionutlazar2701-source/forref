@@ -383,6 +383,70 @@ Map<String, Object?>? resumeTraining(Map<String, Object?> execution, int now) {
   };
 }
 
+class TrainingMeasure {
+  const TrainingMeasure({
+    this.hrMax,
+    this.hrAvg,
+    this.distanceKm,
+    this.speedKmh,
+    this.trackPoints = 0,
+    this.trackPartial = false,
+  });
+
+  final int? hrMax;
+  final int? hrAvg;
+  final String? distanceKm;
+  final String? speedKmh;
+  final int trackPoints;
+  final bool trackPartial;
+
+  bool get hasTrack => trackPoints > 0;
+}
+
+/// Reads a training measurement. Missing or rejected numbers stay null.
+TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
+  final raw = execution['metrics'];
+  int? hrMax;
+  int? hrAvg;
+  String? distanceKm;
+  String? speedKmh;
+  var partial = false;
+  if (raw is Map) {
+    final samples = raw['hrSamples'];
+    final sum = raw['hrSum'];
+    final max = raw['hrMax'];
+    if (samples is int && samples > 0 && sum is int && max is int && max >= 30 && max <= 230 && sum >= 0) {
+      hrMax = max;
+      final average = (sum / samples).round();
+      hrAvg = average < 30 ? 30 : average > 230 ? 230 : average;
+    }
+    final meters = raw['distanceMeters'];
+    if (meters is int && meters > 0 && meters <= 200000) {
+      distanceKm = (meters / 1000).toStringAsFixed(2);
+    }
+    final mps = raw['maxSpeedMps'];
+    if (mps is num && mps > 0 && mps <= 12) {
+      speedKmh = (mps * 3.6).toStringAsFixed(1);
+    }
+    partial = raw['trackTruncated'] == true;
+  }
+  var trackPoints = 0;
+  final track = execution['track'];
+  if (track is List) {
+    for (final point in track) {
+      if (point is List && point.length == 3) trackPoints += 1;
+    }
+  }
+  return TrainingMeasure(
+    hrMax: hrMax,
+    hrAvg: hrAvg,
+    distanceKm: distanceKm,
+    speedKmh: speedKmh,
+    trackPoints: trackPoints,
+    trackPartial: partial && trackPoints > 0,
+  );
+}
+
 Map<String, Object?>? endTraining(Map<String, Object?> execution, int now, String reason) {
   final view = projectTraining(execution, now);
   if (view['ok'] != true || execution['end'] != null) return null;

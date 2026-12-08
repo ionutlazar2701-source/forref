@@ -5,6 +5,9 @@ import { parseTrainingExecution, parseTrainingPlan } from "./training_session.js
 const fs = { readFileSync: readFileSync, statSync: statSync, writeFileSync: writeFileSync };
 const PLAN_PREFIX = "forref_training_plan.";
 const EXEC_PREFIX = "forref_training_exec.";
+const TRACK_PREFIX = "forref_training_track.";
+const TRACK_SCHEMA = "forref.training.track.v1";
+const TRACK_LIMIT = 48000;
 const INSTALLATION = "data://forref_watch_installation_v1.txt";
 const ASSOCIATION = "data://forref_device_association_v2.json";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -18,8 +21,8 @@ function readText(path) {
   }
 }
 
-function writeText(path, text) {
-  if (!text || text.length > 16000) return false;
+function writeText(path, text, limit) {
+  if (!text || text.length > (limit || 16000)) return false;
   try {
     writeFileSync({ path: path, data: text, options: { encoding: "utf8" } });
   } catch (err) {
@@ -80,9 +83,51 @@ export function saveTrainingExecution(execution) {
   return writeText(path, JSON.stringify(parsed)) ? parsed : null;
 }
 
-export function removeTrainingExecution(executionId) {
-  if (typeof executionId !== "string" || !UUID.test(executionId)) return false;
-  const path = "data://" + EXEC_PREFIX + executionId + ".json";
+function parseTrack(executionId, value) {
+  if (!value || value.schema !== TRACK_SCHEMA || value.executionId !== executionId || !Array.isArray(value.points)) return null;
+  if (value.points.length > 2400) return null;
+  let real = 0;
+  const points = [];
+  for (let i = 0; i < value.points.length; i += 1) {
+    const point = value.points[i];
+    if (point == null) {
+      if (points.length && points[points.length - 1] != null) points.push(null);
+      continue;
+    }
+    if (!Array.isArray(point) || point.length !== 3) return null;
+    const t = point[0];
+    const lat = point[1];
+    const lon = point[2];
+    if (!Number.isInteger(t) || t < 0 || t > 24 * 60 * 60 * 1000) return null;
+    if (typeof lat !== "number" || typeof lon !== "number" || !isFinite(lat) || !isFinite(lon)) return null;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    points.push([t, lat, lon]);
+    real += 1;
+    if (real > 1200) return null;
+  }
+  return { schema: TRACK_SCHEMA, executionId: executionId, points: points };
+}
+
+export function saveTrainingTrack(executionId, points) {
+  const parsed = parseTrack(executionId, { schema: TRACK_SCHEMA, executionId: executionId, points: points });
+  if (!parsed) return null;
+  const path = "data://" + TRACK_PREFIX + executionId + ".json";
+  return writeText(path, JSON.stringify(parsed), TRACK_LIMIT) ? parsed : null;
+}
+
+export function trainingTrack(executionId) {
+  if (typeof executionId !== "string" || !UUID.test(executionId)) return null;
+  const text = readText("data://" + TRACK_PREFIX + executionId + ".json");
+  if (!text) return null;
+  try {
+    return parseTrack(executionId, JSON.parse(text));
+  } catch (err) {
+    return null;
+  }
+}
+
+function removeTrainingTrack(executionId) {
+  const path = "data://" + TRACK_PREFIX + executionId + ".json";
   if (!readText(path)) return true;
   try {
     rmSync({ path: path });
@@ -90,6 +135,19 @@ export function removeTrainingExecution(executionId) {
     return false;
   }
   return readText(path) == null;
+}
+
+export function removeTrainingExecution(executionId) {
+  if (typeof executionId !== "string" || !UUID.test(executionId)) return false;
+  const path = "data://" + EXEC_PREFIX + executionId + ".json";
+  const trackGone = removeTrainingTrack(executionId);
+  if (!readText(path)) return trackGone;
+  try {
+    rmSync({ path: path });
+  } catch (err) {
+    return false;
+  }
+  return readText(path) == null && trackGone;
 }
 
 export function trainingExecution(executionId) {

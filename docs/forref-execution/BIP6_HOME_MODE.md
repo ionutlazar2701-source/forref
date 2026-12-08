@@ -8,6 +8,10 @@ Each label belongs to its native button; no text widget covers the touch area. T
 
 The launcher icon is the official FORREF mark from the design library. Square watches, including Bip 6, use the 124×124 file because that is the Bip 6 launcher size, so the packager keeps it instead of scaling another image. Round watches use the 248×248 file.
 
+## Bip 6 preview 131
+
+A training session records heart rate, accepted distance, and top speed, and stores the accepted GPS path for the phone. The path is not drawn. Install in place over preview 130 with `FORREF-1.0.131-Bip6-install.png`. Package `29566-FORREF-1.0.131-20261208095440.zab`, 1,150,214 bytes, SHA-256 `69790123b3e8763cf0851f56ac4eaf1f9a56838dafb3ccc922f334c87ada9769`. It expires **15 December 2026 at 11:55 EET (Europe/Bucharest)**. Do not uninstall or clear storage. The phone history of these measurements needs a debug rebuild. The path rules are in [TRAINING_TRACK.md](TRAINING_TRACK.md).
+
 ## Bip 6 preview 130
 
 Matches, training plans, received matches, sanctions, card recipients, reasons, and first-half events scroll. Previous and Next are gone. Back stays at the bottom of those lists. Install in place over preview 129 with `FORREF-1.0.130-Bip6-install.png`. Package `29566-FORREF-1.0.130-20261208092444.zab`, 1,141,263 bytes, SHA-256 `55360def84c9f6794ff66d6d5d4f77fdc87650c4bd00f30ab10a22d4c02e85e4`. It expires **15 December 2026 at 11:25 EET (Europe/Bucharest)**. Do not uninstall or clear storage.

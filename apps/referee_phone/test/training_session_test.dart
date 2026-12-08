@@ -124,6 +124,36 @@ void main() {
     final edited = parseTrainingPlan({...plan, 'name': 'Changed', 'revision': 2})!;
     expect(trainingHash(edited), isNot(session['planHash']));
     expect(session['planName'], 'Interval');
+
+    final measured = {
+      ...done,
+      'metrics': {
+        'hrSamples': 2,
+        'hrSum': 300,
+        'hrMax': 160,
+        'distanceMeters': 1234,
+        'maxSpeedMps': 3.2,
+        'trackPoints': 2,
+        'trackTruncated': false,
+      },
+      'track': [
+        [0, 44.4268, 26.1025],
+        null,
+        [5000, 44.4271, 26.1025],
+      ],
+    };
+    final reading = readTrainingMeasure(measured);
+    expect(reading.hrMax, 160);
+    expect(reading.hrAvg, 150);
+    expect(reading.distanceKm, '1.23');
+    expect(reading.speedKmh, '11.5');
+    expect(reading.trackPoints, 2);
+    expect(reading.hasTrack, isTrue);
+    final blank = readTrainingMeasure(done);
+    expect(blank.hrMax, isNull);
+    expect(blank.distanceKm, isNull);
+    expect(blank.speedKmh, isNull);
+    expect(blank.hasTrack, isFalse);
   });
 
   test('transfer stores one plan and one execution, and a repeat is not a second result', () async {
