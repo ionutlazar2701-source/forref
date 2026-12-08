@@ -160,10 +160,15 @@ export function appPlugin() {
 }
 
 export const pushes = [];
+export const replaces = [];
 export const backs = [];
 
 export function push(url) {
   pushes.push(url);
+}
+
+export function replace(url) {
+  replaces.push(url);
 }
 
 export function back() {

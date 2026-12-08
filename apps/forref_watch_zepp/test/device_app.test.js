@@ -48,7 +48,8 @@ test("Watch boot stays ZML-free and only explicit transport pages import its plu
   const select = join(root, "page/gt/select/index.page.js");
   const rehearsal = join(root, "page/gt/match-rehearsal/index.page.js");
   const train = join(root, "page/gt/train/index.page.js");
-  const transportPages = new Set([link, provision, select, rehearsal, train]);
+  const trainDone = join(root, "page/gt/train-done/index.page.js");
+  const transportPages = new Set([link, provision, select, rehearsal, train, trainDone]);
   const specs = files
     .filter((file) => !transportPages.has(file))
     .flatMap((file) => importSpecifiers(readFileSync(file, "utf8")));

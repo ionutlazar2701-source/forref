@@ -1,5 +1,5 @@
 import { createTimer, stopTimer } from "@zos/timer";
-import { back, push } from "@zos/router";
+import { back, replace } from "@zos/router";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
 import { t } from "../../../utils/text";
 import { trainingPulse } from "../../../utils/training_haptic";
@@ -28,19 +28,25 @@ Page({
     this._step = "";
     this._confirmEnd = false;
     this._timer = 0;
+    this._left = false;
   },
   build() {
     this._metrics = logDevice("train-live");
     bindBack(false);
     this.tick();
-    if (!this._timer) this._timer = createTimer(250, 1000, () => this.tick());
+    if (this._left || this._timer) return;
+    this._timer = createTimer(250, 1000, () => this.tick());
   },
   onDestroy() {
     if (this._timer) stopTimer(this._timer);
     this._timer = 0;
   },
   finish(session) {
-    push({ url: "page/gt/train-done/index.page", params: JSON.stringify({ executionId: session.executionId }) });
+    if (this._left) return;
+    this._left = true;
+    if (this._timer) stopTimer(this._timer);
+    this._timer = 0;
+    replace({ url: "page/gt/train-done/index.page", params: JSON.stringify({ executionId: session.executionId }) });
   },
   tick() {
     clear();

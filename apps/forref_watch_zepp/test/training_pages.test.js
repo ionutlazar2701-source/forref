@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { resetPlatformFiles } from "./platform/fs_backend.js";
-import { liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { writeFileSync } from "./platform/fs_backend.js";
+import { backs, liveWidgets, pushes, replaces, resetWidgets } from "./platform/zos_bundle.js";
 
 register("./platform/zos_hooks.js", import.meta.url);
 
@@ -41,6 +42,8 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   resetPlatformFiles();
   resetWidgets();
   pushes.length = 0;
+  replaces.length = 0;
+  backs.length = 0;
   globalThis.forrefVibrations = 0;
   globalThis.getApp = () => ({ globalData: {} });
   t.after(() => {
@@ -48,6 +51,7 @@ test("Train lists a stored plan and a restarted session shows the block that tim
     resetWidgets();
     delete globalThis.forrefVibrations;
     delete globalThis.getApp;
+    delete globalThis.testAppPlugin;
   });
   const store = await import("../utils/training_store.js");
   const session = await import("../utils/training_session.js");
@@ -89,7 +93,11 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   assert.ok(labels().includes("RESUME"));
   clickLabel("END SESSION");
   clickLabel("CONFIRM END");
-  assert.equal(pushes.at(-1).url, "page/gt/train-done/index.page");
+  assert.equal(replaces.at(-1).url, "page/gt/train-done/index.page");
+  assert.equal(pushes.some((item) => item.url === "page/gt/train-done/index.page"), false);
+  const opened = replaces.length;
+  globalThis.livePage.build();
+  assert.equal(replaces.length, opened, "returning to the finished session does not open the summary again");
   const ended = store.trainingExecution(first.executionId);
   assert.equal(ended.end.reason, "ended-early");
   assert.notEqual(ended.end.reason, "completed");
@@ -104,6 +112,39 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   assert.ok(labels().includes("COMPLETED"));
   assert.ok(labels().some((text) => text.includes("30:00")));
   assert.ok(labels().some((text) => text.includes("14")));
+  assert.ok(labels().includes("SYNCHRONIZE"));
+  assert.ok(labels().includes("BACK"));
+  clickLabel("BACK");
+  assert.equal(backs.length, 1);
+
+  const watchId = "11111111-1111-4111-8111-111111111111";
+  const calls = [];
+  writeFileSync({ path: "data://forref_watch_installation_v1.txt", data: watchId });
+  writeFileSync({
+    path: "data://forref_device_association_v2.json",
+    data: JSON.stringify({
+      state: "paired",
+      watchInstallationId: watchId,
+      associationId: "33333333-3333-4333-8333-333333333333",
+      phoneInstallationId: "22222222-2222-4222-8222-222222222222",
+    }),
+  });
+  globalThis.testAppPlugin = () => ({
+    onCreate() {
+      this.globalData.messaging = {
+        onCall() {},
+        request(message) {
+          calls.push(message.method);
+          return Promise.resolve({ ok: true, plans: [], hashes: [] });
+        },
+      };
+    },
+  });
+  clickLabel("SYNCHRONIZE");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(calls.includes("WATCH_TRANSPORT_TRAINING_RESULT_V1"));
+  assert.ok(labels().includes("SYNCHRONIZED"));
+  assert.equal(backs.length, 1);
 
   store.saveTrainingPlan(plan);
   const renamed = store.saveTrainingPlan({ ...saved, name: "Changed", revision: 2 });
