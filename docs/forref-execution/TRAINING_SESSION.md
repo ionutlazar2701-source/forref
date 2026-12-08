@@ -34,7 +34,7 @@ Watch tests, including the 30-minute projection, sleep advance, pause and resume
 
 Phone tests cover the same 30-minute projection, the shared hash, offer and stored acknowledgement, a rejected hash, two executions, a repeated synchronization, a conflicting body, a plan edit that does not change history, and a corrupt plan file that does not invent a plan. `memory.return` on the shared gateway still refuses.
 
-`./tool/verify_cloud.sh` passed: match core 441 tests, match persistence 130 tests, phone analyze clean, phone 191 tests.
+`./tool/verify_cloud.sh` passed: match core 441 tests, match persistence 130 tests, phone analyze clean, phone 192 tests. Opening a new plan passes the editor request through the router. A match id is still read only when the argument is a string.
 
 The packaged watch does not contain `WATCH_TRANSPORT_VOICE_TRANSCRIBE_V1`. Its launcher icon is the official mark already checked by the preview theme test. The square icon was packed at its own 124 pixel size.
 
