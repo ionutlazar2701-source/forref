@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:referee_phone/features/training/training_pages.dart';
 import 'package:referee_phone/officiate/minimal_watch_association.dart';
 import 'package:referee_phone/officiate/training_exchange.dart';
 import 'package:referee_phone/officiate/watch_transport_gateway.dart';
+import 'package:referee_phone/routing/app_router.dart';
 import 'package:referee_phone/training/training_session.dart';
 import 'package:referee_phone/training/training_store.dart';
 
@@ -55,6 +58,24 @@ Map<String, Object?> acceptancePlan() => {
     };
 
 void main() {
+  test('a new training plan opens without treating the request as a match id', () {
+    const request = TrainingEditRequest(template: true);
+    final route = AppRouter.onGenerateRoute(
+      const RouteSettings(name: AppRouter.trainingEditPath, arguments: request),
+    );
+    expect(route, isNotNull);
+    expect(route!.settings.arguments, same(request));
+
+    final named = AppRouter.onGenerateRoute(
+      const RouteSettings(name: AppRouter.trainingPath),
+    );
+    expect(named, isNotNull);
+    final history = AppRouter.onGenerateRoute(
+      const RouteSettings(name: AppRouter.trainingHistoryPath),
+    );
+    expect(history, isNotNull);
+  });
+
   test('the 30 minute plan projects through sleep, pause, and completion', () {
     final plan = parseTrainingPlan(acceptancePlan());
     expect(plan, isNotNull);

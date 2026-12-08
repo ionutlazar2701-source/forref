@@ -18,7 +18,8 @@ abstract final class AppRouter {
   static const trainingHistoryPath = '/training/history';
 
   static Route<void>? onGenerateRoute(RouteSettings routeSettings) {
-    final matchId = routeSettings.arguments as String?;
+    final arguments = routeSettings.arguments;
+    final matchId = arguments is String ? arguments : null;
     final Widget page = switch (routeSettings.name) {
       matches => const MatchesPage(),
       matchSetup when matchId != null => MatchSetupPage(matchId: matchId),
