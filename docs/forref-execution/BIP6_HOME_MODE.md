@@ -8,6 +8,10 @@ Each label belongs to its native button; no text widget covers the touch area. T
 
 The launcher icon is the official FORREF mark from the design library. Square watches, including Bip 6, use the 124×124 file because that is the Bip 6 launcher size, so the packager keeps it instead of scaling another image. Round watches use the 248×248 file.
 
+## Bip 6 preview 128
+
+The training summary no longer returns to itself when Back is tapped. Synchronize is on that screen. Install in place over preview 127 with `FORREF-1.0.128-Bip6-install.png`. It expires **15 December 2026 at 10:44 EET (Europe/Bucharest)**. Do not uninstall or clear storage. The package and checks are in [TRAINING_SESSION.md](TRAINING_SESSION.md).
+
 ## Bip 6 preview 127
 
 Train now runs a stored plan on the watch. The install, the software evidence, and the physical checks are in [TRAINING_SESSION.md](TRAINING_SESSION.md). Install in place with `FORREF-1.0.127-Bip6-install.png`. It expires **15 December 2026 at 09:57:32 EET (Europe/Bucharest)**. The phone side of the same session is a debug APK because the existing watch link runs only in a debug build.
