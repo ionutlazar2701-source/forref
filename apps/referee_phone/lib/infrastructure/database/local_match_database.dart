@@ -9,6 +9,7 @@ import 'package:match_core/match_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
+import 'package:referee_phone/infrastructure/match_preparation/match_preparation.dart';
 import 'package:referee_phone/match/new_match.dart';
 import 'package:referee_phone/officiate/verified_assignment_store.dart';
 
@@ -227,7 +228,13 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
 
   final MatchJson codec = const MatchJson();
   Future<void> Function(Match match, Future<void> Function() persist)?
-      _configurationCommit;
+  _configurationCommit;
+  Future<void> Function(
+    Match,
+    core.CompetitionRulesContext,
+    Future<void> Function(),
+  )?
+  _preparationCommit;
   MatchDocumentIssuanceGate? _documentIssuance;
 
   /// Runs at the start of an authorized match write. Tests use it as a barrier.
@@ -246,12 +253,68 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   /// The gate receives a one-shot [persist] that writes this call's match and
   /// no other. A second bind is refused. An unbound database refuses writes.
   void bindConfigurationCommit(
-    Future<void> Function(Match match, Future<void> Function() persist) commit,
-  ) {
+    Future<void> Function(Match match, Future<void> Function() persist)
+    commit, {
+    Future<void> Function(
+      Match,
+      core.CompetitionRulesContext,
+      Future<void> Function(),
+    )?
+    preparation,
+  }) {
     if (_configurationCommit != null) {
       throw StateError('configuration boundary already bound');
     }
     _configurationCommit = commit;
+    _preparationCommit = preparation;
+  }
+
+  Future<void> savePreparation(
+    Match match,
+    MatchPreparation preparation,
+    core.CompetitionRulesContext rules,
+  ) async {
+    final commit = _preparationCommit;
+    if (commit == null) throw ConfigurationFrozen('boundary-unavailable');
+    if (!preparation.accepts(match)) {
+      throw ConfigurationFrozen('preparation-invalid');
+    }
+    var open = true;
+    try {
+      await commit(match, rules, () async {
+        if (!open) throw ConfigurationFrozen('authorization-expired');
+        open = false;
+        await _writeMatch(match, preparation: preparation, rules: rules);
+      });
+    } finally {
+      open = false;
+    }
+  }
+
+  Future<MatchPreparation?> readPreparation(String matchId) async {
+    final row = await (select(
+      matches,
+    )..where((t) => t.matchId.equals(matchId))).getSingleOrNull();
+    return row == null ? null : _preparationFromRow(row);
+  }
+
+  MatchPreparation? _preparationFromRow(StoredMatch row) {
+    final document = jsonDecode(row.documentJson) as Map<String, dynamic>;
+    final raw = document['mobilePreparation'];
+    return raw == null
+        ? null
+        : MatchPreparation.fromJson(raw as Map<String, dynamic>);
+  }
+
+  Future<bool> canEditPreparation(Match match) async {
+    final origin = await _documentOrigin(match.matchId);
+    return _preparationCommit != null &&
+        _preparedSportingBaseline(match) &&
+        origin != null &&
+        _hasEmptyOrigin(origin) &&
+        _documentRules(origin) != null &&
+        origin.issuanceBinding == null &&
+        await _issuedPayload(match.matchId) == null;
   }
 
   /// Persist the whole aggregate. No network.
@@ -280,13 +343,27 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
     }
   }
 
-  Future<void> _writeMatch(Match match) async {
+  Future<void> _writeMatch(
+    Match match, {
+    MatchPreparation? preparation,
+    core.CompetitionRulesContext? rules,
+  }) async {
     final hook = beforeMatchWriteForTest;
     if (hook != null) await hook(match);
     return _runConfiguration(() {
       return transaction(() async {
-        final existing = await getMatch(match.matchId);
+        final row = await (select(
+          matches,
+        )..where((t) => t.matchId.equals(match.matchId))).getSingleOrNull();
+        final existing = row == null ? null : await _assemble(row);
         final origin = await _documentOrigin(match.matchId);
+        if (preparation != null &&
+            (existing == null ||
+                !_preparedSportingBaseline(existing) ||
+                origin == null ||
+                _documentRules(origin) == null)) {
+          throw ConfigurationFrozen('document-origin');
+        }
         if (origin != null || await _issuedPayload(match.matchId) != null) {
           if (existing == null) throw ConfigurationFrozen('document-origin');
           await _requireEditableDocument(match.matchId, origin);
@@ -296,6 +373,16 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
         }
         final during = duringAuthorizedWriteForTest;
         if (during != null) await during();
+        if (rules != null &&
+            !await updateDocumentRules(
+              match.matchId,
+              rules,
+              ensureOnly: false,
+            )) {
+          throw ConfigurationFrozen('document-rules');
+        }
+        final mobile =
+            preparation ?? (row == null ? null : _preparationFromRow(row));
         await into(matches).insertOnConflictUpdate(
           MatchesCompanion(
             matchId: Value(match.matchId),
@@ -308,7 +395,12 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
             homeName: Value(match.teams.home.name),
             awayName: Value(match.teams.away.name),
             syncState: Value(match.sync.syncState.jsonValue),
-            documentJson: Value(jsonEncode(codec.documentToJson(match))),
+            documentJson: Value(
+              jsonEncode({
+                ...codec.documentToJson(match),
+                if (mobile != null) 'mobilePreparation': mobile.toJson(),
+              }),
+            ),
           ),
         );
 

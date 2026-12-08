@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../features/live_match/live_match_page.dart';
 import '../features/match_setup/match_setup_page.dart';
 import '../features/match_summary/match_summary_page.dart';
 import '../features/matches/matches_page.dart';
@@ -23,7 +22,7 @@ abstract final class AppRouter {
     final Widget page = switch (routeSettings.name) {
       matches => const MatchesPage(),
       matchSetup when matchId != null => MatchSetupPage(matchId: matchId),
-      liveMatch when matchId != null => LiveMatchPage(matchId: matchId),
+      liveMatch when matchId != null => MatchSummaryPage(matchId: matchId),
       matchSummary when matchId != null => MatchSummaryPage(matchId: matchId),
       settingsPath => const SettingsPage(),
       trainingPath => const TrainingPage(),

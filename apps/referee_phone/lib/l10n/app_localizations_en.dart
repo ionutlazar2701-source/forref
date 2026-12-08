@@ -789,4 +789,316 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trainingSyncedFromWatch => 'Synchronized from the watch';
+
+  @override
+  String get matchDetails => 'Match details';
+
+  @override
+  String get upcomingMatches => 'Upcoming matches';
+
+  @override
+  String get recordedMatches => 'Recorded matches';
+
+  @override
+  String get searchMatches => 'Search teams, competition or venue';
+
+  @override
+  String get noMatchingFixtures => 'No matches match these filters';
+
+  @override
+  String get allMatches => 'All matches';
+
+  @override
+  String get dataUnavailable => 'Unavailable';
+
+  @override
+  String get dataUncertain => 'Data could not be verified';
+
+  @override
+  String get matchLoadError => 'Match information could not be loaded';
+
+  @override
+  String get matchNotFound => 'Match not found';
+
+  @override
+  String get retryAction => 'Retry';
+
+  @override
+  String get matchFixture => 'Fixture';
+
+  @override
+  String get matchKickoffTime => 'Scheduled kick-off';
+
+  @override
+  String get matchAbbreviation => 'Abbreviation';
+
+  @override
+  String get matchPrimaryKit => 'Primary kit';
+
+  @override
+  String get matchSecondaryKit => 'Secondary kit';
+
+  @override
+  String get matchColourHex => 'Colour (RRGGBB)';
+
+  @override
+  String get matchRuleset => 'Ruleset';
+
+  @override
+  String get matchExtraTimeRequired => 'Extra time required';
+
+  @override
+  String get matchExtraTimeLength => 'Extra-time half length (minutes)';
+
+  @override
+  String get matchExtraTimeLocal => 'Extra-time duration is stored on the phone. The current Watch document carries the regulation duration.';
+
+  @override
+  String get matchUnknownFormat => 'Extra-time decision unresolved';
+
+  @override
+  String get matchUnknownRules => 'Ruleset unavailable or unsupported';
+
+  @override
+  String get matchCrew => 'Referee crew';
+
+  @override
+  String get matchMyRole => 'My role';
+
+  @override
+  String get matchSelectMyself => 'Select myself';
+
+  @override
+  String get matchProfileName => 'Profile name';
+
+  @override
+  String get matchTeamLibrary => 'Team Library';
+
+  @override
+  String get matchUseLibraryTeam => 'Select team from library';
+
+  @override
+  String get matchSaveLibraryTeam => 'Save team to library';
+
+  @override
+  String get matchLibrarySaved => 'Team saved to library';
+
+  @override
+  String get matchLibraryEmpty => 'No saved teams yet';
+
+  @override
+  String get matchLibraryPlayer => 'Select library player';
+
+  @override
+  String get matchLibraryOfficial => 'Select library official';
+
+  @override
+  String get matchLibraryNoEntries => 'No matching library entries';
+
+  @override
+  String get matchTeamOfficials => 'Team officials';
+
+  @override
+  String get matchAddOfficial => 'Add official';
+
+  @override
+  String get matchOfficialRole => 'Official role';
+
+  @override
+  String get matchStarter => 'Starter';
+
+  @override
+  String get matchSubstitute => 'Substitute';
+
+  @override
+  String get matchUnspecified => 'Unspecified';
+
+  @override
+  String get matchOptionalNotSupplied => 'Not supplied';
+
+  @override
+  String get matchSaveDraft => 'Save draft';
+
+  @override
+  String get matchSave => 'Save match';
+
+  @override
+  String get matchEdit => 'Edit match';
+
+  @override
+  String get matchDraft => 'Draft';
+
+  @override
+  String get matchPrepared => 'Prepared locally';
+
+  @override
+  String get matchPreparation => 'Preparation';
+
+  @override
+  String get matchLocked => 'Editing is closed for this match';
+
+  @override
+  String get matchPrepareForWatch => 'Prepare for Watch';
+
+  @override
+  String get matchWatchTransfer => 'Watch transfer';
+
+  @override
+  String get matchWatchUnconfirmed => 'Watch storage unconfirmed';
+
+  @override
+  String get matchWatchIssued => 'Document issued · Watch storage unconfirmed';
+
+  @override
+  String get matchWatchOffered => 'Offered to Watch · storage unconfirmed';
+
+  @override
+  String get matchWatchLegacyReceipt => 'Watch configuration receipt recorded (legacy)';
+
+  @override
+  String get matchWatchUnavailable => 'Watch offer unavailable';
+
+  @override
+  String get matchWatchSaveFirst => 'Save a valid match before preparing it for Watch';
+
+  @override
+  String get matchValidTeam => 'Enter a team name of up to 80 characters';
+
+  @override
+  String get matchDifferentTeams => 'Choose two different teams';
+
+  @override
+  String get matchValidDuration => 'Enter a positive duration in whole minutes';
+
+  @override
+  String get matchValidColour => 'Enter a six-digit hexadecimal colour';
+
+  @override
+  String get matchDuplicateNumber => 'This shirt number already exists in this squad';
+
+  @override
+  String get matchValidNumber => 'Enter a shirt number from 1 to 99';
+
+  @override
+  String get matchPlayerRequired => 'Enter a name or shirt number';
+
+  @override
+  String get matchOfficialRequired => 'Enter the official\'s name and role';
+
+  @override
+  String get matchDuplicateOfficial => 'This official already exists for this team';
+
+  @override
+  String get matchSaveFailed => 'Changes could not be saved';
+
+  @override
+  String get matchOverview => 'Overview';
+
+  @override
+  String get matchEvents => 'Match events';
+
+  @override
+  String get matchStatistics => 'Match statistics';
+
+  @override
+  String get matchPhysical => 'Physical performance';
+
+  @override
+  String get matchWarmup => 'Pre-match warm-up';
+
+  @override
+  String get matchReport => 'Match report';
+
+  @override
+  String get matchFinalScore => 'Final playing score';
+
+  @override
+  String get matchHalfTimeScore => 'Half-time score';
+
+  @override
+  String get matchRecordedDuration => 'Recorded duration';
+
+  @override
+  String get matchConfiguredDuration => 'Configured half duration';
+
+  @override
+  String get matchResultUnverified => 'Result unverified';
+
+  @override
+  String get matchOfficialRecordsMissing => 'Official Watch records are unavailable locally';
+
+  @override
+  String get matchLegacyEvents => 'Historical local events';
+
+  @override
+  String get matchRehearsalOnly => 'Rehearsal received · official results unavailable';
+
+  @override
+  String get matchCoverage => 'Event counts reflect available records. Complete totals are unverified.';
+
+  @override
+  String get matchNoEvents => 'No available events';
+
+  @override
+  String get matchEventType => 'Event category';
+
+  @override
+  String get matchEventTeam => 'Event team';
+
+  @override
+  String get matchAllEvents => 'All events';
+
+  @override
+  String get matchUncertainMinute => 'Match minute unavailable';
+
+  @override
+  String get matchSecondCautionDismissal => 'Dismissal after second caution';
+
+  @override
+  String get matchNoPhysical => 'No eligible match activity data is available';
+
+  @override
+  String get matchNoWarmup => 'No synchronized warm-up is linked to this match';
+
+  @override
+  String get matchLocalOnlyFields => 'Fixture details, kit colours, crew and team officials are stored on Mobile. The Watch document carries teams, players, regulation duration and supported rules.';
+
+  @override
+  String get matchRoleLeft => 'Field role';
+
+  @override
+  String get matchSetProfile => 'Set profile name';
+
+  @override
+  String get matchClear => 'Clear';
+
+  @override
+  String get matchWarmupSource => 'Training sessions cannot currently be assigned to this match.';
+
+  @override
+  String get matchRecordPeriodStart => 'Period started';
+
+  @override
+  String get matchRecordPeriodEnd => 'Period ended';
+
+  @override
+  String get matchRecordAbandoned => 'Match abandoned';
+
+  @override
+  String get matchRecordIncident => 'Recorded incident';
+
+  @override
+  String get matchExtraTimeResult => 'Extra-time result';
+
+  @override
+  String get matchShootoutResult => 'Penalty shoot-out result';
+
+  @override
+  String get matchRecordLifecycle => 'Match lifecycle';
+
+  @override
+  String get matchRulesEnabled => 'Enabled';
+
+  @override
+  String get matchRulesDisabled => 'Disabled';
 }

@@ -1,4 +1,6 @@
+import 'package:forref_match_core/forref_match_core.dart' as core;
 import 'package:match_core/match_core.dart';
+import 'package:referee_phone/infrastructure/match_preparation/match_preparation.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
 
 String teamLabel(Match match, String teamId, AppLocalizations l10n) {
@@ -18,7 +20,8 @@ String awayLabel(Match match, AppLocalizations l10n) =>
     _nameOr(match.teams.away.name, l10n.awayFallback);
 
 String matchStatusLabel(Match match, AppLocalizations l10n) {
-  final extra = match.currentState.periodId == PeriodId.extraTime1 ||
+  final extra =
+      match.currentState.periodId == PeriodId.extraTime1 ||
       match.currentState.periodId == PeriodId.extraTime2;
   if (extra &&
       (match.status == MatchStatus.live ||
@@ -55,6 +58,36 @@ String eventTypeLabel(EventType type, AppLocalizations l10n) {
     EventType.injury => l10n.injury,
   };
 }
+
+String refereeRoleLabel(RefereeRole role, AppLocalizations l10n) =>
+    switch (role) {
+      RefereeRole.referee => l10n.crewReferee,
+      RefereeRole.assistant1 => l10n.crewAr1,
+      RefereeRole.assistant2 => l10n.crewAr2,
+      RefereeRole.fourthOfficial => l10n.crewFourth,
+    };
+
+String formatLabel(
+  core.AdditionalPlayingPhaseDisposition format,
+  AppLocalizations l10n,
+) => switch (format) {
+  core.AdditionalPlayingPhaseDisposition.noneRequired =>
+    l10n.competitionFormatNoExtraTime,
+  core.AdditionalPlayingPhaseDisposition.additionalPlayingPhaseRequired =>
+    l10n.matchExtraTimeRequired,
+  core.AdditionalPlayingPhaseDisposition.unresolved => l10n.matchUnknownFormat,
+};
+
+String playerRoleLabel(PlayerRole role, AppLocalizations l10n) =>
+    switch (role) {
+      PlayerRole.starter => l10n.matchStarter,
+      PlayerRole.substitute => l10n.matchSubstitute,
+    };
+
+String playerLabel(Player player) => [
+  if (player.shirtNumber != null) '#${player.shirtNumber}',
+  if (player.name?.isNotEmpty ?? false) player.name!,
+].join(' ');
 
 String _nameOr(String? name, String fallback) {
   final trimmed = name?.trim();

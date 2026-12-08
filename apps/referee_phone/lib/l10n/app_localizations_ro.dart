@@ -793,4 +793,316 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get trainingSyncedFromWatch => 'Sincronizat de pe ceas';
+
+  @override
+  String get matchDetails => 'Detalii meci';
+
+  @override
+  String get upcomingMatches => 'Meciuri viitoare';
+
+  @override
+  String get recordedMatches => 'Meciuri înregistrate';
+
+  @override
+  String get searchMatches => 'Caută echipe, competiții sau terenuri';
+
+  @override
+  String get noMatchingFixtures => 'Niciun meci nu corespunde filtrelor';
+
+  @override
+  String get allMatches => 'Toate meciurile';
+
+  @override
+  String get dataUnavailable => 'Indisponibil';
+
+  @override
+  String get dataUncertain => 'Datele nu au putut fi verificate';
+
+  @override
+  String get matchLoadError => 'Informațiile meciului nu au putut fi încărcate';
+
+  @override
+  String get matchNotFound => 'Meciul nu a fost găsit';
+
+  @override
+  String get retryAction => 'Reîncearcă';
+
+  @override
+  String get matchFixture => 'Programarea meciului';
+
+  @override
+  String get matchKickoffTime => 'Ora programată';
+
+  @override
+  String get matchAbbreviation => 'Abreviere';
+
+  @override
+  String get matchPrimaryKit => 'Primul echipament';
+
+  @override
+  String get matchSecondaryKit => 'Al doilea echipament';
+
+  @override
+  String get matchColourHex => 'Culoare (RRGGBB)';
+
+  @override
+  String get matchRuleset => 'Regulament';
+
+  @override
+  String get matchExtraTimeRequired => 'Prelungiri obligatorii';
+
+  @override
+  String get matchExtraTimeLength => 'Durata unei reprize de prelungiri (minute)';
+
+  @override
+  String get matchExtraTimeLocal => 'Durata prelungirilor este stocată pe telefon. Documentul actual pentru ceas include durata regulamentară.';
+
+  @override
+  String get matchUnknownFormat => 'Decizia privind prelungirile este neclară';
+
+  @override
+  String get matchUnknownRules => 'Regulament indisponibil sau neacceptat';
+
+  @override
+  String get matchCrew => 'Brigadă de arbitri';
+
+  @override
+  String get matchMyRole => 'Rolul meu';
+
+  @override
+  String get matchSelectMyself => 'Selectează-mă pe mine';
+
+  @override
+  String get matchProfileName => 'Numele de profil';
+
+  @override
+  String get matchTeamLibrary => 'Biblioteca de echipe';
+
+  @override
+  String get matchUseLibraryTeam => 'Selectează echipa din bibliotecă';
+
+  @override
+  String get matchSaveLibraryTeam => 'Salvează echipa în bibliotecă';
+
+  @override
+  String get matchLibrarySaved => 'Echipa a fost salvată în bibliotecă';
+
+  @override
+  String get matchLibraryEmpty => 'Nu există echipe salvate';
+
+  @override
+  String get matchLibraryPlayer => 'Selectează jucător din bibliotecă';
+
+  @override
+  String get matchLibraryOfficial => 'Selectează oficial din bibliotecă';
+
+  @override
+  String get matchLibraryNoEntries => 'Nu există înregistrări în bibliotecă';
+
+  @override
+  String get matchTeamOfficials => 'Oficialii echipelor';
+
+  @override
+  String get matchAddOfficial => 'Adaugă oficial';
+
+  @override
+  String get matchOfficialRole => 'Rolul oficialului';
+
+  @override
+  String get matchStarter => 'Titular';
+
+  @override
+  String get matchSubstitute => 'Rezervă';
+
+  @override
+  String get matchUnspecified => 'Nespecificat';
+
+  @override
+  String get matchOptionalNotSupplied => 'Nefurnizat';
+
+  @override
+  String get matchSaveDraft => 'Salvează ciorna';
+
+  @override
+  String get matchSave => 'Salvează meciul';
+
+  @override
+  String get matchEdit => 'Editează meciul';
+
+  @override
+  String get matchDraft => 'Ciornă';
+
+  @override
+  String get matchPrepared => 'Pregătit local';
+
+  @override
+  String get matchPreparation => 'Pregătire';
+
+  @override
+  String get matchLocked => 'Editarea este închisă pentru acest meci';
+
+  @override
+  String get matchPrepareForWatch => 'Pregătește pentru ceas';
+
+  @override
+  String get matchWatchTransfer => 'Transfer către ceas';
+
+  @override
+  String get matchWatchUnconfirmed => 'Stocarea pe ceas nu este confirmată';
+
+  @override
+  String get matchWatchIssued => 'Document emis · stocare pe ceas neconfirmată';
+
+  @override
+  String get matchWatchOffered => 'Ofertat ceasului · stocare neconfirmată';
+
+  @override
+  String get matchWatchLegacyReceipt => 'Confirmarea configurației de pe ceas a fost înregistrată (sistem vechi)';
+
+  @override
+  String get matchWatchUnavailable => 'Oferta către ceas este indisponibilă';
+
+  @override
+  String get matchWatchSaveFirst => 'Salvează un meci valid înainte de a-l pregăti pentru ceas';
+
+  @override
+  String get matchValidTeam => 'Introdu un nume de echipă de maximum 80 de caractere';
+
+  @override
+  String get matchDifferentTeams => 'Alege două echipe diferite';
+
+  @override
+  String get matchValidDuration => 'Introdu o durată pozitivă în minute întregi';
+
+  @override
+  String get matchValidColour => 'Introdu o culoare hexazecimală de șase cifre';
+
+  @override
+  String get matchDuplicateNumber => 'Acest număr de tricou există deja în lot';
+
+  @override
+  String get matchValidNumber => 'Introdu un număr de tricou între 1 și 99';
+
+  @override
+  String get matchPlayerRequired => 'Introdu un nume sau un număr de tricou';
+
+  @override
+  String get matchOfficialRequired => 'Introdu numele și rolul oficialului';
+
+  @override
+  String get matchDuplicateOfficial => 'Acest oficial există deja la echipă';
+
+  @override
+  String get matchSaveFailed => 'Modificările nu au putut fi salvate';
+
+  @override
+  String get matchOverview => 'Prezentare';
+
+  @override
+  String get matchEvents => 'Evenimente';
+
+  @override
+  String get matchStatistics => 'Statistici';
+
+  @override
+  String get matchPhysical => 'Date fizice';
+
+  @override
+  String get matchWarmup => 'Încălzire înainte de meci';
+
+  @override
+  String get matchReport => 'Raportul meciului';
+
+  @override
+  String get matchFinalScore => 'Scor final din joc';
+
+  @override
+  String get matchHalfTimeScore => 'Scor la pauză';
+
+  @override
+  String get matchRecordedDuration => 'Durată înregistrată';
+
+  @override
+  String get matchConfiguredDuration => 'Durată configurată pe repriză';
+
+  @override
+  String get matchResultUnverified => 'Rezultat neverificat';
+
+  @override
+  String get matchOfficialRecordsMissing => 'Înregistrările oficiale ale ceasului sunt indisponibile local';
+
+  @override
+  String get matchLegacyEvents => 'Evenimente locale istorice';
+
+  @override
+  String get matchRehearsalOnly => 'Repetiție primită · rezultate oficiale indisponibile';
+
+  @override
+  String get matchCoverage => 'Numerele reflectă înregistrările disponibile. Totalurile complete nu sunt verificate.';
+
+  @override
+  String get matchNoEvents => 'Nu există evenimente disponibile';
+
+  @override
+  String get matchEventType => 'Categorie de eveniment';
+
+  @override
+  String get matchEventTeam => 'Echipa evenimentului';
+
+  @override
+  String get matchAllEvents => 'Toate evenimentele';
+
+  @override
+  String get matchUncertainMinute => 'Minutul de joc este indisponibil';
+
+  @override
+  String get matchSecondCautionDismissal => 'Eliminare după al doilea avertisment';
+
+  @override
+  String get matchNoPhysical => 'Nu sunt disponibile date eligibile despre activitatea din meci';
+
+  @override
+  String get matchNoWarmup => 'Nicio încălzire sincronizată nu este asociată acestui meci';
+
+  @override
+  String get matchLocalOnlyFields => 'Detaliile meciului, culorile, brigada și oficialii sunt stocate pe telefon. Documentul ceasului include echipele, jucătorii, durata regulamentară și regulile acceptate.';
+
+  @override
+  String get matchRoleLeft => 'Rol în teren';
+
+  @override
+  String get matchSetProfile => 'Setează numele de profil';
+
+  @override
+  String get matchClear => 'Șterge valoarea';
+
+  @override
+  String get matchWarmupSource => 'Sesiunile de antrenament nu pot fi asociate momentan cu acest meci.';
+
+  @override
+  String get matchRecordPeriodStart => 'Repriza a început';
+
+  @override
+  String get matchRecordPeriodEnd => 'Repriza s-a încheiat';
+
+  @override
+  String get matchRecordAbandoned => 'Meci abandonat';
+
+  @override
+  String get matchRecordIncident => 'Incident înregistrat';
+
+  @override
+  String get matchExtraTimeResult => 'Rezultat după prelungiri';
+
+  @override
+  String get matchShootoutResult => 'Rezultat la loviturile de departajare';
+
+  @override
+  String get matchRecordLifecycle => 'Desfășurarea meciului';
+
+  @override
+  String get matchRulesEnabled => 'Activată';
+
+  @override
+  String get matchRulesDisabled => 'Dezactivată';
 }

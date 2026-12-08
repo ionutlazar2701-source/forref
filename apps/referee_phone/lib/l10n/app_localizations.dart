@@ -1495,6 +1495,630 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Synchronized from the watch'**
   String get trainingSyncedFromWatch;
+
+  /// No description provided for @matchDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Match details'**
+  String get matchDetails;
+
+  /// No description provided for @upcomingMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming matches'**
+  String get upcomingMatches;
+
+  /// No description provided for @recordedMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded matches'**
+  String get recordedMatches;
+
+  /// No description provided for @searchMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Search teams, competition or venue'**
+  String get searchMatches;
+
+  /// No description provided for @noMatchingFixtures.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches match these filters'**
+  String get noMatchingFixtures;
+
+  /// No description provided for @allMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'All matches'**
+  String get allMatches;
+
+  /// No description provided for @dataUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get dataUnavailable;
+
+  /// No description provided for @dataUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Data could not be verified'**
+  String get dataUncertain;
+
+  /// No description provided for @matchLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Match information could not be loaded'**
+  String get matchLoadError;
+
+  /// No description provided for @matchNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Match not found'**
+  String get matchNotFound;
+
+  /// No description provided for @retryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retryAction;
+
+  /// No description provided for @matchFixture.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixture'**
+  String get matchFixture;
+
+  /// No description provided for @matchKickoffTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled kick-off'**
+  String get matchKickoffTime;
+
+  /// No description provided for @matchAbbreviation.
+  ///
+  /// In en, this message translates to:
+  /// **'Abbreviation'**
+  String get matchAbbreviation;
+
+  /// No description provided for @matchPrimaryKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary kit'**
+  String get matchPrimaryKit;
+
+  /// No description provided for @matchSecondaryKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Secondary kit'**
+  String get matchSecondaryKit;
+
+  /// No description provided for @matchColourHex.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour (RRGGBB)'**
+  String get matchColourHex;
+
+  /// No description provided for @matchRuleset.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruleset'**
+  String get matchRuleset;
+
+  /// No description provided for @matchExtraTimeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra time required'**
+  String get matchExtraTimeRequired;
+
+  /// No description provided for @matchExtraTimeLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra-time half length (minutes)'**
+  String get matchExtraTimeLength;
+
+  /// No description provided for @matchExtraTimeLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra-time duration is stored on the phone. The current Watch document carries the regulation duration.'**
+  String get matchExtraTimeLocal;
+
+  /// No description provided for @matchUnknownFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra-time decision unresolved'**
+  String get matchUnknownFormat;
+
+  /// No description provided for @matchUnknownRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruleset unavailable or unsupported'**
+  String get matchUnknownRules;
+
+  /// No description provided for @matchCrew.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee crew'**
+  String get matchCrew;
+
+  /// No description provided for @matchMyRole.
+  ///
+  /// In en, this message translates to:
+  /// **'My role'**
+  String get matchMyRole;
+
+  /// No description provided for @matchSelectMyself.
+  ///
+  /// In en, this message translates to:
+  /// **'Select myself'**
+  String get matchSelectMyself;
+
+  /// No description provided for @matchProfileName.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile name'**
+  String get matchProfileName;
+
+  /// No description provided for @matchTeamLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Team Library'**
+  String get matchTeamLibrary;
+
+  /// No description provided for @matchUseLibraryTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Select team from library'**
+  String get matchUseLibraryTeam;
+
+  /// No description provided for @matchSaveLibraryTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Save team to library'**
+  String get matchSaveLibraryTeam;
+
+  /// No description provided for @matchLibrarySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Team saved to library'**
+  String get matchLibrarySaved;
+
+  /// No description provided for @matchLibraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved teams yet'**
+  String get matchLibraryEmpty;
+
+  /// No description provided for @matchLibraryPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Select library player'**
+  String get matchLibraryPlayer;
+
+  /// No description provided for @matchLibraryOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Select library official'**
+  String get matchLibraryOfficial;
+
+  /// No description provided for @matchLibraryNoEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching library entries'**
+  String get matchLibraryNoEntries;
+
+  /// No description provided for @matchTeamOfficials.
+  ///
+  /// In en, this message translates to:
+  /// **'Team officials'**
+  String get matchTeamOfficials;
+
+  /// No description provided for @matchAddOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Add official'**
+  String get matchAddOfficial;
+
+  /// No description provided for @matchOfficialRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Official role'**
+  String get matchOfficialRole;
+
+  /// No description provided for @matchStarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Starter'**
+  String get matchStarter;
+
+  /// No description provided for @matchSubstitute.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitute'**
+  String get matchSubstitute;
+
+  /// No description provided for @matchUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get matchUnspecified;
+
+  /// No description provided for @matchOptionalNotSupplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supplied'**
+  String get matchOptionalNotSupplied;
+
+  /// No description provided for @matchSaveDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save draft'**
+  String get matchSaveDraft;
+
+  /// No description provided for @matchSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save match'**
+  String get matchSave;
+
+  /// No description provided for @matchEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit match'**
+  String get matchEdit;
+
+  /// No description provided for @matchDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get matchDraft;
+
+  /// No description provided for @matchPrepared.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepared locally'**
+  String get matchPrepared;
+
+  /// No description provided for @matchPreparation.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparation'**
+  String get matchPreparation;
+
+  /// No description provided for @matchLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing is closed for this match'**
+  String get matchLocked;
+
+  /// No description provided for @matchPrepareForWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare for Watch'**
+  String get matchPrepareForWatch;
+
+  /// No description provided for @matchWatchTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch transfer'**
+  String get matchWatchTransfer;
+
+  /// No description provided for @matchWatchUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch storage unconfirmed'**
+  String get matchWatchUnconfirmed;
+
+  /// No description provided for @matchWatchIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Document issued · Watch storage unconfirmed'**
+  String get matchWatchIssued;
+
+  /// No description provided for @matchWatchOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'Offered to Watch · storage unconfirmed'**
+  String get matchWatchOffered;
+
+  /// No description provided for @matchWatchLegacyReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch configuration receipt recorded (legacy)'**
+  String get matchWatchLegacyReceipt;
+
+  /// No description provided for @matchWatchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch offer unavailable'**
+  String get matchWatchUnavailable;
+
+  /// No description provided for @matchWatchSaveFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a valid match before preparing it for Watch'**
+  String get matchWatchSaveFirst;
+
+  /// No description provided for @matchValidTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a team name of up to 80 characters'**
+  String get matchValidTeam;
+
+  /// No description provided for @matchDifferentTeams.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose two different teams'**
+  String get matchDifferentTeams;
+
+  /// No description provided for @matchValidDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive duration in whole minutes'**
+  String get matchValidDuration;
+
+  /// No description provided for @matchValidColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a six-digit hexadecimal colour'**
+  String get matchValidColour;
+
+  /// No description provided for @matchDuplicateNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'This shirt number already exists in this squad'**
+  String get matchDuplicateNumber;
+
+  /// No description provided for @matchValidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a shirt number from 1 to 99'**
+  String get matchValidNumber;
+
+  /// No description provided for @matchPlayerRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name or shirt number'**
+  String get matchPlayerRequired;
+
+  /// No description provided for @matchOfficialRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the official\'s name and role'**
+  String get matchOfficialRequired;
+
+  /// No description provided for @matchDuplicateOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'This official already exists for this team'**
+  String get matchDuplicateOfficial;
+
+  /// No description provided for @matchSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes could not be saved'**
+  String get matchSaveFailed;
+
+  /// No description provided for @matchOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get matchOverview;
+
+  /// No description provided for @matchEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Match events'**
+  String get matchEvents;
+
+  /// No description provided for @matchStatistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Match statistics'**
+  String get matchStatistics;
+
+  /// No description provided for @matchPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical performance'**
+  String get matchPhysical;
+
+  /// No description provided for @matchWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-match warm-up'**
+  String get matchWarmup;
+
+  /// No description provided for @matchReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Match report'**
+  String get matchReport;
+
+  /// No description provided for @matchFinalScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Final playing score'**
+  String get matchFinalScore;
+
+  /// No description provided for @matchHalfTimeScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Half-time score'**
+  String get matchHalfTimeScore;
+
+  /// No description provided for @matchRecordedDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded duration'**
+  String get matchRecordedDuration;
+
+  /// No description provided for @matchConfiguredDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured half duration'**
+  String get matchConfiguredDuration;
+
+  /// No description provided for @matchResultUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Result unverified'**
+  String get matchResultUnverified;
+
+  /// No description provided for @matchOfficialRecordsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Watch records are unavailable locally'**
+  String get matchOfficialRecordsMissing;
+
+  /// No description provided for @matchLegacyEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical local events'**
+  String get matchLegacyEvents;
+
+  /// No description provided for @matchRehearsalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Rehearsal received · official results unavailable'**
+  String get matchRehearsalOnly;
+
+  /// No description provided for @matchCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Event counts reflect available records. Complete totals are unverified.'**
+  String get matchCoverage;
+
+  /// No description provided for @matchNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No available events'**
+  String get matchNoEvents;
+
+  /// No description provided for @matchEventType.
+  ///
+  /// In en, this message translates to:
+  /// **'Event category'**
+  String get matchEventType;
+
+  /// No description provided for @matchEventTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Event team'**
+  String get matchEventTeam;
+
+  /// No description provided for @matchAllEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'All events'**
+  String get matchAllEvents;
+
+  /// No description provided for @matchUncertainMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'Match minute unavailable'**
+  String get matchUncertainMinute;
+
+  /// No description provided for @matchSecondCautionDismissal.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismissal after second caution'**
+  String get matchSecondCautionDismissal;
+
+  /// No description provided for @matchNoPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible match activity data is available'**
+  String get matchNoPhysical;
+
+  /// No description provided for @matchNoWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'No synchronized warm-up is linked to this match'**
+  String get matchNoWarmup;
+
+  /// No description provided for @matchLocalOnlyFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixture details, kit colours, crew and team officials are stored on Mobile. The Watch document carries teams, players, regulation duration and supported rules.'**
+  String get matchLocalOnlyFields;
+
+  /// No description provided for @matchRoleLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Field role'**
+  String get matchRoleLeft;
+
+  /// No description provided for @matchSetProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Set profile name'**
+  String get matchSetProfile;
+
+  /// No description provided for @matchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get matchClear;
+
+  /// No description provided for @matchWarmupSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Training sessions cannot currently be assigned to this match.'**
+  String get matchWarmupSource;
+
+  /// No description provided for @matchRecordPeriodStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Period started'**
+  String get matchRecordPeriodStart;
+
+  /// No description provided for @matchRecordPeriodEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Period ended'**
+  String get matchRecordPeriodEnd;
+
+  /// No description provided for @matchRecordAbandoned.
+  ///
+  /// In en, this message translates to:
+  /// **'Match abandoned'**
+  String get matchRecordAbandoned;
+
+  /// No description provided for @matchRecordIncident.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded incident'**
+  String get matchRecordIncident;
+
+  /// No description provided for @matchExtraTimeResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra-time result'**
+  String get matchExtraTimeResult;
+
+  /// No description provided for @matchShootoutResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty shoot-out result'**
+  String get matchShootoutResult;
+
+  /// No description provided for @matchRecordLifecycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Match lifecycle'**
+  String get matchRecordLifecycle;
+
+  /// No description provided for @matchRulesEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get matchRulesEnabled;
+
+  /// No description provided for @matchRulesDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get matchRulesDisabled;
 }
 
 class _AppLocalizationsDelegate

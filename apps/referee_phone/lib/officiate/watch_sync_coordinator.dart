@@ -160,6 +160,18 @@ class WatchSyncCoordinator extends ChangeNotifier {
   Future<bool> hasReceivedRehearsal(String matchId) =>
       _rehearsalReturn?.hasReceived(matchId) ?? Future.value(false);
 
+  bool hasActiveDocumentOffer(String matchId) =>
+      (_gateway?.endpoint.isNotEmpty ?? false) &&
+      (_documentDelivery?.hasActiveOffer(matchId) ?? false);
+
+  Future<void> saveMatchPreparation(
+    Future<void> Function() save,
+    String matchId,
+  ) => serializeSession(() async {
+        await save();
+        _documentDelivery?.withdrawOffer(matchId);
+      });
+
   WatchProvisionDebugBridge requireTransferBridge() => _transfer ??= _register(
       WatchTransportRoute.configuration, transferWatchCorrelationName);
   WatchProvisionDebugBridge requirePairBridge() => _pair ??=

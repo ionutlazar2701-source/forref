@@ -50,13 +50,29 @@ final class MatchApplicationBoundary
     required MatchTeamId homeTeamId,
     required MatchTeamId awayTeamId,
   }) async {
-    final root = await _store.readGenerationOneAuthorityRoot(matchId);
-    final List<MatchRecord> records;
     try {
-      records = await _store.readCommittedForMatch(matchId);
+      final history = await readProjectedHistory(
+        matchId: matchId,
+        evaluatedAuthorityGeneration: evaluatedAuthorityGeneration,
+        homeTeamId: homeTeamId,
+        awayTeamId: awayTeamId,
+      );
+      return history.projection.scoreProjection;
     } on CommittedRecordQuarantineException {
       return const ScoreUnavailable();
     }
+  }
+
+  /// One committed record snapshot for read-only match consultation.
+  Future<({List<MatchRecord> records, MatchProjectionState projection})>
+  readProjectedHistory({
+    required String matchId,
+    required int evaluatedAuthorityGeneration,
+    required MatchTeamId homeTeamId,
+    required MatchTeamId awayTeamId,
+  }) async {
+    final root = await _store.readGenerationOneAuthorityRoot(matchId);
+    final records = await _store.readCommittedForMatch(matchId);
     final proof = root == null
         ? null
         : ScoreCompletenessProof(
@@ -75,7 +91,7 @@ final class MatchApplicationBoundary
         scoreCompletenessProof: proof,
       ),
     );
-    return state.scoreProjection;
+    return (records: List<MatchRecord>.unmodifiable(records), projection: state);
   }
 
   /// FMobile does not author a goal. No record is written.
