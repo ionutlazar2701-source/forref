@@ -448,9 +448,9 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   assert.ok(labels().includes("MATCHES LIST"));
   assert.ok(labels().includes("B35  ·  Iași · PRACTICE"));
   assert.ok(labels().includes("A45  ·  Brașov · PRACTICE"));
-  tap("NEXT");
   assert.ok(labels().includes("Alba  ·  Târgu Mureș · PRACTICE"));
-  tap("PREVIOUS");
+  assert.equal(labels().includes("NEXT"), false);
+  assert.equal(labels().includes("PREVIOUS"), false);
   tap("Știința  ·  Oaspeți · PRACTICE");
   assert.deepEqual(pushes.at(-1), {
     url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId: id }),
@@ -573,7 +573,8 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     tap("YELLOW CARD");
     assert.ok(labels().includes("SELECT RECIPIENT"));
     assert.ok(!labels().includes("#4 Marin"));
-    tap("NEXT");
+    assert.ok(labels().includes("#15 Fănică"));
+    assert.equal(labels().includes("NEXT"), false);
     tap("#15 Fănică");
     assert.ok(labels().includes("SELECT LAW 12 REASON"));
     assert.ok(!labels().includes("Serious foul play"));
@@ -595,7 +596,7 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     tap("TEAM OFFICIAL · NOT LISTED");
     assert.ok(labels().includes("Delaying opponents' restart"));
     assert.ok(!labels().includes("Serious foul play"));
-    tap("NEXT");
+    assert.ok(labels().includes("Physical or aggressive behaviour"));
     tap("Physical or aggressive behaviour");
     page.onDestroy();
     page = open();
@@ -699,9 +700,9 @@ test("Half-time counts down from 15:00 independently and reviews only first-half
     assert.ok(labels().includes("HALF-TIME"));
     tap("Goals (5) · HOME · Știința");
     assert.ok(labels().includes("02:00 · GOAL"));
-    assert.ok(!labels().includes("01:00 · GOAL"));
-    tap("NEXT");
     assert.ok(labels().includes("06:00 · GOAL"));
+    assert.ok(!labels().includes("01:00 · GOAL"));
+    assert.equal(labels().includes("NEXT"), false);
     advance("BREAK REMAINING · 14:59", whistle + 3 * min);
     assert.ok(labels().includes("BREAK REMAINING · 12:00"));
     tap("BACK");

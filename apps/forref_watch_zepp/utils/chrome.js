@@ -2,9 +2,9 @@ import * as hmUI from "@zos/ui";
 import { getDeviceInfo, SCREEN_SHAPE_ROUND } from "@zos/device";
 import { onKey, KEY_BACK, KEY_EVENT_CLICK } from "@zos/interaction";
 import { back } from "@zos/router";
-import { SQUARE_STATUS_BAR, SAFE_MARGIN, inside, layoutStack } from "./geometry";
+import { SQUARE_STATUS_BAR, SAFE_MARGIN, inside, layoutStack, place } from "./geometry";
 import { localeChoice } from "./text";
-import { ACCENT, CANVAS, TEXT_PRIMARY, styleFor } from "./theme";
+import { ACCENT, CANVAS, TEXT_PRIMARY, TEXT_WARNING, styleFor } from "./theme";
 import { installationLineSize } from "./installation_label";
 
 const shellOwned = [];
@@ -225,6 +225,127 @@ export function bindBack(isRoot) {
       }
       return false;
     },
+  });
+}
+
+function listTextSize(width, labels) {
+  let longest = 1;
+  for (let i = 0; i < labels.length; i += 1) {
+    longest = Math.max(longest, String(labels[i] || "").length);
+  }
+  return Math.min(22, Math.max(14, Math.floor((width - 24) / longest / 0.62)));
+}
+
+function typeRuns(rows) {
+  const runs = [];
+  rows.forEach((row, index) => {
+    const warning = row.color === TEXT_WARNING;
+    const last = runs[runs.length - 1];
+    if (!last || last.warning !== warning) runs.push({ start: index, end: index, warning: warning });
+    else last.end = index;
+  });
+  return runs;
+}
+
+// A list scrolls. The last `pinCount` rows stay on screen, and a row that
+// updates in place stays above the scroll.
+export function scrollList(m, title, rows, pinCount) {
+  paintBase(m);
+  const pin = Math.max(0, Math.min(pinCount || 0, rows.length));
+  const pinned = rows.slice(rows.length - pin);
+  const rest = rows.slice(0, rows.length - pin);
+  const fixed = [];
+  const body = [];
+  rest.forEach((row) => (row.onText ? fixed : body).push(row));
+  const top = m.round ? 28 : SQUARE_STATUS_BAR + 4;
+  const titleH = 34;
+  const sample = place(m, top, titleH, m.width - (m.round ? 8 : 16));
+  const x = sample.x;
+  const w = sample.w;
+  textAt(x, top, w, titleH, title, Math.round(m.width * 0.045), ACCENT);
+  let y = top + titleH + 4;
+  fixed.forEach((row) => {
+    const h = 36;
+    const size = row.fitText ? installationLineSize(w, h, row.label) : Math.round(m.width * 0.038);
+    const node = textAt(x, y, w, h, row.label, size, row.color || TEXT_PRIMARY);
+    if (row.onText) row.onText(node);
+    y += h + 4;
+  });
+  const pinH = 48;
+  const pinGap = 6;
+  const pinSpan = pinned.length ? pinned.length * pinH + (pinned.length - 1) * pinGap : 0;
+  const pinY = m.height - 2 - pinSpan;
+  const listH = (pinned.length ? pinY - 8 : m.height - 8) - y;
+  const itemH = 52;
+  const itemSpace = 6;
+  if (body.length && listH >= itemH) {
+    const textSize = listTextSize(w, body.map((row) => row.label));
+    const tone = styleFor();
+    const textView = (color) => [{
+      x: 8,
+      y: 0,
+      w: Math.max(40, w - 16),
+      h: itemH,
+      key: "text",
+      color: color,
+      text_size: textSize,
+      align_h: hmUI.align.CENTER_H,
+      align_v: hmUI.align.CENTER_V,
+      action: true,
+    }];
+    const itemConfig = [
+      {
+        type_id: 1,
+        item_height: itemH,
+        item_bg_color: tone.normal,
+        item_bg_radius: 14,
+        text_view: textView(tone.text),
+        text_view_count: 1,
+      },
+      {
+        type_id: 2,
+        item_height: itemH,
+        item_bg_color: CANVAS,
+        item_bg_radius: 14,
+        text_view: textView(TEXT_WARNING),
+        text_view_count: 1,
+      },
+    ];
+    const runs = typeRuns(body);
+    const actions = body.map((row) => (typeof row.action === "function" ? row.action : null));
+    const node = hmUI.createWidget(hmUI.widget.SCROLL_LIST, {
+      x: x,
+      y: y,
+      w: w,
+      h: listH,
+      item_space: itemSpace,
+      item_config: itemConfig,
+      item_config_count: itemConfig.length,
+      data_array: body.map((row, index) => ({ text: String(row.label), press: actions[index] ? "1" : "0" })),
+      data_count: body.length,
+      data_type_config: runs.map((run) => ({ start: run.start, end: run.end, type_id: run.warning ? 2 : 1 })),
+      data_type_config_count: runs.length,
+      item_click_func: (_list, index) => {
+        const action = actions[index];
+        if (typeof action === "function") action();
+      },
+    });
+    shellOwned.push(node);
+    body.forEach((row, index) => {
+      if (!row.name) return;
+      console.log(
+        "FORREF_HIT name=" + row.name + " x=" + x + " y=" + (y + index * (itemH + itemSpace)) +
+          " w=" + w + " h=" + itemH + " fit=1"
+      );
+    });
+  }
+  pinned.forEach((row, index) => {
+    const rowY = pinY + index * (pinH + pinGap);
+    if (row.action) button(x, rowY, w, pinH, row.label, row.action, row.fill, row.name, m);
+    else {
+      const node = textAt(x, rowY, w, pinH, row.label, Math.round(m.width * 0.038), row.color || TEXT_PRIMARY);
+      if (row.onText) row.onText(node);
+    }
   });
 }
 

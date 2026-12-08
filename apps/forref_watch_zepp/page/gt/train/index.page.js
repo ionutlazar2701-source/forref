@@ -1,15 +1,13 @@
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { back, push } from "@zos/router";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
-import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
+import { bindBack, clear, logDevice, scrollList } from "../../../utils/chrome";
 import { afterPaint } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
 import { formatTrainingClock, plannedDurationMs, projectTraining } from "../../../utils/training_session";
 import { trainingExecutions, trainingLink, trainingPlans } from "../../../utils/training_store";
 import { syncTraining } from "../../../utils/training_sync";
 import { TEXT_WARNING } from "../../../utils/theme";
-
-const PER_PAGE = 2;
 
 function ask(method, params) {
   const lookup = globalThis.getApp;
@@ -27,7 +25,6 @@ function ask(method, params) {
 
 Page({
   onInit() {
-    this._page = 0;
     this._notice = "";
     this._busy = false;
   },
@@ -55,24 +52,17 @@ Page({
       });
     }
     const items = plans.ok ? plans.items : [];
-    const first = this._page * PER_PAGE;
-    items.slice(first, first + PER_PAGE).forEach((plan, index) => {
+    items.forEach((plan, index) => {
       rows.push({
         label: plan.name + " · " + formatTrainingClock(plannedDurationMs(plan)),
-        name: "train-plan-" + (first + index),
+        name: "train-plan-" + index,
         action: () => push({ url: "page/gt/train-warm/index.page", params: JSON.stringify({ planId: plan.planId }) }),
       });
     });
     if (!items.length) rows.push({ label: t("trainEmpty") });
-    if (first > 0) rows.push({ label: t("receivedPrevious"), action: () => this.turn(-1) });
-    if (first + PER_PAGE < items.length) rows.push({ label: t("receivedNext"), action: () => this.turn(1) });
     rows.push({ label: this._notice || t("trainSync"), name: "train-sync", action: () => this.exchange() });
     rows.push({ label: t("back"), action: () => back() });
-    stack(this._metrics, t("trainTitle"), rows);
-  },
-  turn(delta) {
-    this._page = Math.max(0, this._page + delta);
-    this.paint();
+    scrollList(this._metrics, t("trainTitle"), rows, 2);
   },
   exchange() {
     if (this._busy) return;
