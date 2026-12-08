@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos
 import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
-import { clear, logDevice, setWidgetText, stack } from "../../../utils/chrome";
+import { clear, logDevice, scrollList, setWidgetText, stack } from "../../../utils/chrome";
 import { createDeviceAssociation } from "../../../utils/device_association";
 import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
@@ -382,7 +382,7 @@ Page({
   },
   paintBreakReview(shown, rows, button) {
     const { header, current } = shown;
-    const { team, kind, page } = this.review;
+    const { team, kind } = this.review;
     const typeLabel = (type) => t(type === "GOAL" ? "breakGoals" : "breakCards");
     const home = t("home") + " · " + header.homeName;
     const away = t("away") + " · " + header.awayName;
@@ -399,10 +399,8 @@ Page({
     rows.push({ label: typeLabel(kind) + " · " + (team === header.homeTeamId ? home : away), fitText: true });
     const events = current.firstHalfEvents.filter((event) => event.teamId === team && event.kind === kind);
     if (!events.length) rows.push({ label: t("breakNoEvents") });
-    const size = kind === "CARD" ? 1 : 4;
-    const start = page * size;
     const roster = kind === "CARD" ? teamParticipants(header, team) : [];
-    for (const event of events.slice(start, start + size)) {
+    for (const event of events) {
       const time = event.time || t("timeUnverified");
       if (!event.discipline) rows.push({ label: time + " · " + t("goal"), fitText: true });
       else {
@@ -413,19 +411,14 @@ Page({
           { label: recipient, fitText: true }, { label: t(code), fitText: true });
       }
     }
-    if (start > 0) button(t("receivedPrevious"), () => this.breakReview({ ...this.review, page: page - 1 }));
-    if (start + size < events.length) button(t("receivedNext"), () => this.breakReview({ ...this.review, page: page + 1 }));
   },
   paintTeamEvent(shown, rows, button) {
     const event = this.event;
     const { header, current } = shown;
     const teamName = event.team === header.homeTeamId ? header.homeName : header.awayName;
     rows.push({ label: event.sanction ? teamName + " · " + cardLabel(event.sanction) : teamName, fitText: true });
-    const pageRows = (items, size, render) => {
-      const start = event.page * size;
-      items.slice(start, start + size).forEach(render);
-      if (start > 0) button(t("receivedPrevious"), () => this.teamEvent({ ...event, page: event.page - 1 }));
-      if (start + size < items.length) button(t("receivedNext"), () => this.teamEvent({ ...event, page: event.page + 1 }));
+    const pageRows = (items, render) => {
+      items.forEach(render);
     };
     if (!event.sanction) {
       if (rehearsalActions(current, Date.now()).includes("GOAL")) {
@@ -440,7 +433,7 @@ Page({
         this.teamEvent({ ...event, recipientPage: event.page, page: 0, subject: { kind, participantId } });
       button(t("unnamedOfficial"), () => select(TEAM_OFFICIAL), "rehearsal-unnamed-official");
       const roster = teamParticipants(header, event.team).filter(participantLabel);
-      pageRows(roster, 3, (entry, i) => button(participantLabel(entry),
+      pageRows(roster, (entry, i) => button(participantLabel(entry),
         () => select(PARTICIPANT, entry.participantId), "rehearsal-participant-" + i));
       button(t("unlistedPlayer"), () => select(PARTICIPANT), "rehearsal-unlisted-player");
       return t("cardRecipient");
@@ -449,7 +442,7 @@ Page({
     const selected = teamParticipants(header, event.team).find((entry) => entry.participantId === participantId);
     rows.push({ label: selected ? participantLabel(selected) : t(kind === TEAM_OFFICIAL ? "unnamedOfficial" : "unlistedPlayer"),
       fitText: true });
-    pageRows(disciplineReasons(event.sanction, kind), 4, (code) => button(t(code),
+    pageRows(disciplineReasons(event.sanction, kind), (code) => button(t(code),
       () => this.commit(shown, "DISCIPLINE", event.team, {
         ...event.subject, sanction: event.sanction, code, catalogueVersion: REHEARSAL_LAW12_VERSION,
       }), "rehearsal-reason-" + code));
@@ -479,15 +472,10 @@ Page({
       const cards = Array.isArray(current.cards) ? current.cards : [];
       const record = actions.includes("DISCIPLINE") || actions.includes("GOAL");
       const recent = current.lastDiscipline?.discipline;
-      const reserve = (halfTime ? 1 : 0) + (record ? 2 : 0) + (recent && !halfTime ? 1 : 0);
-      const limit = Math.max(1, 7 - reserve);
       if (recent && !halfTime) rows.push({ label: t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code), fitText: true });
       if (!cards.length) rows.push({ label: t("sanctionsNone"), fitText: true });
       else {
-        const newest = cards.slice().reverse();
-        const shownCards = newest.slice(0, cards.length > limit ? limit - 1 : limit);
-        if (cards.length > limit) rows.push({ label: t("sanctionsCount").replace("{n}", String(cards.length)), fitText: true });
-        for (const card of shownCards) {
+        for (const card of cards.slice().reverse()) {
           const teamName = card.teamId === header.homeTeamId ? header.homeName : header.awayName;
           rows.push({ label: (card.time || t("timeUnverified")) + " · " + teamName + " · " + cardLabel(card.discipline.sanction) + " · " + t(card.discipline.code), fitText: true });
         }
@@ -658,7 +646,11 @@ Page({
     }
     button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT", "BREAK_REVIEW"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
     followRehearsal(this, shown);
-    stack(this.metrics, this.attachCondition(rows, title), rows);
+    const heading = title;
+    if (choice === "TEAM_EVENT" || choice === "BREAK_REVIEW" || (this.carousel && this.sheet === 2)) {
+      this.attachCondition(rows, heading);
+      scrollList(this.metrics, heading, rows, 1);
+    } else stack(this.metrics, this.attachCondition(rows, heading), rows);
     if (this.carousel) {
       breakNode = this.breakNode;
       node = this.clockNode;

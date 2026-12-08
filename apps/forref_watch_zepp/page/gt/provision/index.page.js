@@ -2,7 +2,7 @@ import { getDeviceInfo } from "@zos/device";
 import { closeSync, openSync, O_APPEND, O_CREAT, O_RDWR, O_WRONLY, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from "@zos/fs";
 import { back, push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
-import { bindBack, button, clear, logDevice, paintBase, stack, textAt } from "../../../utils/chrome";
+import { bindBack, button, clear, logDevice, paintBase, scrollList, stack, textAt } from "../../../utils/chrome";
 import { createControlledDocumentFetch } from "../../../utils/controlled_document_fetch";
 import { checkDevice, connectDevice, createDeviceAssociation } from "../../../utils/device_association";
 import { PROVISION_ADMISSION_FILE, PROVISION_ROOT_FILE } from "../../../utils/goal_admission";
@@ -432,12 +432,12 @@ Page({
         } }, backRow,
       ] : [{ label: t("documentStorageUncertain") }, backRow]);
     }
-    const rows = local.ids.slice(local.offset, local.offset + 3).map((matchId, index) => {
+    const rows = local.ids.map((matchId, index) => {
       const header = read(matchId);
       const label = header ? header.homeName + " – " + header.awayName + " · " + (header.halfDurationMs / 60000) + "′"
         : t("documentStorageUncertain");
       return {
-        label: offerLabel({ label }, local.offset + index), name: "provision-local-match-" + index,
+        label: offerLabel({ label }, index), name: "provision-local-match-" + index,
         action: () => {
           if (at !== this._documents || local !== at.local) return;
           local.matchId = matchId;
@@ -446,16 +446,7 @@ Page({
       };
     });
     if (!rows.length) rows.push({ label: t("noReceivedMatches") });
-    for (const [offset, label] of [[local.offset - 3, "receivedPrevious"], [local.offset + 3, "receivedNext"]]) {
-      if (offset >= 0 && offset < local.ids.length) rows.push({
-        label: t(label), action: () => {
-          if (at !== this._documents || local !== at.local) return;
-          local.offset = offset;
-          this.paint();
-        }, name: "provision-" + label,
-      });
-    }
-    stack(m, t("receivedMatches"), [...rows, backRow]);
+    scrollList(m, t("receivedMatches"), [...rows, backRow], 1);
   },
   async requestConfiguration(at, matchId) {
     const app = runningApp();

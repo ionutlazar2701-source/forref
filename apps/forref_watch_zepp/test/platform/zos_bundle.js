@@ -53,15 +53,38 @@ export function createWidget(type, props) {
   const node = {
     type: type,
     props: props,
+    children: [],
     setProperty() {
       return true;
     },
   };
   live.push(node);
+  if (type === "scroll-list" && Array.isArray(props.data_array)) {
+    props.data_array.forEach((item, index) => {
+      const press = item && item.press === "1" && typeof props.item_click_func === "function";
+      const child = {
+        type: "button",
+        props: {
+          text: item.text,
+          click_func: press ? () => props.item_click_func(node, index) : undefined,
+        },
+        setProperty() {
+          return true;
+        },
+      };
+      node.children.push(child);
+      live.push(child);
+    });
+  }
   return node;
 }
 
 export function deleteWidget(node) {
+  const extras = node && Array.isArray(node.children) ? node.children : [];
+  extras.forEach((child) => {
+    const childIndex = live.indexOf(child);
+    if (childIndex >= 0) live.splice(childIndex, 1);
+  });
   const index = live.indexOf(node);
   if (index >= 0) live.splice(index, 1);
 }
@@ -70,6 +93,7 @@ export const widget = {
   FILL_RECT: "fill",
   TEXT: "text",
   BUTTON: "button",
+  SCROLL_LIST: "scroll-list",
   STROKE_RECT: "stroke",
   ARC: "arc",
   IMG: "image",

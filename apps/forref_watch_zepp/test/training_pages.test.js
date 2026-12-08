@@ -57,6 +57,8 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   const session = await import("../utils/training_session.js");
   const saved = store.saveTrainingPlan(plan);
   assert.ok(saved);
+  assert.ok(store.saveTrainingPlan({ ...plan, planId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Sprints" }));
+  assert.ok(store.saveTrainingPlan({ ...plan, planId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Recovery" }));
   assert.equal(session.formatTrainingClock(session.plannedDurationMs(saved)), "30:00");
   globalThis.Page = (spec) => { globalThis.trainPage = spec; };
   await import("../page/gt/train/index.page.js");
@@ -64,6 +66,10 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   globalThis.trainPage.onInit();
   globalThis.trainPage.build();
   assert.ok(labels().some((text) => text.includes("Interval") && text.includes("30:00")));
+  assert.ok(labels().some((text) => text.includes("Sprints")));
+  assert.ok(labels().some((text) => text.includes("Recovery")));
+  assert.equal(labels().includes("NEXT"), false);
+  assert.equal(labels().includes("PREVIOUS"), false);
   assert.equal(labels().includes("SYNCHRONIZE") || labels().includes("NOT SYNCHRONIZED"), true);
   globalThis.Page = (spec) => { globalThis.warmPage = spec; };
   await import("../page/gt/train-warm/index.page.js");

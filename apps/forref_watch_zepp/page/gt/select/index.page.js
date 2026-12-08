@@ -5,7 +5,7 @@ import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
 import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { probeHistoricalFile } from "../../../utils/historical_evidence";
-import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
+import { bindBack, clear, logDevice, scrollList, stack } from "../../../utils/chrome";
 import { recallMatchList, rememberMatchList } from "../../../utils/match_list_view";
 import { afterPaint } from "../../../utils/screen_yield";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
@@ -22,8 +22,6 @@ import { TEXT_WARNING } from "../../../utils/theme";
 
 const receivedFiles = { readFileSync, readdirSync, statSync };
 const receivedDocuments = createReceivedMatchDocuments(receivedFiles);
-const MATCHES_PER_PAGE = 3;
-
 function installationStore() {
   return {
     read() {
@@ -55,7 +53,6 @@ function minutesOf(entry) {
 Page({
   onInit() {
     this._matchId = "";
-    this._listPage = 0;
     this._busy = false;
     this._notice = "";
     this._code = "";
@@ -136,29 +133,20 @@ Page({
     for (const entry of received.matches) {
       if (!assignedIds.has(entry.matchId)) matches.push({ entry, received: true });
     }
-    this._listPage = Math.min(this._listPage, Math.max(0, Math.ceil(matches.length / MATCHES_PER_PAGE) - 1));
-    const first = this._listPage * MATCHES_PER_PAGE;
     const rows = [];
     if (!assigned.ok || received.uncertain || this._notice) {
       rows.push({ label: this._notice || t("matchesKept"), color: TEXT_WARNING });
     } else if (!matches.length) rows.push({ label: t("noVerifiedMatch") });
-    matches.slice(first, first + MATCHES_PER_PAGE).forEach(({ entry, received }, index) => {
+    matches.forEach(({ entry, received }, index) => {
       rows.push({
         label: entry.homeName + "  ·  " + entry.awayName +
           (received ? " · " + t(entry.synchronized ? "rehearsalSynchronized" : "practiceMatch") : ""),
-        name: (received ? "select-received-" : "select-match-") + (first + index),
+        name: (received ? "select-received-" : "select-match-") + index,
         action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
       });
     });
-    if (first > 0) rows.push({ label: t("receivedPrevious"), action: () => this.turnList(-1) });
-    if (first + MATCHES_PER_PAGE < matches.length) rows.push({ label: t("receivedNext"), action: () => this.turnList(1) });
     rows.push({ label: t("back"), action: () => back() });
-    stack(this._metrics, t("matchesList"), rows);
-  },
-  turnList(delta) {
-    this._listPage = Math.max(0, this._listPage + delta);
-    this._notice = "";
-    this.paint();
+    scrollList(this._metrics, t("matchesList"), rows, 1);
   },
   receivedMatches() {
     const ids = receivedDocuments.ids();
