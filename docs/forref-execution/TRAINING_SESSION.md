@@ -12,7 +12,7 @@ On the watch, Train lists the plans already on the watch, with the planned durat
 
 The live screen shows the current activity, the remaining time of a timed block or the elapsed time of a manual block, the repetition when the block is inside a repeat, and the next block with its planned duration. Timed blocks advance from the stored start and pause times. A manual block advances only after Block done. Pause and resume are one tap. End session asks for a second tap. Ending early is stored as ended early and is not described as a completed plan. The summary replaces the live screen. It shows the recorded active time, the completed and total blocks, the repetitions reached, and that status. Back leaves the summary. The file remains after the app is opened again.
 
-The summary and the plan list both offer Synchronize on the existing phone link. Repeating that synchronization does not insert a second copy of the same execution. A different body for the same execution id is refused. Training History shows the snapshot from the execution. Heart rate, GPS route, distance, and speed stay labeled unavailable. This path does not read those sensors and does not invent measurements.
+The summary and the plan list both offer Synchronize on the existing phone link. The phone confirms the specific session by name, completion, and recorded time, and keeps that snapshot in Training History. Repeating that synchronization does not insert a second copy. A different body for the same execution id is refused and stays on the watch. After the phone confirms the same execution, the watch deletes that session and keeps the plan. Heart rate, GPS route, distance, and speed stay labeled unavailable. This path does not read those sensors and does not invent measurements.
 
 One session can be open. While it is open, the plan preview offers Resume instead of a second Start. After it ends, the same plan can be started again as a separate execution.
 
@@ -58,7 +58,7 @@ On a physical Amazfit Bip 6 and the paired phone:
 4. Turn the screen off during a block, wake it, and confirm the block and remaining time match the time that passed.
 5. Complete one session. End a second session early and confirm the summary does not say the plan was completed.
 6. Restart the watch app and confirm the saved result is still there.
-7. Reconnect and synchronize. Confirm Training History shows that execution against the plan that ran. Synchronize again and confirm there is still one copy.
+7. Reconnect and synchronize. Confirm the phone names that session, says whether it was completed or ended early, and shows the recorded time. Confirm the watch then removes that session and keeps the plan. Synchronize again and confirm History still has one copy.
 8. Edit the plan name, save it, and confirm the older history row keeps the previous name.
 9. Run the same plan a second time and confirm History has two executions.
 10. Confirm heart rate, route, distance, and speed remain unavailable.

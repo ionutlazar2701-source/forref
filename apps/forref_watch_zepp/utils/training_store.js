@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
 import { readExchangeFile } from "./exchange_file.js";
 import { parseTrainingExecution, parseTrainingPlan } from "./training_session.js";
 
@@ -78,6 +78,18 @@ export function saveTrainingExecution(execution) {
   if (!parsed) return null;
   const path = "data://" + EXEC_PREFIX + parsed.executionId + ".json";
   return writeText(path, JSON.stringify(parsed)) ? parsed : null;
+}
+
+export function removeTrainingExecution(executionId) {
+  if (typeof executionId !== "string" || !UUID.test(executionId)) return false;
+  const path = "data://" + EXEC_PREFIX + executionId + ".json";
+  if (!readText(path)) return true;
+  try {
+    rmSync({ path: path });
+  } catch (err) {
+    return false;
+  }
+  return readText(path) == null;
 }
 
 export function trainingExecution(executionId) {

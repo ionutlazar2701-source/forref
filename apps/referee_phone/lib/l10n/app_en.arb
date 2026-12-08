@@ -309,5 +309,10 @@
   "trainingSpeedUnavailable": "Speed unavailable",
   "trainingRemove": "Remove",
   "trainingManual": "Manual advance",
-  "trainingUncertain": "This session cannot be shown. The stored record is uncertain."
+  "trainingUncertain": "This session cannot be shown. The stored record is uncertain.",
+  "trainingSyncedCompleted": "{name} was completed and synchronized. Recorded {clock}.",
+  "@trainingSyncedCompleted": {"placeholders": {"name": {"type": "String"}, "clock": {"type": "String"}}},
+  "trainingSyncedEarly": "{name} was ended early and synchronized. Recorded {clock}.",
+  "@trainingSyncedEarly": {"placeholders": {"name": {"type": "String"}, "clock": {"type": "String"}}},
+  "trainingSyncedFromWatch": "Synchronized from the watch"
 }

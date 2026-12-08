@@ -54,7 +54,19 @@ class TrainingExchange {
     if (normalized == null) return _refuse('message');
     final disposition = store.saveExecution(normalized);
     if (disposition == 'received' || disposition == 'duplicate') {
-      return {'ok': true, 'disposition': disposition, 'executionId': normalized['executionId']};
+      final end = normalized['end'];
+      final at = end is Map ? end['atUtc'] : null;
+      final view = at is int ? projectTraining(normalized, at) : const <String, Object?>{};
+      return {
+        'ok': true,
+        'synced': true,
+        'disposition': disposition,
+        'executionId': normalized['executionId'],
+        'planName': normalized['planName'],
+        'planHash': normalized['planHash'],
+        'reason': end is Map ? end['reason'] : null,
+        'activeMs': view['activeMs'] is int ? view['activeMs'] : 0,
+      };
     }
     return _refuse(disposition);
   }

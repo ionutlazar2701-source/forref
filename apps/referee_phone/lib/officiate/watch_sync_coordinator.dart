@@ -42,6 +42,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
   final _voice = VoiceTranscript(transcribe: readClosedCard);
   final rehearsalReceipts = ValueNotifier<int>(0);
   final trainingReceipts = ValueNotifier<int>(0);
+  final trainingSyncReceipt = ValueNotifier<TrainingSyncReceipt?>(null);
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
   String link = 'unpaired';
@@ -193,7 +194,11 @@ class WatchSyncCoordinator extends ChangeNotifier {
       final exchange = _training;
       if (_closed || exchange == null) return Future.value(_deliveryDisabled);
       final result = exchange.handle(body);
-      if (!_closed && result['ok'] == true) trainingReceipts.value++;
+      if (!_closed && result['ok'] == true) {
+        final receipt = TrainingSyncReceipt.fromReply(result);
+        if (receipt != null) trainingSyncReceipt.value = receipt;
+        trainingReceipts.value++;
+      }
       return Future.value(result);
     });
     gateway.register(WatchTransportRoute.rehearsalReturn, (body) {
@@ -403,6 +408,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
     await _gateway?.close();
     rehearsalReceipts.dispose();
     trainingReceipts.dispose();
+    trainingSyncReceipt.dispose();
   }
 }
 
@@ -411,3 +417,35 @@ const _deliveryDisabled = <String, Object?>{
   'disposition': 'refused',
   'reason': 'disabled',
 };
+
+/// The phone's confirmation for one finished training session.
+class TrainingSyncReceipt {
+  const TrainingSyncReceipt({
+    required this.executionId,
+    required this.planName,
+    required this.reason,
+    required this.activeMs,
+  });
+
+  final String executionId;
+  final String planName;
+  final String reason;
+  final int activeMs;
+
+  static TrainingSyncReceipt? fromReply(Map<String, Object?> result) {
+    if (result['synced'] != true) return null;
+    final id = result['executionId'];
+    final name = result['planName'];
+    final reason = result['reason'];
+    final active = result['activeMs'];
+    if (id is! String || name is! String || name.trim().isEmpty) return null;
+    if (reason is! String || (reason != 'completed' && reason != 'ended-early')) return null;
+    if (active is! int || active < 0) return null;
+    return TrainingSyncReceipt(
+      executionId: id,
+      planName: name,
+      reason: reason,
+      activeMs: active,
+    );
+  }
+}

@@ -135,6 +135,18 @@ test("Train lists a stored plan and a restarted session shows the block that tim
         onCall() {},
         request(message) {
           calls.push(message.method);
+          const execution = message.params && message.params.execution;
+          if (execution) {
+            return Promise.resolve({
+              ok: true,
+              synced: true,
+              disposition: "received",
+              executionId: execution.executionId,
+              planHash: execution.planHash,
+              planName: execution.planName,
+              reason: execution.end.reason,
+            });
+          }
           return Promise.resolve({ ok: true, plans: [], hashes: [] });
         },
       };
@@ -143,11 +155,30 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   clickLabel("SYNCHRONIZE");
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(calls.includes("WATCH_TRANSPORT_TRAINING_RESULT_V1"));
-  assert.ok(labels().includes("SYNCHRONIZED"));
+  assert.ok(labels().includes("SAVED ON PHONE"));
+  assert.ok(labels().includes("REMOVED FROM WATCH"));
+  assert.ok(labels().includes("BACK"));
   assert.equal(backs.length, 1);
+  assert.equal(store.trainingExecution(first.executionId), null);
+  assert.equal(store.trainingExecution(second.executionId), null);
+  assert.equal(store.trainingPlan(saved.planId).name, "Interval");
+
+  const heldId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  const held = session.endTraining(session.startTraining(saved, heldId, Date.now()), Date.now() + 1000, "ended-early");
+  assert.ok(store.saveTrainingExecution(held));
+  const sync = await import("../utils/training_sync.js");
+  const refused = await sync.syncTraining(() => Promise.resolve({ ok: true, plans: [], hashes: [] }));
+  assert.equal(refused.ok, false);
+  assert.equal(store.trainingExecution(heldId).planName, "Interval");
+  const mismatched = await sync.syncTraining((method, params) => Promise.resolve(params && params.execution
+    ? { ok: true, synced: true, disposition: "received", executionId: "00000000-0000-4000-8000-000000000000", planHash: params.execution.planHash }
+    : { ok: true, plans: [], hashes: [] }));
+  assert.equal(mismatched.ok, false);
+  assert.equal(store.trainingExecution(heldId).end.reason, "ended-early");
 
   store.saveTrainingPlan(plan);
   const renamed = store.saveTrainingPlan({ ...saved, name: "Changed", revision: 2 });
-  assert.equal(store.trainingExecution(second.executionId).planName, "Interval");
   assert.equal(renamed.name, "Changed");
+  assert.equal(store.trainingPlan(saved.planId).name, "Changed");
+  assert.equal(store.trainingExecution(heldId).planName, "Interval");
 });

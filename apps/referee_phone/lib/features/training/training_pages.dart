@@ -66,6 +66,15 @@ class _TrainingPageState extends State<TrainingPage> {
       ),
       body: ListView(
         children: [
+          if (AppScope.of(context).sync.trainingSyncReceipt.value case final receipt?)
+            ListTile(
+              leading: const Icon(Icons.check_circle_outline),
+              title: Text(
+                receipt.reason == 'completed'
+                    ? l10n.trainingSyncedCompleted(receipt.planName, formatTrainingClock(receipt.activeMs))
+                    : l10n.trainingSyncedEarly(receipt.planName, formatTrainingClock(receipt.activeMs)),
+              ),
+            ),
           ListTile(
             title: Text(l10n.trainingNew),
             onTap: () => _open(const TrainingEditRequest()),
@@ -97,8 +106,35 @@ String _watchLabel(AppLocalizations l10n, TrainingStore? store, String planId) {
   };
 }
 
-class TrainingHistoryPage extends StatelessWidget {
+class TrainingHistoryPage extends StatefulWidget {
   const TrainingHistoryPage({super.key});
+
+  @override
+  State<TrainingHistoryPage> createState() => _TrainingHistoryPageState();
+}
+
+class _TrainingHistoryPageState extends State<TrainingHistoryPage> {
+  ValueNotifier<int>? _receipts;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final receipts = AppScope.of(context).sync.trainingReceipts;
+    if (!identical(_receipts, receipts)) {
+      _receipts?.removeListener(_refresh);
+      _receipts = receipts..addListener(_refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    _receipts?.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +179,7 @@ class _HistoryTile extends StatelessWidget {
         if (!reliable)
           ListTile(title: Text(l10n.trainingUncertain))
         else ...[
+          ListTile(title: Text(l10n.trainingSyncedFromWatch)),
           ListTile(title: Text(l10n.trainingRecorded(formatTrainingClock(view['activeMs'] as int? ?? 0)))),
           ListTile(title: Text(l10n.trainingBlocks(view['completedSteps'] as int? ?? 0, view['totalSteps'] as int? ?? 0))),
           ListTile(title: Text(l10n.trainingRepetitionsDone(view['repeatDone'] as int? ?? 0, view['repeatSeen'] as int? ?? 0))),

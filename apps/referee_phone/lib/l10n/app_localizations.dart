@@ -1447,6 +1447,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This session cannot be shown. The stored record is uncertain.'**
   String get trainingUncertain;
+
+  /// No description provided for @trainingSyncedCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was completed and synchronized. Recorded {clock}.'**
+  String trainingSyncedCompleted(String name, String clock);
+
+  /// No description provided for @trainingSyncedEarly.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was ended early and synchronized. Recorded {clock}.'**
+  String trainingSyncedEarly(String name, String clock);
+
+  /// No description provided for @trainingSyncedFromWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Synchronized from the watch'**
+  String get trainingSyncedFromWatch;
 }
 
 class _AppLocalizationsDelegate

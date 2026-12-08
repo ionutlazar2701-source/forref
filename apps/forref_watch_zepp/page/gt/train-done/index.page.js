@@ -35,6 +35,8 @@ Page({
     this._executionId = readId(params);
     this._notice = "";
     this._busy = false;
+    this._saved = false;
+    this._summary = null;
   },
   build() {
     this._metrics = logDevice("train-done");
@@ -45,29 +47,50 @@ Page({
     clear();
     const session = trainingExecution(this._executionId);
     const view = session && session.end && projectTraining(session, session.end.atUtc);
-    if (!session || !view || !view.ok || !session.end) {
+    if (session && view && view.ok && session.end) {
+      const status = session.end.reason === "completed" ? t("trainComplete") : t("trainEndedEarly");
+      this._summary = {
+        planName: session.planName,
+        status: status,
+        warning: session.end.reason !== "completed",
+        recorded: t("trainRecorded") + " " + formatTrainingClock(view.activeMs),
+        blocks: t("trainBlocks") + " " + view.completedSteps + "/" + view.totalSteps,
+        reps: view.repeatSeen ? t("trainRep") + " " + view.repeatDone + "/" + view.repeatSeen : t("trainBody"),
+      };
+    }
+    const summary = this._summary;
+    if (!summary) {
       stack(this._metrics, t("trainDone"), [
         { label: t("trainUncertain"), color: TEXT_WARNING },
         { label: t("back"), action: () => back() },
       ]);
       return;
     }
-    const status = session.end.reason === "completed" ? t("trainComplete") : t("trainEndedEarly");
-    stack(this._metrics, session.planName, [
-      { label: status, color: session.end.reason === "completed" ? undefined : TEXT_WARNING },
-      { label: t("trainRecorded") + " " + formatTrainingClock(view.activeMs) },
-      { label: t("trainBlocks") + " " + view.completedSteps + "/" + view.totalSteps },
-      { label: view.repeatSeen ? t("trainRep") + " " + view.repeatDone + "/" + view.repeatSeen : t("trainBody") },
-      { label: this._notice || t("trainSync"), name: "train-sync", action: () => this.exchange() },
-      { label: t("back"), name: "train-done-back", action: () => back() },
-    ]);
+    const rows = [
+      { label: summary.status, color: summary.warning ? TEXT_WARNING : undefined },
+      { label: summary.recorded },
+      { label: summary.blocks },
+      { label: summary.reps },
+    ];
+    if (this._saved) {
+      rows.push({ label: t("trainSavedPhone") });
+      rows.push({ label: t("trainRemoved") });
+    } else {
+      rows.push({ label: this._notice || t("trainSync"), name: "train-sync", action: () => this.exchange() });
+    }
+    rows.push({ label: t("back"), name: "train-done-back", action: () => back() });
+    stack(this._metrics, summary.planName, rows);
   },
   exchange() {
-    if (this._busy) return;
+    if (this._busy || this._saved) return;
     this._busy = true;
-    syncTraining(ask).then((synced) => {
+    syncTraining(ask).then((result) => {
+      const mine = result && Array.isArray(result.sessions)
+        ? result.sessions.find((item) => item.executionId === this._executionId)
+        : null;
       this._busy = false;
-      this._notice = synced ? t("trainSyncDone") : t("trainSyncWait");
+      if (mine && mine.removed) this._saved = true;
+      else this._notice = t("trainSyncWait");
       this.paint();
     });
   },

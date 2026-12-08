@@ -82,9 +82,9 @@ Page({
       return;
     }
     this._busy = true;
-    syncTraining(ask).then((synced) => {
+    syncTraining(ask).then((result) => {
       this._busy = false;
-      this._notice = synced ? t("trainSyncDone") : t("trainSyncWait");
+      this._notice = result && result.ok ? t("trainSyncDone") : t("trainSyncWait");
       this.paint();
     });
   },

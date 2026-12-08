@@ -755,4 +755,17 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get trainingUncertain =>
       'Sesiunea nu poate fi afișată. Înregistrarea stocată este nesigură.';
+
+  @override
+  String trainingSyncedCompleted(String name, String clock) {
+    return '$name a fost completat și sincronizat. Înregistrat $clock.';
+  }
+
+  @override
+  String trainingSyncedEarly(String name, String clock) {
+    return '$name a fost încheiat devreme și sincronizat. Înregistrat $clock.';
+  }
+
+  @override
+  String get trainingSyncedFromWatch => 'Sincronizat de pe ceas';
 }

@@ -1,5 +1,6 @@
 import { trainingHash } from "./training_session.js";
 import {
+  removeTrainingExecution,
   saveTrainingPlan,
   trainingExecutions,
   trainingLink,
@@ -7,9 +8,16 @@ import {
 } from "./training_store.js";
 import { TRAINING_PULL, TRAINING_RESULT, TRAINING_STORED } from "./training_wire.js";
 
+function confirmed(execution, reply) {
+  return !!(reply && reply.ok === true && reply.synced === true &&
+    reply.executionId === execution.executionId &&
+    reply.planHash === execution.planHash &&
+    (reply.disposition === "received" || reply.disposition === "duplicate"));
+}
+
 export function syncTraining(ask) {
   const link = trainingLink();
-  if (!link || typeof ask !== "function") return Promise.resolve(false);
+  if (!link || typeof ask !== "function") return Promise.resolve({ ok: false, sessions: [] });
   const scope = () => ({
     requestId: trainingRequestId(),
     associationId: link.associationId,
@@ -45,11 +53,23 @@ export function syncTraining(ask) {
     })
     .then((plansStored) => {
       const finished = (trainingExecutions().items || []).filter((item) => item.end);
-      let chain = Promise.resolve(true);
+      const sessions = [];
+      let removedAll = true;
+      let chain = Promise.resolve();
       finished.forEach((execution) => {
-        chain = chain.then((ok) => ask(TRAINING_RESULT, { ...scope(), execution: execution }).then((reply) => ok && !!(reply && reply.ok)));
+        chain = chain.then(() => ask(TRAINING_RESULT, { ...scope(), execution: execution }).then((reply) => {
+          const accepted = confirmed(execution, reply);
+          const removed = accepted && removeTrainingExecution(execution.executionId);
+          if (!removed) removedAll = false;
+          sessions.push({
+            executionId: execution.executionId,
+            planName: execution.planName,
+            reason: execution.end && execution.end.reason,
+            removed: removed,
+          });
+        }));
       });
-      return chain.then((synced) => plansStored && synced);
+      return chain.then(() => ({ ok: plansStored && removedAll, sessions: sessions }));
     })
-    .catch(() => false);
+    .catch(() => ({ ok: false, sessions: [] }));
 }

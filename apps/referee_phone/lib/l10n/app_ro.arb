@@ -239,5 +239,8 @@
   "trainingSpeedUnavailable": "Viteză indisponibilă",
   "trainingRemove": "Elimină",
   "trainingManual": "Avans manual",
-  "trainingUncertain": "Sesiunea nu poate fi afișată. Înregistrarea stocată este nesigură."
+  "trainingUncertain": "Sesiunea nu poate fi afișată. Înregistrarea stocată este nesigură.",
+  "trainingSyncedCompleted": "{name} a fost completat și sincronizat. Înregistrat {clock}.",
+  "trainingSyncedEarly": "{name} a fost încheiat devreme și sincronizat. Înregistrat {clock}.",
+  "trainingSyncedFromWatch": "Sincronizat de pe ceas"
 }

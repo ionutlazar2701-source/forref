@@ -751,4 +751,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get trainingUncertain =>
       'This session cannot be shown. The stored record is uncertain.';
+
+  @override
+  String trainingSyncedCompleted(String name, String clock) {
+    return '$name was completed and synchronized. Recorded $clock.';
+  }
+
+  @override
+  String trainingSyncedEarly(String name, String clock) {
+    return '$name was ended early and synchronized. Recorded $clock.';
+  }
+
+  @override
+  String get trainingSyncedFromWatch => 'Synchronized from the watch';
 }
