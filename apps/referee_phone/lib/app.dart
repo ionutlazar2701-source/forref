@@ -138,7 +138,7 @@ class _RefereeAppState extends State<RefereeApp> with WidgetsBindingObserver {
             ),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             onGenerateRoute: AppRouter.onGenerateRoute,
-            initialRoute: AppRouter.matches,
+            initialRoute: AppRouter.home,
           ),
         );
       },

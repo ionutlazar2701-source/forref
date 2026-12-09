@@ -13,6 +13,7 @@ import '../../account/watch_activity.dart';
 import '../../app_scope.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/match_labels.dart';
+import 'watch_status_ui.dart';
 import '../../routing/app_router.dart';
 import '../../training/training_session.dart';
 import '../../training/training_store.dart';
@@ -138,7 +139,7 @@ class _MyAccountPageState extends State<MyAccountPage> {
                         _entry(
                             Icons.warning_amber_outlined,
                             l.accountDiagnostics,
-                            () => _open(const _DiagnosticsPage())),
+                            () => _open(const DiagnosticsPage())),
                     ]);
               }),
           _heading(context, l.accountPersonal),
@@ -157,10 +158,10 @@ class _MyAccountPageState extends State<MyAccountPage> {
           _entry(Icons.backup_outlined, l.accountBackup,
               () => _open(const _BackupPage())),
           _entry(Icons.health_and_safety_outlined, l.accountDiagnostics,
-              () => _open(const _DiagnosticsPage())),
+              () => _open(const DiagnosticsPage())),
           _heading(context, l.accountSupport),
           _entry(Icons.menu_book_outlined, l.accountGuide,
-              () => _open(const _FieldGuidePage())),
+              () => _open(const FieldGuidePage())),
           _entry(Icons.help_outline, l.accountSupport,
               () => _open(const _SupportPage())),
           _entry(Icons.info_outline, l.accountAbout,

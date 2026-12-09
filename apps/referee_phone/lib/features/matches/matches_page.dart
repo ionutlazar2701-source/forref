@@ -8,11 +8,14 @@ import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/routing/app_router.dart';
 
 import 'match_review.dart';
+import 'new_match.dart';
 
-enum _MatchFilter { all, upcoming, recorded }
+enum MatchListFilter { all, upcoming, recorded }
 
 class MatchesPage extends StatefulWidget {
-  const MatchesPage({super.key});
+  const MatchesPage({super.key, this.filter = MatchListFilter.all});
+
+  final MatchListFilter filter;
 
   @override
   State<MatchesPage> createState() => _MatchesPageState();
@@ -21,7 +24,7 @@ class MatchesPage extends StatefulWidget {
 class _MatchesPageState extends State<MatchesPage> {
   List<MatchReview> _matches = const [];
   final _search = TextEditingController();
-  _MatchFilter _filter = _MatchFilter.all;
+  late MatchListFilter _filter = widget.filter;
   bool _loading = true;
   bool _failed = false;
   bool _creating = false;
@@ -64,27 +67,15 @@ class _MatchesPageState extends State<MatchesPage> {
 
   Future<void> _newMatch() async {
     if (_creating) return;
-    final database = AppScope.of(context).database;
     setState(() => _creating = true);
-    try {
-      final match = await database.createMatchDraft(DateTime.now());
-      if (!mounted) return;
-      await Navigator.of(context)
-          .pushNamed(AppRouter.matchSetup, arguments: match.matchId);
-      if (mounted) {
-        _search.clear();
-        _filter = _MatchFilter.all;
-        await _reload();
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).matchSaveFailed)),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _creating = false);
+    final opened = await openNewMatchSetup(context);
+    if (!mounted) return;
+    if (opened) {
+      _search.clear();
+      _filter = MatchListFilter.all;
+      await _reload();
     }
+    if (mounted) setState(() => _creating = false);
   }
 
   Future<void> _open(Match match) async {
@@ -110,9 +101,9 @@ class _MatchesPageState extends State<MatchesPage> {
             );
     return matchesText &&
         switch (_filter) {
-          _MatchFilter.all => true,
-          _MatchFilter.upcoming => !review.isRecorded,
-          _MatchFilter.recorded => review.isRecorded,
+          MatchListFilter.all => true,
+          MatchListFilter.upcoming => !review.isRecorded,
+          MatchListFilter.recorded => review.isRecorded,
         };
   }
 
@@ -130,26 +121,14 @@ class _MatchesPageState extends State<MatchesPage> {
       });
     final recorded = visible.where((review) => review.isRecorded).toList();
     final labels = {
-      _MatchFilter.all: l10n.allMatches,
-      _MatchFilter.upcoming: l10n.upcomingMatches,
-      _MatchFilter.recorded: l10n.recordedMatches,
+      MatchListFilter.all: l10n.allMatches,
+      MatchListFilter.upcoming: l10n.upcomingMatches,
+      MatchListFilter.recorded: l10n.recordedMatches,
     };
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.matchesTitle),
         actions: [
-          IconButton(
-            tooltip: l10n.trainingTitle,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRouter.trainingPath),
-            icon: const Icon(Icons.fitness_center_outlined),
-          ),
-          IconButton(
-            tooltip: l10n.perfTitle,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRouter.performancePath),
-            icon: const Icon(Icons.insights_outlined),
-          ),
           IconButton(
             tooltip: l10n.accountSync,
             onPressed: () =>

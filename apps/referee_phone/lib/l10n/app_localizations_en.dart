@@ -2555,4 +2555,127 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountTopSpeed => 'Top speed';
+
+  @override
+  String get homeTitle => 'Home';
+
+  @override
+  String get homeTrain => 'Train';
+
+  @override
+  String get homeMorning => 'Good morning';
+
+  @override
+  String get homeAfternoon => 'Good afternoon';
+
+  @override
+  String get homeEvening => 'Good evening';
+
+  @override
+  String get homePrimary => 'Next action';
+
+  @override
+  String get homeUpcoming => 'Upcoming Activities';
+
+  @override
+  String get homeWeek => 'This Week';
+
+  @override
+  String get homeRecent => 'Recent Activity';
+
+  @override
+  String get homeNone => 'No scheduled or recorded activity on this phone.';
+
+  @override
+  String get homeSourcesUnavailable => 'Some local information could not be verified.';
+
+  @override
+  String get homeNoUpcoming => 'No upcoming activity is scheduled.';
+
+  @override
+  String get homeNoRecent => 'No recorded activity is available.';
+
+  @override
+  String get homeWatchStatus => 'Watch Status';
+
+  @override
+  String get homeNoWatch => 'No Watch Configured';
+
+  @override
+  String get homeMatchStatus => 'View Match Status';
+
+  @override
+  String get homeViewMatch => 'View Match';
+
+  @override
+  String get homeSetup => 'Complete Match Setup';
+
+  @override
+  String get homeViewUpcoming => 'View Upcoming Matches';
+
+  @override
+  String get homeReviewTransfer => 'Review Transfer';
+
+  @override
+  String get homeScheduleMatch => 'Scheduled match';
+
+  @override
+  String get homeScheduleTrain => 'Scheduled training';
+
+  @override
+  String get homeDayOnly => 'Date set · time unavailable';
+
+  @override
+  String get homeWatchSnapshot => 'Latest Watch record available on this phone. Current match state and time are unverified.';
+
+  @override
+  String get homeInProgress => 'In progress at last record';
+
+  @override
+  String get homeUnfinished => 'Match remains unfinished in the available records';
+
+  @override
+  String get homeFullTime => 'Playing periods ended · finish unconfirmed';
+
+  @override
+  String get homeLatestEvidence => 'Latest recorded evidence';
+
+  @override
+  String get homeResultDateUnavailable => 'Recorded date unavailable';
+
+  @override
+  String get homeRecordedWarmup => 'Recorded warm-ups';
+
+  @override
+  String get homeIndependent => 'Independent training sessions';
+
+  @override
+  String get homeViewProgress => 'View Weekly Progress';
+
+  @override
+  String get homeNoDayActivity => 'No activity recorded or scheduled for this day.';
+
+  @override
+  String get homeScheduled => 'Scheduled';
+
+  @override
+  String get homeRecorded => 'Recorded';
+
+  @override
+  String get homeReviewMatch => 'Review Match Results';
+
+  @override
+  String get homeReviewTraining => 'Review Training Results';
+
+  @override
+  String get homeReviewWarmup => 'View Warm-up Results';
+
+  @override
+  String get homeReadSetUp => 'Open a draft to complete its schedule.';
+
+  @override
+  String get homePartialMeasurements => 'Distance coverage';
+
+  @override
+  String get homeTransferLimit => 'Watch storage confirmation is not available for this match document.';
 }

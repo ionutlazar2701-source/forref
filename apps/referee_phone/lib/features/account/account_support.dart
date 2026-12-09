@@ -1,13 +1,13 @@
 part of 'account_page.dart';
 
-class _FieldGuidePage extends StatefulWidget {
-  const _FieldGuidePage();
+class FieldGuidePage extends StatefulWidget {
+  const FieldGuidePage({super.key});
 
   @override
-  State<_FieldGuidePage> createState() => _FieldGuidePageState();
+  State<FieldGuidePage> createState() => FieldGuidePageState();
 }
 
-class _FieldGuidePageState extends State<_FieldGuidePage> {
+class FieldGuidePageState extends State<FieldGuidePage> {
   String _query = '';
 
   @override
@@ -62,7 +62,7 @@ class _FieldGuidePageState extends State<_FieldGuidePage> {
                                 Icons.health_and_safety_outlined,
                                 _l(context).accountDiagnostics,
                                 () => _push<void>(
-                                    context, const _DiagnosticsPage())),
+                                    context, const DiagnosticsPage())),
                         ])))),
     ]);
   }
@@ -76,7 +76,7 @@ class _SupportPage extends StatelessWidget {
     final l = _l(context);
     return _page(context, l.accountSupport, [
       _entry(Icons.menu_book_outlined, l.accountGuide,
-          () => _push<void>(context, const _FieldGuidePage())),
+          () => _push<void>(context, const FieldGuidePage())),
       _entry(
           Icons.help_outline,
           l.accountTroubleshoot,
@@ -95,10 +95,10 @@ class _SupportPage extends StatelessWidget {
                             Icons.health_and_safety_outlined,
                             l.accountDiagnostics,
                             () =>
-                                _push<void>(context, const _DiagnosticsPage())),
+                                _push<void>(context, const DiagnosticsPage())),
                       ])))),
       _entry(Icons.health_and_safety_outlined, l.accountDiagnostics,
-          () => _push<void>(context, const _DiagnosticsPage())),
+          () => _push<void>(context, const DiagnosticsPage())),
       _value(l.accountContact, l.accountNotEstablished),
     ]);
   }

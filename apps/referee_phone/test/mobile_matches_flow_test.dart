@@ -32,6 +32,9 @@ void main() {
       await db.listNewestFirst();
     });
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Matches'));
+    await tester.runAsync(() => db.listNewestFirst());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New Match'));
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)));

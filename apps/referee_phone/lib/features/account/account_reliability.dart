@@ -251,14 +251,14 @@ Future<_AccountHealth> _runAvailableChecks(AppScope scope) async {
       trainings: trainingCount);
 }
 
-class _DiagnosticsPage extends StatefulWidget {
-  const _DiagnosticsPage();
+class DiagnosticsPage extends StatefulWidget {
+  const DiagnosticsPage({super.key});
 
   @override
-  State<_DiagnosticsPage> createState() => _DiagnosticsPageState();
+  State<DiagnosticsPage> createState() => DiagnosticsPageState();
 }
 
-class _DiagnosticsPageState extends State<_DiagnosticsPage> {
+class DiagnosticsPageState extends State<DiagnosticsPage> {
   Future<_AccountHealth>? _health;
   bool _checking = false;
 
@@ -363,7 +363,7 @@ class _DiagnosticsPageState extends State<_DiagnosticsPage> {
                         status: label,
                       ))),
               _entry(Icons.menu_book_outlined, l.accountGuide,
-                  () => _push<void>(context, const _FieldGuidePage())),
+                  () => _push<void>(context, const FieldGuidePage())),
             ]);
           },
         ));

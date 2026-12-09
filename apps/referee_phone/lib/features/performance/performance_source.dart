@@ -6,6 +6,7 @@ import '../../app_scope.dart';
 import '../../infrastructure/database/local_match_database.dart';
 import '../../infrastructure/match_preparation/match_preparation.dart';
 import '../../training/training_review.dart';
+import '../../training/training_store.dart';
 import '../matches/match_review.dart';
 import 'performance_match_events.dart';
 import 'performance_projection.dart';
@@ -14,8 +15,15 @@ class PerformanceSource {
   const PerformanceSource(this.scope);
   final AppScope scope;
 
-  Future<PerformanceSnapshot> load() async {
-    final store = scope.sync.trainingStore;
+  ({
+    List<SavedTraining>? catalog,
+    List<TrainingEvidence>? records,
+    List<WarmupAssignment>? assignments,
+    Map<String, String>? links,
+  }) readTrainingActivity() {
+    final root = scope.storageRoot;
+    final store =
+        scope.sync.trainingStore ?? (root == null ? null : TrainingStore(root));
     final catalog = _read(() => store?.readCatalog());
     final plans = {for (final plan in catalog ?? []) plan.id: plan};
     final executions = _read(() => store?.readExecutions());
@@ -24,8 +32,8 @@ class PerformanceSource {
       return TrainingEvidence(
           recording, plans[recording.planId]?.categoryFor(row['planHash']));
     }).toList();
+    final assignments = _read(() => store?.readWarmups());
     final links = _read(() {
-      final assignments = store?.readWarmups();
       if (assignments == null) return null;
       final records = {
         for (final row in executions ?? []) row['executionId']: row
@@ -45,6 +53,16 @@ class PerformanceSource {
       }
       return linked;
     });
+    return (
+      catalog: catalog,
+      records: training,
+      assignments: assignments,
+      links: links
+    );
+  }
+
+  Future<PerformanceSnapshot> load() async {
+    final training = readTrainingActivity();
     List<MatchEvidence>? matches;
     var partiallyRead = false;
     try {
@@ -69,11 +87,11 @@ class PerformanceSource {
       matches = null;
     }
     return PerformanceSnapshot(
-      training: training,
-      warmups: links,
+      training: training.records,
+      warmups: training.links,
       matches: matches,
       matchesPartiallyRead: partiallyRead,
-      categoriesReadable: catalog != null,
+      categoriesReadable: training.catalog != null,
     );
   }
 
@@ -81,9 +99,10 @@ class PerformanceSource {
     final preparation = await scope.database.readPreparation(fixture.matchId);
     final document =
         await scope.database.hasMatchDocumentScope(fixture.matchId);
-    final legacyPlayed = !document &&
-        (fixture.events.isNotEmpty ||
-            fixture.periods.any((period) => period.startedAt != null));
+    final legacyPlayed = hasMatchParticipation(fixture,
+        hasDocumentScope: document,
+        committedStart: false,
+        hasOfficialHistory: false);
     final role = switch (preparation?.role) {
       RefereeRole.referee => PerformanceRole.referee,
       RefereeRole.assistant1 ||

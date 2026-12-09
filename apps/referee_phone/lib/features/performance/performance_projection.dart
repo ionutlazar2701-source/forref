@@ -1,7 +1,7 @@
 import '../../training/training_review.dart';
 import '../../training/training_store.dart';
 
-enum PerformancePeriod { fourWeeks, eightWeeks, season }
+enum PerformancePeriod { fourWeeks, eightWeeks, season, currentWeek }
 
 enum PerformanceRole { referee, assistant, other, unknown }
 
@@ -38,14 +38,24 @@ class PerformanceRange {
   }
 
   factory PerformanceRange.recent(PerformancePeriod period, DateTime today) {
+    if (period == PerformancePeriod.currentWeek) {
+      return PerformanceRange.currentWeek(today);
+    }
     final days = switch (period) {
       PerformancePeriod.fourWeeks => 28,
       PerformancePeriod.eightWeeks => 56,
-      PerformancePeriod.season =>
+      PerformancePeriod.season ||
+      PerformancePeriod.currentWeek =>
         throw ArgumentError('Season needs explicit dates'),
     };
     final last = calendarDay(today);
     return PerformanceRange(last.subtract(Duration(days: days - 1)), last);
+  }
+
+  factory PerformanceRange.currentWeek(DateTime date) {
+    final day = calendarDay(date);
+    final monday = day.subtract(Duration(days: day.weekday - DateTime.monday));
+    return PerformanceRange(monday, monday.add(const Duration(days: 6)));
   }
 
   final DateTime first;

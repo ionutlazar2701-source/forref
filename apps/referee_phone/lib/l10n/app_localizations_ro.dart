@@ -2559,4 +2559,127 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get accountTopSpeed => 'Viteză maximă';
+
+  @override
+  String get homeTitle => 'Acasă';
+
+  @override
+  String get homeTrain => 'Antrenament';
+
+  @override
+  String get homeMorning => 'Bună dimineața';
+
+  @override
+  String get homeAfternoon => 'Bună ziua';
+
+  @override
+  String get homeEvening => 'Bună seara';
+
+  @override
+  String get homePrimary => 'Următoarea acțiune';
+
+  @override
+  String get homeUpcoming => 'Activități viitoare';
+
+  @override
+  String get homeWeek => 'Săptămâna aceasta';
+
+  @override
+  String get homeRecent => 'Activitate recentă';
+
+  @override
+  String get homeNone => 'Pe acest telefon nu există activități programate sau înregistrate.';
+
+  @override
+  String get homeSourcesUnavailable => 'Unele informații locale nu au putut fi verificate.';
+
+  @override
+  String get homeNoUpcoming => 'Nu există activități viitoare programate.';
+
+  @override
+  String get homeNoRecent => 'Nu există activități înregistrate disponibile.';
+
+  @override
+  String get homeWatchStatus => 'Starea ceasului';
+
+  @override
+  String get homeNoWatch => 'Niciun ceas configurat';
+
+  @override
+  String get homeMatchStatus => 'Vezi starea meciului';
+
+  @override
+  String get homeViewMatch => 'Vezi meciul';
+
+  @override
+  String get homeSetup => 'Finalizează configurarea meciului';
+
+  @override
+  String get homeViewUpcoming => 'Vezi meciurile viitoare';
+
+  @override
+  String get homeReviewTransfer => 'Verifică transferul';
+
+  @override
+  String get homeScheduleMatch => 'Meci programat';
+
+  @override
+  String get homeScheduleTrain => 'Antrenament programat';
+
+  @override
+  String get homeDayOnly => 'Dată stabilită · oră indisponibilă';
+
+  @override
+  String get homeWatchSnapshot => 'Ultima înregistrare de pe ceas disponibilă pe acest telefon. Starea actuală și timpul meciului nu sunt verificate.';
+
+  @override
+  String get homeInProgress => 'În desfășurare la ultima înregistrare';
+
+  @override
+  String get homeUnfinished => 'Meciul rămâne nefinalizat în înregistrările disponibile';
+
+  @override
+  String get homeFullTime => 'Reprize încheiate · finalizare neconfirmată';
+
+  @override
+  String get homeLatestEvidence => 'Ultima dovadă înregistrată';
+
+  @override
+  String get homeResultDateUnavailable => 'Data înregistrării este indisponibilă';
+
+  @override
+  String get homeRecordedWarmup => 'Încălziri înregistrate';
+
+  @override
+  String get homeIndependent => 'Sesiuni independente de antrenament';
+
+  @override
+  String get homeViewProgress => 'Vezi progresul săptămânal';
+
+  @override
+  String get homeNoDayActivity => 'Nicio activitate înregistrată sau programată pentru această zi.';
+
+  @override
+  String get homeScheduled => 'Programate';
+
+  @override
+  String get homeRecorded => 'Înregistrate';
+
+  @override
+  String get homeReviewMatch => 'Consultă rezultatele meciului';
+
+  @override
+  String get homeReviewTraining => 'Consultă rezultatele antrenamentului';
+
+  @override
+  String get homeReviewWarmup => 'Vezi rezultatele încălzirii';
+
+  @override
+  String get homeReadSetUp => 'Deschide o schiță pentru a-i completa programarea.';
+
+  @override
+  String get homePartialMeasurements => 'Acoperirea distanței';
+
+  @override
+  String get homeTransferLimit => 'Confirmarea stocării pe ceas nu este disponibilă pentru acest document de meci.';
 }

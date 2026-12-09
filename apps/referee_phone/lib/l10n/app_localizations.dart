@@ -5023,6 +5023,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Top speed'**
   String get accountTopSpeed;
+
+  /// No description provided for @homeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get homeTitle;
+
+  /// No description provided for @homeTrain.
+  ///
+  /// In en, this message translates to:
+  /// **'Train'**
+  String get homeTrain;
+
+  /// No description provided for @homeMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning'**
+  String get homeMorning;
+
+  /// No description provided for @homeAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon'**
+  String get homeAfternoon;
+
+  /// No description provided for @homeEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening'**
+  String get homeEvening;
+
+  /// No description provided for @homePrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Next action'**
+  String get homePrimary;
+
+  /// No description provided for @homeUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming Activities'**
+  String get homeUpcoming;
+
+  /// No description provided for @homeWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This Week'**
+  String get homeWeek;
+
+  /// No description provided for @homeRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Activity'**
+  String get homeRecent;
+
+  /// No description provided for @homeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No scheduled or recorded activity on this phone.'**
+  String get homeNone;
+
+  /// No description provided for @homeSourcesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some local information could not be verified.'**
+  String get homeSourcesUnavailable;
+
+  /// No description provided for @homeNoUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming activity is scheduled.'**
+  String get homeNoUpcoming;
+
+  /// No description provided for @homeNoRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded activity is available.'**
+  String get homeNoRecent;
+
+  /// No description provided for @homeWatchStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch Status'**
+  String get homeWatchStatus;
+
+  /// No description provided for @homeNoWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No Watch Configured'**
+  String get homeNoWatch;
+
+  /// No description provided for @homeMatchStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'View Match Status'**
+  String get homeMatchStatus;
+
+  /// No description provided for @homeViewMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'View Match'**
+  String get homeViewMatch;
+
+  /// No description provided for @homeSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete Match Setup'**
+  String get homeSetup;
+
+  /// No description provided for @homeViewUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'View Upcoming Matches'**
+  String get homeViewUpcoming;
+
+  /// No description provided for @homeReviewTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Transfer'**
+  String get homeReviewTransfer;
+
+  /// No description provided for @homeScheduleMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled match'**
+  String get homeScheduleMatch;
+
+  /// No description provided for @homeScheduleTrain.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled training'**
+  String get homeScheduleTrain;
+
+  /// No description provided for @homeDayOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Date set · time unavailable'**
+  String get homeDayOnly;
+
+  /// No description provided for @homeWatchSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest Watch record available on this phone. Current match state and time are unverified.'**
+  String get homeWatchSnapshot;
+
+  /// No description provided for @homeInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress at last record'**
+  String get homeInProgress;
+
+  /// No description provided for @homeUnfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Match remains unfinished in the available records'**
+  String get homeUnfinished;
+
+  /// No description provided for @homeFullTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing periods ended · finish unconfirmed'**
+  String get homeFullTime;
+
+  /// No description provided for @homeLatestEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest recorded evidence'**
+  String get homeLatestEvidence;
+
+  /// No description provided for @homeResultDateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded date unavailable'**
+  String get homeResultDateUnavailable;
+
+  /// No description provided for @homeRecordedWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded warm-ups'**
+  String get homeRecordedWarmup;
+
+  /// No description provided for @homeIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent training sessions'**
+  String get homeIndependent;
+
+  /// No description provided for @homeViewProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'View Weekly Progress'**
+  String get homeViewProgress;
+
+  /// No description provided for @homeNoDayActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity recorded or scheduled for this day.'**
+  String get homeNoDayActivity;
+
+  /// No description provided for @homeScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get homeScheduled;
+
+  /// No description provided for @homeRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get homeRecorded;
+
+  /// No description provided for @homeReviewMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Match Results'**
+  String get homeReviewMatch;
+
+  /// No description provided for @homeReviewTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Training Results'**
+  String get homeReviewTraining;
+
+  /// No description provided for @homeReviewWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'View Warm-up Results'**
+  String get homeReviewWarmup;
+
+  /// No description provided for @homeReadSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a draft to complete its schedule.'**
+  String get homeReadSetUp;
+
+  /// No description provided for @homePartialMeasurements.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance coverage'**
+  String get homePartialMeasurements;
+
+  /// No description provided for @homeTransferLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch storage confirmation is not available for this match document.'**
+  String get homeTransferLimit;
 }
 
 class _AppLocalizationsDelegate

@@ -19,7 +19,10 @@ part 'performance_training.dart';
 part 'performance_officiating.dart';
 
 class PerformancePage extends StatefulWidget {
-  const PerformancePage({super.key});
+  const PerformancePage(
+      {super.key, this.initialPeriod = PerformancePeriod.fourWeeks});
+
+  final PerformancePeriod initialPeriod;
 
   @override
   State<PerformancePage> createState() => _PerformancePageState();
@@ -38,7 +41,8 @@ class _PerformancePageState extends State<PerformancePage> {
     if (_loaded) return;
     _loaded = true;
     _scope = AppScope.of(context);
-    _selection = _PerformanceSettings(_scope.storageRoot);
+    _selection =
+        _PerformanceSettings(_scope.storageRoot, period: widget.initialPeriod);
     _data = PerformanceSource(_scope).load();
     _scope.sync.trainingReceipts.addListener(_refresh);
     _scope.sync.rehearsalReceipts.addListener(_refresh);
@@ -177,7 +181,7 @@ class _PerformancePageState extends State<PerformancePage> {
 }
 
 class _PerformanceSettings extends ChangeNotifier {
-  _PerformanceSettings(Directory? root)
+  _PerformanceSettings(Directory? root, {required this.period})
       : _file = root == null
             ? null
             : File('${root.path}/forref_performance_settings_v1.json') {
@@ -199,7 +203,7 @@ class _PerformanceSettings extends ChangeNotifier {
 
   final File? _file;
   final _today = DateTime.now();
-  PerformancePeriod period = PerformancePeriod.fourWeeks;
+  PerformancePeriod period;
   PerformanceRange? season;
   Object? _legacyUnits;
   bool preferencesUnavailable = false;
@@ -254,7 +258,9 @@ class _PeriodControl extends StatelessWidget {
     final season = settings.season;
     final range = settings.range;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _choices([l.perfFour, l.perfEight, l.perfSeason], settings.period.index,
+      _choices(
+          [l.perfFour, l.perfEight, l.perfSeason, l.homeWeek],
+          settings.period.index,
           (index) => settings.select(PerformancePeriod.values[index])),
       if (range != null)
         _notice('${l.perfScope} · ${_rangeLabel(context, range)}'),

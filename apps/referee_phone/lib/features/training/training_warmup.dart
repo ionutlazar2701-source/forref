@@ -27,7 +27,7 @@ class _MatchTrainingWarmupState extends State<MatchTrainingWarmup> {
                       _entry(Icons.fitness_center, plan.name,
                           () => Navigator.pop(context, plan.id),
                           subtitle:
-                              '${_duration(l, _planDuration(plan.plan))}\n${_preview(l, plan.plan)}'),
+                              '${_duration(l, _planDuration(plan.plan))}\n${trainingPlanPreview(plan.plan)}'),
                   ]),
                 )));
     if (mounted && selected != null) _changeAssignment(selected);

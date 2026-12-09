@@ -56,7 +56,7 @@ T? _read<T>(T Function() read) {
   }
 }
 
-String _category(AppLocalizations l, TrainingCategory? value) =>
+String trainingCategoryLabel(AppLocalizations l, TrainingCategory? value) =>
     switch (value) {
       TrainingCategory.intervals => l.trainIntervals,
       TrainingCategory.speed => l.trainSpeed,
@@ -99,7 +99,7 @@ String _prep(BuildContext context, String id) {
   };
 }
 
-String _preview(AppLocalizations l, TrainingJson plan) =>
+String trainingPlanPreview(TrainingJson plan) =>
     (plan['blocks'] as List).map((raw) {
       final block = raw as Map;
       return block['role'] == 'repeat'
@@ -168,14 +168,7 @@ class _TrainingPageState extends State<TrainingPage> {
   Widget build(BuildContext context) {
     final l = _l(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l.trainingTitle), actions: [
-        IconButton(
-          tooltip: l.perfTitle,
-          onPressed: () =>
-              Navigator.of(context).pushNamed(AppRouter.performancePath),
-          icon: const Icon(Icons.insights_outlined),
-        ),
-      ]),
+      appBar: AppBar(title: Text(l.trainingTitle)),
       body: _refreshing(context, () {
         final plans = _read(() => _store(context)
             .readCatalog()
@@ -221,7 +214,7 @@ class _TrainingPageState extends State<TrainingPage> {
                     () => _navigate(TrainingPlanPage(next.id)),
                     subtitle:
                         '${_date(context, DateTime.parse(next.scheduledDay!))} · ${_duration(l, _planDuration(next.plan))}\n'
-                        '${_preview(l, next.plan)}\n${_prep(context, next.id)}'))
+                        '${trainingPlanPreview(next.plan)}\n${_prep(context, next.id)}'))
           else
             _info(plans == null ? l.trainLocalError : l.trainNoNext),
           _entry(Icons.folder_copy_outlined, l.trainPlans,
@@ -355,8 +348,8 @@ class _TrainingPlansPageState extends State<TrainingPlansPage> {
                     child: _entry(Icons.fitness_center, plan.name,
                         () => _navigate(TrainingPlanPage(plan.id)),
                         subtitle:
-                            '${_category(l, plan.category)} · ${_duration(l, _planDuration(plan.plan))}\n'
-                            '${_preview(l, plan.plan)}\n'
+                            '${trainingCategoryLabel(l, plan.category)} · ${_duration(l, _planDuration(plan.plan))}\n'
+                            '${trainingPlanPreview(plan.plan)}\n'
                             '${l.trainExecutions} ${records == null ? l.dataUnavailable : byPlan[plan.id]?.length ?? 0}'
                             '${byPlan[plan.id]?.firstOrNull != null ? ' · ${_date(context, byPlan[plan.id]!.first.date)}' : ''}\n'
                             '${plan.archived ? l.trainArchived : _prep(context, plan.id)}')),
@@ -382,7 +375,7 @@ Widget _categoryPicker(AppLocalizations l, TrainingCategory? value,
         if (filter) DropdownMenuItem(child: Text(l.trainAllCategories)),
         for (final category in TrainingCategory.values)
           DropdownMenuItem(
-              value: category, child: Text(_category(l, category))),
+              value: category, child: Text(trainingCategoryLabel(l, category))),
       ],
       validator: validator,
       onChanged: changed,
@@ -439,7 +432,7 @@ class _TrainingPlanPageState extends State<TrainingPlanPage> {
           return _body([
             _heading(context, plan.name),
             _info(
-                '${_category(l, plan.category)} · ${_duration(l, _planDuration(plan.plan))}'),
+                '${trainingCategoryLabel(l, plan.category)} · ${_duration(l, _planDuration(plan.plan))}'),
             _value(
                 l.trainSchedule,
                 plan.scheduledDay == null
@@ -745,7 +738,7 @@ class _TrainingTemplatesPageState extends State<TrainingTemplatesPage> {
                 child: ExpansionTile(
               title: Text(template.name),
               subtitle: Text(
-                  '${_category(l, template.category)} · ${_duration(l, knownTrainingDuration(template.blocks))}\n${template.description}'),
+                  '${trainingCategoryLabel(l, template.category)} · ${_duration(l, knownTrainingDuration(template.blocks))}\n${template.description}'),
               children: [
                 ..._timeline(context, template.blocks),
                 TextButton(

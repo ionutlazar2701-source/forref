@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:forref_match_core/forref_match_core.dart' as core;
 import 'package:match_core/match_core.dart';
+import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
@@ -46,6 +47,10 @@ class MatchReview {
     required this.abandoned,
     required this.finalScore,
     required this.hasDocumentScope,
+    this.committedStart = false,
+    this.recordConflict = false,
+    this.activeScore,
+    this.latestRecordedAt,
   });
 
   final Match match;
@@ -61,6 +66,15 @@ class MatchReview {
   final bool abandoned;
   final (int, int)? finalScore;
   final bool hasDocumentScope;
+  final bool committedStart;
+  final bool recordConflict;
+  final (int, int)? activeScore;
+  final DateTime? latestRecordedAt;
+
+  bool get hasRecordedParticipation => hasMatchParticipation(match,
+      hasDocumentScope: hasDocumentScope,
+      committedStart: committedStart,
+      hasOfficialHistory: officialHistory || uncertainHistory);
 
   bool get isRecorded =>
       officialHistory ||
@@ -69,14 +83,19 @@ class MatchReview {
       match.status != MatchStatus.setup && match.status != MatchStatus.ready;
   bool get prepared => preparation?.confirmed ?? false;
 
-  static Future<({List<core.MatchRecord> records, core.MatchProjectionState projection})?>
-      readHistory(AppScope scope, Match match) async =>
-        scope.matchApplication?.readProjectedHistory(
-          matchId: match.matchId,
-          evaluatedAuthorityGeneration: PhoneCaptureIdentity.initialAuthorityGeneration,
-          homeTeamId: core.MatchTeamId(match.teams.home.teamId),
-          awayTeamId: core.MatchTeamId(match.teams.away.teamId),
-        );
+  static Future<
+      ({
+        List<core.MatchRecord> records,
+        core.MatchProjectionState projection
+      })?> readHistory(
+          AppScope scope, Match match) async =>
+      scope.matchApplication?.readProjectedHistory(
+        matchId: match.matchId,
+        evaluatedAuthorityGeneration:
+            PhoneCaptureIdentity.initialAuthorityGeneration,
+        homeTeamId: core.MatchTeamId(match.teams.home.teamId),
+        awayTeamId: core.MatchTeamId(match.teams.away.teamId),
+      );
 
   static Future<MatchReview> load(
     AppScope scope,
@@ -116,6 +135,10 @@ class MatchReview {
     var uncertainHistory = false;
     var temporal = core.TemporalMatchProjection.empty;
     var abandoned = false;
+    var committedStart = false;
+    var recordConflict = false;
+    DateTime? latestRecordedAt;
+    (int, int)? activeScore;
     (int, int)? finalScore;
     final events = <ReviewEvent>[];
     final boundary = scope.matchApplication;
@@ -141,24 +164,48 @@ class MatchReview {
                   core.V1SemanticTypeCode.matchAbandoned,
                 ),
               );
+          committedStart = history.records.any((record) =>
+              core.isTemporalTransition(
+                  record, core.V1SemanticTypeCode.matchStarted));
+          recordConflict = projection.scoreProjection is core.ScoreConflicted ||
+              projection.facetTrust.values.any(
+                  (facet) => facet.trust == core.ProjectionTrust.conflicted);
+          for (final record in history.records) {
+            if (latestRecordedAt == null ||
+                record.recordedAt.isAfter(latestRecordedAt)) {
+              latestRecordedAt = record.recordedAt;
+            }
+          }
           final score = projection.scoreProjection;
-          if (temporal.matchNormallyEnded &&
-              !abandoned &&
-              score is core.KnownScore) {
+          if (!abandoned && score is core.KnownScore) {
             final h = score.goalsByTeam[home];
             final a = score.goalsByTeam[away];
-            if (h != null && a != null) finalScore = (h, a);
+            if (h != null && a != null) {
+              activeScore = (h, a);
+              if (temporal.matchNormallyEnded) finalScore = (h, a);
+            }
           }
           if (details) {
             events.addAll(_recordedEvents(history.records, issued));
           }
         }
+      } on CommittedRecordQuarantineException {
+        uncertainHistory = true;
+        recordConflict = true;
       } catch (_) {
         uncertainHistory = true;
       }
     }
     if (details && !hasDocumentScope && !officialHistory && !uncertainHistory) {
       events.addAll(_legacyEvents(match.events));
+    }
+    if (!hasDocumentScope && !officialHistory && !uncertainHistory) {
+      final times = [
+        for (final event in match.events) event.createdAt,
+        for (final period in match.periods)
+          if (period.endedAt ?? period.startedAt case final date?) date,
+      ]..sort();
+      latestRecordedAt = times.lastOrNull;
     }
     final rules =
         details ? await _readRules(scope, id) : const CompetitionRulesMissing();
@@ -179,9 +226,26 @@ class MatchReview {
       abandoned: abandoned,
       finalScore: finalScore,
       hasDocumentScope: hasDocumentScope,
+      committedStart: committedStart,
+      recordConflict: recordConflict,
+      activeScore: activeScore,
+      latestRecordedAt: latestRecordedAt,
     );
   }
 }
+
+/// The same participation rule applies to Home and Performance.
+bool hasMatchParticipation(
+  Match match, {
+  required bool hasDocumentScope,
+  required bool committedStart,
+  required bool hasOfficialHistory,
+}) =>
+    committedStart ||
+    !hasDocumentScope &&
+        !hasOfficialHistory &&
+        (match.events.isNotEmpty ||
+            match.periods.any((period) => period.startedAt != null));
 
 Future<CompetitionRulesEvidence> _readRules(AppScope scope, String id) async {
   try {

@@ -1,0 +1,55 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:referee_phone/account/account_store.dart';
+import 'package:referee_phone/app.dart';
+import 'package:referee_phone/features/home/home_page.dart';
+import 'package:referee_phone/features/matches/matches_page.dart';
+import 'package:referee_phone/features/performance/performance_page.dart';
+import 'package:referee_phone/features/training/training_pages.dart';
+import 'package:referee_phone/infrastructure/database/local_match_database.dart';
+
+void main() {
+  testWidgets(
+      'A, I, J · offline Home exposes the four tabs and an optional profile',
+      (tester) async {
+    final root = Directory.systemTemp.createTempSync('forref-home-widget-');
+    final db = LocalMatchDatabase.memory();
+    addTearDown(() async {
+      await db.close();
+      root.deleteSync(recursive: true);
+    });
+    await tester.runAsync(() async {
+      await db.listNewestFirst();
+      await tester.pumpWidget(RefereeApp(database: db, storageRoot: root));
+      await db.listNewestFirst();
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.text('No Watch Configured'), findsOneWidget);
+    expect(find.text('New Match'), findsOneWidget);
+    expect(find.byTooltip('My Account'), findsOneWidget);
+    expect(find.byTooltip('Devices & Sync'), findsOneWidget);
+    Future<void> select(String name) async {
+      await tester.tap(find.widgetWithText(NavigationDestination, name));
+      await tester.pump();
+      await tester.runAsync(() => db.listNewestFirst());
+      await tester.pumpAndSettle();
+    }
+
+    await select('Matches');
+    expect(find.byType(MatchesPage), findsOneWidget);
+    await select('Train');
+    expect(find.byType(TrainingPage), findsOneWidget);
+    await select('Performance');
+    expect(find.byType(PerformancePage), findsOneWidget);
+    expect(
+        AccountStore(root).saveProfile(
+            const RefereeProfile(firstName: 'Ana', lastName: 'Pop'),
+            year: DateTime.now().year),
+        isTrue);
+    await select('Home');
+    expect(find.textContaining(', Ana'), findsOneWidget);
+    expect(await tester.runAsync(() => db.listNewestFirst()), isEmpty);
+  });
+}
