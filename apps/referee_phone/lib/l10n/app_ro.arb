@@ -891,5 +891,17 @@
   "integrityStaleTraining": "Această ciornă nu mai corespunde planului salvat. Deschide planul pentru a edita versiunea curentă.",
   "integrityMatchTotal": "Totaluri meci",
   "integrityIndependentTraining": "Antrenament individual",
-  "integrityEventLog": "Cronologia afișează înregistrările originale. Consultă Statisticile pentru totalurile după corecturi."
+  "integrityEventLog": "Cronologia afișează înregistrările originale. Consultă Statisticile pentru totalurile după corecturi.",
+  "perfOverviewExplore": "Explorează performanța",
+  "perfOverviewSources": "Surse de date și acoperire",
+  "perfOverviewMethod": "Detalii și metodologie",
+  "perfOverviewNoHistory": "Nicio activitate înregistrată încă",
+  "perfOverviewNoPeriod": "Nicio înregistrare în această perioadă",
+  "perfOverviewLoading": "Se citesc activitățile locale…",
+  "perfOverviewUnavailable": "Activitate indisponibilă",
+  "perfOverviewTrainingTopics": "Volum · Distanță · Viteză · Puls",
+  "perfOverviewOfficiatingTopics": "Meciuri · Distribuția activității · Pregătire",
+  "perfOverviewWeeks": "Perioade de 7 zile",
+  "perfOverviewSessionsShort": "Sesiuni",
+  "perfOverviewMatchesShort": "Meciuri"
 }

@@ -73,27 +73,32 @@ class _PrimaryShellState extends State<PrimaryShell> {
               const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selected.index,
-        onDestinationSelected: (index) =>
-            _select(PrimaryDestination.values[index]),
-        destinations: [
-          NavigationDestination(
-              icon: const Icon(Icons.home_outlined),
-              selectedIcon: const Icon(Icons.home),
-              label: l.homeTitle),
-          NavigationDestination(
-              icon: const Icon(Icons.sports_soccer), label: l.matchesTitle),
-          NavigationDestination(
-              icon: const Icon(Icons.fitness_center_outlined),
-              selectedIcon: const Icon(Icons.fitness_center),
-              label: l.homeTrain),
-          NavigationDestination(
-              icon: const Icon(Icons.insights_outlined),
-              selectedIcon: const Icon(Icons.insights),
-              label: l.perfTitle),
-        ],
-      ),
+      bottomNavigationBar: _selected == PrimaryDestination.performance &&
+              PerformancePage.refinedOverview
+          ? PerformanceOverviewNavigation(
+              select: (index) => _select(PrimaryDestination.values[index]))
+          : NavigationBar(
+              selectedIndex: _selected.index,
+              onDestinationSelected: (index) =>
+                  _select(PrimaryDestination.values[index]),
+              destinations: [
+                NavigationDestination(
+                    icon: const Icon(Icons.home_outlined),
+                    selectedIcon: const Icon(Icons.home),
+                    label: l.homeTitle),
+                NavigationDestination(
+                    icon: const Icon(Icons.sports_soccer),
+                    label: l.matchesTitle),
+                NavigationDestination(
+                    icon: const Icon(Icons.fitness_center_outlined),
+                    selectedIcon: const Icon(Icons.fitness_center),
+                    label: l.homeTrain),
+                NavigationDestination(
+                    icon: const Icon(Icons.insights_outlined),
+                    selectedIcon: const Icon(Icons.insights),
+                    label: l.perfTitle),
+              ],
+            ),
     );
   }
 }

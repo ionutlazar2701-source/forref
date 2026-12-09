@@ -69,11 +69,23 @@ void main() {
     expect(find.text('Performance'), findsOneWidget);
     await tester.tap(find.text('Last 8 weeks'));
     await tester.pumpAndSettle();
-    expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Last 8 weeks'))
-            .selected,
-        isTrue);
+    if (PerformancePage.refinedOverview) {
+      expect(find.byTooltip('Devices & Sync'), findsOneWidget);
+      expect(find.byTooltip('My Account'), findsOneWidget);
+      final selected = find.ancestor(
+        of: find.text('Last 8 weeks'),
+        matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.selected == true),
+      );
+      expect(selected, findsOneWidget);
+    } else {
+      expect(
+          tester
+              .widget<ChoiceChip>(
+                  find.widgetWithText(ChoiceChip, 'Last 8 weeks'))
+              .selected,
+          isTrue);
+    }
     final overview = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text('Training Performance'), 260,
         scrollable: overview);

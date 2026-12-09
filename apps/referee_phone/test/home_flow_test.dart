@@ -31,7 +31,10 @@ void main() {
     expect(find.byTooltip('My Account'), findsOneWidget);
     expect(find.byTooltip('Devices & Sync'), findsOneWidget);
     Future<void> select(String name) async {
-      await tester.tap(find.widgetWithText(NavigationDestination, name));
+      final overviewNav = find.byType(PerformanceOverviewNavigation);
+      await tester.tap(overviewNav.evaluate().isNotEmpty
+          ? find.descendant(of: overviewNav, matching: find.text(name))
+          : find.widgetWithText(NavigationDestination, name));
       await tester.pump();
       await tester.runAsync(() => db.listNewestFirst());
       await tester.pumpAndSettle();

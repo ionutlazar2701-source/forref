@@ -2695,4 +2695,53 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get integrityEventLog =>
       'This timeline shows original records. Open Statistics for totals after corrections.';
+  @override
+  String get perfOverviewExplore => "Explore Performance";
+
+
+  @override
+  String get perfOverviewSources => "Data Sources & Coverage";
+
+
+  @override
+  String get perfOverviewMethod => "Metric Details & Methodology";
+
+
+  @override
+  String get perfOverviewNoHistory => "No recorded activity yet";
+
+
+  @override
+  String get perfOverviewNoPeriod => "No records in this period";
+
+
+  @override
+  String get perfOverviewLoading => "Reading local activity…";
+
+
+  @override
+  String get perfOverviewUnavailable => "Activity unavailable";
+
+
+  @override
+  String get perfOverviewTrainingTopics => "Volume · Distance · Speed · Heart rate";
+
+
+  @override
+  String get perfOverviewOfficiatingTopics => "Matches · Activity distribution · Preparation";
+
+
+  @override
+  String get perfOverviewWeeks => "7-day periods";
+
+
+  @override
+  String get perfOverviewSessionsShort => "Sessions";
+
+
+  @override
+  String get perfOverviewMatchesShort => "Matches";
+
+
+
 }

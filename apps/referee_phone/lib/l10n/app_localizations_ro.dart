@@ -2699,4 +2699,53 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get integrityEventLog =>
       'Cronologia afișează înregistrările originale. Consultă Statisticile pentru totalurile după corecturi.';
+  @override
+  String get perfOverviewExplore => "Explorează performanța";
+
+
+  @override
+  String get perfOverviewSources => "Surse de date și acoperire";
+
+
+  @override
+  String get perfOverviewMethod => "Detalii și metodologie";
+
+
+  @override
+  String get perfOverviewNoHistory => "Nicio activitate înregistrată încă";
+
+
+  @override
+  String get perfOverviewNoPeriod => "Nicio înregistrare în această perioadă";
+
+
+  @override
+  String get perfOverviewLoading => "Se citesc activitățile locale…";
+
+
+  @override
+  String get perfOverviewUnavailable => "Activitate indisponibilă";
+
+
+  @override
+  String get perfOverviewTrainingTopics => "Volum · Distanță · Viteză · Puls";
+
+
+  @override
+  String get perfOverviewOfficiatingTopics => "Meciuri · Distribuția activității · Pregătire";
+
+
+  @override
+  String get perfOverviewWeeks => "Perioade de 7 zile";
+
+
+  @override
+  String get perfOverviewSessionsShort => "Sesiuni";
+
+
+  @override
+  String get perfOverviewMatchesShort => "Meciuri";
+
+
+
 }

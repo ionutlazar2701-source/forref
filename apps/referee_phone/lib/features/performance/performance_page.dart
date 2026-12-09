@@ -11,17 +11,22 @@ import '../../l10n/app_localizations.dart';
 import '../../routing/app_router.dart';
 import '../../training/training_session.dart';
 import '../../training/training_store.dart';
+import '../account/watch_status_ui.dart';
 import '../training/training_pages.dart';
 import '../../routing/primary_shell.dart';
 import 'performance_projection.dart';
 import 'performance_source.dart';
 
+part 'performance_overview.dart';
 part 'performance_training.dart';
 part 'performance_officiating.dart';
 
 class PerformancePage extends StatefulWidget {
   const PerformancePage(
       {super.key, this.initialPeriod = PerformancePeriod.fourWeeks});
+
+  static const refinedOverview =
+      bool.fromEnvironment('FORREF_M04_OVERVIEW', defaultValue: true);
 
   final PerformancePeriod initialPeriod;
 
@@ -69,6 +74,7 @@ class _PerformancePageState extends State<PerformancePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (PerformancePage.refinedOverview) return _refined(context);
     final l = _local(context);
     return Scaffold(
       appBar: AppBar(title: Text(l.perfTitle), actions: [
@@ -110,7 +116,17 @@ class _PerformancePageState extends State<PerformancePage> {
     );
   }
 
-  List<Widget> _overview(
+  Widget _refined(BuildContext context) => _PerformanceOverview(
+        scope: _scope,
+        settings: _selection,
+        data: _data,
+        refresh: _refresh,
+        series: _series,
+        selectSeries: (value) => setState(() => _series = value),
+        readOverview: (data, range) => _readOverview(context, data, range),
+      );
+
+  _OverviewData _readOverview(
       BuildContext context, PerformanceSnapshot data, PerformanceRange range) {
     final l = _local(context);
     final training = data.independent(range);
@@ -123,7 +139,6 @@ class _PerformancePageState extends State<PerformancePage> {
         _matchRows(matches, (_) => const Measurement.included(1));
     final warmupMatches =
         _matchRows(matches, (entry) => data.warmupPresence(entry.id));
-    final view = _MetricScope(range);
     final measure = [l.perfDuration, l.perfSessions, l.perfMatches][_series];
     final units =
         _series == 0 ? PerformanceUnit.minutes : PerformanceUnit.count;
@@ -147,40 +162,46 @@ class _PerformancePageState extends State<PerformancePage> {
           ),
           _MetricScope(bin));
     }).toList();
+    return (
+      bins: bins,
+      metrics: [
+        _Metric(l.perfSessions, PerformanceUnit.count, trainingRecords,
+            l.perfTrainingScope,
+            reduction: Reduction.count),
+        _Metric(l.perfMatches, PerformanceUnit.count, matchRecords,
+            l.perfMatchScope,
+            reduction: Reduction.count),
+        _Metric(l.perfDuration, PerformanceUnit.time, trainingRecords,
+            l.perfDurationMethod,
+            emptyIsZero: true),
+        _Metric(l.perfWarmMatches, PerformanceUnit.count, warmupMatches,
+            l.perfWarmMethod,
+            reduction: Reduction.count, withholdIfUnresolved: true),
+      ],
+      hasPeriodRecords:
+          training?.isNotEmpty == true || matches?.isNotEmpty == true,
+      hasHistory: data.independent()?.isNotEmpty == true ||
+          data.matches?.isNotEmpty == true,
+      unavailable: training == null || matches == null,
+    );
+  }
+
+  List<Widget> _overview(
+      BuildContext context, PerformanceSnapshot data, PerformanceRange range) {
+    final readout = _readOverview(context, data, range);
+    final l = _local(context);
+    final view = _MetricScope(range);
     return [
       if (data.matchesPartiallyRead) _notice(l.perfUndated),
-      if (training == null || matches == null) _notice(l.perfOffline),
-      if (training?.isEmpty == true && matches?.isEmpty == true)
+      if (readout.unavailable) _notice(l.perfOffline),
+      if (!readout.hasPeriodRecords && !readout.unavailable)
         _notice(l.perfNoActivity),
       _heading(context, l.perfActivity),
-      _tile(
-          context,
-          _Metric(l.perfSessions, PerformanceUnit.count, trainingRecords,
-              l.perfTrainingScope,
-              reduction: Reduction.count),
-          view),
-      _tile(
-          context,
-          _Metric(l.perfMatches, PerformanceUnit.count, matchRecords,
-              l.perfMatchScope,
-              reduction: Reduction.count),
-          view),
-      _tile(
-          context,
-          _Metric(l.perfDuration, PerformanceUnit.time, trainingRecords,
-              l.perfDurationMethod,
-              emptyIsZero: true),
-          view),
-      _tile(
-          context,
-          _Metric(l.perfWarmMatches, PerformanceUnit.count, warmupMatches,
-              l.perfWarmMethod,
-              reduction: Reduction.count, withholdIfUnresolved: true),
-          view),
+      for (final metric in readout.metrics) _tile(context, metric, view),
       _heading(context, l.perfTimeline),
       _choices([l.perfMinutes, l.perfSessions, l.perfMatches], _series,
           (value) => setState(() => _series = value)),
-      _graph(context, measure, bins),
+      _graph(context, readout.bins.first.metric.title, readout.bins),
     ];
   }
 }
@@ -260,7 +281,6 @@ class _PeriodControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = _local(context);
-    final season = settings.season;
     final range = settings.range;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _choices(
@@ -273,26 +293,29 @@ class _PeriodControl extends StatelessWidget {
         OutlinedButton.icon(
           icon: const Icon(Icons.date_range_outlined),
           label: Text(l.perfSeasonDates),
-          onPressed: () async {
-            final result = await showDateRangePicker(
-              context: context,
-              firstDate: DateTime(1900),
-              lastDate: DateTime(2200, 12, 31),
-              initialDateRange: season == null
-                  ? null
-                  : DateTimeRange(
-                      start: DateTime(season.first.year, season.first.month,
-                          season.first.day),
-                      end: DateTime(
-                          season.last.year, season.last.month, season.last.day),
-                    ),
-            );
-            if (context.mounted && result != null) settings.setSeason(result);
-          },
+          onPressed: () => _pickSeason(context, settings),
         ),
       if (settings.preferencesUnavailable) _notice(l.perfOffline),
     ]);
   }
+}
+
+Future<void> _pickSeason(
+    BuildContext context, _PerformanceSettings settings) async {
+  final season = settings.season;
+  final result = await showDateRangePicker(
+    context: context,
+    firstDate: DateTime(1900),
+    lastDate: DateTime(2200, 12, 31),
+    initialDateRange: season == null
+        ? null
+        : DateTimeRange(
+            start: DateTime(
+                season.first.year, season.first.month, season.first.day),
+            end:
+                DateTime(season.last.year, season.last.month, season.last.day)),
+  );
+  if (context.mounted && result != null) settings.setSeason(result);
 }
 
 AppLocalizations _local(BuildContext context) => AppLocalizations.of(context);

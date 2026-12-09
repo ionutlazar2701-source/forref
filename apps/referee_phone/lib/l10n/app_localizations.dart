@@ -5299,6 +5299,55 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This timeline shows original records. Open Statistics for totals after corrections.'**
   String get integrityEventLog;
+  /// Performance Overview label.
+  String get perfOverviewExplore;
+
+
+  /// Performance Overview label.
+  String get perfOverviewSources;
+
+
+  /// Performance Overview label.
+  String get perfOverviewMethod;
+
+
+  /// Performance Overview label.
+  String get perfOverviewNoHistory;
+
+
+  /// Performance Overview label.
+  String get perfOverviewNoPeriod;
+
+
+  /// Performance Overview label.
+  String get perfOverviewLoading;
+
+
+  /// Performance Overview label.
+  String get perfOverviewUnavailable;
+
+
+  /// Performance Overview label.
+  String get perfOverviewTrainingTopics;
+
+
+  /// Performance Overview label.
+  String get perfOverviewOfficiatingTopics;
+
+
+  /// Performance Overview label.
+  String get perfOverviewWeeks;
+
+
+  /// Performance Overview label.
+  String get perfOverviewSessionsShort;
+
+
+  /// Performance Overview label.
+  String get perfOverviewMatchesShort;
+
+
+
 }
 
 class _AppLocalizationsDelegate

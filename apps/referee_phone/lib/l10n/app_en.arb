@@ -968,5 +968,17 @@
   "integrityStaleTraining": "This draft no longer matches the saved plan. Open the plan to edit its current version.",
   "integrityMatchTotal": "Match totals",
   "integrityIndependentTraining": "Independent training",
-  "integrityEventLog": "This timeline shows original records. Open Statistics for totals after corrections."
+  "integrityEventLog": "This timeline shows original records. Open Statistics for totals after corrections.",
+  "perfOverviewExplore": "Explore Performance",
+  "perfOverviewSources": "Data Sources & Coverage",
+  "perfOverviewMethod": "Metric Details & Methodology",
+  "perfOverviewNoHistory": "No recorded activity yet",
+  "perfOverviewNoPeriod": "No records in this period",
+  "perfOverviewLoading": "Reading local activity…",
+  "perfOverviewUnavailable": "Activity unavailable",
+  "perfOverviewTrainingTopics": "Volume · Distance · Speed · Heart rate",
+  "perfOverviewOfficiatingTopics": "Matches · Activity distribution · Preparation",
+  "perfOverviewWeeks": "7-day periods",
+  "perfOverviewSessionsShort": "Sessions",
+  "perfOverviewMatchesShort": "Matches"
 }
