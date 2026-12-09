@@ -18,6 +18,10 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
   DateTime? _day;
   bool _loaded = false;
   bool _unavailable = false;
+  String? _editVersion;
+  bool _unboundLegacyDraft = false;
+  bool _ownsDraft = false;
+  String? _draftVersion;
   bool _dirty = false;
   bool _exit = false;
   String? _error;
@@ -31,11 +35,23 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
     _id = req.planId ?? const Uuid().v4();
     try {
       _storage = _store(context);
-      final draft = _storage
+      final retainedDraft = _storage
           .readDrafts()
           .where((item) => item['draftKey'] == _id)
           .firstOrNull;
       final saved = req.planId == null ? null : _storage.savedPlan(_id);
+      final draft = req.fromDraft ||
+              retainedDraft != null &&
+                  retainedDraft.containsKey('baseVersion') &&
+                  retainedDraft['baseVersion'] == saved?.editVersion
+          ? retainedDraft
+          : null;
+      _ownsDraft = draft != null || retainedDraft == null;
+      _draftVersion = draft == null ? null : trainingHash(draft);
+      _unboundLegacyDraft =
+          draft != null && !draft.containsKey('baseVersion') && saved != null;
+      _editVersion =
+          draft == null ? saved?.editVersion : draft['baseVersion'] as String?;
       if (req.fromDraft && draft == null ||
           req.planId != null && draft == null && saved == null) {
         _unavailable = true;
@@ -92,15 +108,25 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
 
   bool _draft() {
     final l = _l(context);
-    final persisted = _read(() => _storage.saveDraft({
-              'draftKey': _id,
-              'name': _name.text,
-              'blocks': _blocks,
-              'category': _category?.name,
-              'scheduledDay': _scheduled,
-            })) ==
+    if (!_ownsDraft) {
+      _notice(context, l.trainDraftRetained);
+      return false;
+    }
+    final body = <String, Object?>{
+      'draftKey': _id,
+      'name': _name.text,
+      'blocks': _blocks,
+      'category': _category?.name,
+      'scheduledDay': _scheduled,
+      if (!_unboundLegacyDraft) 'baseVersion': _editVersion,
+    };
+    final persisted = _read(() =>
+            _storage.saveDraft(body, expected: (version: _draftVersion))) ==
         true;
-    if (persisted) setState(() => _dirty = false);
+    if (persisted) {
+      _draftVersion = trainingHash(body);
+      setState(() => _dirty = false);
+    }
     _notice(context, persisted ? l.trainDraftSaved : l.trainingNotSaved);
     return persisted;
   }
@@ -113,17 +139,32 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
           _blocks.isEmpty ? l.trainBlocksRequired : l.trainInvalidPlan);
       return;
     }
-    final saved = _read(() => _storage.savePlan(_plan,
-        category: _category, scheduledDay: _scheduled, updateMetadata: true));
+    if (_unboundLegacyDraft) {
+      setState(() => _error = l.integrityStaleTraining);
+      return;
+    }
+    TrainingJson? saved;
+    try {
+      saved = _storage.savePlan(_plan,
+          category: _category,
+          scheduledDay: _scheduled,
+          updateMetadata: true,
+          expected: (version: _editVersion));
+    } on StaleTrainingPlan {
+      setState(() => _error = l.integrityStaleTraining);
+      return;
+    } on Exception {
+      saved = null;
+    }
     if (saved == null) {
       setState(() => _error = l.trainingNotSaved);
       return;
     }
-    final cleared = _read(() => _storage.discardDraft(_id));
-    if (cleared != true) {
+    if (_ownsDraft &&
+        _read(() => _storage
+                .discardDraft(_id, expected: (version: _draftVersion))) !=
+            true) {
       _notice(context, l.trainDraftRetained);
-      setState(() => _dirty = false);
-      return;
     }
     setState(() {
       _dirty = false;

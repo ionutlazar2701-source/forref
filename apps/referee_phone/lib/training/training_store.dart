@@ -27,8 +27,19 @@ class SavedTraining {
   String? get scheduledDay => _row['scheduledDay'] as String?;
   bool get archived => _row['archived'] == true;
 
+  String get editVersion => trainingHash({
+        'plan': plan,
+        'category': category?.name,
+        'scheduledDay': scheduledDay,
+        'archived': archived,
+      });
+
   TrainingCategory? categoryFor(Object? planHash) =>
       _category((_row['categoriesByHash'] as Map?)?[planHash]);
+}
+
+class StaleTrainingPlan implements Exception {
+  const StaleTrainingPlan();
 }
 
 class WarmupAssignment {
@@ -40,6 +51,9 @@ class WarmupAssignment {
   String get planId => plan['planId'] as String;
   String get planHash => trainingHash(plan);
   String? get executionId => _row['executionId'] as String?;
+
+  bool matchesPlan(TrainingJson execution) =>
+      execution['planId'] == planId && execution['planHash'] == planHash;
 }
 
 class TrainingStore {
@@ -111,6 +125,7 @@ class TrainingStore {
     TrainingCategory? category,
     String? scheduledDay,
     bool updateMetadata = false,
+    ({String? version})? expected,
   }) {
     final parsed = parseTrainingPlan(plan);
     if (parsed == null) return null;
@@ -118,6 +133,12 @@ class TrainingStore {
     final index = rows.indexWhere(
         (row) => (row['plan'] as Map)['planId'] == parsed['planId']);
     final previous = index < 0 ? null : rows[index];
+    final current = previous == null ? null : SavedTraining(previous);
+    if (expected != null &&
+        (current?.archived == true ||
+            expected.version != current?.editVersion)) {
+      throw const StaleTrainingPlan();
+    }
     final oldPlan = (previous?['plan'] as Map?)?.cast<String, Object?>();
     var stored = parsed;
     final categoryCode =
@@ -232,6 +253,7 @@ class TrainingStore {
       if (row['draftKey'] is! String ||
           !keys.add(row['draftKey']) ||
           row['name'] is! String ||
+          (row['baseVersion'] != null && row['baseVersion'] is! String) ||
           blocks is! List ||
           !_validDay(row['scheduledDay']) ||
           (blocks.isNotEmpty &&
@@ -249,9 +271,23 @@ class TrainingStore {
     return rows;
   }
 
-  bool saveDraft(TrainingJson draft) =>
-      _update(_draftsFile, 'draftKey', draft['draftKey'], draft);
-  bool discardDraft(String key) => _update(_draftsFile, 'draftKey', key, null);
+  bool saveDraft(TrainingJson draft, {({String? version})? expected}) =>
+      _changeDraft(draft['draftKey'], draft, expected);
+
+  bool discardDraft(String key, {({String? version})? expected}) =>
+      _changeDraft(key, null, expected);
+
+  bool _changeDraft(
+      Object? key, TrainingJson? replacement, ({String? version})? expected) {
+    final rows = readDrafts();
+    final index = rows.indexWhere((item) => item['draftKey'] == key);
+    final current = index < 0 ? null : trainingHash(rows[index]);
+    if (expected != null && current != expected.version) return false;
+    if (index >= 0) rows.removeAt(index);
+    if (replacement != null) rows.add(replacement);
+    if (index < 0 && replacement == null) return true;
+    return _write(_draftsFile, rows);
+  }
 
   List<WarmupAssignment> readWarmups() {
     final rows = _rows(_warmupsFile);
@@ -270,14 +306,40 @@ class TrainingStore {
     return rows.map(WarmupAssignment.new).toList();
   }
 
+  /// Keep an absent linked execution pending. A conflicting identity or
+  /// plan snapshot makes warm-up attribution uncertain.
+  Map<String, String> readWarmupLinks({
+    List<WarmupAssignment>? assignments,
+    List<TrainingJson>? executions,
+  }) {
+    final links = <String, String>{};
+    final records = {
+      for (final execution in executions ?? readExecutions())
+        execution['executionId']: execution,
+    };
+    for (final assignment in assignments ?? readWarmups()) {
+      final id = assignment.executionId;
+      if (id == null) continue;
+      final execution = records[id];
+      if (execution != null && !assignment.matchesPlan(execution)) {
+        throw const FormatException(
+            'Warm-up execution does not match the pinned plan');
+      }
+      links[assignment.matchId] = id;
+    }
+    return links;
+  }
+
   WarmupAssignment? warmup(String matchId) =>
       readWarmups().where((item) => item.matchId == matchId).firstOrNull;
 
-  bool assignWarmup(String matchId, String planId) {
+  bool assignWarmup(String matchId, String planId, {String? expectedPlanHash}) {
     final selected = savedPlan(planId);
     if (selected == null || selected.archived || matchId.isEmpty) return false;
+    final hash = trainingHash(selected.plan);
+    if (expectedPlanHash != null && expectedPlanHash != hash) return false;
     final existing = warmup(matchId);
-    if (existing?.planHash == trainingHash(selected.plan)) return true;
+    if (existing?.planHash == hash) return true;
     if (existing?.executionId != null) return false;
     return _update(_warmupsFile, 'matchId', matchId, {
       'matchId': matchId,
@@ -298,8 +360,7 @@ class TrainingStore {
         .firstOrNull;
     if (assignment == null ||
         execution == null ||
-        execution['planId'] != assignment.planId ||
-        execution['planHash'] != assignment.planHash) {
+        !assignment.matchesPlan(execution)) {
       return false;
     }
     if (assignment.executionId != null) {
@@ -360,7 +421,16 @@ class TrainingStore {
   }
 
   List<TrainingJson> _rows(File file) {
-    if (!file.existsSync()) return [];
+    final type = FileSystemEntity.typeSync(file.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound &&
+        root.existsSync() &&
+        FileSystemEntity.typeSync('${file.path}.tmp', followLinks: false) ==
+            FileSystemEntityType.notFound) {
+      return [];
+    }
+    if (type != FileSystemEntityType.file) {
+      throw const FormatException('Training storage is unavailable');
+    }
     final decoded = jsonDecode(file.readAsStringSync());
     if (decoded is! List || decoded.any((item) => item is! TrainingJson)) {
       throw const FormatException('Invalid training storage');

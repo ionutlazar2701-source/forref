@@ -9,6 +9,7 @@ import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
+import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import 'package:referee_phone/infrastructure/match_preparation/match_preparation.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
@@ -34,7 +35,7 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
   final _crew = {
     for (final role in RefereeRole.values) role: TextEditingController(),
   };
-  Match? _match;
+  MatchPreparationSnapshot? _snapshot;
   String? _error;
   bool _loading = true;
   bool _saving = false;
@@ -61,9 +62,10 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
   Future<void> _load() async {
     final db = AppScope.of(context).database;
     try {
-      final match = await db.getMatch(widget.matchId);
-      final saved = await db.readPreparation(widget.matchId);
-      final rules = await db.readDocumentRules(widget.matchId);
+      final snapshot = await db.readPreparationSnapshot(widget.matchId);
+      final match = snapshot?.match;
+      final saved = snapshot?.preparation;
+      final rules = snapshot?.rules;
       final editable = match != null && await db.canEditPreparation(match);
       if (!mounted) return;
       if (match == null) {
@@ -73,6 +75,7 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         });
         return;
       }
+      _snapshot = snapshot;
       final prep = saved ?? const MatchPreparation();
       _date = DateTime.tryParse(match.date) ??
           DateUtils.dateOnly(match.createdAt.toLocal());
@@ -108,7 +111,6 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         _penalties = rules.rules.penaltyShootOutAfterMatchEnd;
       }
       setState(() {
-        _match = match;
         _editable = editable && _rules != null;
         _loading = false;
       });
@@ -166,12 +168,13 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
   }
 
   Future<void> _save({required bool confirmed}) async {
-    if (_saving || !_editable) return;
+    final snapshot = _snapshot;
+    if (_saving || !_editable || snapshot == null) return;
     _confirming = confirmed;
     if (!_form.currentState!.validate()) return;
     final scope = AppScope.of(context);
     final db = scope.database;
-    final match = _match!;
+    final match = snapshot.match;
     final kickoff = _kickoff;
     String? text(TextEditingController c) =>
         c.text.trim().isEmpty ? null : c.text.trim();
@@ -235,11 +238,11 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
     setState(() => _saving = true);
     try {
       await scope.sync.saveMatchPreparation(
-        () => db.savePreparation(config, prep, rules),
+        () => db.savePreparation(config, prep, rules, expected: snapshot),
         config.matchId,
       );
       if (mounted) Navigator.of(context).pop();
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       final editable =
           await db.canEditPreparation(match).onError((_, __) => false);
@@ -248,7 +251,12 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
           _editable = editable;
           _saving = false;
         });
-        _notify(editable ? _l10n.matchSaveFailed : _l10n.matchLocked);
+        _notify(
+            error is ConfigurationFrozen && error.reason == 'preparation-stale'
+                ? _l10n.integrityStaleMatch
+                : editable
+                    ? _l10n.matchSaveFailed
+                    : _l10n.matchLocked);
       }
     }
   }

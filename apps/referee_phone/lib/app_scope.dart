@@ -10,6 +10,7 @@ import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 
 import 'account/account_store.dart';
 import 'account/mobile_account.dart';
+import 'training/training_store.dart';
 
 class AppScope extends InheritedWidget {
   const AppScope({
@@ -47,6 +48,11 @@ class AppScope extends InheritedWidget {
 
   /// Pairing and match sync. Settings does not own this.
   final WatchSyncCoordinator sync;
+  TrainingStore? get trainingStore {
+    final root = storageRoot;
+    return sync.trainingStore ?? (root == null ? null : TrainingStore(root));
+  }
+
   final MobileAccount? account;
   final MobilePresentation presentation;
 

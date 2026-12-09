@@ -76,8 +76,17 @@ class TrainingRecording {
   }
 
   late final TrackMovement? observedMovement = track.movement(
-    0, ((execution['end'] as Map)['atUtc'] as int) - start,
+    0,
+    ((execution['end'] as Map)['atUtc'] as int) - start,
   );
+
+  /// A zero distance needs the same movement coverage as Performance.
+  int? get recordedDistanceMeters {
+    final metrics = execution['metrics'];
+    final value = metrics is Map ? metrics['distanceMeters'] : null;
+    return measures.distanceMeters ??
+        (value is int && value == 0 && fullyCoveredMovement != null ? 0 : null);
+  }
 
   TrackMovement? get fullyCoveredMovement {
     if (track.partial || recorded <= 0) return null;

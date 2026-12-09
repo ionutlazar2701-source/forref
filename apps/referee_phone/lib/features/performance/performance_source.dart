@@ -21,9 +21,7 @@ class PerformanceSource {
     List<WarmupAssignment>? assignments,
     Map<String, String>? links,
   }) readTrainingActivity() {
-    final root = scope.storageRoot;
-    final store =
-        scope.sync.trainingStore ?? (root == null ? null : TrainingStore(root));
+    final store = scope.trainingStore;
     final catalog = _read(() => store?.readCatalog());
     final plans = {for (final plan in catalog ?? []) plan.id: plan};
     final executions = _read(() => store?.readExecutions());
@@ -33,26 +31,10 @@ class PerformanceSource {
           recording, plans[recording.planId]?.categoryFor(row['planHash']));
     }).toList();
     final assignments = _read(() => store?.readWarmups());
-    final links = _read(() {
-      if (assignments == null) return null;
-      final records = {
-        for (final row in executions ?? []) row['executionId']: row
-      };
-      final linked = <String, String>{};
-      for (final assignment in assignments) {
-        final id = assignment.executionId;
-        if (id == null) continue;
-        final row = records[id];
-        if (row != null &&
-            (row['planId'] != assignment.planId ||
-                row['planHash'] != assignment.planHash)) {
-          throw const FormatException(
-              'Warm-up execution does not match the pinned plan');
-        }
-        linked[assignment.matchId] = id;
-      }
-      return linked;
-    });
+    final links = assignments == null
+        ? null
+        : _read(() => store?.readWarmupLinks(
+            assignments: assignments, executions: executions ?? const []));
     return (
       catalog: catalog,
       records: training,

@@ -11,6 +11,7 @@ import 'package:referee_phone/routing/app_router.dart';
 
 import '../matches/match_review.dart';
 import '../matches/matches_page.dart' show KitColour;
+import '../performance/performance_projection.dart';
 import '../training/training_pages.dart' show MatchTrainingWarmup;
 
 class MatchSummaryPage extends StatefulWidget {
@@ -132,6 +133,16 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
             appBar: AppBar(
               title: Text(l10n.matchDetails),
               actions: [
+                if (!review.isRecorded)
+                  IconButton(
+                    tooltip: l10n.accountSync,
+                    onPressed: () async {
+                      await Navigator.of(context)
+                          .pushNamed(AppRouter.devicesSyncPath);
+                      _refresh();
+                    },
+                    icon: const Icon(Icons.watch_outlined),
+                  ),
                 IconButton(
                   tooltip: l10n.retryAction,
                   onPressed: _refresh,
@@ -473,6 +484,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
     return [
       _coverage(review, l10n),
       if (review.events.isNotEmpty) ...[
+        if (review.officialHistory) _notice(l10n.integrityEventLog),
         DropdownButtonFormField<ReviewEventKind?>(
           initialValue: _eventKind,
           decoration: InputDecoration(labelText: l10n.matchEventType),
@@ -512,37 +524,64 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
         _coverage(review, l10n),
         if (review.events.isNotEmpty || review.finalScore != null) ...[
           if (!review.officialHistory) _notice(l10n.matchCoverage),
+          if (review.officialHistory) ...[
+            _heading(l10n.integrityMatchTotal),
+            for (final kind in _statisticKinds)
+              _fact(_kind(kind, l10n), _statistic(review, null, kind, l10n),
+                  l10n),
+          ],
           for (final team in [
             review.match.teams.home,
             review.match.teams.away,
           ]) ...[
             _heading(teamLabel(review.match, team.teamId, l10n)),
-            for (final kind in [
-              ReviewEventKind.goal,
-              ReviewEventKind.yellow,
-              ReviewEventKind.red,
-              ReviewEventKind.substitution,
-            ])
+            for (final kind in _statisticKinds)
               _fact(_kind(kind, l10n), _statistic(review, team, kind, l10n),
                   l10n),
           ],
         ],
       ];
 
+  static const _statisticKinds = [
+    ReviewEventKind.goal,
+    ReviewEventKind.yellow,
+    ReviewEventKind.red,
+    ReviewEventKind.substitution,
+  ];
+
   String _statistic(
     MatchReview review,
-    Team team,
+    Team? team,
     ReviewEventKind kind,
     AppLocalizations l10n,
   ) {
-    final score = review.finalScore;
-    if (kind == ReviewEventKind.goal && score != null) {
-      return team.teamId == review.match.teams.home.teamId
-          ? '${score.$1}'
-          : '${score.$2}';
+    if (review.officialHistory || review.uncertainHistory) {
+      final category = switch (kind) {
+        ReviewEventKind.goal => EventCategory.goal,
+        ReviewEventKind.yellow => EventCategory.yellow,
+        ReviewEventKind.red => EventCategory.red,
+        ReviewEventKind.substitution => EventCategory.substitution,
+        _ => null,
+      };
+      final statistics = team == null
+          ? review.eventStatistics
+          : review.teamStatistics[team.teamId];
+      final total = statistics?[category];
+      final value = total?.verified.amount ?? total?.known.amount;
+      if (value != null) {
+        final coverage = total?.verified.amount != null
+            ? l10n.perfVerifiedEvents
+            : l10n.perfKnownEvents;
+        return '${value.toInt()} · $coverage';
+      }
+      if (review.recordConflict ||
+          total?.known.state == MeasurementState.conflict) {
+        return l10n.dataUncertain;
+      }
+      return l10n.dataUnavailable;
     }
     final count = review.events
-        .where((event) => event.teamId == team.teamId && event.kind == kind)
+        .where((event) => event.teamId == team?.teamId && event.kind == kind)
         .length;
     return count == 0 ? l10n.dataUnavailable : '$count';
   }

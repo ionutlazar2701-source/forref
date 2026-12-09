@@ -52,6 +52,64 @@ void main() {
     addTearDown(() => root.deleteSync(recursive: true));
   });
 
+  test('stale plan and draft cannot overwrite newer preparation after restart',
+      () {
+    final original = store.savePlan(plan())!;
+    final version = store.savedPlan(id(1))!.editVersion;
+    final draft = {
+      'draftKey': id(1),
+      'name': 'Unfinished',
+      'blocks': original['blocks'],
+      'baseVersion': version,
+    };
+    expect(store.saveDraft(draft, expected: (version: null)), isTrue);
+    final receiptHash = trainingHash(original);
+    expect(store.offer(id(1), target: watchA), 'offered');
+    expect(store.markStored(id(1), 1, receiptHash, target: watchA), isTrue);
+    expect(store.savedPlan(id(1))!.editVersion, version);
+    final attended = store.savePlan(original,
+        scheduledDay: '2027-01-03',
+        updateMetadata: true,
+        expected: (version: version));
+    expect(attended, isNotNull);
+    expect(trainingHash(attended), receiptHash);
+
+    final restarted = TrainingStore(root);
+    final retained = restarted.readDrafts().single;
+    expect(retained['baseVersion'], version);
+    expect(
+        () => restarted.savePlan({...original, 'name': 'Stale'},
+            expected: (version: retained['baseVersion'] as String)),
+        throwsA(isA<StaleTrainingPlan>()));
+    expect(restarted.savedPlan(id(1))!.scheduledDay, '2027-01-03');
+    expect(restarted.savedPlan(id(1))!.name, original['name']);
+    expect(restarted.preparationState(id(1), target: watchA), 'stored');
+
+    expect(
+        store.saveDraft({...draft, 'name': 'Newer'},
+            expected: (version: trainingHash(retained))),
+        isTrue);
+    expect(
+        restarted
+            .discardDraft(id(1), expected: (version: trainingHash(retained))),
+        isFalse);
+    expect(
+        restarted.saveDraft(draft, expected: (version: trainingHash(retained))),
+        isFalse);
+    expect(restarted.readDrafts().single['name'], 'Newer');
+  });
+
+  test('an interrupted initial save cannot read or save as an empty catalog',
+      () {
+    expect(store.readCatalog(), isEmpty);
+    final staging = File('${root.path}/forref_training_plans_v1.json.tmp');
+    staging.writeAsStringSync('partial');
+    final restarted = TrainingStore(root);
+    expect(restarted.readCatalog, throwsFormatException);
+    expect(() => restarted.savePlan(plan()), throwsFormatException);
+    expect(staging.readAsStringSync(), 'partial');
+  });
+
   test('the complete ordered sequence includes the final recovery', () {
     final raw = plan();
     expect(knownTrainingDuration(raw['blocks'] as List), 36 * 60000);
@@ -295,6 +353,10 @@ void main() {
     expect(store.assignWarmup('match-a', id(1)), isTrue);
     expect(store.assignWarmup('match-b', id(1)), isTrue);
     final revised = store.savePlan({...saved, 'name': 'New version'})!;
+    expect(
+        store.assignWarmup('match-c', id(1),
+            expectedPlanHash: trainingHash(saved)),
+        isFalse);
     final wrong = completed(revised, 12);
     final right = completed(saved, 13);
     expect(store.saveExecution(wrong), 'received');
@@ -310,5 +372,12 @@ void main() {
     expect(restarted.warmup('match-a')?.planHash, trainingHash(saved));
     expect(restarted.warmup('match-b'), isNull);
     expect(restarted.readExecutions().length, 2);
+    expect(restarted.readWarmupLinks(), {'match-a': id(13)});
+    expect(restarted.readWarmupLinks(executions: []), {'match-a': id(13)});
+    expect(
+        () => restarted.readWarmupLinks(executions: [
+              {...wrong, 'executionId': id(13)}
+            ]),
+        throwsFormatException);
   });
 }

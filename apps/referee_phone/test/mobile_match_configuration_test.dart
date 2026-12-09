@@ -13,6 +13,45 @@ const watch = '22222222-2222-4222-8222-222222222222';
 const association = '33333333-3333-4333-8333-333333333333';
 
 void main() {
+  test('an editor cannot replace a newer match or rules snapshot', () async {
+    final database = LocalMatchDatabase.memory()
+      ..bindConfigurationCommit(
+        (_, save) => save(),
+        preparation: (_, __, save) => save(),
+      );
+    addTearDown(database.close);
+    final draft = await database.createMatchDraft(DateTime(2026, 12, 8));
+    final id = draft.matchId;
+    final opened = (await database.readPreparationSnapshot(id))!;
+    const rules = core.CompetitionRulesContext(
+      rulesetId: 'ifab',
+      additionalPlayingPhase: core.AdditionalPlayingPhaseDisposition.unresolved,
+    );
+    const updatedRules = core.CompetitionRulesContext(
+      rulesetId: 'ifab',
+      additionalPlayingPhase:
+          core.AdditionalPlayingPhaseDisposition.additionalPlayingPhaseRequired,
+      penaltyShootOutAfterMatchEnd: true,
+    );
+    const prep = MatchPreparation(kickoffMinutes: 600);
+    const newer = MatchPreparation(kickoffMinutes: 660);
+    await database.savePreparation(opened.match, prep, rules, expected: opened);
+    final first = (await database.readPreparationSnapshot(id))!;
+    await database.savePreparation(first.match, newer, updatedRules,
+        expected: first);
+    await expectLater(
+        database.savePreparation(
+            first.match.copyWith(venue: 'Stale'), prep, rules, expected: first),
+        throwsA(isA<ConfigurationFrozen>()
+            .having((error) => error.reason, 'reason', 'preparation-stale')));
+    final current = (await database.readPreparationSnapshot(id))!;
+    expect(current.match.venue, isNull);
+    expect(current.match.events, isEmpty);
+    expect(current.preparation?.kickoffMinutes, 660);
+    expect((await database.readMatchDocumentOrigin(id))?.additionalPlayingPhase,
+        'ADDITIONAL_PLAYING_PHASE_REQUIRED');
+  });
+
   test(
       'configuration and copied metadata reopen offline and an issued document freezes them',
       () async {
@@ -73,9 +112,11 @@ void main() {
           principalId: 'referee',
         );
 
-    await database.savePreparation(fixture, const MatchPreparation(), rules);
+    await database.savePreparation(fixture, const MatchPreparation(), rules,
+        expected: (await database.readPreparationSnapshot(fixture.matchId))!);
     await expectLater(issue(), throwsA(isA<ConfigurationFrozen>()));
-    await database.savePreparation(fixture, prepared, rules);
+    await database.savePreparation(fixture, prepared, rules,
+        expected: (await database.readPreparationSnapshot(fixture.matchId))!);
     await database.close();
     database = open();
 
@@ -93,10 +134,12 @@ void main() {
             ?.additionalPlayingPhase,
         'ADDITIONAL_PLAYING_PHASE_REQUIRED');
     final document = await issue();
+    final issued = (await database.readPreparationSnapshot(fixture.matchId))!;
     expect(await database.canEditPreparation(restored), isFalse);
     await expectLater(
       database.savePreparation(
-          restored.copyWith(venue: 'Changed'), prepared, rules),
+          restored.copyWith(venue: 'Changed'), prepared, rules,
+          expected: issued),
       throwsA(isA<ConfigurationFrozen>()),
     );
     expect((await database.getMatch(fixture.matchId))?.venue, isNull);

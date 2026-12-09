@@ -7,6 +7,7 @@ import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/routing/app_router.dart';
 
+import '../../routing/primary_shell.dart';
 import 'match_review.dart';
 import 'new_match.dart';
 
@@ -33,7 +34,7 @@ class _MatchesPageState extends State<MatchesPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reload();
+    if (PrimaryTabActivity.isActive(context)) _reload();
   }
 
   @override

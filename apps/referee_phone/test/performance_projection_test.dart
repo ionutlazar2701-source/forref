@@ -95,10 +95,7 @@ void main() {
     final snapshot = PerformanceSnapshot(
       training: reopened.readExecutions().map(_evidence).toList(),
       matches: [_match('match-a'), _match('match-b')],
-      warmups: {
-        for (final link in reopened.readWarmups())
-          if (link.executionId case final id?) link.matchId: id
-      },
+      warmups: reopened.readWarmupLinks(),
     );
     final selected =
         PerformanceRange(DateTime(2026, 12, 8), DateTime(2026, 12, 8));
@@ -115,6 +112,32 @@ void main() {
     expect(coverage.known, 2);
     expect(coveragePercentage(coverage), 50);
     expect(reopened.readExecutions(), hasLength(2));
+  });
+
+  test('weekly preparation and training preserve the 15/40 minute split', () {
+    TrainingEvidence workout(int key, int minutes) {
+      final ms = minutes * 60000;
+      final plan = parseTrainingPlan({
+        ..._trainingPlan,
+        'blocks': [
+          {'id': _id(1), 'role': 'work', 'name': 'Running', 'durationMs': ms},
+        ],
+      })!;
+      return _evidence(endTraining(
+          startTraining(plan, _id(key), _start)!, _start + ms, 'completed')!);
+    }
+
+    final week = PerformanceRange.currentWeek(DateTime(2026, 12, 8));
+    final snapshot = PerformanceSnapshot(
+      training: [workout(5, 15), workout(6, 40)],
+      matches: [_match('match-a')],
+      warmups: {'match-a': _id(5)},
+    );
+    expect(snapshot.officiated(week), hasLength(1));
+    expect(snapshot.independent(week), hasLength(1));
+    expect(snapshot.independent(week)!.single.duration.amount, 40 * 60000);
+    expect(snapshot.warmupPresence('match-a').amount, 1);
+    expect(snapshot.warmupFor('match-a')!.duration.amount, 15 * 60000);
   });
 
   test('unreadable warm-up links withhold independent scope', () {
@@ -194,6 +217,7 @@ void main() {
     expect(sampledOnly.distance.amount, 66);
     expect(sampledOnly.speed.state, MeasurementState.partial);
     expect(sampledOnly.heartAverage.amount, 448 / 3);
+    expect(sampledOnly.recording.measures.heartRateAverage, 448 / 3);
     expect(sampledOnly.heartMaximum.amount, 151);
 
     final noGps = _evidence(_execution(4, extra: {
@@ -205,6 +229,7 @@ void main() {
       },
     }));
     expect(noGps.distance.state, MeasurementState.unavailable);
+    expect(noGps.recording.recordedDistanceMeters, isNull);
     expect(noGps.speed.state, MeasurementState.unavailable);
     expect(noGps.heartAverage.amount, 120);
     final zero = _evidence(_execution(5, extra: {
@@ -220,6 +245,7 @@ void main() {
     }));
     expect(zero.distance.state, MeasurementState.included);
     expect(zero.distance.amount, 0);
+    expect(zero.recording.recordedDistanceMeters, 0);
     expect(zero.speed.amount, 0);
   });
 
@@ -307,6 +333,7 @@ void main() {
       'accepted match records use effective goal semantics and require proven zero',
       () {
     final home = core.MatchTeamId('team-home');
+    final away = core.MatchTeamId('team-away');
     const match = 'match';
     const authority = core.AuthorityContext(
       scope: core.MainRefereeScope(),
@@ -349,8 +376,7 @@ void main() {
       matchAuthorityMode: core.MatchAuthorityMode.matchMemory,
       teamBindings: [
         core.MatchTeamBinding(matchId: match, teamId: home),
-        core.MatchTeamBinding(
-            matchId: match, teamId: core.MatchTeamId('team-away')),
+        core.MatchTeamBinding(matchId: match, teamId: away),
       ],
       generationOneRoot: const core.GenerationOneAuthorityRoot(
           matchId: match, principalId: 'ref', deviceId: 'watch'),
@@ -409,6 +435,34 @@ void main() {
     expect(counted[EventCategory.yellow]?.known.amount, 1);
     expect(counted[EventCategory.yellow]?.verified.amount, isNull);
     expect(counted[EventCategory.substitution]?.known.amount, 1);
+    final knownHome = projectEventEvidence(extended, state(extended),
+        ended: true, team: home, teamOfSubject: (_) => home.value);
+    final knownAway = projectEventEvidence(extended, state(extended),
+        ended: true, team: away);
+    expect(knownHome[EventCategory.goal]?.known.amount, 1);
+    expect(knownHome[EventCategory.yellow]?.known.amount, 1);
+    expect(knownHome[EventCategory.substitution]?.known.amount, 1);
+    expect(knownAway[EventCategory.goal]?.known.amount, isNull);
+    expect(
+        projectEventEvidence(records, state(records),
+                ended: true, team: home)[EventCategory.goal]
+            ?.verified
+            .amount,
+        1);
+    expect(
+        projectEventEvidence(records, state(records),
+                ended: true, team: away)[EventCategory.goal]
+            ?.verified
+            .amount,
+        0);
+    expect(knownAway[EventCategory.yellow]?.known.amount, isNull);
+    expect(knownAway[EventCategory.substitution]?.known.amount, isNull);
+    expect(
+        projectEventEvidence(extended, state(extended),
+                ended: true, team: home)[EventCategory.yellow]
+            ?.known
+            .amount,
+        isNull);
     final changed = [
       ...extended,
       record(5, core.RecordKind.legalSupersession,
@@ -424,5 +478,10 @@ void main() {
     expect(after[EventCategory.goal]?.known.amount, 1);
     expect(after[EventCategory.yellow]?.known.amount, isNull);
     expect(after[EventCategory.substitution]?.known.amount, isNull);
+    final afterHome = projectEventEvidence(changed, state(changed),
+        ended: true, team: home, teamOfSubject: (_) => home.value);
+    expect(afterHome[EventCategory.yellow]?.known.amount, isNull);
+    expect(afterHome[EventCategory.substitution]?.known.amount, isNull);
+    expect(changed.map((record) => record.recordId), contains(yellow.recordId));
   });
 }

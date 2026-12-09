@@ -963,5 +963,10 @@
   "homeReviewWarmup": "View Warm-up Results",
   "homeReadSetUp": "Open a draft to complete its schedule.",
   "homePartialMeasurements": "Distance coverage",
-  "homeTransferLimit": "Watch storage confirmation is not available for this match document."
+  "homeTransferLimit": "Watch storage confirmation is not available for this match document.",
+  "integrityStaleMatch": "Match setup changed while this editor was open. Reopen Match Details to edit the current setup.",
+  "integrityStaleTraining": "This draft no longer matches the saved plan. Open the plan to edit its current version.",
+  "integrityMatchTotal": "Match totals",
+  "integrityIndependentTraining": "Independent training",
+  "integrityEventLog": "This timeline shows original records. Open Statistics for totals after corrections."
 }

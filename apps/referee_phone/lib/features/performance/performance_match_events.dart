@@ -13,6 +13,8 @@ Map<EventCategory, EventEvidence> projectEventEvidence(
   List<core.MatchRecord> records,
   core.MatchProjectionState state, {
   required bool ended,
+  core.MatchTeamId? team,
+  String? Function(core.DisciplinarySubjectRef)? teamOfSubject,
 }) {
   final authority = state.trustFor(core.ProjectionFacet.authority);
   if (authority == core.ProjectionTrust.conflicted) {
@@ -22,13 +24,18 @@ Map<EventCategory, EventEvidence> projectEventEvidence(
     return {for (final category in EventCategory.values) category: _pending};
   }
 
+  bool includesTeam(core.MatchTeamId id) => team == null || team == id;
+  bool includesSubject(core.DisciplinarySubjectRef subject) =>
+      team == null || teamOfSubject?.call(subject) == team.value;
+
   final byId = {for (final record in records) record.recordId: record};
   final score = state.scoreProjection;
   final goal = switch (core.resolveEffectiveGoals(recordsById: byId)) {
     core.EffectiveGoalConflicted() => _conflict,
     core.EffectiveGoalUnavailable() => _pending,
-    core.EffectiveGoalSet(:final goals) =>
-      _goalEvidence(goals.length, score, ended: ended),
+    core.EffectiveGoalSet(:final goals) => _goalEvidence(
+        goals.where((goal) => includesTeam(goal.scoringTeamId)).length, score,
+        ended: ended, team: team),
   };
   return {
     EventCategory.goal: goal,
@@ -36,30 +43,38 @@ Map<EventCategory, EventEvidence> projectEventEvidence(
         core.resolveEffectiveYellows(recordsById: byId)) {
       core.EffectiveYellowConflicted() => _conflict,
       core.EffectiveYellowUnavailable() => _pending,
-      core.EffectiveYellowSet(:final yellows) =>
-        _known(yellows.where((yellow) => yellow.standing).length),
+      core.EffectiveYellowSet(:final yellows) => _known(yellows
+          .where((yellow) => yellow.standing && includesSubject(yellow.subject))
+          .length),
     },
     EventCategory.red: switch (
         core.resolveEffectiveSendOffs(recordsById: byId)) {
       core.EffectiveSendOffConflicted() => _conflict,
       core.EffectiveSendOffUnavailable() => _pending,
-      core.EffectiveSendOffSet(:final sendOffs) => _countSendOffs(sendOffs),
+      core.EffectiveSendOffSet(:final sendOffs) =>
+        _countSendOffs(sendOffs, includesSubject),
     },
     EventCategory.substitution: switch (
         core.resolveEffectiveSubstitutions(recordsById: byId)) {
       core.EffectiveSubstitutionConflicted() => _conflict,
       core.EffectiveSubstitutionUnavailable() => _pending,
       core.EffectiveSubstitutionSet(:final substitutions) =>
-        _known(substitutions.where((event) => event.legallyEffective).length),
+        _known(substitutions
+            .where(
+                (event) => event.legallyEffective && includesTeam(event.teamId))
+            .length),
     },
   };
 }
 
 EventEvidence _goalEvidence(int count, core.ScoreProjection score,
-    {required bool ended}) {
+    {required bool ended, core.MatchTeamId? team}) {
   if (score is core.ScoreConflicted) return _conflict;
   if (!ended || score is! core.KnownScore) return _known(count);
-  final verified = score.goalsByTeam.values.fold<int>(0, (a, b) => a + b);
+  final verified = team == null
+      ? score.goalsByTeam.values.fold<int>(0, (a, b) => a + b)
+      : score.goalsByTeam[team];
+  if (verified == null) return _pending;
   return verified != count
       ? _conflict
       : (
@@ -68,7 +83,8 @@ EventEvidence _goalEvidence(int count, core.ScoreProjection score,
         );
 }
 
-EventEvidence _countSendOffs(List<core.EffectiveSendOff> sendOffs) {
+EventEvidence _countSendOffs(List<core.EffectiveSendOff> sendOffs,
+    bool Function(core.DisciplinarySubjectRef) includesSubject) {
   final effective = sendOffs.where((event) => event.legallyEffective);
   if (effective.any((event) =>
       event.dependencyStatus == core.SendOffDependencyStatus.conflicted)) {
@@ -78,7 +94,8 @@ EventEvidence _countSendOffs(List<core.EffectiveSendOff> sendOffs) {
       event.dependencyStatus != core.SendOffDependencyStatus.ready)) {
     return _pending;
   }
-  return _known(effective.length);
+  return _known(
+      effective.where((event) => includesSubject(event.subject)).length);
 }
 
 EventEvidence _known(int count) => count == 0

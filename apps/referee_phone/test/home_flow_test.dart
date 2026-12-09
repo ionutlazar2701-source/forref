@@ -39,6 +39,10 @@ void main() {
 
     await select('Matches');
     expect(find.byType(MatchesPage), findsOneWidget);
+    final search = find.descendant(
+        of: find.byType(MatchesPage), matching: find.byType(TextField));
+    await tester.enterText(search, 'North');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await select('Train');
     expect(find.byType(TrainingPage), findsOneWidget);
     await select('Performance');
@@ -50,6 +54,9 @@ void main() {
         isTrue);
     await select('Home');
     expect(find.textContaining(', Ana'), findsOneWidget);
+    await select('Matches');
+    expect(tester.widget<TextField>(search).controller!.text, 'North');
+    await select('Home');
     expect(await tester.runAsync(() => db.listNewestFirst()), isEmpty);
   });
 }

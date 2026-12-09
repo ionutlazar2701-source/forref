@@ -16,6 +16,23 @@ import 'package:referee_phone/officiate/verified_assignment_store.dart';
 part 'local_match_database.g.dart';
 part 'match_document_storage.dart';
 
+/// Configuration shown by an editor, read with one database snapshot.
+final class MatchPreparationSnapshot {
+  const MatchPreparationSnapshot._(
+    this.match,
+    this.preparation,
+    this.rules,
+    this._document,
+    this._origin,
+  );
+
+  final Match match;
+  final MatchPreparation? preparation;
+  final CompetitionRulesEvidence? rules;
+  final String _document;
+  final StoredDocumentOrigin? _origin;
+}
+
 /// Zone value for one database's current permission. The value is that
 /// database's configuration token or its schema token, never a shared depth.
 final Object _fmobilePermitKey = Object();
@@ -228,13 +245,12 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
 
   final MatchJson codec = const MatchJson();
   Future<void> Function(Match match, Future<void> Function() persist)?
-  _configurationCommit;
+      _configurationCommit;
   Future<void> Function(
     Match,
     core.CompetitionRulesContext,
     Future<void> Function(),
-  )?
-  _preparationCommit;
+  )? _preparationCommit;
   MatchDocumentIssuanceGate? _documentIssuance;
 
   /// Runs at the start of an authorized match write. Tests use it as a barrier.
@@ -254,13 +270,12 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   /// no other. A second bind is refused. An unbound database refuses writes.
   void bindConfigurationCommit(
     Future<void> Function(Match match, Future<void> Function() persist)
-    commit, {
+        commit, {
     Future<void> Function(
       Match,
       core.CompetitionRulesContext,
       Future<void> Function(),
-    )?
-    preparation,
+    )? preparation,
   }) {
     if (_configurationCommit != null) {
       throw StateError('configuration boundary already bound');
@@ -272,8 +287,9 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   Future<void> savePreparation(
     Match match,
     MatchPreparation preparation,
-    core.CompetitionRulesContext rules,
-  ) async {
+    core.CompetitionRulesContext rules, {
+    required MatchPreparationSnapshot expected,
+  }) async {
     final commit = _preparationCommit;
     if (commit == null) throw ConfigurationFrozen('boundary-unavailable');
     if (!preparation.accepts(match)) {
@@ -284,17 +300,35 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
       await commit(match, rules, () async {
         if (!open) throw ConfigurationFrozen('authorization-expired');
         open = false;
-        await _writeMatch(match, preparation: preparation, rules: rules);
+        await _writeMatch(match,
+            preparation: preparation, rules: rules, expected: expected);
       });
     } finally {
       open = false;
     }
   }
 
+  Future<MatchPreparationSnapshot?> readPreparationSnapshot(String matchId) =>
+      transaction(() async {
+        final row = await (select(matches)
+              ..where((t) => t.matchId.equals(matchId)))
+            .getSingleOrNull();
+        if (row == null) return null;
+        final origin = await _documentOrigin(matchId);
+        return MatchPreparationSnapshot._(
+          await _assemble(row),
+          _preparationFromRow(row),
+          await readDocumentRules(matchId),
+          row.documentJson,
+          origin,
+        );
+      });
+
   Future<MatchPreparation?> readPreparation(String matchId) async {
     final row = await (select(
       matches,
-    )..where((t) => t.matchId.equals(matchId))).getSingleOrNull();
+    )..where((t) => t.matchId.equals(matchId)))
+        .getSingleOrNull();
     return row == null ? null : _preparationFromRow(row);
   }
 
@@ -347,6 +381,7 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
     Match match, {
     MatchPreparation? preparation,
     core.CompetitionRulesContext? rules,
+    MatchPreparationSnapshot? expected,
   }) async {
     final hook = beforeMatchWriteForTest;
     if (hook != null) await hook(match);
@@ -354,9 +389,16 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
       return transaction(() async {
         final row = await (select(
           matches,
-        )..where((t) => t.matchId.equals(match.matchId))).getSingleOrNull();
+        )..where((t) => t.matchId.equals(match.matchId)))
+            .getSingleOrNull();
         final existing = row == null ? null : await _assemble(row);
         final origin = await _documentOrigin(match.matchId);
+        if (expected != null &&
+            (expected.match.matchId != match.matchId ||
+                expected._document != row?.documentJson ||
+                expected._origin != origin)) {
+          throw ConfigurationFrozen('preparation-stale');
+        }
         if (preparation != null &&
             (existing == null ||
                 !_preparedSportingBaseline(existing) ||

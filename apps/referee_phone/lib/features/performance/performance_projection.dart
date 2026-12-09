@@ -112,17 +112,11 @@ class TrainingEvidence {
   Measurement get duration => Measurement.included(recording.recorded);
 
   Measurement get distance {
-    final metrics = recording.execution['metrics'];
-    final value = metrics is Map ? metrics['distanceMeters'] : null;
-    if (value is! int || value < 0 || value > 200000) {
-      return const Measurement.unavailable();
-    }
-    if (recording.fullyCoveredMovement != null) {
-      return Measurement.included(value);
-    }
-    return value == 0
-        ? const Measurement.unavailable()
-        : Measurement.partial(value);
+    final value = recording.recordedDistanceMeters;
+    if (value == null) return const Measurement.unavailable();
+    return recording.fullyCoveredMovement == null
+        ? Measurement.partial(value)
+        : Measurement.included(value);
   }
 
   Measurement get speed {
@@ -137,11 +131,8 @@ class TrainingEvidence {
   }
 
   Measurement get heartAverage {
-    if (recording.measures.hrAvg == null) {
-      return const Measurement.unavailable();
-    }
-    final metrics = recording.execution['metrics'] as Map;
-    final value = (metrics['hrSum'] as int) / (metrics['hrSamples'] as int);
+    final value = recording.measures.heartRateAverage;
+    if (value == null) return const Measurement.unavailable();
     return recording.completed
         ? Measurement.included(value)
         : Measurement.partial(value);

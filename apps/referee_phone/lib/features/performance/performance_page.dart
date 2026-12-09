@@ -12,6 +12,7 @@ import '../../routing/app_router.dart';
 import '../../training/training_session.dart';
 import '../../training/training_store.dart';
 import '../training/training_pages.dart';
+import '../../routing/primary_shell.dart';
 import 'performance_projection.dart';
 import 'performance_source.dart';
 
@@ -38,7 +39,11 @@ class _PerformancePageState extends State<PerformancePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_loaded) return;
+    final active = PrimaryTabActivity.isActive(context);
+    if (_loaded) {
+      if (active) _data = PerformanceSource(_scope).load();
+      return;
+    }
     _loaded = true;
     _scope = AppScope.of(context);
     _selection =
@@ -354,7 +359,7 @@ class _MetricScope {
       PerformanceUnit.count || PerformanceUnit.rate => localized.format(value),
       PerformanceUnit.meters => formatMobileDistance(context, value),
       PerformanceUnit.kmh => formatMobileSpeed(context, value),
-      PerformanceUnit.bpm => '${localized.format(value)} bpm',
+      PerformanceUnit.bpm => formatMobileHeartRate(context, value),
       PerformanceUnit.percent => '${localized.format(value)}%',
     };
   }

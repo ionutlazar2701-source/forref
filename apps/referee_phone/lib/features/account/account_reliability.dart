@@ -192,7 +192,7 @@ class _AccountHealth {
 }
 
 Future<_AccountHealth> _runAvailableChecks(AppScope scope) async {
-  final store = scope.sync.trainingStore;
+  final store = scope.trainingStore;
   var unreadable = false;
   var pending = false;
   int? trainingCount;
@@ -201,7 +201,7 @@ Future<_AccountHealth> _runAvailableChecks(AppScope scope) async {
   try {
     final executions = store?.readExecutions();
     final plans = store?.readCatalog();
-    store?.readWarmups();
+    store?.readWarmupLinks(executions: executions ?? const []);
     final account = scope.account?.store;
     account?.readPresentation();
     account?.readProfile(year: DateTime.now().year);

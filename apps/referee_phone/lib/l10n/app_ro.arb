@@ -886,5 +886,10 @@
   "homeReviewWarmup": "Vezi rezultatele încălzirii",
   "homeReadSetUp": "Deschide o schiță pentru a-i completa programarea.",
   "homePartialMeasurements": "Acoperirea distanței",
-  "homeTransferLimit": "Confirmarea stocării pe ceas nu este disponibilă pentru acest document de meci."
+  "homeTransferLimit": "Confirmarea stocării pe ceas nu este disponibilă pentru acest document de meci.",
+  "integrityStaleMatch": "Configurația meciului s-a schimbat între timp. Redeschide detaliile meciului pentru a edita configurația curentă.",
+  "integrityStaleTraining": "Această ciornă nu mai corespunde planului salvat. Deschide planul pentru a edita versiunea curentă.",
+  "integrityMatchTotal": "Totaluri meci",
+  "integrityIndependentTraining": "Antrenament individual",
+  "integrityEventLog": "Cronologia afișează înregistrările originale. Consultă Statisticile pentru totalurile după corecturi."
 }

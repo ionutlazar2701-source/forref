@@ -39,7 +39,8 @@ class DevicesSyncPage extends StatelessWidget {
             _value(l.accountAssociationState,
                 _association(l, visual?.associationState)),
             if (target != null) _value(l.accountTarget, target.installation),
-            _value(l.accountConnectionState, mobileWatchLabel(l, mobileWatchStatus(scope))),
+            _value(l.accountConnectionState,
+                mobileWatchLabel(l, mobileWatchStatus(scope))),
             if (visual?.status == 'verified')
               _info(l.watchVisualConnectionChecked),
             _value(
@@ -364,7 +365,7 @@ class _SendToWatchPageState extends State<_SendToWatchPage> {
   Widget build(BuildContext context) {
     final l = _l(context);
     final scope = AppScope.of(context);
-    final store = scope.sync.trainingStore;
+    final store = scope.trainingStore;
     return Scaffold(
         appBar: AppBar(title: Text(l.accountSend)),
         body: ListenableBuilder(

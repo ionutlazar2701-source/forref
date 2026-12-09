@@ -530,7 +530,7 @@ Map<String, Object?>? resumeTraining(Map<String, Object?> execution, int now) {
 class TrainingMeasure {
   const TrainingMeasure({
     this.hrMax,
-    this.hrAvg,
+    this.heartRateAverage,
     this.distanceKm,
     this.speedKmh,
     this.distanceMeters,
@@ -540,7 +540,8 @@ class TrainingMeasure {
   });
 
   final int? hrMax;
-  final int? hrAvg;
+  final double? heartRateAverage;
+  int? get hrAvg => heartRateAverage?.round();
   final String? distanceKm;
   final String? speedKmh;
   final int? distanceMeters;
@@ -555,7 +556,7 @@ class TrainingMeasure {
 TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
   final raw = execution['metrics'];
   int? hrMax;
-  int? hrAvg;
+  double? heartRateAverage;
   String? distanceKm;
   String? speedKmh;
   int? distanceMeters;
@@ -574,7 +575,7 @@ TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
         sum >= 30 * samples + max - 30 &&
         sum <= max * samples) {
       hrMax = max;
-      hrAvg = (sum / samples).round();
+      heartRateAverage = sum / samples;
     }
     final meters = raw['distanceMeters'];
     if (meters is int && meters > 0 && meters <= 200000) {
@@ -597,7 +598,7 @@ TrainingMeasure readTrainingMeasure(Map<String, Object?> execution) {
   }
   return TrainingMeasure(
     hrMax: hrMax,
-    hrAvg: hrAvg,
+    heartRateAverage: heartRateAverage,
     distanceKm: distanceKm,
     speedKmh: speedKmh,
     distanceMeters: distanceMeters,

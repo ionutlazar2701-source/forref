@@ -2682,4 +2682,21 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get homeTransferLimit => 'Confirmarea stocării pe ceas nu este disponibilă pentru acest document de meci.';
+  @override
+  String get integrityStaleMatch =>
+      'Configurația meciului s-a schimbat între timp. Redeschide detaliile meciului pentru a edita configurația curentă.';
+
+  @override
+  String get integrityStaleTraining =>
+      'Această ciornă nu mai corespunde planului salvat. Deschide planul pentru a edita versiunea curentă.';
+
+  @override
+  String get integrityMatchTotal => 'Totaluri meci';
+
+  @override
+  String get integrityIndependentTraining => 'Antrenament individual';
+
+  @override
+  String get integrityEventLog =>
+      'Cronologia afișează înregistrările originale. Consultă Statisticile pentru totalurile după corecturi.';
 }

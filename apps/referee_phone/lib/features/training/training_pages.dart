@@ -13,6 +13,8 @@ import 'package:referee_phone/training/training_session.dart';
 import 'package:referee_phone/training/training_store.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../routing/primary_shell.dart';
+
 part 'training_builder.dart';
 part 'training_results.dart';
 part 'training_warmup.dart';
@@ -43,7 +45,7 @@ Future<T?> _open<T>(BuildContext context, Widget page) => Navigator.of(context)
     .push<T>(MaterialPageRoute<T>(builder: (context) => page));
 
 TrainingStore _store(BuildContext context) =>
-    AppScope.of(context).sync.trainingStore ??
+    AppScope.of(context).trainingStore ??
     (throw StateError('Training storage is unavailable'));
 
 T? _read<T>(T Function() read) {
@@ -166,6 +168,7 @@ class _TrainingPageState extends State<TrainingPage> {
 
   @override
   Widget build(BuildContext context) {
+    PrimaryTabActivity.isActive(context);
     final l = _l(context);
     return Scaffold(
       appBar: AppBar(title: Text(l.trainingTitle)),
@@ -188,6 +191,17 @@ class _TrainingPageState extends State<TrainingPage> {
         final thisWeek = records
             ?.where((r) => !r.date.isBefore(week) && r.date.isBefore(end))
             .toList();
+        final links = records == null
+            ? null
+            : _read(() => _store(context).readWarmupLinks(
+                executions: records.map((r) => r.execution).toList()));
+        final linked = links?.values.toSet();
+        final independent = linked == null
+            ? null
+            : thisWeek?.where((r) => !linked.contains(r.id)).toList();
+        final warmups = linked == null
+            ? null
+            : thisWeek?.where((r) => linked.contains(r.id)).length;
         final latest = records?.firstOrNull;
         return _body([
           FilledButton.icon(
@@ -224,16 +238,20 @@ class _TrainingPageState extends State<TrainingPage> {
           _entry(Icons.history, l.trainingHistory,
               () => _navigate(const TrainingHistoryPage())),
           _heading(context, l.trainWeek),
-          if (thisWeek == null)
+          if (independent == null)
             _info(l.trainLocalError)
-          else
+          else ...[
+            _info(l.integrityIndependentTraining),
             _info(l.trainWeekSummary(
-                thisWeek.length,
-                formatTrainingClock(
-                    thisWeek.fold<int>(0, (total, r) => total + r.recorded)))),
+                independent.length,
+                formatTrainingClock(independent.fold<int>(
+                    0, (total, r) => total + r.recorded)))),
+            if (warmups != null && warmups > 0)
+              _value(l.perfWarmCount, '$warmups'),
+          ],
           for (var i = 0; i < 7; i++)
             _weekDay(context, DateTime(week.year, week.month, week.day + i),
-                plans, thisWeek),
+                plans, independent, thisWeek, linked),
           _heading(context, l.trainLatest),
           if (latest != null)
             _RecordingTile(
@@ -247,11 +265,21 @@ class _TrainingPageState extends State<TrainingPage> {
   }
 }
 
-Widget _weekDay(BuildContext context, DateTime date, List<SavedTraining>? plans,
-    List<TrainingRecording>? records) {
+Widget _weekDay(
+    BuildContext context,
+    DateTime date,
+    List<SavedTraining>? plans,
+    List<TrainingRecording>? independent,
+    List<TrainingRecording>? all,
+    Set<String>? linked) {
   final day = trainingDay(date);
   final planned = plans?.where((item) => item.scheduledDay == day).length;
-  final recorded = records?.where((r) => trainingDay(r.date) == day).length;
+  final recorded = independent?.where((r) => trainingDay(r.date) == day).length;
+  final warmups = linked == null
+      ? null
+      : all
+          ?.where((r) => trainingDay(r.date) == day && linked.contains(r.id))
+          .length;
   final l = _l(context);
   return ListTile(
     dense: true,
@@ -260,6 +288,7 @@ Widget _weekDay(BuildContext context, DateTime date, List<SavedTraining>? plans,
     subtitle: Wrap(spacing: 12, runSpacing: 4, children: [
       Text('${l.trainPlanned} ${planned ?? '—'}'),
       Text('${l.trainRecorded} ${recorded ?? '—'}'),
+      if (warmups != null && warmups > 0) Text('${l.perfWarmCount} $warmups'),
     ]),
   );
 }

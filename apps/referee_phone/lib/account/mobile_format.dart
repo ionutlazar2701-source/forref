@@ -25,6 +25,9 @@ String formatMobileSpeed(BuildContext context, num kmh) {
   return '${_number(context, value, 1)} ${units == MeasurementUnits.metric ? 'km/h' : 'mph'}';
 }
 
+String formatMobileHeartRate(BuildContext context, num bpm) =>
+    '${_number(context, bpm, bpm % 1 == 0 ? 0 : 1)} bpm';
+
 String formatMobilePace(BuildContext context, num meters, int activeMs) {
   final units = AppScope.of(context).presentation.units;
   final seconds = paceSeconds(meters, activeMs, units);

@@ -12,6 +12,9 @@ import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
+import '../performance/performance_match_events.dart';
+import '../performance/performance_projection.dart';
+
 enum MatchTransferStatus {
   unconfirmed,
   offered,
@@ -50,6 +53,8 @@ class MatchReview {
     this.committedStart = false,
     this.recordConflict = false,
     this.activeScore,
+    this.teamStatistics = const {},
+    this.eventStatistics = const {},
     this.latestRecordedAt,
   });
 
@@ -70,6 +75,8 @@ class MatchReview {
   final bool recordConflict;
   final (int, int)? activeScore;
   final DateTime? latestRecordedAt;
+  final Map<String, Map<EventCategory, EventEvidence>> teamStatistics;
+  final Map<EventCategory, EventEvidence> eventStatistics;
 
   bool get hasRecordedParticipation => hasMatchParticipation(match,
       hasDocumentScope: hasDocumentScope,
@@ -141,6 +148,8 @@ class MatchReview {
     (int, int)? activeScore;
     (int, int)? finalScore;
     final events = <ReviewEvent>[];
+    final teamStatistics = <String, Map<EventCategory, EventEvidence>>{};
+    Map<EventCategory, EventEvidence> eventStatistics = const {};
     final boundary = scope.matchApplication;
     if (boundary != null) {
       try {
@@ -167,6 +176,7 @@ class MatchReview {
           committedStart = history.records.any((record) =>
               core.isTemporalTransition(
                   record, core.V1SemanticTypeCode.matchStarted));
+          uncertainHistory = uncertainHistory || !committedStart;
           recordConflict = projection.scoreProjection is core.ScoreConflicted ||
               projection.facetTrust.values.any(
                   (facet) => facet.trust == core.ProjectionTrust.conflicted);
@@ -187,6 +197,21 @@ class MatchReview {
           }
           if (details) {
             events.addAll(_recordedEvents(history.records, issued));
+            final participants = _assignedParticipants(issued);
+            eventStatistics = projectEventEvidence(history.records, projection,
+                ended: temporal.matchNormallyEnded);
+            for (final team in [home, away]) {
+              teamStatistics[team.value] = projectEventEvidence(
+                history.records,
+                projection,
+                ended: temporal.matchNormallyEnded,
+                team: team,
+                teamOfSubject: (subject) =>
+                    subject is core.ParticipantDisciplinarySubject
+                        ? participants[subject.rawId]?.teamId
+                        : null,
+              );
+            }
           }
         }
       } on CommittedRecordQuarantineException {
@@ -230,6 +255,8 @@ class MatchReview {
       recordConflict: recordConflict,
       activeScore: activeScore,
       latestRecordedAt: latestRecordedAt,
+      teamStatistics: teamStatistics,
+      eventStatistics: eventStatistics,
     );
   }
 }
@@ -257,18 +284,23 @@ Future<CompetitionRulesEvidence> _readRules(AppScope scope, String id) async {
   }
 }
 
+Map<String, core.AssignmentParticipantV2> _assignedParticipants(
+    core.MatchDocumentV1? issued) {
+  final header = issued == null
+      ? null
+      : core.parseAssignmentEnvelopeV2(issued.headerCanonical).document;
+  return {
+    for (final player
+        in header?.participants ?? <core.AssignmentParticipantV2>[])
+      player.participantId: player
+  };
+}
+
 Iterable<ReviewEvent> _recordedEvents(
   List<core.MatchRecord> records,
   core.MatchDocumentV1? issued,
 ) sync* {
-  final header = issued == null
-      ? null
-      : core.parseAssignmentEnvelopeV2(issued.headerCanonical).document;
-  final participants = {
-    for (final player
-        in header?.participants ?? const <core.AssignmentParticipantV2>[])
-      player.participantId: player,
-  };
+  final participants = _assignedParticipants(issued);
   (String?, String?) participant(String id) {
     final player = participants[id];
     if (player == null) return (null, null);

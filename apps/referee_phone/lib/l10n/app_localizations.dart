@@ -5269,6 +5269,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watch storage confirmation is not available for this match document.'**
   String get homeTransferLimit;
+
+  /// No description provided for @integrityStaleMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Match setup changed while this editor was open. Reopen Match Details to edit the current setup.'**
+  String get integrityStaleMatch;
+
+  /// No description provided for @integrityStaleTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft no longer matches the saved plan. Open the plan to edit its current version.'**
+  String get integrityStaleTraining;
+
+  /// No description provided for @integrityMatchTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Match totals'**
+  String get integrityMatchTotal;
+
+  /// No description provided for @integrityIndependentTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent training'**
+  String get integrityIndependentTraining;
+
+  /// No description provided for @integrityEventLog.
+  ///
+  /// In en, this message translates to:
+  /// **'This timeline shows original records. Open Statistics for totals after corrections.'**
+  String get integrityEventLog;
 }
 
 class _AppLocalizationsDelegate

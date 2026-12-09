@@ -30,17 +30,16 @@ abstract final class AppRouter {
       home => const PrimaryShell(),
       matches when arguments is MatchListFilter =>
         MatchesPage(filter: arguments),
-      matches => const PrimaryShell(initial: PrimaryDestination.matches),
+      matches => const MatchesPage(),
       matchSetup when matchId != null => MatchSetupPage(matchId: matchId),
       liveMatch when matchId != null => MatchSummaryPage(matchId: matchId),
       matchSummary when matchId != null => MatchSummaryPage(matchId: matchId),
       accountPath || settingsPath => const MyAccountPage(),
       devicesSyncPath => const DevicesSyncPage(),
-      trainingPath => const PrimaryShell(initial: PrimaryDestination.train),
+      trainingPath => const TrainingPage(),
       performancePath when arguments is PerformancePeriod =>
         PerformancePage(initialPeriod: arguments),
-      performancePath =>
-        const PrimaryShell(initial: PrimaryDestination.performance),
+      performancePath => const PerformancePage(),
       trainingEditPath => TrainingEditorPage(
           request: routeSettings.arguments is TrainingEditRequest
               ? routeSettings.arguments! as TrainingEditRequest

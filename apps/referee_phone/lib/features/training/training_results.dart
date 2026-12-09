@@ -232,9 +232,13 @@ class _RecordingTile extends StatelessWidget {
         _stamp(context, record.date),
         record.completed ? l.trainingCompleted : l.trainingEndedEarly,
         l.trainingRecorded(formatTrainingClock(record.recorded)),
-        if (measures.distanceMeters case final distance?)
+        if (record.recordedDistanceMeters case final distance?)
           '${l.perfDistance} ${formatMobileDistance(context, distance)}',
-        if (measures.hrAvg case final hr?) '${l.trainHeartAvg} $hr bpm',
+        if (record.recordedDistanceMeters != null &&
+            record.fullyCoveredMovement == null)
+          l.trainPartial,
+        if (measures.heartRateAverage case final hr?)
+          '${l.trainHeartAvg} ${formatMobileHeartRate(context, hr)}',
         l.trainSource,
       ].join(' · ')),
       trailing: trailing ?? const Icon(Icons.chevron_right),
@@ -257,12 +261,15 @@ class TrainingSessionPage extends StatelessWidget {
               .where((r) => r.id == executionId)
               .firstOrNull);
           if (record == null) return _body([_info(l.trainingUncertain)]);
-          final warmup = _read(() => _store(context)
-              .readWarmups()
-              .where((w) => w.executionId == executionId)
-              .firstOrNull);
+          final assignments = _read(() => _store(context).readWarmups());
+          final warmup = assignments
+              ?.where((w) => w.executionId == executionId)
+              .firstOrNull;
+          final linkageUncertain = assignments == null ||
+              warmup != null && !warmup.matchesPlan(record.execution);
           final measure = record.measures;
           final sampled = record.observedMovement;
+          final meters = record.recordedDistanceMeters;
           final intervals = record.blocks
               .where((block) =>
                   block.step['role'] == 'work' ||
@@ -276,9 +283,9 @@ class TrainingSessionPage extends StatelessWidget {
             _info(l.trainingSnapshot),
             _value(l.trainPlanned, _duration(l, record.planned)),
             _value(l.trainRecorded, formatTrainingClock(record.recorded)),
-            _info(measure.distanceMeters == null
+            _info(meters == null
                 ? l.trainingDistanceUnavailable
-                : '${l.perfDistance} ${formatMobileDistance(context, measure.distanceMeters!)}'),
+                : '${l.perfDistance} ${formatMobileDistance(context, meters)}'),
             _info(sampled == null
                 ? l.trainingSpeedUnavailable
                 : '${l.trainSampledSpeed} ${formatMobileSpeed(context, sampled.speedKmh)}'),
@@ -287,7 +294,9 @@ class TrainingSessionPage extends StatelessWidget {
                   l.accountPace,
                   formatMobilePace(
                       context, sampled.meters, sampled.observedMs)),
-            if (warmup != null)
+            if (linkageUncertain)
+              _value(l.trainAssociatedMatch, l.dataUncertain)
+            else if (warmup != null)
               FutureBuilder(
                 future: AppScope.of(context).database.getMatch(warmup.matchId),
                 builder: (context, snapshot) {
@@ -310,7 +319,9 @@ class TrainingSessionPage extends StatelessWidget {
             _heading(context, l.trainMovement),
             if (record.track.hasFixes) ...[
               _info(l.trainRouteScope),
-              if (record.track.partial) _info(l.trainPartial),
+              if (record.track.partial ||
+                  meters != null && record.fullyCoveredMovement == null)
+                _info(l.trainPartial),
               _map(context, record.track, heat: false),
               _map(context, record.track, heat: true),
             ] else
@@ -328,14 +339,15 @@ class TrainingSessionPage extends StatelessWidget {
             _heading(context, l.trainHeart),
             _value(
                 l.trainHeartAvg,
-                measure.hrAvg == null
+                measure.heartRateAverage == null
                     ? l.dataUnavailable
-                    : '${measure.hrAvg} bpm'),
+                    : formatMobileHeartRate(
+                        context, measure.heartRateAverage!)),
             _value(
                 l.trainHeartMax,
                 measure.hrMax == null
                     ? l.dataUnavailable
-                    : '${measure.hrMax} bpm'),
+                    : formatMobileHeartRate(context, measure.hrMax!)),
             _info(l.trainHeartScope),
             _heading(context, l.trainCoverage),
             _value(l.trainSource,
@@ -343,7 +355,8 @@ class TrainingSessionPage extends StatelessWidget {
             _info(l.trainGpsCoverage),
             if (record.track.partial) _info(l.trainPartial),
             if (!record.track.hasFixes) _info(l.trainingRouteUnavailable),
-            if (measure.hrAvg == null) _info(l.trainingHeartUnavailable),
+            if (measure.heartRateAverage == null)
+              _info(l.trainingHeartUnavailable),
           ]);
         }));
   }
@@ -587,7 +600,7 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
           String seconds(num v) => '${v.toStringAsFixed(1)} s';
           String speed(num v) => formatMobileSpeed(context, v);
           String distance(num v) => formatMobileDistance(context, v);
-          String beats(num v) => '${v.toStringAsFixed(0)} bpm';
+          String beats(num v) => formatMobileHeartRate(context, v);
           String count(num v) => '${v.toInt()}';
           return _body([
             _heading(context, l.trainReference),
@@ -623,8 +636,8 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
             _comparisonMetric(context, l.trainSampledSpeed,
                 firstMovement?.speedKmh, secondMovement?.speedKmh, speed,
                 comparable: fullPair),
-            _comparisonMetric(context, l.trainHeartAvg, a.measures.hrAvg,
-                b.measures.hrAvg, beats,
+            _comparisonMetric(context, l.trainHeartAvg,
+                a.measures.heartRateAverage, b.measures.heartRateAverage, beats,
                 comparable: sampledHearts),
             _comparisonMetric(context, l.trainHeartMax, a.measures.hrMax,
                 b.measures.hrMax, beats,

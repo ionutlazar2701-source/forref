@@ -66,7 +66,8 @@ class _MatchTrainingWarmupState extends State<MatchTrainingWarmup> {
               ],
             ));
     if (!mounted || confirmed != true || !widget.canAssign) return;
-    if (_read(() => _store(context).assignWarmup(widget.matchId, planId)) !=
+    if (_read(() => _store(context).assignWarmup(widget.matchId, planId,
+            expectedPlanHash: trainingHash(plan.plan))) !=
         true) {
       _notice(context, l.trainingNotSaved);
     }
@@ -120,13 +121,15 @@ class _MatchTrainingWarmupState extends State<MatchTrainingWarmup> {
             .where((plan) => !plan.archived)
             .toList());
         final records = _read(() => _recordings(_store(context)));
-        final execution =
-            records?.where((r) => r.id == assignment?.executionId).firstOrNull;
+        final execution = records
+            ?.where((r) =>
+                r.id == assignment?.executionId &&
+                assignment!.matchesPlan(r.execution))
+            .firstOrNull;
         final eligible = records
             ?.where((r) =>
                 assignment != null &&
-                r.planId == assignment.planId &&
-                r.execution['planHash'] == assignment.planHash &&
+                assignment.matchesPlan(r.execution) &&
                 !linked.contains(r.id))
             .toList();
         final current =

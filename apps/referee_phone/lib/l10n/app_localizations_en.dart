@@ -2678,4 +2678,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeTransferLimit => 'Watch storage confirmation is not available for this match document.';
+  @override
+  String get integrityStaleMatch =>
+      'Match setup changed while this editor was open. Reopen Match Details to edit the current setup.';
+
+  @override
+  String get integrityStaleTraining =>
+      'This draft no longer matches the saved plan. Open the plan to edit its current version.';
+
+  @override
+  String get integrityMatchTotal => 'Match totals';
+
+  @override
+  String get integrityIndependentTraining => 'Independent training';
+
+  @override
+  String get integrityEventLog =>
+      'This timeline shows original records. Open Statistics for totals after corrections.';
 }

@@ -54,7 +54,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _sync!.rehearsalReceipts.addListener(_refresh);
     }
     _scope = scope;
-    _data ??= HomeSource(scope).load();
+    if (PrimaryTabActivity.isActive(context)) {
+      _now = DateTime.now();
+      _data = HomeSource(scope).load();
+    }
   }
 
   @override
@@ -472,7 +475,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     final record = data.recordings[item.id]!.recording;
     final associated = data.matches[data.warmupMatches[item.id]];
-    final meters = record.measures.distanceMeters;
+    final meters = record.recordedDistanceMeters;
     return [
       if (associated != null) '${l.matchWarmup} · ${_matchName(l, associated)}',
       _timestamp(context, record.date),
@@ -480,7 +483,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         record.completed ? l.trainingCompleted : l.trainingEndedEarly,
         l.trainingRecorded(formatTrainingClock(record.recorded)),
         if (item.kind != HomeActivityKind.recordedWarmup && meters != null)
-          formatMobileDistance(context, meters)
+          formatMobileDistance(context, meters),
+        if (item.kind != HomeActivityKind.recordedWarmup &&
+            meters != null &&
+            record.fullyCoveredMovement == null)
+          l.trainPartial
       ].join(' · '),
     ];
   }

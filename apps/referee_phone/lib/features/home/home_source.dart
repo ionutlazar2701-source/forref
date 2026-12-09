@@ -154,7 +154,7 @@ class HomeSource {
         entry.value: entry.key
     };
     final target = scope.sync.trainingWatchTarget;
-    final store = scope.sync.trainingStore;
+    final store = scope.trainingStore;
     final transferStates = <String, String?>{};
     var trainingTransferUnreadable = false;
     for (final plan in plans.values) {
