@@ -15,6 +15,7 @@ const eventPage = readFileSync(new URL("../page/gt/event/index.page.js", import.
 
 const ROUTES = [
   "page/gt/home/index.page",
+  "page/gt/sync/index.page",
   "page/gt/select/index.page",
   "page/gt/hub/index.page",
   "page/gt/warmup/index.page",
@@ -169,8 +170,8 @@ test("the launcher icon is the official mark for each screen shape", () => {
 test("the manifest still has the current routes and each one paints through the shared shell", () => {
   assert.deepEqual(appJson.targets.gt.module.page.pages, ROUTES);
   assert.equal(appJson.app.appId, 29566);
-  assert.equal(appJson.app.version.name, "1.0.122");
-  assert.equal(appJson.app.version.code, 122);
+  assert.equal(appJson.app.version.name, "1.0.134");
+  assert.equal(appJson.app.version.code, 134);
   for (const route of ROUTES) {
     const source = readFileSync(new URL("../" + route + ".js", import.meta.url), "utf8");
     assert.equal(source.includes("stack(") || source.includes("scrollList(") || source.includes("paintBase("), true, route);

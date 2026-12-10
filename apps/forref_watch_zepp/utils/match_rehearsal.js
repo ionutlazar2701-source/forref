@@ -1,7 +1,7 @@
 // Disposable, isolated field rehearsal. These entries are NOT Match Records.
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath } from "./installation_continuity.js";
-import { applyIntent, displayText, formatElapsed, freshSession, gateSegment, isRunning, Phase, present } from "./match_clock.js";
+import { applyIntent, displayText, formatElapsed, freshSession, gateSegment, isRunning, Phase, present, Trust } from "./match_clock.js";
 import { readRehearsalReceipt, rehearsalPrefix, rehearsalStepName as name } from "./rehearsal_archive.js";
 import { validateDiscipline } from "./rehearsal_discipline.js";
 import { MAX_RETURN_STEPS as MAX_STEPS } from "./rehearsal_return_wire.js";
@@ -11,8 +11,13 @@ import { validVisualId } from "./visual_pair_wire.js";
 const SCHEMA = "forref.rehearsal-step.v1";
 // Header team and participant IDs each permit up to 768 escaped ASCII bytes.
 const STANDARD_LIMIT = 1280;
+const REPLAY_CACHE_BYTES = 32 * 1024;
 const FILE_LIMIT = 2304;
 const stepLimit = (action) => action === "DISCIPLINE" ? FILE_LIMIT : STANDARD_LIMIT;
+// A device guard for the rehearsal display, not a Laws of the Game limit.
+export const MAX_ADDED_TIME_MS = 30 * 60 * 1000;
+const EMERGENCY = "EMERGENCY_FINISH";
+const LIMIT_ACTIONS = { END_FIRST_HALF_AT_LIMIT: "END_FIRST_HALF", FULL_TIME_AT_LIMIT: "FULL_TIME" };
 const HALF_TIME_BREAK_MS = 15 * 60 * 1000;
 const ordinal = (n) => String(n).padStart(3, "0");
 const hash = (value) => /^[0-9a-f]{64}$/.test(value || "");
@@ -42,12 +47,42 @@ function observe(state, at) {
   return observed.ok ? observed.session : null;
 }
 
+function endingAvailable(state) {
+  return !state.finished && state.clock.phase !== Phase.READY;
+}
+
+function clockStatus(state, at) {
+  const clock = observe(state, at);
+  if (!clock || clock.trust === Trust.UNVERIFIED) return { clock: null, stage: "unverified" };
+  const closed = clock.periodSlot === 2 ? clock.secondHalfClosedMs : clock.firstHalfClosedMs;
+  const maximum = clock.halfLimitMs + MAX_ADDED_TIME_MS;
+  if (closed > maximum && clock.phase !== Phase.HALF_TIME && clock.phase !== Phase.FULL_TIME) {
+    return { clock: null, stage: "unverified" };
+  }
+  if (!isRunning(clock.phase)) return { clock, stage: "held" };
+  const elapsed = closed + at - clock.openStartUtc;
+  if (elapsed >= maximum) return { clock, stage: "limit", capAt: clock.openStartUtc + maximum - closed };
+  return { clock, stage: elapsed >= clock.halfLimitMs ? "added" : "running" };
+}
+
+export function rehearsalClockStage(state, at) {
+  return state.finished ? "held" : clockStatus(state, at).stage;
+}
+
 function reduce(current, step, header, replay = false) {
-  const clock = observe(current, step.at);
+  if (step.action === EMERGENCY) {
+    if (!endingAvailable(current) || step.at !== null || step.team !== null || step.discipline !== undefined) return null;
+    return { ...current, finished: true, clock: { ...current.clock, openStartUtc: null,
+      phase: Phase.ABANDONED, trust: Trust.UNVERIFIED, integrity: "TIME_UNKNOWN" } };
+  }
+  const capAction = LIMIT_ACTIONS[step.action];
+  const status = capAction ? clockStatus(current, step.at) : null;
+  if (capAction && (status.stage !== "limit" || !actions(current).includes(capAction))) return null;
+  const clock = status ? status.clock : observe(current, step.at);
   // Build 115 and earlier started from a lone KICK_OFF entry. Read those bytes
   // as recorded, but never let a new action skip the team choice.
   const legacyStart = replay && step.seq === 1 && step.action === "KICK_OFF" && current.clock.phase === Phase.READY;
-  if (!clock || (!legacyStart && !actions(current).includes(step.action))) return null;
+  if (!clock || (!legacyStart && !actions(current).includes(capAction || step.action))) return null;
   if (step.action !== "DISCIPLINE" && step.discipline !== undefined) return null;
   const next = { ...current, clock, at: step.at };
   const firstHalf = clock.phase === Phase.FIRST_HALF_RUNNING || clock.phase === Phase.FIRST_HALF_PAUSED ||
@@ -78,11 +113,11 @@ function reduce(current, step, header, replay = false) {
     if (step.team !== null) return null;
     if (step.action === "FINISH") next.finished = true;
     else {
-      const intent = step.action === "START_GAME" ? "KICK_OFF" : step.action;
-      const applied = applyIntent(clock, intent, { utcMillis: step.at, intentId: ordinal(step.seq) });
+      const intent = capAction || (step.action === "START_GAME" ? "KICK_OFF" : step.action);
+      const applied = applyIntent(clock, intent, { utcMillis: status ? status.capAt : step.at, intentId: ordinal(step.seq) });
       if (!applied.ok) return null;
       next.clock = applied.session;
-      if (step.action === "END_FIRST_HALF") next.breakStartedAt = step.at;
+      if (intent === "END_FIRST_HALF") next.breakStartedAt = step.at;
     }
   }
   return next;
@@ -110,16 +145,24 @@ function enumerate(fs, matchId) {
 }
 
 export function createMatchRehearsal({ fs, documents, installation }) {
-  function load(matchId, includeSteps = false) {
+  // A bounded memo of byte comparisons. Always re-read and replay every step,
+  // and only reuse hashes when the current bytes and their predecessor match.
+  let checked = null;
+  function load(matchId, includeSteps = false, archived = false) {
     try {
       const identity = installation();
       if (!validVisualId(matchId) || !identity?.ok || !validVisualId(identity.id)) return refused("scope");
-      if (readRehearsalReceipt(fs, matchId).status !== "absent") return refused("archived");
+      const receiptState = readRehearsalReceipt(fs, matchId);
+      if (receiptState.status !== (archived ? "verified" : "absent")) return refused("archived");
       const { header, document, status, phoneInstallationId } = documents.read(identity.id, matchId);
       if (status !== "read" || !header || !hash(document?.documentHash)) return refused("document");
       const binding = { matchId, watchId: identity.id, documentHash: document.documentHash };
       const matches = enumerate(fs, matchId);
       if (!matches) return refused("storage");
+      const scope = matchId + ":" + identity.id + ":" + binding.documentHash;
+      const cached = checked?.scope === scope ? checked.entries : [];
+      const entries = [];
+      let memoBytes = 0;
       let previous = binding.documentHash;
       const steps = includeSteps ? [] : null;
       let current = {
@@ -135,18 +178,32 @@ export function createMatchRehearsal({ fs, documents, installation }) {
         const step = JSON.parse(raw.text);
         current = reduce(current, step, header, true);
         if (!current || raw.text.length > stepLimit(step.action)) return refused("storage");
-        const discipline = step.action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
-        if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team, discipline)) return refused("storage");
-        previous = sha256Hex(raw.text);
+        let entry = cached[index];
+        if (entry?.before !== previous || entry?.text !== raw.text) {
+          const discipline = step.action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
+          if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team, discipline)) return refused("storage");
+          entry = { before: previous, text: raw.text, head: sha256Hex(raw.text) };
+        }
+        memoBytes += raw.text.length;
+        if (memoBytes <= REPLAY_CACHE_BYTES) entries.push(entry);
+        previous = entry.head;
         if (steps) steps.push(raw.text);
       }
+      if (archived) {
+        const { receipt } = receiptState;
+        if (!current.finished || receipt.count !== matches.length || receipt.head !== previous ||
+            receipt.documentHash !== binding.documentHash || receipt.watchInstallationId !== identity.id ||
+            receipt.phoneInstallationId !== phoneInstallationId) return refused("archived");
+      }
+      checked = { scope, entries };
       return { ...good(current, previous, matches.length), binding, header, phoneInstallationId, steps };
     } catch {
       return refused("storage");
     }
   }
   return {
-    load,
+    load: (matchId, includeSteps) => load(matchId, includeSteps),
+    inspectArchived: (matchId) => load(matchId, false, true),
     exportFinished(matchId) {
       const actual = load(matchId, true);
       if (!actual.ok || !actual.current.finished) return null;
@@ -158,7 +215,9 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       if (!actual.ok) return actual;
       if (actual.seq !== expected?.seq || actual.key !== expected?.key ||
           expected.binding?.matchId !== matchId) return refused("stale");
-      if (actual.seq >= MAX_STEPS) return refused("storage");
+      if (!rehearsalActions(actual.current, at, actual.seq).includes(action)) return refused("action");
+      // The emergency declaration has journal ordering but no asserted event time.
+      if (action === EMERGENCY) at = null;
       const seq = actual.seq + 1;
       const current = reduce(actual.current, { action, at, team, seq, discipline }, actual.header);
       if (!current) return refused("action");
@@ -173,12 +232,22 @@ export function createMatchRehearsal({ fs, documents, installation }) {
 }
 
 export function rehearsalFace(current, at) {
-  const clock = current.finished ? current.clock : observe(current, at);
-  return clock ? displayText(present(clock, current.finished ? current.at : at)) : null;
+  if (current.finished) return displayText(present(current.clock, current.at));
+  const status = clockStatus(current, at);
+  return status.clock ? displayText(present(status.clock, status.capAt ?? at)) : null;
 }
 
-export function rehearsalActions(current, at) {
-  return observe(current, at) ? actions(current) : [];
+export function rehearsalActions(current, at, seq = 0) {
+  if (current.finished || seq >= MAX_STEPS) return [];
+  const terminal = endingAvailable(current) ? [EMERGENCY] : [];
+  if (seq === MAX_STEPS - 1) return current.clock.phase === Phase.FULL_TIME ? ["FINISH", ...terminal] : terminal;
+  const status = clockStatus(current, at);
+  if (!status.clock) return terminal;
+  if (status.stage === "limit") return [
+    current.clock.periodSlot === 2 ? "FULL_TIME_AT_LIMIT" : "END_FIRST_HALF_AT_LIMIT",
+    ...terminal,
+  ];
+  return actions(current);
 }
 
 // Read-only projection of the recorded whistle. No countdown ticks are stored

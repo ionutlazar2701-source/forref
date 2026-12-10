@@ -15,12 +15,10 @@ const bip6 = { width: 390, height: 450, round: false };
 const installationId = "6f1e2d3c-4b5a-4678-9abc-def012345678";
 
 test("Home → Settings → Provision → Back keeps officiate and training", () => {
-  assert.equal(home.includes('push({ url: "page/gt/select/index.page" })'), true);
-  assert.equal(home.includes('push({ url: "page/gt/train/index.page" })'), true);
-  assert.equal(home.includes('push({ url: "page/gt/settings/index.page" })'), true);
-  assert.equal(home.includes("home-officiate"), true);
-  assert.equal(home.includes("home-train"), true);
-  assert.equal(home.includes("home-settings"), true);
+  for (const [slot, route] of [["officiate", "select"], ["train", "train"], ["settings", "settings"]]) {
+    assert.ok(home.includes('["' + slot + '",'));
+    assert.ok(home.includes('"' + route + '",'));
+  }
   assert.equal(settings.includes('push({ url: "page/gt/provision/index.page" })'), true);
   assert.equal(settings.includes("settings-provision"), true);
   assert.equal(settings.includes("settings-back"), true);

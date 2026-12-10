@@ -1,43 +1,37 @@
-import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
-import { back, push } from "@zos/router";
-import { attachDeviceMessaging } from "../../../utils/device_messaging";
-import { bindBack, clear, logDevice, scrollList } from "../../../utils/chrome";
+import { push } from "@zos/router";
+import { bindBack, clear, logDevice, scrollList, stack } from "../../../utils/chrome";
 import { afterPaint } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
 import { formatTrainingClock, plannedDurationMs, projectTraining } from "../../../utils/training_session";
-import { trainingExecutions, trainingLink, trainingPlans } from "../../../utils/training_store";
-import { syncTraining } from "../../../utils/training_sync";
+import { trainingInventory } from "../../../utils/training_store";
 import { TEXT_WARNING } from "../../../utils/theme";
 
-function ask(method, params) {
-  const lookup = globalThis.getApp;
-  const app = typeof lookup === "function" ? lookup() : null;
-  const plugin = typeof appPlugin === "function" ? appPlugin : null;
-  let messaging = null;
-  try {
-    messaging = app ? attachDeviceMessaging(app, plugin, 1) : null;
-  } catch (err) {
-    messaging = null;
-  }
-  if (!messaging || typeof messaging.request !== "function") return Promise.resolve(null);
-  return messaging.request({ method: method, params: params }, { timeout: 8000 }).catch(() => null);
-}
-
 Page({
-  onInit() {
-    this._notice = "";
-    this._busy = false;
-  },
+  onInit() { this._needsRefresh = false; },
   build() {
     this._metrics = logDevice("train");
     bindBack(false);
-    this.paint();
-    afterPaint(() => this.exchange());
-  },
-  paint() {
     clear();
-    const plans = trainingPlans();
-    const executions = trainingExecutions();
+    stack(this._metrics, t("trainTitle"), [{ label: t("listLoading") }]);
+    this.load();
+  },
+  onShow() {
+    if (!this._metrics || !this._needsRefresh) return;
+    this._needsRefresh = false;
+    this.load();
+  },
+  onHide() { this._loading = null; this._needsRefresh = true; },
+  onDestroy() { this._loading = null; },
+  load() {
+    const ticket = this._loading = {};
+    afterPaint(() => {
+      if (this._loading !== ticket) return;
+      this._loading = null;
+      this.paint(trainingInventory());
+    });
+  },
+  paint({ plans, executions }) {
+    clear();
     const rows = [];
     if (!plans.ok || !executions.ok || plans.unreadable || executions.unreadable) {
       rows.push({ label: t("trainUnreadable"), color: TEXT_WARNING });
@@ -60,22 +54,6 @@ Page({
       });
     });
     if (!items.length) rows.push({ label: t("trainEmpty") });
-    rows.push({ label: this._notice || t("trainSync"), name: "train-sync", action: () => this.exchange() });
-    rows.push({ label: t("back"), action: () => back() });
-    scrollList(this._metrics, t("trainTitle"), rows, 2);
-  },
-  exchange() {
-    if (this._busy) return;
-    if (!trainingLink()) {
-      this._notice = t("trainSyncWait");
-      this.paint();
-      return;
-    }
-    this._busy = true;
-    syncTraining(ask).then((result) => {
-      this._busy = false;
-      this._notice = result && result.ok ? t("trainSyncDone") : t("trainSyncWait");
-      this.paint();
-    });
+    scrollList(this._metrics, t("trainTitle"), rows, 0);
   },
 });

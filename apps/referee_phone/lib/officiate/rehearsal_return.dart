@@ -85,7 +85,7 @@ final class RehearsalReturn {
         head is! String ||
         !_hash.hasMatch(head) ||
         count is! int ||
-        count < 5 ||
+        count < 2 ||
         count > _maxSteps ||
         offset is! int ||
         offset < 0 ||
@@ -267,7 +267,7 @@ final class RehearsalReturn {
         row['watch_id'] != issuance.document.genesis.writerInstallationId ||
         seal.documentHash != issuance.document.documentHash ||
         !_hash.hasMatch(seal.head) ||
-        seal.count < 5 ||
+        seal.count < 2 ||
         seal.count > _maxSteps ||
         list.length != seal.count ||
         !list.every(_isStep) ||
@@ -310,6 +310,10 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
   var previous = seal.documentHash;
   var lastAt = 0;
   var phase = 'ready';
+  int? openSince;
+  var elapsedClosed = 0;
+  final periodLimit =
+      header.halfDurationMs + const Duration(minutes: 30).inMilliseconds;
   for (final (index, raw) in steps.indexed) {
     final step = jsonDecode(raw) as Map<String, Object?>;
     final action = step['action'];
@@ -317,9 +321,9 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     final team = step['team'];
     final discipline = step['discipline'];
     if (action is! String ||
-        at is! int ||
-        at < lastAt ||
-        at > 9007199254740991 ||
+        (action == 'EMERGENCY_FINISH'
+            ? at != null
+            : at is! int || at < lastAt || at > 9007199254740991) ||
         (action != 'DISCIPLINE' && raw.length > 1280)) {
       return false;
     }
@@ -336,17 +340,48 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
       ('ready', 'KICK_OFF') when index == 0 => 'first',
       ('selected', 'START_GAME') || ('firstPaused', 'RESUME') => 'first',
       ('first', 'PAUSE') => 'firstPaused',
-      ('first' || 'firstPaused', 'END_FIRST_HALF') => 'break',
+      ('first' || 'firstPaused', 'END_FIRST_HALF') ||
+      ('first', 'END_FIRST_HALF_AT_LIMIT') =>
+        'break',
+      ('first' || 'firstPaused', 'SUSPEND_GAME') => 'firstSuspended',
+      ('firstSuspended', 'RESUME_GAME') => 'first',
       ('break', 'START_SECOND_HALF') || ('secondPaused', 'RESUME') => 'second',
       ('second', 'PAUSE') => 'secondPaused',
-      ('second' || 'secondPaused', 'FULL_TIME') => 'fullTime',
+      ('second' || 'secondPaused', 'FULL_TIME') ||
+      ('second', 'FULL_TIME_AT_LIMIT') =>
+        'fullTime',
+      ('second' || 'secondPaused', 'SUSPEND_GAME') => 'secondSuspended',
+      ('secondSuspended', 'RESUME_GAME') => 'second',
       ('fullTime', 'FINISH') => 'finished',
-      ('first' || 'second' || 'firstPaused' || 'secondPaused', 'GOAL') => phase,
+      (
+        'first' ||
+            'firstPaused' ||
+            'firstSuspended' ||
+            'break' ||
+            'second' ||
+            'secondPaused' ||
+            'secondSuspended' ||
+            'fullTime',
+        'EMERGENCY_FINISH'
+      ) =>
+        'finished',
       (
         'first' ||
             'second' ||
             'firstPaused' ||
             'secondPaused' ||
+            'firstSuspended' ||
+            'secondSuspended',
+        'GOAL'
+      ) =>
+        phase,
+      (
+        'first' ||
+            'second' ||
+            'firstPaused' ||
+            'secondPaused' ||
+            'firstSuspended' ||
+            'secondSuspended' ||
             'break' ||
             'fullTime',
         'DISCIPLINE'
@@ -355,6 +390,28 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
       _ => null,
     };
     if (next == null) return false;
+    if (action == 'END_FIRST_HALF_AT_LIMIT' || action == 'FULL_TIME_AT_LIMIT') {
+      if (at is! int || openSince == null || elapsedClosed > periodLimit) {
+        return false;
+      }
+      final elapsedOpen = at - openSince;
+      if (elapsedOpen > const Duration(hours: 6).inMilliseconds ||
+          elapsedClosed + elapsedOpen < periodLimit) {
+        return false;
+      }
+    }
+    if (at is int) {
+      switch (action) {
+        case 'KICK_OFF' || 'START_GAME' || 'START_SECOND_HALF':
+          elapsedClosed = 0;
+          openSince = at;
+        case 'RESUME' || 'RESUME_GAME':
+          openSince = at;
+        case 'PAUSE' || 'SUSPEND_GAME':
+          if (openSince != null) elapsedClosed += at - openSince;
+          openSince = null;
+      }
+    }
     if (action == 'DISCIPLINE' &&
         (discipline is! Map ||
             (discipline['sanction'] != 'YELLOW_CARD' &&
@@ -399,7 +456,7 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
         '${canonical.substring(0, canonical.length - 1)},"digest":"$digest"}') {
       return false;
     }
-    lastAt = at;
+    if (at is int) lastAt = at;
     previous = core.sha256Hex(raw);
     phase = next;
   }

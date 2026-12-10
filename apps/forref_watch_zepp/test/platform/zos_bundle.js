@@ -39,15 +39,18 @@ export function createTimer(delay, repeat, callback) {
 export function stopTimer() {}
 
 export class Vibrator {
-  setMode() {}
+  setMode(mode) { this.mode = mode; }
   start() {
     globalThis.forrefVibrations = (globalThis.forrefVibrations || 0) + 1;
+    globalThis.forrefHapticModes?.push(this.mode);
   }
   stop() {}
 }
 
 export const VIBRATOR_SCENE_SHORT_LIGHT = 1;
 export const VIBRATOR_SCENE_SHORT_STRONG = 2;
+export const VIBRATOR_SCENE_NOTIFICATION = 3;
+export const VIBRATOR_SCENE_DURATION = 4;
 
 export function createWidget(type, props) {
   const node = {

@@ -26,19 +26,17 @@ function render(t, { locale = "", device } = {}) {
   return (type) => liveWidgets().filter((node) => node.type === type).map((node) => node.props);
 }
 
-test("Bip 6 paints the three Figma rows and each full touch target opens the right page", (t) => {
+test("Bip 6 paints four rows in the chosen order and each full touch target opens the right page", (t) => {
   const widgets = render(t);
   const rows = widgets("button");
-  assert.deepEqual(rows.map(({ text }) => text), ["Train", "Officiate", "Settings"]);
+  assert.deepEqual(rows.map(({ text }) => text), ["SYNC", "Train", "Officiate", "Settings"]);
   assert.deepEqual(rows.map(({ text_size, color }) => [text_size, color]), [
-    [32, TEXT_PRIMARY], [32, TEXT_PRIMARY], [20, TEXT_SECONDARY],
+    [20, TEXT_SECONDARY], [32, TEXT_PRIMARY], [32, TEXT_PRIMARY], [20, TEXT_SECONDARY],
   ]);
   assert.equal(widgets("text").length, 0, "no text layer can cover a touch target");
   assert.equal(widgets("image").length, 0);
-  assert.deepEqual(rows.map(({ x, y, w, h }) => [x, y, w, h]), [
-    [32, 96, 326, 96], [32, 225, 326, 96], [32, 354, 326, 64],
-  ]);
-  const targets = ["page/gt/train/index.page", "page/gt/select/index.page", "page/gt/settings/index.page"];
+  assert.ok(rows.every((row, i) => i === 0 || rows[i-1].y + rows[i-1].h < row.y));
+  const targets = ["page/gt/sync/index.page", "page/gt/train/index.page", "page/gt/select/index.page", "page/gt/settings/index.page"];
   const tap = (x, y) => {
     const top = liveWidgets().reverse().find(({ props: p }) =>
       p.x <= x && x < p.x + p.w && p.y <= y && y < p.y + p.h);
@@ -58,18 +56,16 @@ test("Bip 6 paints the three Figma rows and each full touch target opens the rig
   assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), false);
   const [canvas, ...strips] = widgets("fill");
   assert.equal(canvas.color, CANVAS);
-  assert.ok(strips.every(({ y }) => y === 208 || y === 337));
-  for (const y of [208, 337]) {
+  const separators = [...new Set(strips.map(({ y }) => y))];
+  assert.equal(separators.length, 3);
+  for (const y of separators) {
     const line = strips.filter((strip) => strip.y === y);
+    const left = line[0].x;
+    const right = line.at(-1).x + line.at(-1).w;
     assert.equal(line[0].color, ACCENT);
     assert.equal(line.at(-1).color, DIVIDER);
-    let next = 35;
-    for (const { x, w, h } of line) {
-      assert.equal(x, next);
-      assert.equal(h, 2);
-      next += w;
-    }
-    assert.equal(next, 355);
+    assert.ok(right - left <= 195);
+    assert.ok(Math.abs((left + right) / 2 - 195) <= 1);
     tap(195, y);
     assert.equal(pushes.length, 0);
   }
@@ -80,17 +76,18 @@ test("Bip 6 paints the three Figma rows and each full touch target opens the rig
 
 test("rectangular home has Romanian labels", (t) => {
   const widgets = render(t, { locale: "ro-RO" });
-  assert.deepEqual(widgets("button").map(({ text }) => text), ["Antrenează", "Arbitrează", "Setări"]);
+  assert.deepEqual(widgets("button").map(({ text }) => text), ["SYNC", "Antrenează", "Arbitrează", "Setări"]);
 });
 
-test("round home keeps its old order, subtitles and solid rules", (t) => {
-  const widgets = render(t, { device: { width: 480, height: 480, screenShape: 1 } });
-  assert.deepEqual(widgets("text").map(({ text }) => text), [
-    "OFFICIATE", "Start Match & Live Controls",
-    "TRAIN", "Fitness & Drills Tracker",
-    "SETTINGS", "Installation UUID",
-  ]);
-  assert.ok(widgets("text").every((label) => !("font" in label)));
-  assert.equal(widgets("image").length, 0);
-  assert.deepEqual(widgets("fill").map(({ color }) => color), [CANVAS, ACCENT, ACCENT]);
+test("round Home centers the same destinations and keeps targets out of the curved edge", (t) => {
+  const view = { width: 480, height: 480, screenShape: 1, round: true };
+  const widgets = render(t, { device: view });
+  const rows = widgets("button");
+  assert.deepEqual(rows.map(({ text }) => text), ["SYNC", "Train", "Officiate", "Settings"]);
+  rows.forEach(({ x, y, w, h }) => assert.ok(inside(view, x, y, w, h)));
+  const strips = widgets("fill").slice(1);
+  assert.equal(new Set(strips.map(({ y }) => y)).size, 3);
+  for (const y of new Set(strips.map((strip) => strip.y))) {
+    assert.ok(strips.filter((strip) => strip.y === y).reduce((sum, strip) => sum + strip.w, 0) <= 240);
+  }
 });

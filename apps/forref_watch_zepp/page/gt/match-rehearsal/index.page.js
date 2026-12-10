@@ -2,11 +2,13 @@ import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos
 import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
+import { activityPulse } from "../../../utils/activity_haptic";
+import { afterPaint } from "../../../utils/screen_yield";
 import { clear, logDevice, scrollList, setWidgetText, stack } from "../../../utils/chrome";
 import { createDeviceAssociation } from "../../../utils/device_association";
 import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
-import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
+import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
 import { formatTelemetryLine, gpsStatusKey, hrStatusKey, noteClockCommit, pulseTelemetry } from "../../../utils/telemetry";
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
@@ -27,10 +29,11 @@ const rehearsal = createMatchRehearsal({ fs, documents,
 const labels = {
   START_GAME: "startGame", PAUSE: "pause", RESUME: "resume",
   END_FIRST_HALF: "endFirst", START_SECOND_HALF: "startSecond", FULL_TIME: "fullTime", FINISH: "finish",
+  EMERGENCY_FINISH: "emergencyEnd", END_FIRST_HALF_AT_LIMIT: "endFirst", FULL_TIME_AT_LIMIT: "fullTime",
   SUSPEND_GAME: "suspendGame", RESUME_GAME: "resumeGame",
 };
-const confirmActions = { END_FIRST_HALF: true, FULL_TIME: true, FINISH: true, SUSPEND_GAME: true };
-const controlOrder = ["START_GAME", "PAUSE", "RESUME", "END_FIRST_HALF", "START_SECOND_HALF", "FULL_TIME", "SUSPEND_GAME", "RESUME_GAME", "FINISH"];
+const confirmActions = { START_GAME: true, EMERGENCY_FINISH: true, END_FIRST_HALF_AT_LIMIT: true, FULL_TIME_AT_LIMIT: true, END_FIRST_HALF: true, FULL_TIME: true, FINISH: true, SUSPEND_GAME: true };
+const controlOrder = ["START_GAME", "PAUSE", "RESUME", "END_FIRST_HALF", "START_SECOND_HALF", "FULL_TIME", "SUSPEND_GAME", "RESUME_GAME", "FINISH", "END_FIRST_HALF_AT_LIMIT", "FULL_TIME_AT_LIMIT", "EMERGENCY_FINISH"];
 const phases = {
   READY: "clockReady", FIRST_HALF_RUNNING: "period1", FIRST_HALF_PAUSED: "paused",
   FIRST_HALF_SUSPENDED: "matchSuspended", HALF_TIME: "halfTime", SECOND_HALF_RUNNING: "period2",
@@ -38,8 +41,11 @@ const phases = {
 };
 
 function line(current) {
-  const phase = t(current.finished ? "rehearsalComplete" : phases[current.clock.phase]);
-  return phase + " · " + (rehearsalFace(current, Date.now()) || t("timeUnverified"));
+  const now = Date.now();
+  const stage = rehearsalClockStage(current, now);
+  const phase = t(current.clock.phase === "ABANDONED" ? "emergencyEnded" : current.finished ? "rehearsalComplete" :
+    stage === "limit" ? "addedTimeLimit" : phases[current.clock.phase]);
+  return phase + " · " + (rehearsalFace(current, now) || t("timeUnverified"));
 }
 
 function warmupFace(ms) {
@@ -91,6 +97,7 @@ Page({
   onInit(params) {
     try { this.matchId = JSON.parse(params)?.matchId; } catch { this.matchId = null; }
     this.conditionBooted = false;
+    this.timeAlerts = new Set();
     this.sheet = 1;
     this.carousel = false;
   },
@@ -113,11 +120,12 @@ Page({
     this.open();
   },
   onShow() {
-    if (this.metrics && !this.view) this.open();
+    if (this.metrics && !this.opening && !this.view) this.open();
   },
   onHide() { this.release(); },
   onDestroy() { this.release(); },
   release() {
+    this.opening = null;
     this.voiceWait = 0;
     this.voiceBusy = false;
     this.cancelVoice(false);
@@ -195,7 +203,7 @@ Page({
   },
   voiceReady() {
     if (!this.carousel || this.choice || !this.view?.ok) return false;
-    return rehearsalActions(this.view.current, Date.now()).includes("DISCIPLINE");
+    return rehearsalActions(this.view.current, Date.now(), this.view.seq).includes("DISCIPLINE");
   },
   beginVoice() {
     this.voice = createVoiceSession();
@@ -295,10 +303,19 @@ Page({
     this.choice = null;
     this.review = null;
     this.event = null;
-    this.view = rehearsal.load(this.matchId);
     this.warmupStarted = null;
     this.warmupElapsed = 0;
-    this.paint();
+    const opening = this.opening = {};
+    clear();
+    stack(this.metrics, t("rehearsalTitle"), [{ label: t("listLoading") }]);
+    this.exit = () => { this.release(); back(); };
+    afterPaint(() => {
+      if (this.opening !== opening) return;
+      this.opening = null;
+      this.view = rehearsal.load(this.matchId);
+      if (this.view.ok) this.updatePeriodAlert(this.view.current, Date.now(), false);
+      this.paint();
+    });
   },
   commit(expected, action, team, discipline) {
     if (expected !== this.view) return;
@@ -306,7 +323,20 @@ Page({
     this.event = null;
     const outcome = rehearsal.perform(this.matchId, expected, action, Date.now(), team, discipline);
     this.view = outcome.ok ? outcome : rehearsal.load(this.matchId);
+    if (outcome.ok) {
+      this.updatePeriodAlert(outcome.current, Date.now(), false);
+      if (action === "GOAL" || action === "DISCIPLINE") activityPulse("recorded");
+      else if (action === "FINISH" || action === "EMERGENCY_FINISH") activityPulse("complete");
+    }
     this.paint(outcome.ok ? null : "rehearsalNotRecorded");
+  },
+  updatePeriodAlert(current, now, audible) {
+    const stage = rehearsalClockStage(current, now);
+    if (stage !== "added" && stage !== "limit") return;
+    const mark = current.clock.periodSlot + ":" + stage;
+    if (audible && !this.timeAlerts.has(mark)) activityPulse("period");
+    this.timeAlerts.add(mark);
+    if (stage === "limit") this.timeAlerts.add(current.clock.periodSlot + ":added");
   },
   async syncFinished(remove) {
     if (this.returnJob) return;
@@ -355,7 +385,13 @@ Page({
     const button = (key, action, name, fill) => rows.push({
       label: t(key), action: () => { if (active()) action(); }, name, fill,
     });
-    if (verifiedScope) rows.push({ label: stored.header.homeName + " – " + stored.header.awayName, fitText: true });
+    if (verifiedScope) {
+      rows.push({ label: stored.header.homeName + " – " + stored.header.awayName, fitText: true });
+      const archived = rehearsal.inspectArchived(receipt.matchId);
+      if (archived.ok && archived.current.clock.phase === "ABANDONED") {
+        rows.push({ label: line(archived.current), color: TEXT_WARNING, fitText: true });
+      }
+    }
     const removed = identity.ok && identity.id === receipt.watchInstallationId && stored.status === "absent";
     rows.push({ label: t(removed ? "rehearsalRemoved" : verifiedScope ? "rehearsalSynchronized" : "rehearsalUnavailable"), fitText: true });
     if (warning) rows.push({ label: t(warning), fitText: true, color: TEXT_WARNING });
@@ -421,7 +457,7 @@ Page({
       items.forEach(render);
     };
     if (!event.sanction) {
-      if (rehearsalActions(current, Date.now()).includes("GOAL")) {
+      if (rehearsalActions(current, Date.now(), shown.seq).includes("GOAL")) {
         button(t("goal"), () => this.commit(shown, "GOAL", event.team), "rehearsal-goal", "primary");
       }
       button(cardLabel(YELLOW), () => this.teamEvent({ ...event, sanction: YELLOW }), "rehearsal-yellow", "yellow");
@@ -450,12 +486,12 @@ Page({
   },
   paintCarousel(shown, rows, button, warning, lineText, halfTime) {
     const { header, current } = shown;
-    const actions = rehearsalActions(current, Date.now());
+    const actions = rehearsalActions(current, Date.now(), shown.seq);
     const sheet = this.sheet;
     if (halfTime) rows.push({ label: t("breakRemaining") + " · " + (rehearsalBreakFace(current, Date.now()) || t("timeUnverified")),
       onText: (widget) => { this.breakNode = widget; } });
     if (sheet === 0) {
-      rows.push({ label: lineText, onText: (widget) => { this.clockNode = widget; } });
+      if (current.clock.phase !== "READY") rows.push({ label: lineText, onText: (widget) => { this.clockNode = widget; } });
       for (const action of controlOrder) {
         if (!actions.includes(action)) continue;
         button(t(labels[action]), () => {
@@ -493,8 +529,15 @@ Page({
     if (ready) rows.push({ label: header.homeName + " – " + header.awayName, fitText: true });
     rows.push({ label: ready ? current.home + "–" + current.away
       : header.homeName + " " + current.home + " – " + current.away + " " + header.awayName, fitText: true });
-    rows.push({ label: halfTime ? t("breakMatchClock") + " · " + (rehearsalFace(current, current.at) || t("timeUnverified")) : lineText,
+    if (ready && actions.includes("START_GAME")) {
+      button(t("startGame"), () => { this.choice = "START_GAME"; this.paint(); }, "rehearsal-START_GAME", "primary");
+    }
+    if (!ready) rows.push({ label: halfTime ? t("breakMatchClock") + " · " + (rehearsalFace(current, current.at) || t("timeUnverified")) : lineText,
       onText: (widget) => { this.clockNode = widget; } });
+    for (const action of ["END_FIRST_HALF_AT_LIMIT", "FULL_TIME_AT_LIMIT", "EMERGENCY_FINISH"]) {
+      if (actions.includes(action)) button(t(labels[action]), () => { this.choice = action; this.paint(); },
+        "rehearsal-clock-" + action, "caution");
+    }
     rows.push({ label: t(warning || "rehearsalOnly"), color: TEXT_WARNING, fitText: true });
     return halfTime ? t("halfTime") : t("liveMatch");
   },
@@ -632,7 +675,8 @@ Page({
       showBreak();
       this.paintBreakReview(shown, rows, button);
     } else if (choice) {
-      rows.push({ label: t("confirmStep") + " " + t(labels[choice]), fitText: true });
+      rows.push({ label: t(choice === "EMERGENCY_FINISH" ? "emergencyConfirm" : "confirmStep") +
+        (choice === "EMERGENCY_FINISH" ? "" : " " + t(labels[choice])), fitText: true });
       button(t(labels[choice]), () => this.commit(shown, choice), "rehearsal-confirm-" + choice, "red");
     } else if (!current.finished) {
       this.carousel = true;
@@ -666,11 +710,14 @@ Page({
           this.tick = null;
         }
       }, 500);
-    } else if (!choice && node && rehearsalRunning(current)) {
-      const actionable = rehearsalActions(current, Date.now()).length > 0;
+    } else if (!current.finished && rehearsalRunning(current)) {
+      const signature = rehearsalActions(current, Date.now(), shown.seq).join("|");
       this.tick = setInterval(() => {
         if (!active()) return;
-        if (actionable !== (rehearsalActions(current, Date.now()).length > 0)) return this.paint(warning);
+        const now = Date.now();
+        this.updatePeriodAlert(current, now, true);
+        if (signature !== rehearsalActions(current, now, shown.seq).join("|")) return this.paint(warning);
+        if (choice || !node) return;
         const next = line(current);
         if (next !== previous && setWidgetText(node, next)) previous = next;
       }, 500);

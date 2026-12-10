@@ -1,8 +1,7 @@
-import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { MAX_DOCUMENT_BYTES } from "./controlled_document_wire.js";
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath, RECEIVED_DOCUMENT_PREFIX } from "./installation_continuity.js";
-import { parseMatchDocumentV1 } from "./match_document_v1.js";
+import { parseMatchDocumentWithHeaderV1 } from "./match_document_v1.js";
 import { readRehearsalReceipt } from "./rehearsal_archive.js";
 import { utf8Bytes } from "./sha256_hex.js";
 import { validVisualId } from "./visual_pair_wire.js";
@@ -20,7 +19,7 @@ function encode(phoneId, document) {
 
 function parse(canonical, watchId, matchId) {
   if (typeof canonical !== "string" || utf8Bytes(canonical).length > MAX_DOCUMENT_BYTES) return null;
-  return parseMatchDocumentV1(canonical, { expectedRecipientInstallationId: watchId, expectedMatchId: matchId });
+  return parseMatchDocumentWithHeaderV1(canonical, { expectedRecipientInstallationId: watchId, expectedMatchId: matchId });
 }
 
 // Configuration copies are not a Match Memory port, receipt, or readiness
@@ -32,10 +31,10 @@ export function createReceivedMatchDocuments(fs) {
     if (stored.status !== "read") return stored;
     try {
       const { canonical, phoneInstallationId } = JSON.parse(stored.text);
-      const document = parse(canonical, watchId, matchId);
+      const parsed = parse(canonical, watchId, matchId);
+      const { document, header } = parsed || {};
       if (document && validVisualId(phoneInstallationId) && phoneInstallationId !== watchId &&
           encode(phoneInstallationId, document) === stored.text) {
-        const { document: header } = parseAssignmentEnvelopeV2(document.headerCanonical, true);
         return { status: "read", document, header, phoneInstallationId };
       }
     } catch { /* Leave uncertain bytes in place. */ }
@@ -43,9 +42,9 @@ export function createReceivedMatchDocuments(fs) {
   }
   return {
     read,
-    ids() {
+    ids(files) {
       try {
-        const files = fs.readdirSync({ path: "data://" });
+        if (files === undefined) files = fs.readdirSync({ path: "data://" });
         if (!Array.isArray(files)) return null;
         const ids = new Set();
         for (const entry of files) {
@@ -64,7 +63,7 @@ export function createReceivedMatchDocuments(fs) {
     retain({ phoneInstallationId, watchInstallationId, matchId, document }) {
       if (!validVisualId(phoneInstallationId) || !validVisualId(watchInstallationId) ||
           phoneInstallationId === watchInstallationId || !validVisualId(matchId)) return false;
-      const verified = parse(document?.canonical, watchInstallationId, matchId);
+      const verified = parse(document?.canonical, watchInstallationId, matchId)?.document;
       if (!verified || verified.documentHash !== document.documentHash) return false;
       const previous = read(watchInstallationId, matchId);
       if (previous.status === "read") {

@@ -11,7 +11,10 @@ const INSTALLATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 // history. The caller must establish the issuance and import prerequisites.
 export function buildMatchDocumentV1(headerCanonical) {
   const { document: header } = parseAssignmentEnvelopeV2(headerCanonical, true);
-  if (!header) return null;
+  return header ? fromHeader(headerCanonical, header) : null;
+}
+
+function fromHeader(headerCanonical, header) {
   const genesisFields = {
     schema: MATCH_GENESIS_SCHEMA_V1,
     matchId: header.matchId,
@@ -44,7 +47,11 @@ export function parseMatchGenesisV1(raw, headerCanonical) {
 
 // Compare the entire input against the only valid encoding from the Header.
 // JSON.parse alone would silently accept duplicate names and alternate bytes.
-export function parseMatchDocumentV1(raw, {
+export function parseMatchDocumentV1(raw, options) {
+  return parseMatchDocumentWithHeaderV1(raw, options)?.document ?? null;
+}
+
+export function parseMatchDocumentWithHeaderV1(raw, {
   expectedRecipientInstallationId,
   expectedMatchId = null,
   expectedPrincipalId = null,
@@ -58,8 +65,9 @@ export function parseMatchDocumentV1(raw, {
     return null;
   }
   if (!decoded || typeof decoded.header !== "string") return null;
-  const document = buildMatchDocumentV1(decoded.header);
-  if (!document) return null;
+  const { document: header } = parseAssignmentEnvelopeV2(decoded.header, true);
+  if (!header) return null;
+  const document = fromHeader(decoded.header, header);
   const { genesis } = document;
   if (genesis.writerInstallationId !== expectedRecipientInstallationId ||
       (expectedMatchId !== null && genesis.matchId !== expectedMatchId) ||
@@ -68,7 +76,7 @@ export function parseMatchDocumentV1(raw, {
       document.canonical !== raw) {
     return null;
   }
-  return document;
+  return { document, header };
 }
 
 // The assigned Watch is the ACK sender; the document issuer is its recipient.

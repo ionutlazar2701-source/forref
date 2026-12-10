@@ -16,7 +16,7 @@ export function rehearsalReturnPacket(params) {
   if (!exact(params, [...ids, ...seal, "offset", "steps"]) ||
       !ids.every((key) => validVisualId(params[key])) || params.phoneInstallationId === params.watchInstallationId ||
       !rehearsalDigest(params.documentHash) || !rehearsalDigest(params.head) ||
-      !Number.isInteger(params.count) || params.count < 5 || params.count > MAX_RETURN_STEPS ||
+      !Number.isInteger(params.count) || params.count < 2 || params.count > MAX_RETURN_STEPS ||
       !Number.isInteger(params.offset) || params.offset < 0 || !Array.isArray(params.steps) ||
       params.offset + params.steps.length > params.count ||
       (!params.steps.length && params.offset !== 0) ||

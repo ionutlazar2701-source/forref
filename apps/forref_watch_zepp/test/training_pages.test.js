@@ -70,7 +70,8 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   assert.ok(labels().some((text) => text.includes("Recovery")));
   assert.equal(labels().includes("NEXT"), false);
   assert.equal(labels().includes("PREVIOUS"), false);
-  assert.equal(labels().includes("SYNCHRONIZE") || labels().includes("NOT SYNCHRONIZED"), true);
+  assert.equal(labels().includes("SYNCHRONIZE"), false);
+  assert.equal(labels().includes("BACK"), false);
   globalThis.Page = (spec) => { globalThis.warmPage = spec; };
   await import("../page/gt/train-warm/index.page.js");
   delete globalThis.Page;
@@ -94,11 +95,12 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   assert.ok(labels().includes("Work"));
   assert.ok(labels().some((text) => text.startsWith("REP 1/6")));
   assert.ok(labels().some((text) => text.includes("Recovery") && text.includes("01:30")));
-  assert.equal(globalThis.forrefVibrations, 1);
+  assert.equal(globalThis.forrefVibrations, 0, "reopening a current interval does not buzz");
   clickLabel("PAUSE");
   assert.ok(labels().includes("RESUME"));
   clickLabel("END SESSION");
   clickLabel("CONFIRM END");
+  assert.equal(globalThis.forrefVibrations, 1, "a persisted session end buzzes once");
   assert.equal(replaces.at(-1).url, "page/gt/train-done/index.page");
   assert.equal(pushes.some((item) => item.url === "page/gt/train-done/index.page"), false);
   const opened = replaces.length;
@@ -118,53 +120,30 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   assert.ok(labels().includes("COMPLETED"));
   assert.ok(labels().some((text) => text.includes("30:00")));
   assert.ok(labels().some((text) => text.includes("14")));
-  assert.ok(labels().includes("SYNCHRONIZE"));
+  assert.ok(labels().includes("RESULT KEPT · SYNC FROM HOME"));
+  assert.equal(labels().includes("SYNCHRONIZE"), false);
   assert.ok(labels().includes("BACK"));
   clickLabel("BACK");
   assert.equal(backs.length, 1);
 
   const watchId = "11111111-1111-4111-8111-111111111111";
-  const calls = [];
   writeFileSync({ path: "data://forref_watch_installation_v1.txt", data: watchId });
-  writeFileSync({
-    path: "data://forref_device_association_v2.json",
-    data: JSON.stringify({
-      state: "paired",
-      watchInstallationId: watchId,
-      associationId: "33333333-3333-4333-8333-333333333333",
-      phoneInstallationId: "22222222-2222-4222-8222-222222222222",
-    }),
+  writeFileSync({ path: "data://forref_device_association_v2.json", data: JSON.stringify({
+    state: "paired", watchInstallationId: watchId, associationId: "33333333-3333-4333-8333-333333333333",
+    phoneInstallationId: "22222222-2222-4222-8222-222222222222",
+  }) });
+  const sync = await import("../utils/training_sync.js");
+  const calls = [];
+  const result = await sync.syncTraining((method, params) => {
+    calls.push(method);
+    const { requestId, execution } = params;
+    return Promise.resolve(execution ? {
+      ok: true, synced: true, requestId, disposition: "received",
+      executionId: execution.executionId, planHash: execution.planHash,
+    } : { ok: true, plans: [], hashes: [] });
   });
-  globalThis.testAppPlugin = () => ({
-    onCreate() {
-      this.globalData.messaging = {
-        onCall() {},
-        request(message) {
-          calls.push(message.method);
-          const execution = message.params && message.params.execution;
-          if (execution) {
-            return Promise.resolve({
-              ok: true,
-              synced: true,
-              disposition: "received",
-              executionId: execution.executionId,
-              planHash: execution.planHash,
-              planName: execution.planName,
-              reason: execution.end.reason,
-            });
-          }
-          return Promise.resolve({ ok: true, plans: [], hashes: [] });
-        },
-      };
-    },
-  });
-  clickLabel("SYNCHRONIZE");
-  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(result.ok, true);
   assert.ok(calls.includes("WATCH_TRANSPORT_TRAINING_RESULT_V1"));
-  assert.ok(labels().includes("SAVED ON PHONE"));
-  assert.ok(labels().includes("REMOVED FROM WATCH"));
-  assert.ok(labels().includes("BACK"));
-  assert.equal(backs.length, 1);
   assert.equal(store.trainingExecution(first.executionId), null);
   assert.equal(store.trainingExecution(second.executionId), null);
   assert.equal(store.trainingPlan(saved.planId).name, "Interval");
@@ -172,7 +151,6 @@ test("Train lists a stored plan and a restarted session shows the block that tim
   const heldId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
   const held = session.endTraining(session.startTraining(saved, heldId, Date.now()), Date.now() + 1000, "ended-early");
   assert.ok(store.saveTrainingExecution(held));
-  const sync = await import("../utils/training_sync.js");
   const refused = await sync.syncTraining(() => Promise.resolve({ ok: true, plans: [], hashes: [] }));
   assert.equal(refused.ok, false);
   assert.equal(store.trainingExecution(heldId).planName, "Interval");

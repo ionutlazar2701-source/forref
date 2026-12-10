@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
-import { readExchangeFile } from "./exchange_file.js";
-import { parseTrainingExecution, parseTrainingPlan } from "./training_session.js";
+import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
+import { parseTrainingExecution, parseTrainingPlan, trainingHash } from "./training_session.js";
+
+import { sha256Hex } from "./sha256_hex.js";
 
 const fs = { readFileSync: readFileSync, statSync: statSync, writeFileSync: writeFileSync };
 const PLAN_PREFIX = "forref_training_plan.";
@@ -40,8 +42,7 @@ function names() {
   }
 }
 
-function load(prefix, parse) {
-  const listed = names();
+function load(prefix, parse, listed = names()) {
   if (!listed) return { ok: false, items: [], unreadable: 0 };
   const items = [];
   let unreadable = 0;
@@ -65,6 +66,14 @@ export function trainingPlans() {
   return load(PLAN_PREFIX, parseTrainingPlan);
 }
 
+export function trainingInventory() {
+  const snapshot = names();
+  return {
+    plans: load(PLAN_PREFIX, parseTrainingPlan, snapshot),
+    executions: load(EXEC_PREFIX, parseTrainingExecution, snapshot),
+  };
+}
+
 export function trainingExecutions() {
   return load(EXEC_PREFIX, parseTrainingExecution);
 }
@@ -74,6 +83,18 @@ export function saveTrainingPlan(plan) {
   if (!parsed) return null;
   const path = "data://" + PLAN_PREFIX + parsed.planId + ".json";
   return writeText(path, JSON.stringify(parsed)) ? parsed : null;
+}
+
+export function retainOfferedTrainingPlan(plan, hash) {
+  const path = "data://" + PLAN_PREFIX + plan.planId + ".json";
+  const stored = readExchangeFile(fs, path, 64000, true);
+  if (stored.status === "absent") return !!saveTrainingPlan(plan);
+  if (stored.status !== "read") return false;
+  try {
+    const current = parseTrainingPlan(JSON.parse(stored.text));
+    if (!current || current.planId !== plan.planId || current.revision > plan.revision) return false;
+    return current.revision === plan.revision ? trainingHash(current) === hash : !!saveTrainingPlan(plan);
+  } catch { return false; }
 }
 
 export function saveTrainingExecution(execution) {
@@ -126,30 +147,6 @@ export function trainingTrack(executionId) {
   }
 }
 
-function removeTrainingTrack(executionId) {
-  const path = "data://" + TRACK_PREFIX + executionId + ".json";
-  if (!readText(path)) return true;
-  try {
-    rmSync({ path: path });
-  } catch (err) {
-    return false;
-  }
-  return readText(path) == null;
-}
-
-export function removeTrainingExecution(executionId) {
-  if (typeof executionId !== "string" || !UUID.test(executionId)) return false;
-  const path = "data://" + EXEC_PREFIX + executionId + ".json";
-  const trackGone = removeTrainingTrack(executionId);
-  if (!readText(path)) return trackGone;
-  try {
-    rmSync({ path: path });
-  } catch (err) {
-    return false;
-  }
-  return readText(path) == null && trackGone;
-}
-
 export function trainingExecution(executionId) {
   const text = readText("data://" + EXEC_PREFIX + executionId + ".json");
   if (!text) return null;
@@ -198,4 +195,98 @@ export function trainingRequestId() {
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = bytes.map((value) => value.toString(16).padStart(2, "0")).join("");
   return hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-" + hex.slice(12, 16) + "-" + hex.slice(16, 20) + "-" + hex.slice(20);
+}
+
+const SYNC_RECEIPT_PREFIX = "forref_training_synced.";
+const resultPath = (prefix, id) => "data://" + prefix + id + ".json";
+const digest = (raw) => raw.status === "read" ? sha256Hex(raw.text) : null;
+
+function resultFiles(id) {
+  return [
+    { path: resultPath(EXEC_PREFIX, id), limit: 64000, utf8: true },
+    { path: resultPath(TRACK_PREFIX, id), limit: TRACK_LIMIT },
+  ];
+}
+
+export function prepareTrainingResult(execution) {
+  const id = execution.executionId;
+  if (!execution.end || !UUID.test(id)) return null;
+  const [base, track] = resultFiles(id).map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
+  if (base.status !== "read" || (track.status !== "read" && track.status !== "absent")) return null;
+  try {
+    if (trainingHash(JSON.parse(base.text)) !== trainingHash(execution)) return null;
+    const parsedTrack = track.status === "read" ? parseTrack(id, JSON.parse(track.text)) : null;
+    if (track.status === "read" && !parsedTrack) return null;
+    const recordedPoints = parsedTrack?.points.filter((point) => point !== null).length ?? 0;
+    if (recordedPoints < (execution.metrics?.trackPoints || 0)) return null;
+    const payload = parsedTrack?.points.length ? { ...execution, track: parsedTrack.points } : execution;
+    return { payload, hashes: [digest(base), digest(track)] };
+  } catch { return null; }
+}
+
+const receiptLimit = 384;
+const receiptText = (body) => JSON.stringify({ ...body, digest: trainingHash(body) });
+
+function readTrainingReceipt(id) {
+  const raw = readExchangeFile(fs, resultPath(SYNC_RECEIPT_PREFIX, id), receiptLimit);
+  if (raw.status !== "read") return raw;
+  try {
+    const { executionId, hashes } = JSON.parse(raw.text);
+    const validHash = (value) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+    const body = { executionId, hashes };
+    if (executionId === id && Array.isArray(hashes) && hashes.length === 2 &&
+        validHash(hashes[0]) && (hashes[1] === null || validHash(hashes[1])) &&
+        receiptText(body) === raw.text) return { status: "verified", hashes };
+  } catch { /* Preserve uncertain evidence. */ }
+  return { status: "uncertain" };
+}
+
+function finishTrainingCleanup(id, hashes) {
+  const files = resultFiles(id);
+  const snapshot = files.map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
+  if (!snapshot.every((raw, index) => raw.status === "absent" ||
+      (raw.status === "read" && digest(raw) === hashes[index]))) return false;
+  try {
+    for (const [index, { path, limit, utf8 }] of files.entries()) {
+      if (snapshot[index].status === "absent") continue;
+      rmSync({ path });
+      if (readExchangeFile(fs, path, limit, utf8).status !== "absent") return false;
+    }
+    const marker = resultPath(SYNC_RECEIPT_PREFIX, id);
+    rmSync({ path: marker });
+    return readExchangeFile(fs, marker, receiptLimit).status === "absent";
+  } catch { return false; }
+}
+
+export function confirmTrainingCleanup(result) {
+  const executionId = result.payload.executionId;
+  const execution = trainingExecution(executionId);
+  const stillHere = execution && prepareTrainingResult(execution);
+  if (!stillHere || trainingHash(stillHere.payload) !== trainingHash(result.payload) ||
+      JSON.stringify(stillHere.hashes) !== JSON.stringify(result.hashes)) return false;
+  const prior = readTrainingReceipt(executionId);
+  if (prior.status === "verified") {
+    return JSON.stringify(prior.hashes) === JSON.stringify(result.hashes) &&
+      finishTrainingCleanup(executionId, prior.hashes);
+  }
+  const body = { executionId, hashes: result.hashes };
+  return prior.status === "absent" &&
+    writeExchangeFile(fs, resultPath(SYNC_RECEIPT_PREFIX, executionId), receiptText(body), receiptLimit) &&
+    finishTrainingCleanup(executionId, result.hashes);
+}
+
+export function recoverTrainingCleanup() {
+  const listed = names();
+  if (!listed) return false;
+  let ok = true;
+  for (const entry of listed) {
+    if (typeof entry !== "string") { ok = false; continue; }
+    const leaf = entry.split("/").pop();
+    if (!leaf.startsWith(SYNC_RECEIPT_PREFIX)) continue;
+    const id = leaf.slice(SYNC_RECEIPT_PREFIX.length, -5);
+    if (!leaf.endsWith(".json") || !UUID.test(id)) { ok = false; continue; }
+    const receipt = readTrainingReceipt(id);
+    if (receipt.status !== "verified" || !finishTrainingCleanup(id, receipt.hashes)) ok = false;
+  }
+  return ok;
 }
