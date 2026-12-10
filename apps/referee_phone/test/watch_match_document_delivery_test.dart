@@ -121,9 +121,61 @@ void main() {
     expect(text, isNot(contains('\uFFFD')));
     final reply = jsonDecode(text) as Map<String, Object?>;
     expect(response.statusCode,
-        ['prepared', 'verified'].contains(reply['disposition']) ? 200 : 409);
+        ['prepared', 'verified', 'received', 'staged'].contains(reply['disposition']) ? 200 : 409);
     return reply;
   }
+
+  test('receives an emergency terminal rehearsal with an untimed declaration',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final match = await draft('Emergency', 30);
+    expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    final issued = (await db.readIssuedMatchDocument(match.matchId))!;
+    final header = parseAssignmentEnvelopeV2(issued.headerCanonical).document!;
+    final steps = <String>[];
+    var head = issued.documentHash;
+    void append(String action, int? at, [String? team]) {
+      final body = jsonEncode({
+        'schema': 'forref.rehearsal-step.v1',
+        'matchId': match.matchId,
+        'watchId': watch,
+        'documentHash': issued.documentHash,
+        'seq': steps.length + 1,
+        'previous': head,
+        'action': action,
+        'at': at,
+        'team': team,
+      });
+      final step = '${body.substring(0, body.length - 1)},"digest":"${sha256Hex(body)}"}';
+      steps.add(step);
+      head = sha256Hex(step);
+    }
+
+    append('SELECT_KICKOFF', 1700000000000, header.homeTeamId);
+    append('START_GAME', 1700000000001);
+    append('GOAL', 1700000000002, header.homeTeamId);
+    final beforeEmergency = head;
+    append('EMERGENCY_FINISH', 1700000000003);
+    Map<String, Object?> batch() => {
+          ...packet(matchId: match.matchId),
+          'operation': 'rehearsal.return',
+          'documentHash': issued.documentHash,
+          'head': head,
+          'count': steps.length,
+          'offset': 0,
+          'steps': steps,
+        };
+    expect((await post(batch()))['reason'], 'chain');
+    steps.removeLast();
+    head = beforeEmergency;
+    append('EMERGENCY_FINISH', null);
+    expect((await post(batch()))['disposition'], 'received');
+    expect((await post(batch()))['disposition'], 'received');
+    expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
+    expect(await composition.boundary.durableStore.readCommittedForMatch(match.matchId),
+        isEmpty);
+  });
 
   test('explicit A45/B35/C30 offers and exact local loopback delivery',
       () async {

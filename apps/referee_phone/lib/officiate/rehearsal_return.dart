@@ -391,8 +391,9 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     };
     if (next == null) return false;
     if (action == 'END_FIRST_HALF_AT_LIMIT' || action == 'FULL_TIME_AT_LIMIT') {
-      if (at is! int || openSince == null || elapsedClosed > periodLimit)
+      if (at is! int || openSince == null || elapsedClosed > periodLimit) {
         return false;
+      }
       final elapsedOpen = at - openSince;
       if (elapsedOpen > const Duration(hours: 6).inMilliseconds ||
           elapsedClosed + elapsedOpen < periodLimit) {
