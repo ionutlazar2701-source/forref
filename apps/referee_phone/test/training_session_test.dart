@@ -210,10 +210,12 @@ void main() {
     expect(received['activeMs'], 30 * 60 * 1000);
     expect(received['planHash'], trainingHash(plan));
     expect(received['executionId'], _executionA);
+    expect(received['requestId'], scope['requestId']);
     final duplicate = exchange.handle({...scope, 'operation': 'training.result.push', 'execution': ended});
     expect(duplicate['disposition'], 'duplicate');
     expect(duplicate['synced'], isTrue);
     expect(duplicate['executionId'], _executionA);
+    expect(duplicate['requestId'], scope['requestId']);
     final early = exchange.handle({...scope, 'operation': 'training.result.push', 'execution': otherEnded});
     expect(early['disposition'], 'received');
     expect(early['reason'], 'ended-early');
@@ -228,6 +230,11 @@ void main() {
     expect(store.watchState(_planId), 'local');
     expect(store.readExecutions().first['planName'], 'Interval');
     expect(store.readExecutions().first['planHash'], trainingHash(plan));
+
+    final file = File('${root.path}/forref_training_executions_v1.json');
+    file.writeAsStringSync('{incomplete');
+    expect(exchange.handle({...scope, 'operation': 'training.result.push', 'execution': ended})['reason'], 'storage');
+    expect(file.readAsStringSync(), '{incomplete');
 
     File('${root.path}/forref_training_plans_v1.json').writeAsStringSync('{');
     expect(store.readPlans(), isEmpty);

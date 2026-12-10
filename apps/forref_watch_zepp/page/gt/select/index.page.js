@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
-import { back, push } from "@zos/router";
+import { push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
@@ -68,6 +68,7 @@ Page({
     this.paint();
     this.scheduleLoad();
   },
+  onDestroy() { this._closed = true; },
   onShow() {
     if (!this._metrics || this._matchId || this._busy) return;
     if (!this._showReady) {
@@ -82,13 +83,15 @@ Page({
     const page = this;
     afterPaint(() => {
       page._loadQueued = false;
-      if (page._matchId || page._busy) return;
+      if (page._closed || page._matchId || page._busy) return;
       page.loadList();
     });
   },
   loadList() {
-    const assigned = this.listed();
-    const received = this.receivedMatches();
+    let names = null;
+    try { names = readdirSync({ path: "data://" }); } catch { /* Unavailable. */ }
+    const assigned = this.listed(names);
+    const received = this.receivedMatches(names);
     rememberMatchList(assigned, received);
     if (this._matchId || this._busy) return;
     this.paint();
@@ -122,7 +125,6 @@ Page({
     if (!cached) {
       stack(this._metrics, t("matchesList"), [
         { label: t("listLoading") },
-        { label: t("back"), action: () => back() },
       ]);
       return;
     }
@@ -145,11 +147,10 @@ Page({
         action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
       });
     });
-    rows.push({ label: t("back"), action: () => back() });
     scrollList(this._metrics, t("matchesList"), rows, 1);
   },
-  receivedMatches() {
-    const ids = receivedDocuments.ids();
+  receivedMatches(names) {
+    const ids = receivedDocuments.ids(names);
     if (!ids) return { matches: [], uncertain: true };
     if (!ids.length) return { matches: [], uncertain: false };
     const watch = readDurableInstallation(receivedFiles);
@@ -167,12 +168,6 @@ Page({
     return { matches, uncertain };
   },
   openReceived(matchId) {
-    const watch = readDurableInstallation(receivedFiles);
-    if (!watch.ok || receivedDocuments.read(watch.id, matchId).status !== "read") {
-      this._notice = t("documentStorageUncertain");
-      this.paint();
-      return;
-    }
     this._notice = "";
     push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
   },
@@ -196,16 +191,9 @@ Page({
     console.log("FORREF_LIFECYCLE screen=" + this._code);
     this.paint();
   },
-  listed() {
+  listed(names) {
     return readOperationalCatalogue({
-      listNames: () => {
-        try {
-          const names = readdirSync({ path: "data://" });
-          return Array.isArray(names) ? names : null;
-        } catch (err) {
-          return null;
-        }
-      },
+      listNames: () => names,
       open: (matchId) => openAssignedPreGame(this.assignedDeps(matchId)),
     });
   },

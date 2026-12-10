@@ -30,6 +30,7 @@ class TrainingExchange {
     }
     if (operation == 'training.plan.pull') {
       final plans = store.offeredPlans();
+      if (plans == null) return _refuse("storage");
       return {
         'ok': true,
         'disposition': 'received',
@@ -60,6 +61,7 @@ class TrainingExchange {
       return {
         'ok': true,
         'synced': true,
+        'requestId': body['requestId'],
         'disposition': disposition,
         'executionId': normalized['executionId'],
         'planName': normalized['planName'],

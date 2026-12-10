@@ -13,7 +13,7 @@ function stableReceipt(value) {
   const { matchId, watchInstallationId, phoneInstallationId, documentHash, head, count } = value;
   if (![matchId, watchInstallationId, phoneInstallationId].every(validVisualId) ||
       watchInstallationId === phoneInstallationId || !rehearsalDigest(documentHash) || !rehearsalDigest(head) ||
-      !Number.isInteger(count) || count < 5 || count > MAX_RETURN_STEPS) return null;
+      !Number.isInteger(count) || count < 2 || count > MAX_RETURN_STEPS) return null;
   return { schema: "forref.rehearsal-receipt.v1", matchId, watchInstallationId, phoneInstallationId, documentHash, head, count };
 }
 

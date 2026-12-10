@@ -4,7 +4,8 @@ import { readAssignedMatchScore } from "../../../utils/assigned_match_score";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
 import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { probeHistoricalFile } from "../../../utils/historical_evidence";
-import { logDevice, bindBack, stack } from "../../../utils/chrome";
+import { afterPaint } from "../../../utils/screen_yield";
+import { clear, logDevice, bindBack, stack } from "../../../utils/chrome";
 import { durablePath, readDurableText } from "../../../utils/installation_continuity";
 import { INSTALLATION_FILE } from "../../../utils/installation_id";
 import { transferAdmissionName, transferRootName } from "../../../utils/match_registry";
@@ -82,13 +83,14 @@ Page({
     this._matchId = typeof data.matchId === "string" ? data.matchId : "";
     this._notice = "";
   },
-  holdSession() {
+  holdSession(metrics) {
     this._notice = t("sessionLater");
-    this.build();
+    this.paintMatch(metrics);
   },
   build() {
     const metrics = logDevice("hub");
     bindBack(false);
+    clear();
     if (!this._matchId) {
       stack(metrics, t("hub"), [
         { label: t("noAssignedMatch"), color: TEXT_WARNING },
@@ -96,6 +98,13 @@ Page({
       ]);
       return;
     }
+    stack(metrics, t("hub"), [{ label: t("listLoading") }]);
+    const ticket = this._loading = {};
+    afterPaint(() => { if (this._loading === ticket) this.paintMatch(metrics); });
+  },
+  onDestroy() { this._loading = null; },
+  paintMatch(metrics) {
+    clear();
     const opened = openAssignedPreGame(assignedDeps(this._matchId));
     if (!opened.ok || !opened.view) {
       stack(metrics, t("hub"), [
@@ -113,9 +122,9 @@ Page({
       { label: rosterLabel(view) },
       { label: view.rulesSupplied ? t("rulesSupplied") : t("rulesUnavailable") },
       { label: span + " + " + span + " · " + (this._notice || t("clockStopped")), color: TEXT_WARNING, fitText: true },
-      { label: t("warmup"), name: "hub-warmup", action: () => this.holdSession() },
-      { label: t("incident"), name: "hub-incident", action: () => this.holdSession() },
-      { label: t("kickOff"), name: "hub-kickoff", action: () => this.holdSession() },
+      { label: t("warmup"), name: "hub-warmup", action: () => this.holdSession(metrics) },
+      { label: t("incident"), name: "hub-incident", action: () => this.holdSession(metrics) },
+      { label: t("kickOff"), name: "hub-kickoff", action: () => this.holdSession(metrics) },
       { label: t("back"), action: () => back() },
     ];
     stack(metrics, view.homeName, rows);

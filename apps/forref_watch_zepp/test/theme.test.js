@@ -15,6 +15,7 @@ const eventPage = readFileSync(new URL("../page/gt/event/index.page.js", import.
 
 const ROUTES = [
   "page/gt/home/index.page",
+  "page/gt/sync/index.page",
   "page/gt/select/index.page",
   "page/gt/hub/index.page",
   "page/gt/warmup/index.page",

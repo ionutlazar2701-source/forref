@@ -1,3 +1,5 @@
+import { utf8Bytes } from "./sha256_hex.js";
+
 // Strict read-back for bounded exchange files. No descriptor or append API.
 // Only absence reported by both observations is eligible for a first write.
 const encoding = { encoding: "utf8" };
@@ -6,7 +8,7 @@ function missing(error) {
   return error?.code ? error.code === "ENOENT" : /^ENOENT(?::|$)/.test(error?.message || "");
 }
 
-export function readExchangeFile(fs, path, limit) {
+export function readExchangeFile(fs, path, limit, utf8 = false) {
   try {
     let stat;
     try { stat = fs.statSync({ path }); }
@@ -20,7 +22,9 @@ export function readExchangeFile(fs, path, limit) {
     try { text = fs.readFileSync({ path, options: encoding }); }
     catch (error) { if (!missing(error)) throw error; }
     if (stat === undefined && text === undefined) return { status: "absent" };
-    if (stat && typeof text === "string" && text.length === stat.size && !/[^\x00-\x7f]/.test(text)) {
+    const size = typeof text === "string" && (utf8 ? utf8Bytes(text).length :
+      !/[^\x00-\x7f]/.test(text) && text.length);
+    if (stat && size === stat.size) {
       return { status: "read", text };
     }
   } catch {

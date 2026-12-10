@@ -257,29 +257,29 @@ export function layoutHome(info) {
 }
 
 // Figma Shape=Rectangular: equal primary rows, a shorter Settings row, and
-// two dividers. Fit below the native status bar without scrolling on Bip 6.
-export function layoutRectHome(info) {
-  const inset = Math.min(32, Math.max(SAFE_MARGIN, Math.floor((info.width - 216) / 2)));
-  const bottom = info.height - 32;
-  const settingsH = 64;
-  const gap = Math.max(0, Math.min(16,
-    Math.floor((bottom - SQUARE_STATUS_BAR - settingsH - 2 * 96 - 2) / 4)));
-  const fixed = settingsH + 4 * gap + 2;
-  // Keep the mockup's blank logo space only where it fits, with no logo drawn.
-  const top = Math.max(SQUARE_STATUS_BAR, Math.min(96, bottom - fixed - 2 * 96));
-  const primaryH = Math.floor((bottom - top - fixed) / 2);
-  const w = info.width - 2 * inset;
-  const rect = (y, h) => ({ x: inset, y, w, h });
-  const divider = (y) => {
-    const width = Math.min(320, w);
-    return { x: Math.floor((info.width - width) / 2), y, w: width, h: gap > 0 ? 2 : 1 };
-  };
-  const train = rect(top + (bottom - top - fixed) % 2, primaryH);
-  const first = divider(train.y + train.h + gap);
-  const officiate = rect(first.y + 1 + gap, primaryH);
-  const second = divider(officiate.y + officiate.h + gap);
-  const settings = rect(second.y + 1 + gap, settingsH);
-  return { train, officiate, settings, dividers: [first, second] };
+// Fit the Home destinations below the native status bar without scrolling.
+export function layoutSyncHome(info) {
+  const top = info.round ? 37 : SQUARE_STATUS_BAR + 2;
+  const bottom = info.height - (info.round ? 37 : 26);
+  const wanted = info.round ? info.width - 80 : info.width - 56;
+  const height = bottom - top;
+  const gap = Math.max(12, Math.floor(height * 0.045));
+  const small = 54;
+  const primary = Math.floor((height - small * 2 - gap * 3) / 2);
+  const zones = [small, primary, primary, small];
+  const dividers = [];
+  let y = top;
+  const [sync, train, officiate, settings] = zones.map((h, index) => {
+    const zone = place(info, y, h, wanted);
+    if (index < zones.length - 1) {
+      const w = Math.min(Math.floor(info.width / 2), zone.w,
+        place(info, y + h, 28, Math.floor(info.width / 2)).w);
+      dividers.push({ x: Math.floor((info.width - w) / 2), y: y + h + Math.floor(gap / 2), w, h: 1 });
+    }
+    y += h + gap;
+    return zone;
+  });
+  return { sync, train, officiate, settings, dividers };
 }
 
 export function controlsOk(bag) {

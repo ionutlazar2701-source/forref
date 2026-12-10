@@ -36,7 +36,8 @@ class TrainingStore {
   Map<String, Object?>? savePlan(Map<String, Object?> plan) {
     final parsed = parseTrainingPlan(plan);
     if (parsed == null) return null;
-    final rows = _rows(_plansFile);
+    final rows = _readRows(_plansFile);
+    if (rows == null) return null;
     final hash = trainingHash(parsed);
     var revision = parsed['revision'] as int;
     Map<String, Object?>? previous;
@@ -83,10 +84,13 @@ class TrainingStore {
     return stored && _write(_plansFile, rows);
   }
 
-  List<Map<String, Object?>> offeredPlans() {
+  List<Map<String, Object?>>? offeredPlans() {
+    final rows = _readRows(_plansFile);
+    if (rows == null) return null;
     final plans = <Map<String, Object?>>[];
-    for (final row in _rows(_plansFile)) {
-      final item = (row['plan'] as Map).cast<String, Object?>();
+    for (final row in rows) {
+      final item = _map(row['plan']);
+      if (item == null) return null;
       if (row['offered'] == true && row['storedHash'] != trainingHash(item)) plans.add(item);
     }
     return plans;
@@ -103,7 +107,8 @@ class TrainingStore {
     if (view['ok'] != true) return 'invalid';
     final id = execution['executionId'];
     final encoded = canonicalJson(execution);
-    final rows = _rows(_executionsFile);
+    final rows = _readRows(_executionsFile);
+    if (rows == null) return 'storage';
     for (final row in rows) {
       if (row['executionId'] != id) continue;
       return canonicalJson(row) == encoded ? 'duplicate' : 'conflict';
@@ -112,14 +117,17 @@ class TrainingStore {
     return _write(_executionsFile, rows) ? 'received' : 'storage';
   }
 
-  List<Map<String, Object?>> _rows(File file) {
+  List<Map<String, Object?>> _rows(File file) => _readRows(file) ?? [];
+
+  List<Map<String, Object?>>? _readRows(File file) {
     if (!file.existsSync()) return [];
     try {
       final decoded = jsonDecode(file.readAsStringSync());
-      if (decoded is! List) return [];
-      return decoded.map((item) => _map(item)).whereType<Map<String, Object?>>().toList();
+      if (decoded is! List) return null;
+      final rows = decoded.map(_map).toList();
+      return rows.contains(null) ? null : rows.cast<Map<String, Object?>>();
     } on Object {
-      return [];
+      return null;
     }
   }
 

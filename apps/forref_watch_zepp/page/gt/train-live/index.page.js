@@ -3,7 +3,7 @@ import { createTimer, stopTimer } from "@zos/timer";
 import { back, replace } from "@zos/router";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
 import { t } from "../../../utils/text";
-import { trainingPulse } from "../../../utils/training_haptic";
+import { activityPulse } from "../../../utils/activity_haptic";
 import {
   confirmTrainingStep,
   endTraining,
@@ -136,6 +136,7 @@ Page({
         ]);
         return;
       }
+      activityPulse("complete");
       this.finish(saved);
       return;
     }
@@ -145,8 +146,8 @@ Page({
     }
     const step = view.step;
     if (step && step.key !== this._step) {
+      if (this._step) activityPulse("interval");
       this._step = step.key;
-      trainingPulse(step.role);
     }
     const rows = [];
     rows.push({
@@ -181,7 +182,9 @@ Page({
     const next = session && change(session, Date.now());
     const saved = next && saveTrainingExecution(next);
     if (!saved) return;
-    if (saved.end) this.finish(saved);
-    else this.tick();
+    if (saved.end) {
+      activityPulse("complete");
+      this.finish(saved);
+    } else this.tick();
   },
 });

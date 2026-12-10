@@ -122,9 +122,8 @@ test("a stored session keeps measurements and an old session without them still 
   const track = store.saveTrainingTrack(executionId, [[0, 44.4268, 26.1025], null, [5000, 44.4271, 26.1025]]);
   assert.equal(track.points.length, 3);
   assert.equal(store.trainingTrack(executionId).points[1], null);
-  assert.equal(store.removeTrainingExecution(executionId), true);
-  assert.equal(store.trainingExecution(executionId), null);
-  assert.equal(store.trainingTrack(executionId), null);
+  assert.equal(store.trainingExecution(executionId).end, null);
+  assert.equal(store.trainingTrack(executionId).points.length, 3);
   assert.ok(saved);
 });
 
@@ -163,6 +162,7 @@ test("synchronization sends the path and still deletes it with the session", asy
       return Promise.resolve({
         ok: true,
         synced: true,
+        requestId: params.requestId,
         disposition: "received",
         executionId: params.execution.executionId,
         planHash: params.execution.planHash,
@@ -184,4 +184,41 @@ test("the path stops at the point cap and says it is partial", () => {
   assert.equal(observed.point, null);
   assert.equal(observed.body.trackTruncated, true);
   assert.equal(metrics.metricsRecord(observed.body).trackTruncated, true);
+});
+
+test("training cleanup requires exact acknowledgement and resumes after interrupted local deletion", async () => {
+  resetPlatformFiles();
+  const fs = await import("./platform/fs_backend.js");
+  const watchId = "11111111-1111-4111-8111-111111111111";
+  fs.writeFileSync({ path: "data://forref_watch_installation_v1.txt", data: watchId });
+  fs.writeFileSync({ path: "data://forref_device_association_v2.json", data: JSON.stringify({
+    state: "paired", watchInstallationId: watchId, associationId: "33333333-3333-4333-8333-333333333333",
+    phoneInstallationId: "22222222-2222-4222-8222-222222222222",
+  }) });
+  const start = 1700000000000;
+  const begun = session.startTraining({ ...plan, name: "Ședință" }, executionId, start);
+  assert.ok(store.saveTrainingExecution(session.endTraining(begun, start + 30000, "ended-early")));
+  assert.ok(store.saveTrainingTrack(executionId, [[0, 44.4268, 26.1025]]));
+  let pushes = 0;
+  let exact = false;
+  const reply = async (_, params) => {
+    if (!params?.execution) return { ok: true, plans: [], hashes: [] };
+    pushes++;
+    return { ok: true, synced: true, requestId: exact ? params.requestId : "wrong",
+      disposition: "duplicate", executionId, planHash: params.execution.planHash };
+  };
+  assert.equal((await sync.syncTraining(reply)).ok, false);
+  assert.ok(store.trainingExecution(executionId));
+  assert.ok(store.trainingTrack(executionId));
+
+  exact = true;
+  fs.setRemoveFailure("data://forref_training_track." + executionId + ".json");
+  assert.equal((await sync.syncTraining(reply)).ok, false);
+  assert.equal(store.trainingExecution(executionId), null);
+  assert.ok(store.trainingTrack(executionId));
+  assert.ok(fs.platformPaths().some((path) => path.includes("forref_training_synced.")));
+  fs.setRemoveFailure(null);
+  assert.equal((await sync.syncTraining(reply)).ok, true);
+  assert.equal(store.trainingTrack(executionId), null);
+  assert.equal(pushes, 2, "verified cleanup resumes without uploading an incomplete copy");
 });

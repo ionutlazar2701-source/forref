@@ -5,6 +5,7 @@ let failJournal = false;
 let failSettled = false;
 let openOverride = null;
 let directoryReads = 0;
+let removeFailure = null;
 
 export function resetPlatformFiles() {
   files.clear();
@@ -14,6 +15,7 @@ export function resetPlatformFiles() {
   failSettled = false;
   openOverride = null;
   directoryReads = 0;
+  removeFailure = null;
 }
 
 export function directoryReadCount() {
@@ -68,10 +70,15 @@ export function writeFileSync(request) {
 
 export function statSync(request) {
   if (!files.has(request.path)) throw new Error("ENOENT: " + request.path);
-  return { size: files.get(request.path).length };
+  return { size: Buffer.byteLength(files.get(request.path)) };
+}
+
+export function setRemoveFailure(path) {
+  removeFailure = path;
 }
 
 export function rmSync(request) {
+  if (request.path === removeFailure) throw new Error("interrupted");
   return files.delete(request.path) ? 0 : -1;
 }
 

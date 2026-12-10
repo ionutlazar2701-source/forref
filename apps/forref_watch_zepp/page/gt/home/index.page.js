@@ -1,36 +1,16 @@
 import { push } from "@zos/router";
-import { logDevice, bindBack, clear, paintBase, textAt, zoneButton, rule, gradientRule } from "../../../utils/chrome";
-import { layoutHome, layoutRectHome } from "../../../utils/geometry";
+import { logDevice, bindBack, clear, paintBase, zoneButton, gradientRule } from "../../../utils/chrome";
+import { layoutSyncHome } from "../../../utils/geometry";
 import { t, language } from "../../../utils/text";
 import { ACCENT, DIVIDER, TEXT_PRIMARY, TEXT_SECONDARY } from "../../../utils/theme";
 
-const homeFont = "fonts/home-mode-medium.ttf";
-
-function openOfficiate() { push({ url: "page/gt/select/index.page" }); }
-function openTrain() { push({ url: "page/gt/train/index.page" }); }
-function openSettings() { push({ url: "page/gt/settings/index.page" }); }
-
-function paintModeOption(m, zone, label, onClick, name, secondary) {
-  const { x, y, w, h } = zone;
-  zoneButton(x, y, w, h, onClick, name, m, {
-    text: t(label), size: secondary ? 20 : 32,
-    color: secondary ? TEXT_SECONDARY : TEXT_PRIMARY, font: homeFont,
-  });
-}
-
-function paintRectHome(m) {
-  const lay = layoutRectHome(m);
-  paintModeOption(m, lay.train, "homeTrain", openTrain, "home-train", false);
-  paintModeOption(m, lay.officiate, "homeOfficiate", openOfficiate, "home-officiate", false);
-  paintModeOption(m, lay.settings, "homeSettings", openSettings, "home-settings", true);
-  for (const mark of lay.dividers) gradientRule(mark, ACCENT, DIVIDER);
-}
-
-function paintZone(m, lay, zone, lines, title, body, onClick, name) {
-  zoneButton(zone.x, zone.y, zone.w, zone.h, onClick, name, m);
-  textAt(lines.title.x, lines.title.y, lines.title.w, lines.title.h, title, lay.titleSize, TEXT_PRIMARY);
-  textAt(lines.subtitle.x, lines.subtitle.y, lines.subtitle.w, lines.subtitle.h, body, lay.subtitleSize, TEXT_SECONDARY);
-}
+const font = "fonts/home-mode-medium.ttf";
+const options = [
+  ["sync", "homeSync", "sync", true],
+  ["train", "homeTrain", "train", false],
+  ["officiate", "homeOfficiate", "select", false],
+  ["settings", "homeSettings", "settings", true],
+];
 
 Page({
   onInit() {
@@ -41,15 +21,15 @@ Page({
     bindBack(true);
     clear();
     paintBase(m);
-    if (!m.round) {
-      paintRectHome(m);
-      return;
+    const layout = layoutSyncHome(m);
+    for (const [slot, label, route, secondary] of options) {
+      const { x, y, w, h } = layout[slot];
+      zoneButton(x, y, w, h, () => push({ url: "page/gt/" + route + "/index.page" }), "home-" + slot, m, {
+        text: t(label), size: secondary ? 20 : 32,
+        color: secondary ? TEXT_SECONDARY : TEXT_PRIMARY,
+        ...(m.round ? {} : { font }),
+      });
     }
-    const lay = layoutHome(m);
-    paintZone(m, lay, lay.upper, lay.upperText, t("officiate"), t("officiateBody"), openOfficiate, "home-officiate");
-    paintZone(m, lay, lay.middle, lay.middleText, t("train"), t("trainHint"), openTrain, "home-train");
-    paintZone(m, lay, lay.lower, lay.lowerText, t("settings"), t("settingsBody"), openSettings, "home-settings");
-    rule(lay.divider.x, lay.divider.y, lay.divider.w, lay.divider.h, ACCENT);
-    rule(lay.dividerLower.x, lay.dividerLower.y, lay.dividerLower.w, lay.dividerLower.h, ACCENT);
+    for (const mark of layout.dividers) gradientRule(mark, ACCENT, DIVIDER);
   },
 });
