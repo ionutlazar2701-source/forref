@@ -1,168 +1,326 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
-import { resetPlatformFiles } from "./platform/fs_backend.js";
-import { writeFileSync } from "./platform/fs_backend.js";
-import { backs, liveWidgets, pushes, replaces, resetWidgets } from "./platform/zos_bundle.js";
+import { resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
+import {
+  emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
+  liveWidgets, pushes, replaces, resetWidgets,
+} from "./platform/zos_bundle.js";
+import { inside } from "../utils/geometry.js";
+import { endTraining, parseTrainingPlan, projectTraining, startTraining, trainingHash } from "../utils/training_session.js";
+import { TRAINING_PULL, TRAINING_STORED } from "../utils/training_wire.js";
 
 register("./platform/zos_hooks.js", import.meta.url);
 
+const id = (n) => "10000000-0000-4000-8000-" + n.toString().padStart(12, "0");
+const timed = (n, role, name, durationMs) => ({ id: id(n), role, name, durationMs });
 const plan = {
-  schema: "forref.training.plan.v1",
-  planId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-  revision: 1,
-  name: "Interval",
+  schema: "forref.training.plan.v1", planId: id(1), revision: 1, name: "Interval Conditioning",
   blocks: [
-    { id: "11111111-1111-4111-8111-111111111111", role: "warmup", name: "Warm-up", durationMs: 600000 },
-    {
-      id: "22222222-2222-4222-8222-222222222222",
-      role: "repeat",
-      name: "Intervals",
-      repetitions: 6,
-      blocks: [
-        { id: "33333333-3333-4333-8333-333333333333", role: "work", name: "Work", durationMs: 60000 },
-        { id: "44444444-4444-4444-8444-444444444444", role: "recovery", name: "Recovery", durationMs: 90000 },
-      ],
-    },
-    { id: "55555555-5555-4555-8555-555555555555", role: "cooldown", name: "Cooldown", durationMs: 300000 },
+    timed(2, "warmup", "Warm-up", 600000),
+    { id: id(3), role: "repeat", name: "Intervals", repetitions: 12, blocks: [
+      timed(4, "work", "Effort", 30000), timed(5, "recovery", "Recovery", 30000),
+    ] },
+    timed(6, "cooldown", "Cool-down", 300000),
   ],
 };
+const start = 1730000000000;
+const scope = {
+  associationId: id(201), phoneInstallationId: id(202), watchInstallationId: id(200),
+};
 
-function labels() {
-  return liveWidgets().map((node) => node.props.text).filter((text) => typeof text === "string");
+function labels() { return liveWidgets().map(({ props }) => props.text).filter((text) => typeof text === "string"); }
+
+function action(label) {
+  const match = liveWidgets().find(({ type, props }) => type === "button" && props.text === label);
+  if (match) return match.props.click_func;
+  const viewport = liveWidgets().find(({ type }) => type === "view-container");
+  const text = viewport?.children.find(({ props }) => props.text === label);
+  return text && viewport.children.find(({ props }) =>
+    props.click_func && props.y <= text.props.y && props.y + props.h >= text.props.y + text.props.h)?.props.click_func;
 }
 
-function clickLabel(text) {
-  const node = [...liveWidgets()].reverse().find((item) => item.props.text === text && item.props.click_func);
-  assert.ok(node, text);
-  node.props.click_func();
+function click(label) {
+  const press = action(label);
+  assert.equal(typeof press, "function", label);
+  press();
 }
 
-test("Train lists a stored plan and a restarted session shows the block that time has reached", async (t) => {
-  resetPlatformFiles();
+let specs;
+async function setup(t, round = false) {
   resetWidgets();
+  resetPlatformFiles();
   pushes.length = 0;
   replaces.length = 0;
-  backs.length = 0;
-  globalThis.forrefVibrations = 0;
-  globalThis.getApp = () => ({ globalData: {} });
-  t.after(() => {
-    resetPlatformFiles();
-    resetWidgets();
-    delete globalThis.forrefVibrations;
-    delete globalThis.getApp;
-    delete globalThis.testAppPlugin;
-  });
+  const app = { globalData: {} };
+  const time = { now: start };
+  const originalNow = Date.now;
+  Date.now = () => time.now;
+  globalThis.getApp = () => app;
+  globalThis.testDeviceInfo = round
+    ? { width: 480, height: 480, round, screenShape: 1 }
+    : { width: 390, height: 450, round, screenShape: 0 };
+  globalThis.forrefVibratorTypes = { CONTINUOUS: 21, PAUSE: 22 };
+  const patterns = globalThis.forrefVibrationPatterns = [];
+  if (!specs) {
+    specs = [];
+    globalThis.Page = (spec) => specs.push(spec);
+    for (const name of ["train", "train-warm", "train-live", "train-done"]) {
+      await import("../page/gt/" + name + "/index.page.js");
+    }
+    delete globalThis.Page;
+  }
   const store = await import("../utils/training_store.js");
-  const session = await import("../utils/training_session.js");
-  const saved = store.saveTrainingPlan(plan);
-  assert.ok(saved);
-  assert.ok(store.saveTrainingPlan({ ...plan, planId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Sprints" }));
-  assert.ok(store.saveTrainingPlan({ ...plan, planId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", name: "Recovery" }));
-  assert.equal(session.formatTrainingClock(session.plannedDurationMs(saved)), "30:00");
-  globalThis.Page = (spec) => { globalThis.trainPage = spec; };
-  await import("../page/gt/train/index.page.js");
-  delete globalThis.Page;
-  globalThis.trainPage.onInit();
-  globalThis.trainPage.build();
-  assert.ok(labels().some((text) => text.includes("Interval") && text.includes("30:00")));
-  assert.ok(labels().some((text) => text.includes("Sprints")));
-  assert.ok(labels().some((text) => text.includes("Recovery")));
-  assert.equal(labels().includes("NEXT"), false);
-  assert.equal(labels().includes("PREVIOUS"), false);
-  assert.equal(labels().includes("SYNCHRONIZE"), false);
-  assert.equal(labels().includes("BACK"), false);
-  globalThis.Page = (spec) => { globalThis.warmPage = spec; };
-  await import("../page/gt/train-warm/index.page.js");
-  delete globalThis.Page;
-  globalThis.warmPage.onInit(JSON.stringify({ planId: saved.planId }));
-  globalThis.warmPage.build();
-  assert.ok(labels().includes("START TRAINING"));
-
-  const first = session.startTraining(saved, "dddddddd-dddd-4ddd-8ddd-dddddddddddd", Date.now() - 601000);
-  const second = session.startTraining(saved, "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", Date.now());
-  assert.equal(first.planHash, second.planHash);
-  assert.notEqual(first.executionId, second.executionId);
-  assert.ok(store.saveTrainingExecution(first));
-  globalThis.warmPage.build();
-  assert.equal(labels().includes("START TRAINING"), false);
-  assert.ok(labels().includes("RESUME"));
-  globalThis.Page = (spec) => { globalThis.livePage = spec; };
-  await import("../page/gt/train-live/index.page.js");
-  delete globalThis.Page;
-  globalThis.livePage.onInit(JSON.stringify({ executionId: first.executionId }));
-  globalThis.livePage.build();
-  assert.ok(labels().includes("Work"));
-  assert.ok(labels().some((text) => text.startsWith("REP 1/6")));
-  assert.ok(labels().some((text) => text.includes("Recovery") && text.includes("01:30")));
-  assert.equal(globalThis.forrefVibrations, 0, "reopening a current interval does not buzz");
-  clickLabel("PAUSE");
-  assert.ok(labels().includes("RESUME"));
-  clickLabel("END SESSION");
-  clickLabel("CONFIRM END");
-  assert.equal(globalThis.forrefVibrations, 1, "a persisted session end buzzes once");
-  assert.equal(replaces.at(-1).url, "page/gt/train-done/index.page");
-  assert.equal(pushes.some((item) => item.url === "page/gt/train-done/index.page"), false);
-  const opened = replaces.length;
-  globalThis.livePage.build();
-  assert.equal(replaces.length, opened, "returning to the finished session does not open the summary again");
-  const ended = store.trainingExecution(first.executionId);
-  assert.equal(ended.end.reason, "ended-early");
-  assert.notEqual(ended.end.reason, "completed");
-
-  const finished = session.endTraining(second, Date.now() + 30 * 60 * 1000, "completed");
-  assert.ok(store.saveTrainingExecution(finished));
-  globalThis.Page = (spec) => { globalThis.donePage = spec; };
-  await import("../page/gt/train-done/index.page.js");
-  delete globalThis.Page;
-  globalThis.donePage.onInit(JSON.stringify({ executionId: second.executionId }));
-  globalThis.donePage.build();
-  assert.ok(labels().includes("COMPLETED"));
-  assert.ok(labels().some((text) => text.includes("30:00")));
-  assert.ok(labels().some((text) => text.includes("14")));
-  assert.ok(labels().includes("RESULT KEPT · SYNC FROM HOME"));
-  assert.equal(labels().includes("SYNCHRONIZE"), false);
-  assert.ok(labels().includes("BACK"));
-  clickLabel("BACK");
-  assert.equal(backs.length, 1);
-
-  const watchId = "11111111-1111-4111-8111-111111111111";
-  writeFileSync({ path: "data://forref_watch_installation_v1.txt", data: watchId });
-  writeFileSync({ path: "data://forref_device_association_v2.json", data: JSON.stringify({
-    state: "paired", watchInstallationId: watchId, associationId: "33333333-3333-4333-8333-333333333333",
-    phoneInstallationId: "22222222-2222-4222-8222-222222222222",
-  }) });
-  const sync = await import("../utils/training_sync.js");
-  const calls = [];
-  const result = await sync.syncTraining((method, params) => {
-    calls.push(method);
-    const { requestId, execution } = params;
-    return Promise.resolve(execution ? {
-      ok: true, synced: true, requestId, disposition: "received",
-      executionId: execution.executionId, planHash: execution.planHash,
-    } : { ok: true, plans: [], hashes: [] });
+  const timing = await import("../utils/training_runtime.js");
+  t.after(() => {
+    Date.now = originalNow;
+    resetWidgets();
+    resetPlatformFiles();
+    for (const key of ["getApp", "testDeviceInfo", "forrefVibratorTypes", "forrefVibrationPatterns", "testAppPlugin"]) delete globalThis[key];
   });
-  assert.equal(result.ok, true);
-  assert.ok(calls.includes("WATCH_TRANSPORT_TRAINING_RESULT_V1"));
-  assert.equal(store.trainingExecution(first.executionId), null);
-  assert.equal(store.trainingExecution(second.executionId), null);
-  assert.equal(store.trainingPlan(saved.planId).name, "Interval");
+  const sequence = () => patterns.map((pattern) => pattern.filter(({ type }) => type === 21).map(({ duration }) => duration));
+  return { pages: specs.map((spec) => Object.create(spec)), time, app, store, timing, sequence };
+}
 
-  const heldId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
-  const held = session.endTraining(session.startTraining(saved, heldId, Date.now()), Date.now() + 1000, "ended-early");
-  assert.ok(store.saveTrainingExecution(held));
-  const refused = await sync.syncTraining(() => Promise.resolve({ ok: true, plans: [], hashes: [] }));
-  assert.equal(refused.ok, false);
-  assert.equal(store.trainingExecution(heldId).planName, "Interval");
-  const mismatched = await sync.syncTraining((method, params) => Promise.resolve(params && params.execution
-    ? { ok: true, synced: true, disposition: "received", executionId: "00000000-0000-4000-8000-000000000000", planHash: params.execution.planHash }
-    : { ok: true, plans: [], hashes: [] }));
-  assert.equal(mismatched.ok, false);
-  assert.equal(store.trainingExecution(heldId).end.reason, "ended-early");
+function open(page, data) {
+  page.onInit(JSON.stringify(data));
+  page.build();
+  return page;
+}
 
-  store.saveTrainingPlan(plan);
-  const renamed = store.saveTrainingPlan({ ...saved, name: "Changed", revision: 2 });
-  assert.equal(renamed.name, "Changed");
-  assert.equal(store.trainingPlan(saved.planId).name, "Changed");
-  assert.equal(store.trainingExecution(heldId).planName, "Interval");
+function pair() {
+  writeFileSync({ path: "data://forref_watch_installation_v1.txt", data: scope.watchInstallationId });
+  writeFileSync({ path: "data://forref_device_association_v2.json", data: JSON.stringify({ state: "paired", ...scope }) });
+}
+
+test("reference 27 minute session advances offline through all 12 repetitions without a tap", async (t) => {
+  const { pages: [list, preview, live, done], store, time, sequence } = await setup(t);
+  const { syncTraining } = await import("../utils/training_sync.js");
+  pair();
+  const planHash = trainingHash(parseTrainingPlan(plan));
+  const received = await syncTraining((method, params) => {
+    if (method === TRAINING_PULL) return { ok: true, plans: [plan], hashes: [planHash] };
+    assert.equal(method, TRAINING_STORED);
+    assert.equal(params.planHash, planHash);
+    return { ok: true, stored: true, planId: params.planId, revision: params.revision };
+  });
+  assert.equal(received.stored, 1);
+  rmSync({ path: "data://forref_device_association_v2.json" });
+  open(list);
+  assert.ok(labels().includes("27:00 · PLANNED"));
+  click(plan.name);
+  open(preview, JSON.parse(pushes[0].params));
+  for (const label of ["27:00", "Warm-up", "10:00", "Intervals · 12 ×", "12:00", "Effort", "Recovery", "00:30", "Cool-down", "05:00"]) {
+    assert.ok(labels().includes(label), label);
+  }
+  const startButton = action("START");
+  startButton();
+  startButton();
+  assert.equal(pushes.length, 1);
+  assert.equal(replaces.length, 1);
+  assert.equal(store.trainingExecutions().items.length, 1);
+  const { executionId } = JSON.parse(replaces[0].params);
+  open(live, { executionId });
+  assert.equal(live._sheet, 1);
+  const measurements = labels().filter((label) => ["—", "bpm", "km"].includes(label));
+  assert.deepEqual(measurements, ["—", "bpm", "—", "km"]);
+  assert.equal(action("Pause"), undefined);
+  const phases = [];
+  for (let second = 1; second <= 1620; second++) {
+    time.now = start + second * 1000;
+    live.tick();
+    if (second >= 600 && second < 1320 && (second - 600) % 30 === 0) {
+      phases.push([live._view.step.role, live._view.step.repeatIndex]);
+    }
+  }
+  assert.deepEqual(phases, Array.from({ length: 12 }, (_, i) =>
+    [["work", i + 1], ["recovery", i + 1]]).flat());
+  const ended = store.trainingExecution(executionId);
+  assert.deepEqual(ended.end, { atUtc: start + 1620000, reason: "completed" });
+  assert.equal(projectTraining(ended, time.now).activeMs, 1620000);
+  assert.equal(projectTraining(ended, time.now).completedSteps, 26);
+  assert.equal(replaces.length, 2);
+  const cues = sequence();
+  assert.deepEqual(cues[0], [400]);
+  assert.deepEqual(cues.slice(1, 5), [[100], [100], [100], [250, 250]]);
+  assert.equal(cues.filter((cue) => cue.join() === "500").length, 12);
+  assert.equal(cues.filter((cue) => cue.join() === "100").length, 26 * 3);
+  assert.deepEqual(cues.slice(-4), [[100], [100], [100], [300, 300, 300]]);
+  open(done, JSON.parse(replaces[1].params));
+  assert.ok(labels().includes("Training ended"));
+  assert.equal(action("Delete"), undefined);
+  click("Sync");
+  assert.ok(labels().includes("Phone disconnected"));
+  assert.ok(store.trainingExecution(executionId));
+});
+
+test("carousel controls pause during effort and recovery, resume on Live, and stop only after review", async (t) => {
+  const { pages: [, , live], store, timing, time, sequence } = await setup(t, true);
+  const session = startTraining({ ...plan, blocks: plan.blocks.slice(1) }, id(20), start);
+  assert.ok(store.saveTrainingExecution(session));
+  timing.beginTrainingTiming(session, start);
+  open(live, { executionId: session.executionId });
+  assert.equal(live._sheet, 1);
+  const dot = () => liveWidgets().filter(({ type, props }) => type === "button" && props.w === 40);
+  assert.equal(dot().length, 2);
+  dot()[0].props.click_func();
+  assert.equal(live._sheet, 0);
+  dot()[1].props.click_func();
+  assert.equal(live._sheet, 1);
+  assert.equal(emitGesture(GESTURE_RIGHT), true);
+  for (const { type, props } of liveWidgets().filter(({ type }) => type === "button")) {
+    assert.equal(type, "button");
+    assert.ok(inside(globalThis.testDeviceInfo, props.x, props.y, props.w, props.h));
+  }
+  for (let second = 1; second <= 5; second++) { time.now = start + second * 1000; live.tick(); }
+  click("Pause");
+  const remaining = live._view.remainingMs;
+  const pauseCues = sequence().length;
+  time.now = start + 120000;
+  live.tick();
+  assert.equal(live._view.remainingMs, remaining);
+  assert.equal(sequence().length, pauseCues);
+  click("Resume");
+  assert.equal(live._sheet, 1);
+  for (let second = 1; second <= 25; second++) { time.now = start + (120 + second) * 1000; live.tick(); }
+  assert.equal(live._view.step.role, "recovery");
+  assert.equal(emitGesture(GESTURE_RIGHT), true);
+  click("Pause");
+  const recovery = live._view.remainingMs;
+  time.now += 40000;
+  live.tick();
+  assert.equal(live._view.remainingMs, recovery);
+  click("Resume");
+  assert.equal(emitGesture(GESTURE_RIGHT), true);
+  click("Stop");
+  assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), true);
+  assert.equal(store.trainingExecution(session.executionId).end, null);
+  click("Stop");
+  click("Stop");
+  assert.equal(replaces.length, 1);
+  const stopped = store.trainingExecution(session.executionId);
+  assert.equal(stopped.end.reason, "ended-early");
+  assert.equal(projectTraining(stopped, stopped.end.atUtc).activeMs, 30000);
+  assert.deepEqual(sequence().at(-1), [600]);
+});
+
+test("reopening uses only checkpointed timing and holds a callback gap without replaying alerts", async (t) => {
+  const { pages: [, , live], store, timing, time, sequence } = await setup(t);
+  const session = startTraining(plan, id(31), start);
+  assert.ok(store.saveTrainingExecution(session));
+  assert.ok(timing.saveTrainingCheckpoint(session, start + 10000));
+  time.now = start + 6 * 60000;
+  open(live, { executionId: session.executionId });
+  assert.ok(labels().includes("TIMING INTERRUPTED · REVIEW"));
+  assert.equal(live._view.activeMs, 10000);
+  assert.deepEqual(sequence(), []);
+  click("Resume");
+  time.now += 7500;
+  live.tick();
+  assert.equal(live._view.activeMs, 10000);
+  assert.equal(live._view.paused, true);
+  assert.deepEqual(sequence(), [[150, 150]]);
+  assert.equal(store.trainingExecution(session.executionId).end, null);
+  live.onDestroy();
+  const ambiguous = startTraining(plan, id(32), start);
+  assert.ok(store.saveTrainingExecution(ambiguous));
+  const other = Object.create(Object.getPrototypeOf(live));
+  open(other, { executionId: ambiguous.executionId });
+  assert.ok(labels().includes("Time uncertain"));
+  assert.equal(store.trainingExecution(ambiguous.executionId).end, null);
+});
+
+test("failed, duplicate and confirmed W04A transfers preserve exact results until deliberate deletion", async (t) => {
+  const { pages: [, , , done], store, sequence } = await setup(t);
+  const { syncTraining, syncTrainingResult } = await import("../utils/training_sync.js");
+  pair();
+  const end = endTraining(startTraining(plan, id(41), start), start + 1000, "ended-early");
+  assert.ok(store.saveTrainingExecution(end));
+  let request = async () => ({ ok: false, reason: "conflict" });
+  let linkVisits = 0;
+  globalThis.testAppPlugin = () => ({
+    onCreate() {
+      linkVisits++;
+      this.globalData.messaging = {
+        onCall() {},
+        disConnect() {},
+        request: (...args) => request(...args),
+      };
+    },
+  });
+  t.after(() => done.onDestroy());
+  open(done, { executionId: end.executionId });
+  assert.equal(linkVisits, 0);
+  click("Sync");
+  await new Promise(setImmediate);
+  assert.ok(labels().includes("Transfer interrupted"));
+  assert.ok(store.trainingExecution(end.executionId));
+  assert.equal(action("Delete"), undefined);
+  const receipts = new Map();
+  const reply = (method, body) => {
+    if (!body?.execution) return { ok: true, plans: [], hashes: [] };
+    const { requestId, execution } = body;
+    const known = receipts.has(execution.executionId);
+    receipts.set(execution.executionId, execution);
+    return { ok: true, synced: true, requestId, executionId: execution.executionId,
+      planHash: execution.planHash, disposition: known ? "duplicate" : "received" };
+  };
+  assert.equal(await syncTrainingResult(end, (method, body) => ({ ...reply(method, body), requestId: "wrong" }), scope, () => true), "uncertain");
+  request = async ({ method, params }) => ({ ...reply(method, params), requestId: "wrong" });
+  click("Retry sync");
+  await new Promise(setImmediate);
+  assert.ok(labels().includes("Confirmation pending"));
+  assert.equal(action("Delete"), undefined);
+  request = async ({ method, params }) => reply(method, params);
+  click("Check status");
+  await new Promise(setImmediate);
+  assert.ok(labels().includes("SAVED ON PHONE"));
+  assert.equal(receipts.size, 1);
+  assert.ok(store.trainingExecution(end.executionId));
+  assert.equal((await syncTraining(reply)).ok, true);
+  assert.ok(store.trainingExecution(end.executionId), "Home Sync leaves a W04A result for deliberate Delete");
+  click("Delete");
+  click("Cancel");
+  assert.ok(store.trainingExecution(end.executionId));
+  click("Delete");
+  click("Delete");
+  assert.equal(store.trainingExecution(end.executionId), null);
+  assert.deepEqual(sequence(), [[400, 400], [400, 400], [200]]);
+  assert.ok(labels().includes("DELETED FROM WATCH"));
+});
+
+test("the result page recovers an interrupted authorized deletion of the selected record", async (t) => {
+  const { pages: [, , , done], store } = await setup(t);
+  const result = endTraining(startTraining(plan, id(50), start), start + 1000, "ended-early");
+  assert.ok(store.saveTrainingExecution(result));
+  const other = endTraining(startTraining(plan, id(51), start), start + 1000, "ended-early");
+  assert.ok(store.saveTrainingExecution(other));
+  const prepared = store.prepareTrainingResult(result);
+  assert.equal(store.deleteDeliveredTraining(prepared), false);
+  assert.equal(store.retainTrainingDelivery(prepared), true);
+  setRemoveFailure("data://forref_training_exec." + result.executionId + ".json");
+  assert.equal(store.deleteDeliveredTraining(prepared), false);
+  assert.ok(store.trainingExecution(result.executionId));
+  setRemoveFailure(null);
+  open(done, { executionId: result.executionId });
+  assert.ok(labels().includes("DELETION UNCONFIRMED"));
+  click("Check status");
+  assert.equal(store.trainingExecution(result.executionId), null);
+  assert.deepEqual(store.trainingExecution(other.executionId), other);
+  assert.ok(labels().includes("DELETED FROM WATCH"));
+});
+
+test("a stale plan preview cannot start a second execution for another plan", async (t) => {
+  const { pages: [, preview], store } = await setup(t);
+  assert.ok(store.saveTrainingPlan(plan));
+  open(preview, { planId: plan.planId });
+  const staleStart = action("START");
+  const another = { ...plan, planId: id(80), name: "Another plan" };
+  const active = startTraining(another, id(81), start);
+  assert.ok(store.saveTrainingExecution(active));
+  staleStart();
+  assert.deepEqual(store.trainingExecutions().items, [active]);
+  assert.deepEqual(replaces, []);
+  assert.equal(action("START"), undefined);
+  assert.equal(action("Resume"), undefined);
 });

@@ -56,7 +56,7 @@ function load(prefix, parse, listed = names()) {
     } catch (err) {
       parsed = null;
     }
-    if (!parsed) unreadable += 1;
+    if (!parsed || name !== prefix + (parsed.executionId || parsed.planId) + ".json") unreadable += 1;
     else items.push(parsed);
   }
   return { ok: true, items: items, unreadable: unreadable };
@@ -148,20 +148,24 @@ export function trainingTrack(executionId) {
 }
 
 export function trainingExecution(executionId) {
+  if (typeof executionId !== "string" || !UUID.test(executionId)) return null;
   const text = readText("data://" + EXEC_PREFIX + executionId + ".json");
   if (!text) return null;
   try {
-    return parseTrainingExecution(JSON.parse(text));
+    const execution = parseTrainingExecution(JSON.parse(text));
+    return execution?.executionId === executionId ? execution : null;
   } catch (err) {
     return null;
   }
 }
 
 export function trainingPlan(planId) {
+  if (typeof planId !== "string" || !UUID.test(planId)) return null;
   const text = readText("data://" + PLAN_PREFIX + planId + ".json");
   if (!text) return null;
   try {
-    return parseTrainingPlan(JSON.parse(text));
+    const plan = parseTrainingPlan(JSON.parse(text));
+    return plan?.planId === planId ? plan : null;
   } catch (err) {
     return null;
   }
@@ -198,6 +202,7 @@ export function trainingRequestId() {
 }
 
 const SYNC_RECEIPT_PREFIX = "forref_training_synced.";
+const RETAINED_RECEIPT_PREFIX = "forref_training_delivered.";
 const resultPath = (prefix, id) => "data://" + prefix + id + ".json";
 const digest = (raw) => raw.status === "read" ? sha256Hex(raw.text) : null;
 
@@ -227,8 +232,8 @@ export function prepareTrainingResult(execution) {
 const receiptLimit = 384;
 const receiptText = (body) => JSON.stringify({ ...body, digest: trainingHash(body) });
 
-function readTrainingReceipt(id) {
-  const raw = readExchangeFile(fs, resultPath(SYNC_RECEIPT_PREFIX, id), receiptLimit);
+function readTrainingReceipt(id, prefix = SYNC_RECEIPT_PREFIX) {
+  const raw = readExchangeFile(fs, resultPath(prefix, id), receiptLimit);
   if (raw.status !== "read") return raw;
   try {
     const { executionId, hashes } = JSON.parse(raw.text);
@@ -275,6 +280,51 @@ export function confirmTrainingCleanup(result) {
     finishTrainingCleanup(executionId, result.hashes);
 }
 
+export function retainedTrainingDelivery(result) {
+  const receipt = readTrainingReceipt(result.payload.executionId, RETAINED_RECEIPT_PREFIX);
+  if (receipt.status !== "verified") return receipt.status;
+  return JSON.stringify(receipt.hashes) === JSON.stringify(result.hashes) ? "verified" : "uncertain";
+}
+
+// Persist the exact phone acknowledgement before enabling deliberate deletion.
+export function retainTrainingDelivery(result) {
+  const executionId = result.payload.executionId;
+  const session = trainingExecution(executionId);
+  const current = session && prepareTrainingResult(session);
+  if (!current || trainingHash(current.payload) !== trainingHash(result.payload) ||
+      JSON.stringify(current.hashes) !== JSON.stringify(result.hashes)) return false;
+  const status = retainedTrainingDelivery(result);
+  return status === "verified" || (status === "absent" &&
+    writeExchangeFile(fs, resultPath(RETAINED_RECEIPT_PREFIX, executionId),
+      receiptText({ executionId, hashes: result.hashes }), receiptLimit));
+}
+
+export function deleteDeliveredTraining(result) {
+  if (retainedTrainingDelivery(result) !== "verified" || !confirmTrainingCleanup(result)) return false;
+  removeRetainedReceipt(result.payload.executionId);
+  return true;
+}
+
+function removeRetainedReceipt(id) {
+  try { rmSync({ path: resultPath(RETAINED_RECEIPT_PREFIX, id) }); } catch { /* The result removal is already verified. */ }
+}
+
+export function retainedTrainingDeletion(id) {
+  if (typeof id !== "string" || !UUID.test(id)) return null;
+  const approval = readTrainingReceipt(id);
+  if (approval.status !== "verified") return null;
+  const delivery = readTrainingReceipt(id, RETAINED_RECEIPT_PREFIX);
+  if (delivery.status !== "verified" || JSON.stringify(delivery.hashes) !== JSON.stringify(approval.hashes)) return null;
+  return approval;
+}
+
+export function retryDeliveredTrainingDeletion(id) {
+  const approval = retainedTrainingDeletion(id);
+  if (!approval || !finishTrainingCleanup(id, approval.hashes)) return false;
+  removeRetainedReceipt(id);
+  return true;
+}
+
 export function recoverTrainingCleanup() {
   const listed = names();
   if (!listed) return false;
@@ -285,8 +335,12 @@ export function recoverTrainingCleanup() {
     if (!leaf.startsWith(SYNC_RECEIPT_PREFIX)) continue;
     const id = leaf.slice(SYNC_RECEIPT_PREFIX.length, -5);
     if (!leaf.endsWith(".json") || !UUID.test(id)) { ok = false; continue; }
-    const receipt = readTrainingReceipt(id);
-    if (receipt.status !== "verified" || !finishTrainingCleanup(id, receipt.hashes)) ok = false;
+    if (retainedTrainingDeletion(id)) {
+      if (!retryDeliveredTrainingDeletion(id)) ok = false;
+    } else {
+      const receipt = readTrainingReceipt(id);
+      if (receipt.status !== "verified" || !finishTrainingCleanup(id, receipt.hashes)) ok = false;
+    }
   }
   return ok;
 }

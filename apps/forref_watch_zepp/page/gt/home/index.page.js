@@ -1,10 +1,12 @@
 import { push } from "@zos/router";
-import { logDevice, bindBack, clear, paintBase, zoneButton, gradientRule } from "../../../utils/chrome";
+import { logDevice, bindBack, clear, paintBase, zoneButton } from "../../../utils/chrome";
 import { layoutSyncHome } from "../../../utils/geometry";
 import { t, language } from "../../../utils/text";
-import { ACCENT, DIVIDER, TEXT_PRIMARY, TEXT_SECONDARY } from "../../../utils/theme";
+import { paintBrandDivider } from "../../../utils/brand_divider";
+import { TEXT_PRIMARY, TEXT_SECONDARY } from "../../../utils/theme";
 
-const font = "fonts/home-mode-medium.ttf";
+const primaryFont = "fonts/home-inter-bold.ttf";
+const secondaryFont = "fonts/inter-semibold.ttf";
 const options = [
   ["sync", "homeSync", "sync", true],
   ["train", "homeTrain", "train", false],
@@ -25,11 +27,11 @@ Page({
     for (const [slot, label, route, secondary] of options) {
       const { x, y, w, h } = layout[slot];
       zoneButton(x, y, w, h, () => push({ url: "page/gt/" + route + "/index.page" }), "home-" + slot, m, {
-        text: t(label), size: secondary ? 20 : 32,
+        text: t(label), size: secondary ? (m.round ? 22 : 20) : (m.round ? 50 : 48),
         color: secondary ? TEXT_SECONDARY : TEXT_PRIMARY,
-        ...(m.round ? {} : { font }),
+        font: secondary ? secondaryFont : primaryFont,
       });
     }
-    for (const mark of layout.dividers) gradientRule(mark, ACCENT, DIVIDER);
+    for (const y of layout.dividers) paintBrandDivider(m, y);
   },
 });

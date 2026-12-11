@@ -40,7 +40,9 @@ export function stopTimer() {}
 
 export class Vibrator {
   setMode(mode) { this.mode = mode; }
-  start() {
+  getType() { return globalThis.forrefVibratorTypes; }
+  start(pattern) {
+    if (Array.isArray(pattern)) globalThis.forrefVibrationPatterns?.push(pattern);
     globalThis.forrefVibrations = (globalThis.forrefVibrations || 0) + 1;
     globalThis.forrefHapticModes?.push(this.mode);
   }
@@ -59,6 +61,11 @@ export function createWidget(type, props) {
     children: [],
     setProperty() {
       return true;
+    },
+    createWidget(kind, properties) {
+      const child = createWidget(kind, properties);
+      this.children.push(child);
+      return child;
     },
   };
   live.push(node);
@@ -97,12 +104,13 @@ export const widget = {
   TEXT: "text",
   BUTTON: "button",
   SCROLL_LIST: "scroll-list",
+  VIEW_CONTAINER: "view-container",
   STROKE_RECT: "stroke",
   ARC: "arc",
   IMG: "image",
 };
 
-export const align = { CENTER_H: "center-h", CENTER_V: "center-v" };
+export const align = { LEFT: "left", RIGHT: "right", CENTER_H: "center-h", CENTER_V: "center-v" };
 export const text_style = { WRAP: "wrap" };
 export const prop = { TEXT: "text" };
 

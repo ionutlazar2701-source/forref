@@ -1,57 +1,136 @@
+import { GESTURE_LEFT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
 import { back } from "@zos/router";
-import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
+import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
+import { clear, logDevice } from "../../../utils/chrome";
+import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
+import { PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
+import { afterPaint } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
-import { formatTrainingClock, projectTraining } from "../../../utils/training_session";
-import { formatTrainingMeasure } from "../../../utils/training_metrics";
-import { trainingExecution } from "../../../utils/training_store";
-import { TEXT_WARNING } from "../../../utils/theme";
+import { trainingPulse } from "../../../utils/training_haptic";
+import {
+  deleteDeliveredTraining, prepareTrainingResult, retainedTrainingDelivery, retainedTrainingDeletion, retryDeliveredTrainingDeletion,
+  trainingExecution, trainingLink,
+} from "../../../utils/training_store";
+import { syncTrainingResult } from "../../../utils/training_sync";
+import { trainingLabel, trainingStatus } from "../../../utils/training_surface";
+import { TEXT_SECONDARY } from "../../../utils/theme";
 
 function readId(params) {
-  let data = params;
-  if (typeof params === "string") {
-    try { data = JSON.parse(params); } catch (err) { data = {}; }
-  }
-  return data && typeof data.executionId === "string" ? data.executionId : "";
+  try { return (typeof params === "string" ? JSON.parse(params) : params)?.executionId; }
+  catch { return null; }
+}
+
+function readResult(id) {
+  const item = trainingExecution(id);
+  return item?.end ? prepareTrainingResult(item) : null;
 }
 
 Page({
-  onInit(params) {
-    this._executionId = readId(params);
-  },
+  onInit(params) { this._executionId = readId(params); },
   build() {
     this._metrics = logDevice("train-done");
-    bindBack(false);
+    onKey({ callback: (key, event) => key === KEY_BACK && event === KEY_EVENT_CLICK && this.leave() });
+    onGesture({ callback: (gesture) => gesture === GESTURE_LEFT && this.leave() });
     this.paint();
+  },
+  leave() {
+    if (this._job) return true;
+    if (this._review) {
+      this._review = false;
+      this.paint();
+    } else back();
+    return true;
+  },
+  onShow() { if (this._metrics) this.paint(); },
+  onHide() {
+    this._ticket = null;
+    if (this._job) this._notice = "trainTransferInterrupted";
+    this.stop();
+  },
+  onDestroy() { this.onHide(); },
+  stop() {
+    if (!this._job) return;
+    retireLinkVisit(this._job.app, this._job.visit);
+    this._job = null;
   },
   paint() {
     clear();
-    const session = trainingExecution(this._executionId);
-    const view = session && session.end && projectTraining(session, session.end.atUtc);
-    const summary = session && view?.ok && session.end ? {
-        planName: session.planName,
-        status: t(session.end.reason === "completed" ? "trainComplete" : "trainEndedEarly"),
-        warning: session.end.reason !== "completed",
-        recorded: t("trainRecorded") + " " + formatTrainingClock(view.activeMs),
-        measure: formatTrainingMeasure(session.metrics, { hr: t("trainHr"), km: t("trainKm"), kmh: t("trainKmh") }, null),
-        blocks: t("trainBlocks") + " " + view.completedSteps + "/" + view.totalSteps,
-        reps: view.repeatSeen ? t("trainRep") + " " + view.repeatDone + "/" + view.repeatSeen : t("trainBody"),
-      } : null;
-    if (!summary) {
-      stack(this._metrics, t("trainDone"), [
-        { label: t("trainUncertain"), color: TEXT_WARNING },
-        { label: t("back"), action: () => back() },
+    const m = this._metrics;
+    const title = t("trainSyncTitle");
+    const result = readResult(this._executionId);
+    const delivered = result && retainedTrainingDelivery(result);
+    const ticket = this._ticket = {};
+    const guard = (act) => () => { if (this._ticket === ticket && !this._job) act(); };
+    if (this._deleted) {
+      trainingStatus(m, title, t("trainDeleted"), t("trainSavedPhone"), [
+        { label: t("trainDoneAction"), action: guard(() => back()) },
       ]);
+    } else if (retainedTrainingDeletion(this._executionId)) {
+      trainingStatus(m, title, t("trainDeleteFailed"), t("trainSavedPhone"), [
+        { label: t("trainCheckStatus"), action: guard(() => {
+          this._deleted = retryDeliveredTrainingDeletion(this._executionId);
+          this.paint();
+        }) },
+      ]);
+    } else if (this._review && delivered === "verified") {
+      trainingStatus(m, t("trainDelete").toUpperCase(), t("trainDeleteQuestion"), t("trainSavedPhone"), [
+        { label: t("trainDelete"), action: guard(() => this.remove()) },
+        { label: t("trainCancel"), action: guard(() => { this._review = false; this.paint(); }) },
+      ]);
+    } else if (!result || delivered === "uncertain") {
+      trainingStatus(m, title, t(this._notice || "trainUncertain"), t("trainRecoveryRequired"));
+    } else {
+      const confirmed = delivered === "verified";
+      const outcome = result.payload.end.reason === "completed" ? "trainTrainingEnded" : "trainTrainingStopped";
+      const status = this._job ? "trainSyncing" : this._notice || (confirmed ? "trainSyncDone" : outcome);
+      const syncAction = confirmed ? "trainSyncedAction" : this._notice === "trainConfirmationPending" ?
+        "trainCheckStatus" : this._notice ? "trainRetrySync" : "trainSyncAction";
+      trainingStatus(m, title, t(status), t(this._job ? "trainAwaitingPhone" : confirmed ? "trainSavedPhone" : "trainSavedWatch"), [
+        { label: t(syncAction),
+          action: confirmed || this._job ? null : guard(() => this.start()) },
+        { label: t("trainDelete"), action: confirmed ? guard(() => { this._review = true; this.paint(); }) : null },
+      ]);
+      if (!confirmed) trainingLabel(m, 400, 28, t("trainDeleteAfterSync"), 18, TEXT_SECONDARY);
+    }
+  },
+  remove() {
+    this._review = false;
+    const result = readResult(this._executionId);
+    this._deleted = !!result && deleteDeliveredTraining(result);
+    this._notice = this._deleted ? null : "trainDeleteFailed";
+    this.paint();
+  },
+  start() {
+    const item = trainingExecution(this._executionId);
+    if (!item?.end) return;
+    const peer = trainingLink();
+    const app = typeof getApp === "function" ? getApp() : null;
+    if (!peer || !app) {
+      this._notice = "trainPhoneDisconnected";
+      trainingPulse("syncFailed");
+      this.paint();
       return;
     }
-    const rows = [
-      { label: summary.status, color: summary.warning ? TEXT_WARNING : undefined },
-      { label: summary.recorded },
-      { label: summary.measure, fitText: true },
-      { label: summary.blocks },
-      { label: summary.reps },
-    ];
-    rows.push({ label: t("trainSyncAtHome"), fitText: true });
-    rows.push({ label: t("back"), name: "train-done-back", action: () => back() });
-    stack(this._metrics, summary.planName, rows);
+    const job = this._job = { app, visit: nextLinkVisit(app) };
+    this._notice = null;
+    this.paint();
+    afterPaint(async () => {
+      const current = () => this._job === job && app.globalData?.linkVisit === job.visit;
+      if (!current()) return;
+      let outcome = "uncertain";
+      try {
+        outcome = await syncTrainingResult(item, (method, params) => requestWithLinkRecovery({
+          app, plugin: appPlugin, visit: job.visit, message: { method, params },
+          timeout: PROVISION_PAGE_TIMEOUT_MS, isCurrent: current,
+        }), peer, current);
+      } catch {
+        // The local result and its exact retry identity remain available.
+      }
+      if (!current()) return;
+      this.stop();
+      this._notice = outcome === "confirmed" ? null : outcome === "refused" ? "trainTransferInterrupted" : "trainConfirmationPending";
+      trainingPulse(outcome === "confirmed" ? "syncSucceeded" : "syncFailed");
+      this.paint();
+    });
   },
 });
