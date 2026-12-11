@@ -1,11 +1,11 @@
 import { Geolocation, HeartRate } from "@zos/sensor";
 import { GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
-import { createTimer, stopTimer } from "@zos/timer";
 import { replace } from "@zos/router";
-import { clear, logDevice, paintBase, textAt } from "../../../utils/chrome";
+import { clear, logDevice, paintBase, setWidgetText, textAt } from "../../../utils/chrome";
+import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
 import { trainingPulse } from "../../../utils/training_haptic";
-import { beginTrainingTiming, endTrainingTiming, observeTrainingTiming, saveTrainingCheckpoint } from "../../../utils/training_runtime";
+import { beginTrainingTiming, bindTrainingPaint, endTrainingTiming, observeTrainingTiming, saveTrainingCheckpoint } from "../../../utils/training_runtime";
 import {
   confirmTrainingStep, endTraining, formatTrainingClock, pauseTraining, projectTraining, resumeTraining,
 } from "../../../utils/training_session";
@@ -14,38 +14,49 @@ import {
 } from "../../../utils/training_metrics";
 import { createTrainingSensors } from "../../../utils/training_sensors";
 import { saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
-import { trainingAction, trainingCaption, trainingDots, trainingLabel, trainingMono, trainingStatus } from "../../../utils/training_surface";
-import { TEXT_PRIMARY, TEXT_SECONDARY } from "../../../utils/theme";
+import { trainingAction, trainingCaption, trainingDots, trainingLabel, trainingMono, trainingStageLine, trainingStatus } from "../../../utils/training_surface";
+import { TEXT_SECONDARY } from "../../../utils/theme";
+
+// Drop cues that cannot be observed near their boundary. This window
+// has no effect on elapsed time, session state, or result admission.
+const cueWindowMs = 1800;
 
 function readId(params) {
   try { return (typeof params === "string" ? JSON.parse(params) : params)?.executionId; }
   catch { return null; }
 }
 
-function live(m, view, bpm, record) {
+function liveValues(view, bpm, record) {
+  return {
+    timer: formatTrainingClock(view.remainingMs == null ? view.elapsedMs : Math.ceil(view.remainingMs / 1000) * 1000),
+    heart: String(bpm ?? "—"),
+    distance: record?.trackPoints >= 2 ? (record.distanceMeters / 1000).toFixed(2) : "—",
+  };
+}
+
+function live(m, view, values) {
   paintBase(m);
-  trainingCaption(m, (view.step?.name || "").toUpperCase());
-  const timer = formatTrainingClock(view.remainingMs == null ? view.elapsedMs :
-    Math.ceil(view.remainingMs / 1000) * 1000);
+  trainingStageLine(m, m.round ? 62 : m.originY, m.round ? 38 : 34, view.step.name.toUpperCase(),
+    m.round ? 28 : 25, { prominent: true });
   const y = m.round ? 100 : 98;
-  const timerSize = timer.length > 5 ? 66 : m.round ? 88 : 83;
-  trainingLabel(m, y, 91, timer, timerSize, TEXT_PRIMARY, trainingMono);
-  const distance = record?.trackPoints >= 2 ? (record.distanceMeters / 1000).toFixed(2) : "—";
+  const timerSize = values.timer.length > 5 ? 66 : m.round ? 88 : 83;
+  const timer = trainingStageLine(m, y, 91, values.timer, timerSize, { mono: true });
   const center = Math.floor(m.width / 2);
-  textAt(center - 116, y + 94, 63, 32, String(bpm ?? "—"), 25, TEXT_SECONDARY, true, trainingMono);
+  const heart = textAt(center - 116, y + 94, 63, 32, values.heart, 25, TEXT_SECONDARY, true, trainingMono);
   textAt(center - 55, y + 98, 36, 27, "bpm", 17, TEXT_SECONDARY);
-  textAt(center + 3, y + 94, 70, 32, distance, 25, TEXT_SECONDARY, true, trainingMono);
-  textAt(center + 70, y + 98, 30, 27, "km", 17, TEXT_SECONDARY);
+  const distance = textAt(center - 4, y + 94, 100, 32, values.distance, 25, TEXT_SECONDARY, true, trainingMono);
+  textAt(center + 96, y + 98, 30, 27, "km", 17, TEXT_SECONDARY);
   const context = view.paused ? t("trainPaused") : view.step?.repeatTotal ?
     t("trainRound") + " " + view.step.repeatIndex + " / " + view.step.repeatTotal : "";
-  trainingLabel(m, y + 133, 27, context, 21, TEXT_SECONDARY);
-  trainingLabel(m, y + 177, 24, t(view.next ? "trainNext" : "trainFinalPhase"), 18, TEXT_SECONDARY);
+  if (context) trainingStageLine(m, y + 130, 34, context, 21, { secondary: true });
+  trainingStageLine(m, y + 172, 28, t(view.next ? "trainNext" : "trainFinalPhase"), 18, { secondary: true });
   if (view.next) {
-    trainingLabel(m, y + 201, 49, view.next.name, 32);
+    trainingStageLine(m, y + 200, 44, view.next.name, 32);
     if (view.next.durationMs != null) {
-      trainingLabel(m, y + 250, 35, formatTrainingClock(view.next.durationMs), 32, TEXT_PRIMARY, trainingMono);
+      trainingStageLine(m, y + 244, 38, formatTrainingClock(view.next.durationMs), 32, { mono: true });
     }
   }
+  return { timer, heart, distance };
 }
 
 Page({
@@ -82,10 +93,19 @@ Page({
       this._body.held = true;
       if (session && !session.end) this._sensors.start();
     }
-    this.tick();
-    if (this._left || this._timer) return;
-    const owner = this._timerOwner = {};
-    this._timer = createTimer(250, 1000, () => { if (this._timerOwner === owner) this.tick(); });
+    this.onShow();
+  },
+  onShow() {
+    if (this._left || !this._ready) return;
+    this.tick(false);
+    if (!this._left && !this._unbind) this._unbind = bindTrainingPaint(() => this.tick());
+  },
+  onHide() {
+    this._unbind?.();
+    this._unbind = null;
+    this._prior = null;
+    this._paint = null;
+    this._livePaint = null;
   },
   selectSheet(index) {
     this._sheet = index;
@@ -93,10 +113,7 @@ Page({
     this.paint();
   },
   release() {
-    this._timerOwner = null;
-    this._paint = null;
-    if (this._timer) stopTimer(this._timer);
-    this._timer = 0;
+    this.onHide();
     this._sensors.stop();
   },
   onDestroy() {
@@ -132,37 +149,24 @@ Page({
     if (this._points.length && !saveTrainingTrack(session.executionId, this._points)) return session;
     return saveTrainingExecution({ ...session, metrics: record }) || session;
   },
-  observedSession(session, now) {
+  observation(session, now) {
+    if (!session) return null;
     const tail = session.pauses[session.pauses.length - 1];
-    if (tail && tail.resumedAtUtc == null) return session;
-    const timing = observeTrainingTiming(session, now);
-    if (timing.status === "observed") return session;
-    if (timing.status !== "interrupted") return null;
-    const paused = pauseTraining(session, timing.at);
-    const saved = paused && saveTrainingExecution(paused);
-    if (saved) {
-      this._hold = true;
-      this._sheet = 0;
-      this._prior = null;
-      this._confirmEnd = false;
-    }
-    return saved || null;
+    return tail?.resumedAtUtc === null ? tail.atUtc : observeTrainingTiming(session, now);
   },
-  tick(alert = true) {
+  tick(deliverCues = true) {
     if (this._left) return;
-    const stored = trainingExecution(this._executionId);
-    if (stored?.end) { this.finish(stored); return; }
-    const now = Date.now();
-    const session = stored && this.observedSession(stored, now);
-    const tail = session?.pauses[session.pauses.length - 1];
-    const viewAt = tail?.resumedAtUtc === null ? Math.max(now, tail.atUtc) : now;
-    const view = session && projectTraining(session, viewAt);
+    const session = trainingExecution(this._executionId);
+    if (session?.end) { this.finish(session); return; }
+    const now = this.observation(session, deviceNow());
+    const view = now === null ? null : projectTraining(session, now);
     this._view = view?.ok ? view : null;
-    if (!this._view) { this.paint(); return; }
+    if (!this._view) { this._prior = null; this._body.held = true; this.paint(); return; }
+    const timely = deliverCues && this._prior && now - this._prior.at <= cueWindowMs;
     if (view.finished) {
       const completed = endTraining(this.persist(session), now, "completed");
       const saved = completed && saveTrainingExecution(completed);
-      if (saved) this.finish(saved, "complete");
+      if (saved) this.finish(saved, timely && now - saved.end.atUtc < 1000 ? "complete" : null);
       else {
         this._view = null;
         this.paint("trainNotSaved");
@@ -170,33 +174,41 @@ Page({
       return;
     }
     if (!view.paused) {
+      if (!this._prior || now - this._prior.at > cueWindowMs) this._body.held = true;
       this.sample(session, now);
       if (now - this._lastFlush >= 5000) {
         this._lastFlush = now;
-        saveTrainingCheckpoint(this.persist(session), now);
+        saveTrainingCheckpoint(this.persist(session));
       }
     } else {
       this._bpm = null;
       this._body.held = true;
     }
-    if (alert) this.alert(view);
+    this.alert(view, now, timely);
     this.paint();
   },
-  alert(view) {
+  alert(view, now, timely) {
     const seconds = view.remainingMs == null ? null : Math.ceil(view.remainingMs / 1000);
     const prior = this._prior;
-    this._prior = view.paused ? null : { step: view.step?.key, seconds };
-    if (!prior || !this._prior) return;
+    this._prior = view.paused ? null : { step: view.step?.key, index: view.stepIndex, seconds, at: now };
+    if (!timely || !prior || !this._prior) return;
     const role = view.step?.role;
     if (prior.step !== view.step?.key) {
-      if (role === "work" || role === "recovery" || role === "cooldown") trainingPulse(role);
+      if (view.stepIndex === prior.index + 1 && view.elapsedMs < 1000 &&
+          (role === "work" || role === "recovery" || role === "cooldown")) trainingPulse(role);
     } else if (seconds >= 1 && seconds <= 3 && prior.seconds > seconds) {
       trainingPulse("approaching");
     }
   },
   paint(error) {
-    clear();
     const view = this._view;
+    const showLive = view && this._sheet === 1 && !this._confirmEnd;
+    const values = showLive && liveValues(view, this._bpm, metricsRecord(this._body));
+    const key = showLive ? [view.step.key, view.paused, values.timer.length].join("/") : null;
+    if (showLive && this._livePaint?.key === key &&
+        Object.keys(values).every((name) => setWidgetText(this._livePaint.nodes[name], values[name]))) return;
+    clear();
+    this._livePaint = null;
     const ticket = this._paint = {};
     const action = (act) => () => { if (!this._left && this._paint === ticket) act(); };
     if (!view) {
@@ -213,7 +225,7 @@ Page({
       return;
     }
     if (this._sheet === 1) {
-      live(m, view, this._bpm, metricsRecord(this._body));
+      this._livePaint = { key, nodes: live(m, view, values) };
     } else {
       paintBase(m);
       trainingCaption(m, t("trainTitle"));
@@ -224,38 +236,32 @@ Page({
       if (!view.paused && view.step?.durationMs == null) {
         trainingAction(m, y + 182, 48, t("trainBlockDone"), action(() => this.apply(confirmTrainingStep)));
       } else if (view.paused) {
-        trainingLabel(m, m.round ? 352 : 346, 35, t(this._hold ? "trainTimingHold" : "trainPaused"), 18, TEXT_SECONDARY);
+        trainingLabel(m, m.round ? 352 : 346, 35, t("trainPaused"), 18, TEXT_SECONDARY);
       }
     }
     trainingDots(m, this._sheet, (index) => action(() => this.selectSheet(index))());
   },
 
   apply(change, cue) {
-    const stored = trainingExecution(this._executionId);
-    const now = Date.now();
-    const session = stored && this.observedSession(stored, now);
+    const session = trainingExecution(this._executionId);
     if (!session || session.end) return;
-    if (this._hold && cue !== "resume" && cue !== "stop") { this.tick(); return; }
-    // Stop only claims the previously observed position after a timing hold.
-    const lastPause = session.pauses[session.pauses.length - 1];
-    const stopAt = cue === "stop" && lastPause?.resumedAtUtc === null && now < lastPause.atUtc ? lastPause.atUtc : now;
-    const next = change(this.persist(session), stopAt);
-    const saved = next && saveTrainingExecution(next);
+    const utc = deviceNow();
+    const paused = session.pauses[session.pauses.length - 1]?.resumedAtUtc === null;
+    const observed = this.observation(session, utc);
+    if (observed === null) { this.tick(false); return; }
+    const at = paused && cue === "stop" ? Math.max(observed, utc ?? observed) : cue === "resume" ? utc : observed;
+    const next = change(this.persist(session), at);
+    const saved = next && (cue !== "resume" || beginTrainingTiming(next, at)) && saveTrainingExecution(next);
     if (!saved) { this.tick(); return; }
     if (saved.end) { this.finish(saved, cue); return; }
     if (cue === "resume") {
       this._confirmEnd = false;
-      this._hold = false;
       this._sheet = 1;
-      beginTrainingTiming(saved, now);
-    } else if (!cue) {
-      saveTrainingCheckpoint(saved, now);
     }
     if (cue) {
       this._prior = null;
       trainingPulse(cue);
     }
     this.tick(!cue);
-    if (cue === "resume" && this._view) this.alert(this._view);
   },
 });

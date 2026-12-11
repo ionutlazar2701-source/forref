@@ -1,5 +1,6 @@
 import { replace } from "@zos/router";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
+import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
 import { paintPlanPreview, trainingPlanDuration } from "../../../utils/training_list";
 import { startTraining, trainingHash } from "../../../utils/training_session";
@@ -85,17 +86,16 @@ Page({
             this.build();
             return;
           }
-          const now = Date.now();
+          const now = deviceNow();
           const executionId = trainingRequestId();
           const session = all.items.some((item) => item.executionId === executionId) ? null : startTraining(current, executionId, now);
-          const saved = session && saveTrainingExecution(session);
+          const saved = session && beginTrainingTiming(session, now) && saveTrainingExecution(session);
           if (!saved) {
             this._starting = false;
             this._notice = t("trainNotSaved");
             this.build();
             return;
           }
-          beginTrainingTiming(saved, now);
           trainingPulse("start");
           navigate(saved.executionId);
         },

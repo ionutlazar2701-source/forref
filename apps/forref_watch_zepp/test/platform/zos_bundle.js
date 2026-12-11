@@ -38,6 +38,12 @@ export function createTimer(delay, repeat, callback) {
 
 export function stopTimer() {}
 
+export function getAllAppServices() { return []; }
+export function queryPermission() { return [1]; }
+export function requestPermission() { return 1; }
+export function start() { return 5; }
+export function stop() { return 5; }
+
 export class Vibrator {
   setMode(mode) { this.mode = mode; }
   getType() { return globalThis.forrefVibratorTypes; }
@@ -59,7 +65,8 @@ export function createWidget(type, props) {
     type: type,
     props: props,
     children: [],
-    setProperty() {
+    setProperty(property, value) {
+      if (property === prop.TEXT) this.props.text = value;
       return true;
     },
     createWidget(kind, properties) {
@@ -111,7 +118,7 @@ export const widget = {
 };
 
 export const align = { LEFT: "left", RIGHT: "right", CENTER_H: "center-h", CENTER_V: "center-v" };
-export const text_style = { WRAP: "wrap" };
+export const text_style = { WRAP: "wrap", ELLIPSIS: "ellipsis" };
 export const prop = { TEXT: "text" };
 
 export const SCREEN_SHAPE_ROUND = 1;
@@ -193,8 +200,9 @@ export class HeartRate {
 
 export class Time {
   getTime() {
-    return 1700000000;
+    return globalThis.forrefDeviceNow ? globalThis.forrefDeviceNow() : 1700000000;
   }
+  onPhoneTimeSetting(callback) { globalThis.forrefPhoneTimeCallback = callback; }
 }
 
 export class LocalStorage {

@@ -52,10 +52,11 @@ async function setup(t, round = false) {
   resetPlatformFiles();
   pushes.length = 0;
   replaces.length = 0;
-  const app = { globalData: {} };
+  const app = { globalData: { clockEpoch: "e-test" } };
   const time = { now: start };
   const originalNow = Date.now;
   Date.now = () => time.now;
+  globalThis.forrefDeviceNow = () => time.now;
   globalThis.getApp = () => app;
   globalThis.testDeviceInfo = round
     ? { width: 480, height: 480, round, screenShape: 1 }
@@ -76,7 +77,8 @@ async function setup(t, round = false) {
     Date.now = originalNow;
     resetWidgets();
     resetPlatformFiles();
-    for (const key of ["getApp", "testDeviceInfo", "forrefVibratorTypes", "forrefVibrationPatterns", "testAppPlugin"]) delete globalThis[key];
+    for (const key of ["getApp", "testDeviceInfo", "forrefVibratorTypes", "forrefVibrationPatterns", "testAppPlugin",
+      "forrefDeviceNow", "forrefPhoneTimeCallback", "forrefDeferTimers", "forrefDeferredTimer"]) delete globalThis[key];
   });
   const sequence = () => patterns.map((pattern) => pattern.filter(({ type }) => type === 21).map(({ duration }) => duration));
   return { pages: specs.map((spec) => Object.create(spec)), time, app, store, timing, sequence };
@@ -176,9 +178,12 @@ test("carousel controls pause during effort and recovery, resume on Live, and st
   click("Pause");
   const remaining = live._view.remainingMs;
   const pauseCues = sequence().length;
+  live.onHide();
   time.now = start + 120000;
-  live.tick();
+  live.onShow();
   assert.equal(live._view.remainingMs, remaining);
+  assert.equal(live._view.activeMs, 5000);
+  assert.equal(live._view.paused, true);
   assert.equal(sequence().length, pauseCues);
   click("Resume");
   assert.equal(live._sheet, 1);
@@ -204,30 +209,160 @@ test("carousel controls pause during effort and recovery, resume on Live, and st
   assert.deepEqual(sequence().at(-1), [600]);
 });
 
-test("reopening uses only checkpointed timing and holds a callback gap without replaying alerts", async (t) => {
-  const { pages: [, , live], store, timing, time, sequence } = await setup(t);
+test("sleep crosses multiple phases, repeated wake-ups and completion without fabricating a pause or replaying haptics", async (t) => {
+  const { pages: [, , live], store, timing, time, sequence, app } = await setup(t);
   const session = startTraining(plan, id(31), start);
   assert.ok(store.saveTrainingExecution(session));
-  assert.ok(timing.saveTrainingCheckpoint(session, start + 10000));
-  time.now = start + 6 * 60000;
+  assert.ok(timing.beginTrainingTiming(session, start));
+  // W04 can run in a new page context with only the exact persisted evidence.
+  delete app.globalData.trainingClock;
   open(live, { executionId: session.executionId });
-  assert.ok(labels().includes("TIMING INTERRUPTED · REVIEW"));
-  assert.equal(live._view.activeMs, 10000);
-  assert.deepEqual(sequence(), []);
-  click("Resume");
-  time.now += 7500;
+  time.now = start + 585000;
   live.tick();
-  assert.equal(live._view.activeMs, 10000);
-  assert.equal(live._view.paused, true);
-  assert.deepEqual(sequence(), [[150, 150]]);
-  assert.equal(store.trainingExecution(session.executionId).end, null);
+  assert.equal(live._view.remainingMs, 15000);
+  live.onHide();
+  time.now = start + 645000;
+  live.onShow();
+  assert.equal(live._view.activeMs, 645000);
+  assert.equal(live._view.step.role, "recovery");
+  assert.equal(live._view.step.repeatIndex, 1);
+  assert.equal(live._view.remainingMs, 15000);
+  for (const [seconds, role, repeat] of [[889, "recovery", 5], [964, "work", 7], [1315, "recovery", 12], [1615, "cooldown", null]]) {
+    live.onHide();
+    time.now = start + seconds * 1000;
+    live.onShow();
+    assert.equal(live._view.activeMs, seconds * 1000);
+    assert.equal(live._view.step.role, role);
+    assert.equal(live._view.step.repeatIndex, repeat);
+    assert.equal(live._view.paused, false);
+  }
+  assert.deepEqual(store.trainingExecution(session.executionId).pauses, []);
+  assert.deepEqual(sequence(), []);
+  live.onHide();
+  time.now = start + 1695000;
+  live.onShow();
+  const ended = store.trainingExecution(session.executionId);
+  assert.deepEqual(ended.end, { atUtc: start + 1620000, reason: "completed" });
+  assert.equal(projectTraining(ended, time.now).activeMs, 1620000);
+  assert.equal(replaces.length, 1);
+  assert.deepEqual(sequence(), []);
+});
+
+test("one W03 Start remains RUNNING after a delayed page load and uses the existing app timer", async (t) => {
+  const { pages: [, preview, live], store, time, sequence, app } = await setup(t);
+  const data = app.globalData;
+  app._options = { globalData: data };
+  delete app.globalData;
+  assert.ok(store.saveTrainingPlan(plan));
+  const { startForegroundClock, stopForegroundClock, bindLivePaint } = await import("../utils/clock_foreground_bind.js");
+  let matchPaints = 0;
+  const unbindMatch = bindLivePaint(() => { matchPaints++; });
+  t.after(() => { stopForegroundClock(); unbindMatch(); });
+  open(preview, { planId: plan.planId });
+  const press = action("START");
+  press();
+  press();
+  const { executionId } = JSON.parse(replaces[0].params);
+  const original = store.trainingExecution(executionId);
+  assert.equal(original.startedAtUtc, start);
+  assert.deepEqual(original.pauses, []);
+  delete data.trainingClock;
+  time.now += 7500;
+  globalThis.forrefDeferTimers = true;
+  const initialTimers = globalThis.forrefTimerCalls;
+  startForegroundClock();
+  open(live, { executionId });
+  assert.equal(live._sheet, 1);
+  assert.equal(live._view.status, "running");
+  assert.equal(live._view.remainingMs, 592500);
+  assert.equal(globalThis.forrefTimerCalls, initialTimers + 1);
+  time.now += 1000;
+  globalThis.forrefDeferredTimer();
+  assert.equal(matchPaints, 1);
+  assert.equal(live._view.remainingMs, 591500);
+  assert.deepEqual(sequence(), [[400]]);
   live.onDestroy();
-  const ambiguous = startTraining(plan, id(32), start);
-  assert.ok(store.saveTrainingExecution(ambiguous));
-  const other = Object.create(Object.getPrototypeOf(live));
-  open(other, { executionId: ambiguous.executionId });
+  assert.equal(data.trainingPaint, undefined);
+  assert.equal(store.trainingExecutions().items.length, 1);
+});
+
+test("lost, changed, backward, or corrupt timing evidence withholds digits without altering the execution", async (t) => {
+  const { pages: [, , live], store, timing, time, app, sequence } = await setup(t);
+  const session = startTraining(plan, id(60), start);
+  assert.ok(store.saveTrainingExecution(session));
+  assert.ok(timing.beginTrainingTiming(session, start));
+  open(live, { executionId: session.executionId });
+  time.now = start + 1000;
+  live.tick();
+  time.now = start + 500;
+  live.tick();
   assert.ok(labels().includes("Time uncertain"));
-  assert.equal(store.trainingExecution(ambiguous.executionId).end, null);
+  time.now = start + 2000;
+  live.tick();
+  assert.ok(labels().includes("Time uncertain"));
+  assert.deepEqual(store.trainingExecution(session.executionId), session);
+  live.onDestroy();
+
+  const probe = (n, invalidate) => {
+    const item = startTraining(plan, id(n), start);
+    assert.ok(store.saveTrainingExecution(item));
+    assert.ok(timing.beginTrainingTiming(item, start));
+    time.now = start;
+    invalidate(item);
+    const other = open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
+    assert.ok(labels().includes("Time uncertain"));
+    assert.equal(action("Resume"), undefined);
+    assert.deepEqual(store.trainingExecution(item.executionId), item);
+    other.onDestroy();
+  };
+  probe(61, () => { app.globalData.clockEpoch = "e-new-process"; });
+  probe(62, () => globalThis.forrefPhoneTimeCallback());
+  probe(63, () => { time.now += 6 * 60 * 60 * 1000 + 1; });
+  probe(64, (item) => {
+    delete app.globalData.trainingClock;
+    writeFileSync({ path: "data://forref_training_utc." + item.executionId + ".json", data: "{torn" });
+  });
+  probe(65, () => { time.now = null; });
+  assert.deepEqual(sequence(), []);
+});
+
+test("W04 stage lanes preserve the timer and fit Romanian labels on both form factors", async (t) => {
+  const { pages: [, , live], store, timing, time, app } = await setup(t);
+  const phases = ["Încălzire", "Alergare", "Sprint", "Recuperare", "Revenire"];
+  app.globalData.display = "A";
+  app.globalData.localeTest = "ro-RO";
+  const fixture = {
+    ...plan, blocks: [{ ...plan.blocks[1], blocks: phases.map((name, i) => timed(100 + i, "work", name, 10000)) }],
+  };
+  for (const round of [false, true]) {
+    globalThis.testDeviceInfo = round
+      ? { width: 480, height: 480, round, screenShape: 1 }
+      : { width: 390, height: 450, round, screenShape: 0 };
+    const session = startTraining(fixture, id(round ? 71 : 70), start);
+    assert.ok(store.saveTrainingExecution(session));
+    assert.ok(timing.beginTrainingTiming(session, start));
+    time.now = start;
+    const page = open(Object.create(Object.getPrototypeOf(live)), { executionId: session.executionId });
+    for (const [index, title] of phases.entries()) {
+      time.now = start + index * 10000;
+      page.tick();
+      const read = (label) => liveWidgets().find(({ type, props }) => type === "text" && props.text === label)?.props;
+      const phase = read(title.toUpperCase());
+      const timer = read("00:10");
+      const repetition = read("Repetarea 1 / 12");
+      const next = read("URMĂTORUL");
+      assert.equal(phase.text_size, round ? 28 : 25);
+      assert.equal(timer.text_size, round ? 88 : 83);
+      assert.ok(phase.y + phase.h <= timer.y);
+      assert.ok(repetition.y + repetition.h <= next.y);
+      assert.ok(next.w >= 200);
+      for (const { x, y, w, h, text_style } of [phase, timer, repetition, next]) {
+        assert.ok(inside(globalThis.testDeviceInfo, x, y, w, h));
+        assert.equal(text_style, "ellipsis");
+      }
+    }
+    page.onDestroy();
+  }
 });
 
 test("failed, duplicate and confirmed W04A transfers preserve exact results until deliberate deletion", async (t) => {

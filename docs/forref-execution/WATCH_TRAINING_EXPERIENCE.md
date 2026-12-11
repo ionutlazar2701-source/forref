@@ -1,5 +1,8 @@
 # FORREF Watch Training Experience
 
+This report describes the original v5 delivery. The subsequent
+[Training Correction Order 001](WATCH_TRAINING_CORRECTION_001.md) records the current timing policy and W04 layout.
+
 **Status: LOCAL GATE REQUIRED.** The Watch implementation and software verification are available on `codex/mobile-design-complete` (PR #124). The device build, physical validation and full Flutter verification remain blocked.
 
 ## Implementation and design review
