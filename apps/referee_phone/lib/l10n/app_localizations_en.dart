@@ -418,7 +418,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchDocumentOffered =>
-      'Offer open for five minutes. Find it in Match Docs on the watch.';
+      'Offer open for five minutes. Run Sync from Watch Home.';
 
   @override
   String get watchDocumentAssociation =>
@@ -684,14 +684,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trainingSave => 'Save';
 
   @override
-  String get trainingSend => 'Send to watch';
+  String get trainingSend => 'Queue for Watch Sync';
 
   @override
   String get trainingStored => 'Stored on the watch';
 
   @override
   String get trainingWaiting =>
-      'Open Train on the watch. This screen confirms when the plan is stored.';
+      'Run Sync from Watch Home. Storage is confirmed here when the watch reports it.';
 
   @override
   String get trainingNotPaired => 'Pair the watch before sending a plan.';
@@ -1391,7 +1391,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trainListenerOffline => 'Phone listener unavailable.';
 
   @override
-  String get trainReceiptPending => 'Offered. Watch storage is unconfirmed.';
+  String get trainReceiptPending => 'Queued. Run Sync from Watch Home. Watch storage is unconfirmed.';
 
   @override
   String get trainOutdated => 'An earlier revision was confirmed on this watch.';
@@ -2221,10 +2221,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountLastTransfer => 'Last observed transfer';
 
   @override
-  String get accountSend => 'Send to Watch';
+  String get accountSend => 'Prepare for Watch';
 
   @override
-  String get accountReceive => 'Receive from Watch';
+  String get accountReceive => 'Watch Results';
 
   @override
   String get accountTransferHistory => 'Transfer History';
@@ -2239,7 +2239,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSyncGate => 'The existing Watch exchange is available in supported debug builds.';
 
   @override
-  String get accountRecordSource => 'The Watch initiates result transfer. Results received by Mobile open in Matches and Training History.';
+  String get accountRecordSource => 'Run Sync from Watch Home to exchange prepared matches, training plans and available results. Received results open in Matches and Training History.';
 
   @override
   String get accountTrainingRetention => 'The current Watch training exchange removes its local copy after Mobile acknowledges receipt. A receive workflow that keeps both copies is unavailable.';

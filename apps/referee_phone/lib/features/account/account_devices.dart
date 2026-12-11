@@ -73,8 +73,10 @@ class DevicesSyncPage extends StatelessWidget {
             _entry(Icons.upload_outlined, l.accountSend,
                 () => _push<void>(context, const _SendToWatchPage())),
             _heading(context, l.accountReceive),
-            _info(l.accountRecordSource),
-            _info(l.accountTrainingRetention),
+            if (sync.trainingExchangeAvailable) ...[
+              _info(l.accountRecordSource),
+              _info(l.accountTrainingRetention),
+            ],
             _entry(Icons.sports_soccer, l.matchesTitle,
                 () => Navigator.of(context).pushNamed(AppRouter.matches)),
             _entry(
@@ -87,7 +89,7 @@ class DevicesSyncPage extends StatelessWidget {
                 l.perfTitle,
                 () =>
                     Navigator.of(context).pushNamed(AppRouter.performancePath)),
-            if (sync.trainingSyncReceipt.value case final receipt?)
+            if (sync.currentTrainingReceipt case final receipt?)
               _entry(
                   Icons.check_circle_outline,
                   receipt.planName,
@@ -326,11 +328,28 @@ class _SendToWatchPage extends StatefulWidget {
 
 class _SendToWatchPageState extends State<_SendToWatchPage> {
   Future<List<MatchReview>>? _matches;
+  Listenable? _matchUpdates;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _matches ??= _readUpcoming(AppScope.of(context));
+    final scope = AppScope.of(context);
+    final updates = scope.sync.matchUpdates;
+    if (!identical(_matchUpdates, updates)) {
+      _matchUpdates?.removeListener(_reloadMatches);
+      _matchUpdates = updates..addListener(_reloadMatches);
+      _matches = _readUpcoming(scope);
+    }
+  }
+
+  void _reloadMatches() {
+    if (mounted) setState(() => _matches = _readUpcoming(AppScope.of(context)));
+  }
+
+  @override
+  void dispose() {
+    _matchUpdates?.removeListener(_reloadMatches);
+    super.dispose();
   }
 
   Future<List<MatchReview>> _readUpcoming(AppScope scope) async {
@@ -358,7 +377,7 @@ class _SendToWatchPageState extends State<_SendToWatchPage> {
   Future<void> _openMatch(String matchId) async {
     await Navigator.of(context)
         .pushNamed(AppRouter.matchSummary, arguments: matchId);
-    if (mounted) setState(() => _matches = _readUpcoming(AppScope.of(context)));
+    _reloadMatches();
   }
 
   @override

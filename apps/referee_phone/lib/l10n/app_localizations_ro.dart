@@ -422,7 +422,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get watchDocumentOffered =>
-      'Oferta este deschisă timp de cinci minute. O găsești în Documente meci pe ceas.';
+      'Oferta este valabilă cinci minute. Pornește sincronizarea din ecranul principal al ceasului.';
 
   @override
   String get watchDocumentAssociation =>
@@ -688,14 +688,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get trainingSave => 'Salvează';
 
   @override
-  String get trainingSend => 'Trimite către ceas';
+  String get trainingSend => 'Pregătește pentru sincronizarea cu ceasul';
 
   @override
   String get trainingStored => 'Salvat pe ceas';
 
   @override
   String get trainingWaiting =>
-      'Deschide Antrenament pe ceas. Acest ecran confirmă când planul este salvat.';
+      'Pornește sincronizarea din ecranul principal al ceasului. Stocarea se confirmă aici când ceasul o raportează.';
 
   @override
   String get trainingNotPaired => 'Asociază ceasul înainte să trimiți un plan.';
@@ -1395,7 +1395,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get trainListenerOffline => 'Serviciul de pe telefon nu este disponibil.';
 
   @override
-  String get trainReceiptPending => 'Trimis spre preluare. Stocarea pe ceas nu este confirmată.';
+  String get trainReceiptPending => 'În așteptare. Pornește sincronizarea din ecranul principal al ceasului. Stocarea pe ceas nu este confirmată.';
 
   @override
   String get trainOutdated => 'O versiune anterioară a fost confirmată pe acest ceas.';
@@ -2225,10 +2225,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get accountLastTransfer => 'Ultimul transfer observat';
 
   @override
-  String get accountSend => 'Trimite la ceas';
+  String get accountSend => 'Pregătește pentru ceas';
 
   @override
-  String get accountReceive => 'Primește de la ceas';
+  String get accountReceive => 'Rezultate de pe ceas';
 
   @override
   String get accountTransferHistory => 'Istoricul transferurilor';
@@ -2243,7 +2243,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get accountSyncGate => 'Schimbul existent cu ceasul este disponibil în versiunile de depanare compatibile.';
 
   @override
-  String get accountRecordSource => 'Ceasul inițiază transferul de rezultate. Rezultatele primite pe telefon se deschid în Meciuri și în Istoricul antrenamentelor.';
+  String get accountRecordSource => 'Pornește sincronizarea din ecranul principal al ceasului pentru a schimba meciurile pregătite, planurile de antrenament și rezultatele disponibile. Rezultatele primite se deschid în Meciuri și în Istoricul antrenamentelor.';
 
   @override
   String get accountTrainingRetention => 'Schimbul actual de antrenamente șterge copia de pe ceas după confirmarea primirii pe telefon. Un flux care păstrează ambele copii nu este disponibil.';

@@ -29,22 +29,22 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   String? _offerResult;
   ReviewEventKind? _eventKind;
   String? _eventTeam;
-  ValueNotifier<int>? _rehearsalReceipts;
+  Listenable? _matchUpdates;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final receipts = AppScope.of(context).sync.rehearsalReceipts;
-    if (!identical(_rehearsalReceipts, receipts)) {
-      _rehearsalReceipts?.removeListener(_refresh);
-      _rehearsalReceipts = receipts..addListener(_refresh);
+    final updates = AppScope.of(context).sync.matchUpdates;
+    if (!identical(_matchUpdates, updates)) {
+      _matchUpdates?.removeListener(_refresh);
+      _matchUpdates = updates..addListener(_refresh);
       _loading = _read();
     }
   }
 
   @override
   void dispose() {
-    _rehearsalReceipts?.removeListener(_refresh);
+    _matchUpdates?.removeListener(_refresh);
     super.dispose();
   }
 

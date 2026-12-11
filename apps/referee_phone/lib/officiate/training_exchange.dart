@@ -92,6 +92,7 @@ class TrainingExchange {
       return {
         'ok': true,
         'synced': true,
+        'requestId': body['requestId'],
         'disposition': disposition,
         'executionId': normalized['executionId'],
         'planName': normalized['planName'],

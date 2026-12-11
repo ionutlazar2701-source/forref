@@ -238,7 +238,7 @@ void main() {
 
     File('${root.path}/forref_training_plans_v1.json').writeAsStringSync('{');
     expect(store.readPlans(), isEmpty);
-    expect(store.readExecutions(), hasLength(2));
+    expect(store.readExecutions, throwsFormatException);
     expect(projectTraining(const {}, _t0)['uncertain'], isTrue);
 
     final gateway = WatchTransportGateway(port: 0);

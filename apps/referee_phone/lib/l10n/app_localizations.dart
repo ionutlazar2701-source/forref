@@ -881,7 +881,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchDocumentOffered.
   ///
   /// In en, this message translates to:
-  /// **'Offer open for five minutes. Find it in Match Docs on the watch.'**
+  /// **'Offer open for five minutes. Run Sync from Watch Home.'**
   String get watchDocumentOffered;
 
   /// No description provided for @watchDocumentAssociation.
@@ -1331,7 +1331,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainingSend.
   ///
   /// In en, this message translates to:
-  /// **'Send to watch'**
+  /// **'Queue for Watch Sync'**
   String get trainingSend;
 
   /// No description provided for @trainingStored.
@@ -1343,7 +1343,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainingWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Open Train on the watch. This screen confirms when the plan is stored.'**
+  /// **'Run Sync from Watch Home. Storage is confirmed here when the watch reports it.'**
   String get trainingWaiting;
 
   /// No description provided for @trainingNotPaired.
@@ -2699,7 +2699,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainReceiptPending.
   ///
   /// In en, this message translates to:
-  /// **'Offered. Watch storage is unconfirmed.'**
+  /// **'Queued. Run Sync from Watch Home. Watch storage is unconfirmed.'**
   String get trainReceiptPending;
 
   /// No description provided for @trainOutdated.
@@ -4355,13 +4355,13 @@ abstract class AppLocalizations {
   /// No description provided for @accountSend.
   ///
   /// In en, this message translates to:
-  /// **'Send to Watch'**
+  /// **'Prepare for Watch'**
   String get accountSend;
 
   /// No description provided for @accountReceive.
   ///
   /// In en, this message translates to:
-  /// **'Receive from Watch'**
+  /// **'Watch Results'**
   String get accountReceive;
 
   /// No description provided for @accountTransferHistory.
@@ -4391,7 +4391,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountRecordSource.
   ///
   /// In en, this message translates to:
-  /// **'The Watch initiates result transfer. Results received by Mobile open in Matches and Training History.'**
+  /// **'Run Sync from Watch Home to exchange prepared matches, training plans and available results. Received results open in Matches and Training History.'**
   String get accountRecordSource;
 
   /// No description provided for @accountTrainingRetention.

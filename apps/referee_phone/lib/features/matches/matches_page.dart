@@ -30,15 +30,22 @@ class _MatchesPageState extends State<MatchesPage> {
   bool _failed = false;
   bool _creating = false;
   int _revision = 0;
+  Listenable? _matchUpdates;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final updates = AppScope.of(context).sync.matchUpdates;
+    if (!identical(_matchUpdates, updates)) {
+      _matchUpdates?.removeListener(_reload);
+      _matchUpdates = updates..addListener(_reload);
+    }
     if (PrimaryTabActivity.isActive(context)) _reload();
   }
 
   @override
   void dispose() {
+    _matchUpdates?.removeListener(_reload);
     _search.dispose();
     super.dispose();
   }
