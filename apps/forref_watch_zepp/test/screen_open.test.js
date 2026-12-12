@@ -86,7 +86,7 @@ test("the matches list paints before the directory read and the first show reads
     assert.equal(globalThis.forrefTimerCalls, 1);
     assert.equal(directoryReadCount(), before);
     const shell = texts();
-    assert.equal(shell.includes("MATCHES LIST"), true);
+    assert.equal(shell.includes("OFFICIATE"), true);
     assert.equal(shell.includes("LOADING MATCHES"), true);
     assert.equal(shell.some((label) => label.includes("East")), false);
     globalThis.forrefDeferredTimer();

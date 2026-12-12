@@ -31,7 +31,7 @@ test("Bip 6 paints four rows in the chosen order and each full touch target open
   const rows = widgets("button");
   assert.deepEqual(rows.map(({ text }) => text), ["SYNC", "Train", "Officiate", "SETTINGS"]);
   assert.deepEqual(rows.map(({ text_size, color }) => [text_size, color]), [
-    [20, TEXT_SECONDARY], [48, TEXT_PRIMARY], [48, TEXT_PRIMARY], [20, TEXT_SECONDARY],
+    [24, TEXT_SECONDARY], [48, TEXT_PRIMARY], [48, TEXT_PRIMARY], [24, TEXT_SECONDARY],
   ]);
   assert.equal(widgets("text").length, 0, "no text layer can cover a touch target");
   assert.ok(rows.every((row, i) => i === 0 || rows[i-1].y + rows[i-1].h <= row.y));
@@ -73,7 +73,8 @@ test("round Home centers the same destinations and keeps targets out of the curv
   const widgets = render(t, { device: view });
   const rows = widgets("button");
   assert.deepEqual(rows.map(({ text }) => text), ["SYNC", "Train", "Officiate", "SETTINGS"]);
+  assert.deepEqual(rows.map(({ text_size }) => text_size), [26.4, 50, 50, 26.4]);
   rows.forEach(({ x, y, w, h }) => assert.ok(inside(view, x, y, w, h)));
   const dividers = widgets("image");
-  assert.deepEqual(dividers.map(({ x, y, w, h }) => [x, y, w, h]), [[162, 148, 155, 3], [162, 335, 155, 3]]);
+  assert.deepEqual(dividers.map(({ x, y, w, h }) => [x, y, w, h]), [[162.5, 148, 155, 3], [162.5, 335, 155, 3]]);
 });

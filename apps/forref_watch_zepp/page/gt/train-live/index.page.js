@@ -36,10 +36,10 @@ function liveValues(view, bpm, record) {
 
 function live(m, view, values) {
   paintBase(m);
-  trainingStageLine(m, m.round ? 62 : m.originY, m.round ? 38 : 34, view.step.name.toUpperCase(),
-    m.round ? 28 : 25, { prominent: true });
-  const y = m.round ? 100 : 98;
-  const timerSize = values.timer.length > 5 ? 66 : m.round ? 88 : 83;
+  trainingStageLine(m, m.round ? 62 : m.originY, 38, view.step.name.toUpperCase(),
+    32, { prominent: true });
+  const y = 104;
+  const timerSize = values.timer.length > 5 ? 66 : 80;
   const timer = trainingStageLine(m, y, 91, values.timer, timerSize, { mono: true });
   const center = Math.floor(m.width / 2);
   const heart = textAt(center - 116, y + 94, 63, 32, values.heart, 25, TEXT_SECONDARY, true, trainingMono);

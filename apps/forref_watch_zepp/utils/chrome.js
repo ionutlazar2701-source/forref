@@ -259,7 +259,7 @@ function typeRuns(rows) {
 
 // A list scrolls. The last `pinCount` rows stay on screen, and a row that
 // updates in place stays above the scroll.
-export function scrollList(m, title, rows, pinCount) {
+export function scrollList(m, title, rows, pinCount, { titleSize, flat = false } = {}) {
   paintBase(m);
   const pin = Math.max(0, Math.min(pinCount || 0, rows.length));
   const pinned = rows.slice(rows.length - pin);
@@ -267,12 +267,12 @@ export function scrollList(m, title, rows, pinCount) {
   const fixed = [];
   const body = [];
   rest.forEach((row) => (row.onText ? fixed : body).push(row));
-  const top = m.round ? 28 : SQUARE_STATUS_BAR + 4;
+  const top = m.round ? (flat ? 56 : 28) : SQUARE_STATUS_BAR + 4;
   const titleH = 34;
   const sample = place(m, top, titleH, m.width - (m.round ? 8 : 16));
   const x = sample.x;
   const w = sample.w;
-  textAt(x, top, w, titleH, title, Math.round(m.width * 0.045), ACCENT);
+  textAt(x, top, w, titleH, title, titleSize ?? Math.round(m.width * 0.045), flat ? 0x969696 : ACCENT);
   let y = top + titleH + 4;
   fixed.forEach((row) => {
     const h = 36;
@@ -285,16 +285,17 @@ export function scrollList(m, title, rows, pinCount) {
   const pinGap = 6;
   const pinSpan = pinned.length ? pinned.length * pinH + (pinned.length - 1) * pinGap : 0;
   const pinY = m.height - 2 - pinSpan;
-  const listH = (pinned.length ? pinY - 8 : m.height - 8) - y;
+  const listH = (pinned.length ? pinY - 8 : m.height - (flat && m.round ? 68 : 8)) - y;
+  const view = flat ? place(m, y, listH, m.width - (m.round ? 100 : 38)) : { x, w };
   const itemH = 52;
   const itemSpace = 6;
   if (body.length && listH >= itemH) {
-    const textSize = listTextSize(w, body.map((row) => row.label));
+    const textSize = listTextSize(view.w, body.map((row) => row.label));
     const tone = styleFor();
     const textView = (color) => [{
       x: 8,
       y: 0,
-      w: Math.max(40, w - 16),
+      w: Math.max(40, view.w - 16),
       h: itemH,
       key: "text",
       color: color,
@@ -307,7 +308,7 @@ export function scrollList(m, title, rows, pinCount) {
       {
         type_id: 1,
         item_height: itemH,
-        item_bg_color: tone.normal,
+        item_bg_color: flat ? CANVAS : tone.normal,
         item_bg_radius: 14,
         text_view: textView(tone.text),
         text_view_count: 1,
@@ -324,9 +325,9 @@ export function scrollList(m, title, rows, pinCount) {
     const runs = typeRuns(body);
     const actions = body.map((row) => (typeof row.action === "function" ? row.action : null));
     const node = hmUI.createWidget(hmUI.widget.SCROLL_LIST, {
-      x: x,
+      x: view.x,
       y: y,
-      w: w,
+      w: view.w,
       h: listH,
       item_space: itemSpace,
       item_config: itemConfig,
@@ -344,8 +345,8 @@ export function scrollList(m, title, rows, pinCount) {
     body.forEach((row, index) => {
       if (!row.name) return;
       console.log(
-        "FORREF_HIT name=" + row.name + " x=" + x + " y=" + (y + index * (itemH + itemSpace)) +
-          " w=" + w + " h=" + itemH + " fit=1"
+        "FORREF_HIT name=" + row.name + " x=" + view.x + " y=" + (y + index * (itemH + itemSpace)) +
+          " w=" + view.w + " h=" + itemH + " fit=1"
       );
     });
   }

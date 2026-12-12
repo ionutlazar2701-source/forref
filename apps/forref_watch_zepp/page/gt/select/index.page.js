@@ -123,7 +123,7 @@ Page({
     }
     const cached = recallMatchList();
     if (!cached) {
-      stack(this._metrics, t("matchesList"), [
+      stack(this._metrics, t("officiateTitle"), [
         { label: t("listLoading") },
       ]);
       return;
@@ -147,7 +147,7 @@ Page({
         action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
       });
     });
-    scrollList(this._metrics, t("matchesList"), rows, 1);
+    scrollList(this._metrics, t("officiateTitle"), rows, 0, { titleSize: this._metrics.round ? 26.4 : 25.2, flat: true });
   },
   receivedMatches(names) {
     const ids = receivedDocuments.ids(names);

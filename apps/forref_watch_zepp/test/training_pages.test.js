@@ -390,8 +390,8 @@ test("W04 stage lanes preserve the timer and fit Romanian labels on both form fa
       const timer = read("00:10");
       const repetition = read("Repetarea 1 / 12");
       const next = read("URMĂTORUL");
-      assert.equal(phase.text_size, round ? 28 : 25);
-      assert.equal(timer.text_size, round ? 88 : 83);
+      assert.equal(phase.text_size, 32);
+      assert.equal(timer.text_size, 80);
       assert.ok(phase.y + phase.h <= timer.y);
       assert.ok(repetition.y + repetition.h <= next.y);
       assert.ok(next.w >= 200);

@@ -13,7 +13,7 @@ import { createReceivedMatchDocuments } from "../utils/received_match_documents.
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, YELLOW } from "../utils/rehearsal_discipline.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import * as fs from "./platform/fs_backend.js";
-import { backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
 import { installVoiceHost } from "../utils/voice_capture.js";
 
 const canonical = JSON.parse(readFileSync(new URL("./fixtures/mm_02_verified_empty_score.json", import.meta.url))).assignmentCanonical;
@@ -159,9 +159,24 @@ globalThis.getApp = () => app;
 
 const labels = () => liveWidgets().map(({ props }) => props?.text);
 function callback(label) {
-  const widget = liveWidgets().find(({ props }) => props?.text === label && props?.click_func);
-  assert.ok(widget, `missing ${label} in ${labels().join(" | ")}`);
-  return widget.props.click_func;
+  const nodes = liveWidgets();
+  const direct = nodes.find(({ props }) => props?.text === label && props?.click_func);
+  if (direct) return direct.props.click_func;
+  const icon = { GOAL: "goal", "YELLOW CARD": "yellow", "RED CARD": "red", "CARTONAȘ ROȘU": "red" }[label];
+  const match = nodes.find(({ props }) => props?.text === label ||
+    (icon && props?.src === "ui/master-event-" + icon + ".png"));
+  const covers = (widget) => {
+    if (!match || !widget.props?.click_func) return false;
+    const { x, y, w, h } = match.props;
+    const hit = widget.props;
+    return x + w / 2 >= hit.x && x + w / 2 < hit.x + hit.w &&
+      y + h / 2 >= hit.y && y + h / 2 < hit.y + hit.h;
+  };
+  const container = nodes.find(({ children }) => children?.includes(match));
+  const widget = (container?.children || nodes).find(covers);
+  if (widget) return widget.props.click_func;
+  if (label === "BACK" || label === "cancel") return () => assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), true);
+  assert.fail(`missing ${label} in ${labels().join(" | ")}`);
 }
 const tap = (label) => callback(label)();
 const swipe = (event, times = 1) => {
@@ -209,23 +224,26 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
   page.build();
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   try {
-    assert.ok(!labels().includes("Sync Rehearsal"));
+    assert.ok(!labels().includes("SYNC MATCH"));
     swipe(GESTURE_RIGHT);
     tap("FINISH");
     tap("FINISH");
-    assert.ok(labels().includes("Sync Rehearsal"));
+    assert.ok(labels().includes("SYNC MATCH"));
     assert.ok(!labels().includes("Remove from Watch"));
     assert.equal(connected, 0, "offline finish never opens the link");
-    tap("Sync Rehearsal");
+    tap("SYNC MATCH");
+    tap("SYNC MATCH");
     await settle();
     assert.ok(!labels().includes("Finished & synchronized"));
     assert.ok(!labels().includes("Remove from Watch"));
     replyMode = "received";
-    tap("Sync Rehearsal");
+    tap("SYNC MATCH");
     await settle();
     assert.ok(labels().includes("Finished & synchronized"));
     page.onHide();
     page.onShow();
+    assert.ok(labels().includes("FULL TIME"));
+    tap("SYNC MATCH");
     assert.ok(labels().includes("Finished & synchronized"));
     tap("Remove from Watch");
     const beforeCancel = requests;
@@ -233,6 +251,7 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
     assert.equal(requests, beforeCancel);
     assert.equal(docs.read(watch, id).status, "read");
     replyMode = "offline";
+    tap("SYNC MATCH");
     tap("Remove from Watch");
     tap("Remove from Watch");
     await settle();
@@ -269,15 +288,16 @@ test("live match keeps heart rate, distance and GPS visible and follows the rehe
   page.onInit(JSON.stringify({ matchId: id }));
   page.build();
   try {
-    assert.ok(labels().includes("~0.15 km  HR 142 bpm  GPS OK"));
     tap("KICK OFF");
     tap("Știința");
     swipe(GESTURE_RIGHT);
     tap("START GAME");
     tap("START GAME");
-    swipe(GESTURE_LEFT, 2);
+    assert.ok(labels().includes("~0.15 km  HR 142 bpm  GPS OK"));
+    swipe(GESTURE_LEFT);
     tap("Știința");
-    assert.ok(labels().includes("YELLOW CARD"));
+    assert.ok(liveWidgets().some(({ props }) => props?.src === "ui/master-event-yellow.png"));
+    tap("YELLOW CARD");
     assert.ok(labels().some((label) => label?.includes("HR 142 bpm") && label?.includes("GPS OK")));
     assert.equal(followed.at(-1).phase, "FIRST_HALF_RUNNING");
     assert.equal(followed.at(-1).matchKey, "KICK_OFF-" + id);
@@ -299,26 +319,28 @@ test("live carousel swipes stay on the match and swipe-left remains Back before 
   try {
     assert.equal(emitGesture(GESTURE_LEFT), false);
     assert.equal(backs.length, 0);
-    assert.ok(labels().includes("PRE-GAME"));
+    assert.ok(labels().includes("Știința – Oaspeți"));
     tap("KICK OFF");
     tap("Știința");
-    assert.ok(labels().includes("LIVE MATCH"));
+    assert.ok(labels().includes("START GAME"));
     swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("SANCTIONS"));
+    assert.ok(labels().includes("CAUTIONS"));
     assert.ok(labels().includes("NO SANCTIONS YET"));
     assert.equal(emitGesture(GESTURE_LEFT), true);
-    assert.ok(labels().includes("SANCTIONS"));
+    assert.ok(labels().includes("CAUTIONS"));
     swipe(GESTURE_RIGHT);
-    assert.ok(labels().includes("LIVE MATCH"));
+    assert.ok(labels().includes("START GAME"));
     swipe(GESTURE_RIGHT);
-    assert.ok(labels().includes("MATCH CONTROLS"));
+    assert.ok(labels().includes("CONTROLS"));
     assert.equal(emitGesture(GESTURE_RIGHT), true);
     assert.ok(labels().includes("START GAME"));
     assert.equal(backs.length, 0);
     tap("START GAME");
     tap("START GAME");
+    swipe(GESTURE_RIGHT);
     tap("SUSPEND GAME");
-    assert.equal(emitGesture(GESTURE_LEFT), false);
+    assert.equal(emitGesture(GESTURE_LEFT), true);
+    tap("SUSPEND GAME");
     assert.ok(labels().includes("CONFIRM SUSPEND GAME"));
     tap("SUSPEND GAME");
     assert.ok(labels().some((label) => label?.includes("MATCH SUSPENDED")));
@@ -326,7 +348,8 @@ test("live carousel swipes stay on the match and swipe-left remains Back before 
     assert.ok(liveWidgets().some(({ props }) => props?.text === "Știința" && props.click_func));
     swipe(GESTURE_RIGHT, 2);
     tap("RESUME GAME");
-    assert.ok(labels().some((label) => label?.startsWith("1ST HALF ·")));
+    swipe(GESTURE_LEFT);
+    assert.ok(labels().includes("1ST HALF"));
     assert.equal(store().load(id).current.clock.phase, "FIRST_HALF_RUNNING");
     assert.equal(backs.length, 0);
   } finally { page.onDestroy(); }
@@ -449,7 +472,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   const selector = { ...selectSpec };
   selector.onInit();
   selector.build();
-  assert.ok(labels().includes("MATCHES LIST"));
+  assert.ok(labels().includes("OFFICIATE"));
   assert.ok(labels().includes("B35  ·  Iași · PRACTICE"));
   assert.ok(labels().includes("A45  ·  Brașov · PRACTICE"));
   assert.ok(labels().includes("Alba  ·  Târgu Mureș · PRACTICE"));
@@ -467,8 +490,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   };
   let page = open();
   try {
-    assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
-    assert.ok(labels().includes("PRE-GAME"));
+    assert.ok(labels().includes("Știința – Oaspeți"));
     assert.ok(labels().includes("Practice only · not an official match"));
     assert.ok(!labels().includes("START GAME"));
     tap("WARM-UP");
@@ -477,13 +499,13 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     tap("STOP WARM-UP");
     assert.ok(labels().includes("03:00"));
     tap("BACK");
-    tap("INCIDENTS");
+    tap("INCIDENT");
     assert.ok(labels().includes("RECORDING UNAVAILABLE"));
     tap("BACK");
     assert.equal(store().load(id).seq, 0);
     tap("KICK OFF");
     assert.ok(labels().includes("COIN TOSS"));
-    assert.ok(labels().includes("WHICH TEAM TAKES THE FIRST-HALF KICK-OFF?"));
+    assert.ok(labels().includes("First-half kick-off"));
     const cancelled = callback("Oaspeți");
     tap("cancel");
     tap("KICK OFF");
@@ -491,8 +513,8 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     assert.equal(store().load(id).seq, 0);
     tap("Știința");
     assert.equal(store().load(id).current.kickoffTeamId, homeTeamId);
-    assert.ok(labels().includes("LIVE MATCH"));
-    assert.ok(labels().includes("0–0"));
+    assert.ok(labels().includes("START GAME"));
+    assert.equal(labels().filter((label) => label === "0").length, 2);
     assert.ok(!labels().includes("1ST HALF · READY · 00:00"));
     assert.ok(labels().includes("START GAME"));
     assert.ok(labels().every((label) => !/score unavailable|score unverified/i.test(label || "")));
@@ -506,10 +528,10 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     assert.ok(labels().includes("START GAME"));
     tap("START GAME");
     tap("START GAME");
-    swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("Știința 0 – 0 Oaspeți"));
+    assert.equal(labels().filter((label) => label === "0").length, 2);
     assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
-    assert.ok(labels().includes("1ST HALF · 00:00"));
+    assert.ok(labels().includes("1ST HALF"));
+    assert.ok(labels().includes("00:00"));
     assert.ok(labels().includes("Practice only · not an official match"));
     assert.ok(!labels().includes("START GAME"));
     now += min;
@@ -521,22 +543,22 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     tap("END 1ST HALF");
     page.onDestroy();
     page = open();
-    swipe(GESTURE_RIGHT);
     tap("START 2ND HALF");
     now += min;
-    swipe(GESTURE_LEFT, 2);
+    swipe(GESTURE_LEFT);
     tap("Oaspeți");
     tap("GOAL");
     swipe(GESTURE_RIGHT, 2);
     tap("FULL TIME");
     tap("FULL TIME");
-    assert.ok(labels().some((label) => label?.startsWith("FULL TIME ·")));
+    assert.ok(labels().includes("2ND HALF ENDED"));
     tap("FINISH");
     tap("FINISH");
     page.onDestroy();
     page = open();
-    assert.ok(labels().includes("Știința 1 – 1 Oaspeți"));
-    assert.ok(labels().some((label) => label?.startsWith("COMPLETED ·")));
+    assert.ok(labels().includes("Știința – Oaspeți"));
+    assert.ok(labels().includes("1 – 1"));
+    assert.ok(labels().includes("FULL TIME"));
     assert.equal(labels().includes("KICK OFF"), false);
     for (const other of [b35, a45, extra]) assert.equal(store().load(other).seq, 0);
   } finally { page.onDestroy(); }
@@ -577,14 +599,14 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     tap("START GAME");
     swipe(GESTURE_LEFT, 2);
     tap("Știința");
-    assert.ok(labels().includes("TEAM EVENTS"));
+    assert.ok(liveWidgets().some(({ props }) => props?.src === "ui/master-event-yellow.png"));
     tap("YELLOW CARD");
     assert.ok(labels().includes("SELECT RECIPIENT"));
     assert.ok(!labels().includes("#4 Marin"));
     assert.ok(labels().includes("#15 Fănică"));
     assert.equal(labels().includes("NEXT"), false);
     tap("#15 Fănică");
-    assert.ok(labels().includes("SELECT LAW 12 REASON"));
+    assert.ok(labels().includes("REASON"));
     assert.ok(!labels().includes("Serious foul play"));
     const staleReason = callback("Dissent by word or action");
     tap("BACK");
@@ -593,10 +615,12 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     assert.equal(store().load(id).seq, 2);
     tap("#15 Fănică");
     now += 5 * min;
-    const commit = callback("Dissent by word or action");
+    tap("Dissent by word or action");
+    assert.equal(store().load(id).current.cards.length, 0);
+    const commit = callback("SAVE");
     commit();
     commit();
-    assert.ok(labels().includes("SANCTIONS"));
+    assert.ok(labels().includes("CAUTIONS"));
     assert.ok(labels().includes("Last practice card: YELLOW CARD · Dissent by word or action"));
     tap("Oaspeți");
     tap("RED CARD");
@@ -606,10 +630,11 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     assert.ok(!labels().includes("Serious foul play"));
     assert.ok(labels().includes("Physical or aggressive behaviour"));
     tap("Physical or aggressive behaviour");
+    tap("SAVE");
     page.onDestroy();
     page = open();
-    assert.ok(labels().includes("Știința 0 – 0 Oaspeți"));
-    assert.ok(labels().includes("1ST HALF · 05:00"));
+    assert.equal(labels().filter((label) => label === "0").length, 2);
+    assert.ok(labels().includes("05:00"));
     swipe(GESTURE_LEFT);
     assert.ok(labels().includes("Last practice card: RED CARD · Physical or aggressive behaviour"));
     const state = store().load(id);
@@ -638,8 +663,9 @@ test("Romanian red-card reason screen is localized for a listed player", async (
     tap("Oaspeți");
     tap("CARTONAȘ ROȘU");
     tap("#4 Bălan");
-    assert.ok(labels().includes("ALEGE MOTIVUL · LEGEA 12"));
+    assert.ok(labels().includes("MOTIV"));
     tap("Fault grosolan");
+    tap("SALVEAZĂ");
     assert.equal(s.load(id).current.lastDiscipline.discipline.code, "P_SERIOUS_FOUL");
   } finally {
     page.onDestroy();
@@ -647,7 +673,7 @@ test("Romanian red-card reason screen is localized for a listed player", async (
   }
 });
 
-test("Half-time counts down from 15:00 independently and reviews only first-half events by team and type", async (t) => {
+test("Half-Time and Full Time share a verified Match Events view without writing sporting history", async (t) => {
   start();
   const id = received("b", 35, "Știința", "Oaspeți", [player("h4", homeTeamId, "Bălan", 4)]);
   const s = store();
@@ -659,13 +685,14 @@ test("Half-time counts down from 15:00 independently and reviews only first-half
   act("SELECT_KICKOFF", t0, homeTeamId);
   act("START_GAME", t0);
   act("GOAL", t0 + min, awayTeamId);
-  for (let minute = 2; minute <= 6; minute++) act("GOAL", t0 + minute * min, homeTeamId);
+  act("GOAL", t0 + 2 * min, homeTeamId);
   act("DISCIPLINE", t0 + 7 * min, homeTeamId, reason(YELLOW, PARTICIPANT, "h4", "P_DISSENT"));
   const whistle = t0 + 36 * min;
   assert.equal(rehearsalBreakFace(state.current, whistle), null);
+  act("END_FIRST_HALF", whistle);
 
   const [, spec] = await loadPages();
-  let now = whistle - min;
+  let now = whistle;
   t.mock.method(Date, "now", () => now);
   let tick;
   t.mock.method(globalThis, "setInterval", (callback) => { tick = callback; return 42; });
@@ -676,96 +703,64 @@ test("Half-time counts down from 15:00 independently and reviews only first-half
     page.build();
     return page;
   };
-  const advance = (label, at) => {
-    const widget = liveWidgets().find(({ props }) => props?.text === label);
-    assert.ok(widget, label);
-    widget.setProperty = (_, text) => { widget.props.text = text; };
-    assert.equal(typeof tick, "function");
-    now = at;
-    tick();
-  };
-  let page = open();
+  const page = open();
   try {
-    swipe(GESTURE_RIGHT);
-    tap("END 1ST HALF");
-    assert.ok(!labels().some((label) => label?.startsWith("BREAK REMAINING")));
-    now = whistle;
-    tap("END 1ST HALF");
-    swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
-    assert.ok(labels().includes("HALF-TIME"));
-    assert.ok(labels().includes("BREAK REMAINING · 15:00"));
+    assert.ok(labels().includes("HALF-TIME BREAK"));
+    assert.ok(labels().includes("15:00"));
     assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
-    advance("BREAK REMAINING · 15:00", whistle + 999);
-    assert.ok(labels().includes("BREAK REMAINING · 15:00"));
-    advance("BREAK REMAINING · 15:00", whistle + 1000);
-    assert.ok(labels().includes("BREAK REMAINING · 14:59"));
-    assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
-    assert.equal(store().load(id).seq, 10, "ticking adds no entries");
-
-    swipe(GESTURE_RIGHT);
-    tap("FIRST-HALF EVENTS");
-    assert.ok(labels().includes("HALF-TIME"));
-    tap("Goals (5) · HOME · Știința");
+    now = whistle + 1000;
+    tick();
+    assert.ok(labels().includes("14:59"));
+    const head = s.load(id).key;
+    tap("MATCH EVENTS");
+    assert.ok(labels().includes("Știința 1 – 1 Oaspeți"));
+    tap("Goals");
     assert.ok(labels().includes("02:00 · GOAL"));
-    assert.ok(labels().includes("06:00 · GOAL"));
-    assert.ok(!labels().includes("01:00 · GOAL"));
-    assert.equal(labels().includes("NEXT"), false);
-    advance("BREAK REMAINING · 14:59", whistle + 3 * min);
-    assert.ok(labels().includes("BREAK REMAINING · 12:00"));
-    tap("BACK");
-    tap("Goals (1) · AWAY · Oaspeți");
     assert.ok(labels().includes("01:00 · GOAL"));
-    assert.ok(!labels().includes("02:00 · GOAL"));
-    tap("BACK");
-    tap("Cards (1) · HOME · Știința");
-    for (const cardLine of ["07:00 · YELLOW CARD", "#4 Bălan", "Dissent by word or action"]) {
-      assert.ok(labels().includes(cardLine));
+    assert.equal(labels().includes("36:00 · GOAL"), false);
+    assert.equal(emitGesture(GESTURE_LEFT), true);
+    tap("Disciplinary sanctions");
+    for (const cardLine of ["07:00 · YELLOW CARD", "#4 Bălan", "Dissent by word or action", "No events recorded"]) {
+      assert.ok(labels().includes(cardLine), cardLine);
     }
     tap("BACK");
-    tap("Cards (0) · AWAY · Oaspeți");
-    assert.ok(labels().includes("No events recorded"));
+    tap("Substitutions");
+    assert.ok(labels().includes("Not recorded"));
     tap("BACK");
     tap("BACK");
-    swipe(GESTURE_LEFT, 2);
-    tap("Oaspeți");
-    tap("RED CARD");
-    tap("TEAM OFFICIAL · NOT LISTED");
-    tap("Delaying opponents' restart");
-    assert.ok(labels().includes("BREAK REMAINING · 12:00"));
-
-    const beforeRestart = store().load(id);
-    assert.equal(beforeRestart.current.firstHalfEvents.length, 7);
-    assert.equal(rehearsalBreakFace(beforeRestart.current, whistle - 1), null);
-    page.onHide();
+    assert.ok(labels().includes("HALF-TIME BREAK"));
+    assert.equal(s.load(id).key, head, "history navigation does not commit");
+    now = whistle + 15 * min;
+    tick();
+    assert.ok(labels().includes("00:00"));
     assert.equal(tick, null);
-    page.onDestroy();
-    now = whistle + 14 * min + 59_000;
-    page = open();
-    assert.ok(labels().includes("BREAK REMAINING · 00:01"));
-    swipe(GESTURE_RIGHT);
-    tap("FIRST-HALF EVENTS");
-    assert.ok(labels().includes("Cards (0) · AWAY · Oaspeți"), "halftime card is not a first-half event");
-    advance("BREAK REMAINING · 00:01", whistle + 15 * min);
-    assert.ok(labels().includes("BREAK REMAINING · 00:00"));
-    assert.equal(tick, null);
-    now += 5 * min;
-    tap("BACK");
-    swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("BREAK REMAINING · 00:00"));
-    assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
-    swipe(GESTURE_RIGHT);
-    const unchanged = store().load(id);
-    assert.equal(unchanged.key, beforeRestart.key);
-    assert.equal(unchanged.current.clock.phase, "HALF_TIME");
     tap("START 2ND HALF");
-    assert.ok(labels().includes("2ND HALF · 35:00"));
-    assert.ok(!labels().includes("BREAK REMAINING · 00:00"));
-    state = store().load(id);
-    assert.equal(rehearsalBreakFace(state.current, now), null);
-    act("GOAL", now + min, awayTeamId);
-    assert.equal(state.current.firstHalfEvents.length, 7);
+    page.onDestroy();
   } finally { page.onDestroy(); }
+
+  const second = whistle + 15 * min;
+  state = s.load(id);
+  assert.equal(state.current.clock.phase, "SECOND_HALF_RUNNING");
+  act("GOAL", second + min, homeTeamId);
+  act("FULL_TIME", second + 35 * min);
+  act("FINISH", second + 35 * min);
+  now = second + 35 * min;
+  const done = open();
+  try {
+    assert.ok(labels().includes("FULL TIME"));
+    const head = s.load(id).key;
+    tap("MATCH EVENTS");
+    assert.ok(labels().includes("Știința 2 – 1 Oaspeți"));
+    tap("Goals");
+    for (const goalLine of ["02:00 · GOAL", "01:00 · GOAL", "36:00 · GOAL"]) {
+      assert.ok(labels().includes(goalLine), goalLine);
+    }
+    assert.deepEqual(s.load(id).current.events.filter(({ kind }) => kind === "GOAL").map(({ period }) => period), [1, 1, 2]);
+    tap("BACK");
+    tap("BACK");
+    assert.ok(labels().includes("FULL TIME"));
+    assert.equal(s.load(id).key, head);
+  } finally { done.onDestroy(); }
 });
 
 test("A paused first half starts the break at the whistle and can resume play before expiry", () => {

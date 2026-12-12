@@ -4,7 +4,7 @@ import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { activityPulse } from "../../../utils/activity_haptic";
 import { afterPaint } from "../../../utils/screen_yield";
-import { clear, logDevice, scrollList, setWidgetText, stack } from "../../../utils/chrome";
+import { clear, logDevice, paintBase, scrollList, setWidgetText, stack } from "../../../utils/chrome";
 import { createDeviceAssociation } from "../../../utils/device_association";
 import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
@@ -13,9 +13,16 @@ import { formatTelemetryLine, gpsStatusKey, hrStatusKey, noteClockCommit, pulseT
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
 import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } from "../../../utils/rehearsal_archive";
+import {
+  matchDots, paintCautions, paintCoinToss, paintFinalMatch, paintHalfTime, paintMatchDecision, paintMatchEvents,
+  paintMatchRun, paintMatchSelector, paintMatchSync, paintPreMatch, paintStartMatch,
+} from "../../../utils/rehearsal_master_surface";
+import { masterAction, masterRows, masterSplit, masterText, masterTitle, MASTER_SECONDARY,
+  MASTER_RED_CARD, MASTER_YELLOW_CARD } from "../../../utils/master_watch";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "../../../utils/rehearsal_discipline";
 import { localeChoice, t } from "../../../utils/text";
-import { TEXT_WARNING } from "../../../utils/theme";
+import { trainingAction, trainingCaption, trainingStageLine } from "../../../utils/training_surface";
+import { ACCENT, TEXT_WARNING } from "../../../utils/theme";
 import { createVoiceSession, readTranscript } from "../../../utils/voice_capture";
 import { interpretVoiceEvent } from "../../../utils/voice_event";
 import { asVoiceBytes } from "../../../utils/voice_opus";
@@ -112,6 +119,10 @@ Page({
     // Bip 6 treats swipe-left as Back. Consume both horizontal swipes only
     // while the live carousel is showing, so the rest of the app keeps Back.
     onGesture({ callback: (event) => {
+      if (event === GESTURE_LEFT && this.choice && this.exit) {
+        this.exit();
+        return true;
+      }
       if (!this.carousel) return false;
       if (event === GESTURE_LEFT) return this.moveSheet(1);
       if (event === GESTURE_RIGHT) return this.moveSheet(-1);
@@ -299,6 +310,11 @@ Page({
     }
     return true;
   },
+  showSheet(index) {
+    if (!this.carousel || this.sheet === index) return;
+    this.sheet = index;
+    this.paint();
+  },
   open() {
     this.choice = null;
     this.review = null;
@@ -325,6 +341,8 @@ Page({
     this.view = outcome.ok ? outcome : rehearsal.load(this.matchId);
     if (outcome.ok) {
       this.updatePeriodAlert(outcome.current, Date.now(), false);
+      if (["START_GAME", "END_FIRST_HALF", "END_FIRST_HALF_AT_LIMIT", "START_SECOND_HALF",
+        "FULL_TIME", "FULL_TIME_AT_LIMIT"].includes(action)) this.sheet = 1;
       if (action === "GOAL" || action === "DISCIPLINE") activityPulse("recorded");
       else if (action === "FINISH" || action === "EMERGENCY_FINISH") activityPulse("complete");
     }
@@ -337,6 +355,18 @@ Page({
     if (audible && !this.timeAlerts.has(mark)) activityPulse("period");
     this.timeAlerts.add(mark);
     if (stage === "limit") this.timeAlerts.add(current.clock.periodSlot + ":added");
+  },
+  watchActive(shown, active, warning, update) {
+    const { current, seq } = shown;
+    if (current.finished || !rehearsalRunning(current)) return;
+    const signature = rehearsalActions(current, Date.now(), seq).join("|");
+    this.tick = setInterval(() => {
+      if (!active()) return;
+      const now = Date.now();
+      this.updatePeriodAlert(current, now, true);
+      if (signature !== rehearsalActions(current, now, seq).join("|")) this.paint(warning);
+      else if (update) update(now);
+    }, 500);
   },
   async syncFinished(remove) {
     if (this.returnJob) return;
@@ -357,7 +387,7 @@ Page({
         },
       }),
     };
-    this.choice = null;
+    this.choice = remove ? null : "MATCH_SYNC";
     this.paint();
     let ok = false;
     try {
@@ -388,6 +418,13 @@ Page({
     if (verifiedScope) {
       rows.push({ label: stored.header.homeName + " – " + stored.header.awayName, fitText: true });
       const archived = rehearsal.inspectArchived(receipt.matchId);
+      if (archived.ok && archived.current.clock.phase === "FULL_TIME" && !warning &&
+          !this.choice && !this.returnJob) {
+        return paintFinalMatch(this.metrics, archived.header, archived.current, {
+          events: () => { if (active()) this.openMatchEvents(); },
+          sync: () => { if (active()) { this.choice = "MATCH_SYNC"; this.paint(); } },
+        });
+      }
       if (archived.ok && archived.current.clock.phase === "ABANDONED") {
         rows.push({ label: line(archived.current), color: TEXT_WARNING, fitText: true });
       }
@@ -411,78 +448,24 @@ Page({
     this.choice = event ? "TEAM_EVENT" : null;
     this.paint();
   },
-  breakReview(review) {
-    this.review = review;
-    this.choice = review ? "BREAK_REVIEW" : null;
+  openMatchEvents() {
+    const active = rehearsal.load(this.matchId);
+    this.review = { match: active.ok ? active : rehearsal.inspectArchived(this.matchId), category: null };
+    this.choice = "MATCH_EVENTS";
     this.paint();
-  },
-  paintBreakReview(shown, rows, button) {
-    const { header, current } = shown;
-    const { team, kind } = this.review;
-    const typeLabel = (type) => t(type === "GOAL" ? "breakGoals" : "breakCards");
-    const home = t("home") + " · " + header.homeName;
-    const away = t("away") + " · " + header.awayName;
-    if (!team) {
-      for (const [id, label] of [[header.homeTeamId, home], [header.awayTeamId, away]]) {
-        for (const type of ["GOAL", "CARD"]) {
-          const count = current.firstHalfEvents.filter((event) => event.teamId === id && event.kind === type).length;
-          button(typeLabel(type) + " (" + count + ") · " + label, () => this.breakReview({ team: id, kind: type, page: 0 }));
-        }
-      }
-      return;
-    }
-
-    rows.push({ label: typeLabel(kind) + " · " + (team === header.homeTeamId ? home : away), fitText: true });
-    const events = current.firstHalfEvents.filter((event) => event.teamId === team && event.kind === kind);
-    if (!events.length) rows.push({ label: t("breakNoEvents") });
-    const roster = kind === "CARD" ? teamParticipants(header, team) : [];
-    for (const event of events) {
-      const time = event.time || t("timeUnverified");
-      if (!event.discipline) rows.push({ label: time + " · " + t("goal"), fitText: true });
-      else {
-        const { sanction, kind: subject, participantId, code } = event.discipline;
-        const person = roster.find((entry) => entry.participantId === participantId);
-        const recipient = person ? participantLabel(person) : t(subject === TEAM_OFFICIAL ? "unnamedOfficial" : "unlistedPlayer");
-        rows.push({ label: time + " · " + cardLabel(sanction), fitText: true },
-          { label: recipient, fitText: true }, { label: t(code), fitText: true });
-      }
-    }
   },
   paintTeamEvent(shown, rows, button) {
     const event = this.event;
-    const { header, current } = shown;
+    const { header } = shown;
     const teamName = event.team === header.homeTeamId ? header.homeName : header.awayName;
     rows.push({ label: event.sanction ? teamName + " · " + cardLabel(event.sanction) : teamName, fitText: true });
-    const pageRows = (items, render) => {
-      items.forEach(render);
-    };
-    if (!event.sanction) {
-      if (rehearsalActions(current, Date.now(), shown.seq).includes("GOAL")) {
-        button(t("goal"), () => this.commit(shown, "GOAL", event.team), "rehearsal-goal", "primary");
-      }
-      button(cardLabel(YELLOW), () => this.teamEvent({ ...event, sanction: YELLOW }), "rehearsal-yellow", "yellow");
-      button(cardLabel(RED), () => this.teamEvent({ ...event, sanction: RED }), "rehearsal-red", "red");
-      return t("teamEvents");
-    }
-    if (!event.subject) {
-      const select = (kind, participantId = null) =>
-        this.teamEvent({ ...event, recipientPage: event.page, page: 0, subject: { kind, participantId } });
-      button(t("unnamedOfficial"), () => select(TEAM_OFFICIAL), "rehearsal-unnamed-official");
-      const roster = teamParticipants(header, event.team).filter(participantLabel);
-      pageRows(roster, (entry, i) => button(participantLabel(entry),
-        () => select(PARTICIPANT, entry.participantId), "rehearsal-participant-" + i));
-      button(t("unlistedPlayer"), () => select(PARTICIPANT), "rehearsal-unlisted-player");
-      return t("cardRecipient");
-    }
-    const { kind, participantId } = event.subject;
-    const selected = teamParticipants(header, event.team).find((entry) => entry.participantId === participantId);
-    rows.push({ label: selected ? participantLabel(selected) : t(kind === TEAM_OFFICIAL ? "unnamedOfficial" : "unlistedPlayer"),
-      fitText: true });
-    pageRows(disciplineReasons(event.sanction, kind), (code) => button(t(code),
-      () => this.commit(shown, "DISCIPLINE", event.team, {
-        ...event.subject, sanction: event.sanction, code, catalogueVersion: REHEARSAL_LAW12_VERSION,
-      }), "rehearsal-reason-" + code));
-    return t("cardReason");
+    const select = (kind, participantId = null) =>
+      this.teamEvent({ ...event, subject: { kind, participantId } });
+    button(t("unnamedOfficial"), () => select(TEAM_OFFICIAL), "rehearsal-unnamed-official");
+    teamParticipants(header, event.team).filter(participantLabel).forEach((entry, i) => button(participantLabel(entry),
+      () => select(PARTICIPANT, entry.participantId), "rehearsal-participant-" + i));
+    button(t("unlistedPlayer"), () => select(PARTICIPANT), "rehearsal-unlisted-player");
+    return t("cardRecipient");
   },
   paintCarousel(shown, rows, button, warning, lineText, halfTime) {
     const { header, current } = shown;
@@ -501,8 +484,8 @@ Page({
           } else this.commit(shown, action);
         }, "rehearsal-" + action, action === "SUSPEND_GAME" ? "caution" : ["START_GAME", "START_SECOND_HALF", "RESUME_GAME"].includes(action) ? "primary" : undefined);
       }
-      if (halfTime) button(t("breakTimeline"), () => this.breakReview({}), "rehearsal-break-timeline");
-      return t("matchControls");
+      if (halfTime) button(t("masterMatchEvents"), () => this.openMatchEvents(), "rehearsal-match-events");
+      return t("masterControls");
     }
     if (sheet === 2) {
       const cards = Array.isArray(current.cards) ? current.cards : [];
@@ -523,7 +506,7 @@ Page({
         teamButton("home", header.homeName, header.homeTeamId);
         teamButton("away", header.awayName, header.awayTeamId);
       }
-      return t("sanctions");
+      return t("masterCautions");
     }
     const ready = current.clock.phase === "READY";
     if (ready) rows.push({ label: header.homeName + " – " + header.awayName, fitText: true });
@@ -553,13 +536,15 @@ Page({
     const active = () => this.exit === exit;
     const exit = this.exit = () => {
       if (!active()) return;
-      if (choice === "BREAK_REVIEW") {
-        this.breakReview(this.review.team ? {} : null);
+      if (choice === "MATCH_EVENTS") {
+        if (this.review.category) this.review.category = null;
+        else { this.review = null; this.choice = null; }
+        this.paint();
         return;
       }
       if (choice === "TEAM_EVENT") {
         const event = this.event;
-        if (event.subject) this.teamEvent({ ...event, subject: null, page: event.recipientPage });
+        if (event.subject) this.teamEvent({ ...event, subject: null, reason: null });
         else if (event.sanction) this.teamEvent({ team: event.team, page: 0 });
         else this.teamEvent(null);
         return;
@@ -584,6 +569,33 @@ Page({
       }
       else { this.release(); back(); }
     };
+    if (choice === "MATCH_EVENTS") {
+      return paintMatchEvents(this.metrics, this.review.match, this.review.category, (category) => {
+        if (!active()) return;
+        this.review.category = category;
+        this.paint();
+      });
+    }
+    if (choice === "MATCH_SYNC") {
+      const { receipt } = readRehearsalReceipt(fs, this.matchId);
+      const verified = receipt && rehearsal.inspectArchived(this.matchId).ok;
+      if (receipt && !verified) return this.paintReceipt(receipt, warning, exit);
+      return paintMatchSync(this.metrics, {
+        message: t(verified ? "rehearsalSynchronized" : this.returnJob ? "rehearsalSending" : warning || "rehearsalComplete"),
+        detail: t("rehearsalOnly"),
+        action: t(verified ? "masterDone" : this.returnJob ? "rehearsalSending" : "masterSync"),
+        invoke: this.returnJob ? null : () => {
+          if (!active()) return;
+          if (verified) { this.choice = null; this.paint(); }
+          else this.syncFinished(false);
+        },
+        remove: verified && !this.returnJob ? () => {
+          if (!active()) return;
+          this.choice = "REMOVE";
+          this.paint();
+        } : null,
+      });
+    }
     // The local receipt outlives removal, including a partially removed
     // rehearsal whose action chain can no longer be replayed.
     if (!shown?.ok || shown.current.finished) {
@@ -598,49 +610,157 @@ Page({
     }
 
     const { header, current } = shown;
+    followRehearsal(this, shown);
+    const actions = rehearsalActions(current, Date.now(), shown.seq);
     const halfTime = current.clock.phase === "HALF_TIME";
     const preGame = current.clock.phase === "READY" && !current.kickoffTeamId;
+    const guarded = (act) => (...args) => { if (active()) act(...args); };
+    const choose = (next) => { this.choice = next; this.paint(); };
+    if (choice === "TOSS") {
+      return paintCoinToss(this.metrics, header, [
+        guarded(() => this.commit(shown, "SELECT_KICKOFF", header.homeTeamId)),
+        guarded(() => this.commit(shown, "SELECT_KICKOFF", header.awayTeamId)),
+      ]);
+    }
+    if (choice === "INCIDENTS") {
+      masterTitle(this.metrics, t("masterIncident"), this.metrics.round ? 26.4 : 25.2);
+      masterText(this.metrics, 175, 72, t("recordingUnavailable"), 30);
+      return;
+    }
+    if (choice === "WARMUP") {
+      const m = this.metrics;
+      const started = this.warmupStarted;
+      const elapsed = () => this.warmupElapsed + (started == null ? 0 : Math.max(0, Date.now() - started));
+      paintBase(m);
+      trainingCaption(m, t("warmup"));
+      const node = trainingStageLine(m, 116, 101, warmupFace(elapsed()), 80, { mono: true });
+      trainingAction(m, 282, 68, t(started == null ? "warmupStart" : "warmupStop"), guarded(() => {
+        this.warmupElapsed = elapsed();
+        this.warmupStarted = started == null ? Date.now() : null;
+        this.paint();
+      }));
+      if (started != null) this.tick = setInterval(() => {
+        if (active()) setWidgetText(node, warmupFace(elapsed()));
+      }, 500);
+      return;
+    }
+    if (choice === "TEAM_EVENT" && !this.event.sanction) {
+      const { team } = this.event;
+      const discipline = actions.includes("DISCIPLINE");
+      return paintMatchSelector(this.metrics, [
+        { name: "sub" },
+        { name: "red", action: discipline ? guarded(() => this.teamEvent({ ...this.event, sanction: RED })) : null },
+        { name: "yellow", action: discipline ? guarded(() => this.teamEvent({ ...this.event, sanction: YELLOW })) : null },
+        { name: "goal", action: actions.includes("GOAL") ? guarded(() => this.commit(shown, "GOAL", team)) : null },
+      ]);
+    }
+    if (choice === "TEAM_EVENT" && this.event.subject) {
+      const m = this.metrics;
+      const { team, sanction, subject, reason } = this.event;
+      const codes = disciplineReasons(sanction, subject.kind);
+      const person = teamParticipants(header, team).find(({ participantId }) => participantId === subject.participantId);
+      const recipient = person ? participantLabel(person) : t(subject.kind === PARTICIPANT ? "unlistedPlayer" : "unnamedOfficial");
+      const side = team === header.homeTeamId ? header.homeName : header.awayName;
+      masterTitle(m, t("masterReason"), 22.4);
+      masterText(m, 101, 34, side + " · " + recipient, 20, { color: MASTER_SECONDARY });
+      masterText(m, 135, 32, cardLabel(sanction), 18, { color: sanction === YELLOW ? MASTER_YELLOW_CARD : MASTER_RED_CARD });
+      masterRows(m, 171, codes.map((code) => ({
+        label: t(code), color: code === reason ? ACCENT : undefined,
+        action: guarded(() => this.teamEvent({ ...this.event, reason: code })),
+      })), { bottom: 337, rowHeight: 55 });
+      const footer = masterSplit(m, 348, 58, 1);
+      masterAction(m, 348, 58, t("masterSkip"), 24, null, { box: footer[0] });
+      masterAction(m, 348, 58, t("masterSave"), 24,
+        codes.includes(reason) ? guarded(() => this.commit(shown, "DISCIPLINE", team, {
+          ...subject, sanction, code: reason, catalogueVersion: REHEARSAL_LAW12_VERSION,
+        })) : null, { box: footer[1] });
+      return;
+    }
+    if (!choice && !this.listening && !this.voiceNote && !this.returnJob) {
+      if (preGame) {
+        return paintPreMatch(this.metrics, header, {
+          incident: guarded(() => choose("INCIDENTS")),
+          warmup: guarded(() => choose("WARMUP")),
+          kickoff: guarded(() => choose("TOSS")),
+        }, warning || "rehearsalOnly");
+      }
+      if (current.clock.phase === "READY") {
+        this.carousel = true;
+        if (this.sheet === 1) return paintStartMatch(this.metrics, header, current,
+          actions.includes("START_GAME") ? guarded(() => choose("START_GAME")) : null, warning);
+      }
+      if (halfTime && this.sheet === 1) {
+        this.carousel = true;
+        const face = () => rehearsalBreakFace(current, Date.now());
+        const node = paintHalfTime(this.metrics, face() || t("timeUnverified"), {
+          start: actions.includes("START_SECOND_HALF") ? guarded(() => this.commit(shown, "START_SECOND_HALF")) : null,
+          events: guarded(() => this.openMatchEvents()),
+          clock: t("breakMatchClock") + " · " + (rehearsalFace(current, current.at) || t("timeUnverified")),
+          warning,
+        });
+        if (face() !== "00:00") this.tick = setInterval(() => {
+          if (!active()) return;
+          const next = face();
+          setWidgetText(node, next || t("timeUnverified"));
+          if (next === "00:00") this.stopTick();
+        }, 500);
+        return;
+      }
+      if (current.clock.phase === "FULL_TIME") {
+        if (current.finished) {
+          return paintFinalMatch(this.metrics, header, current, {
+            events: guarded(() => this.openMatchEvents()), sync: guarded(() => choose("MATCH_SYNC")), warning,
+          });
+        }
+        this.carousel = true;
+        if (this.sheet === 1) return paintMatchDecision(this.metrics, header, current,
+          actions.includes("FINISH") ? guarded(() => choose("FINISH")) : null, warning);
+      }
+      const stage = rehearsalClockStage(current, Date.now());
+      if (this.sheet === 2 && !current.finished && !halfTime && !["limit", "unverified"].includes(stage)) {
+        this.carousel = true;
+        const recent = current.lastDiscipline?.discipline;
+        paintCautions(this.metrics, header, current, {
+          select: actions.includes("DISCIPLINE") || actions.includes("GOAL") ?
+            [header.homeTeamId, header.awayTeamId].map((team) => guarded(() => this.teamEvent({ team }))) : [],
+          swipeTo: guarded((index) => this.showSheet(index)),
+          recent: recent ? t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code) : null,
+        });
+        this.watchActive(shown, active, warning);
+        return;
+      }
+      if (this.sheet === 1 && current.clock.phase !== "ABANDONED" && !preGame &&
+          !["unverified", "limit"].includes(stage)) {
+        this.carousel = true;
+        const face = () => rehearsalFace(current, Date.now()) || t("timeUnverified");
+        const canRecord = actions.includes("GOAL") || actions.includes("DISCIPLINE");
+        const nodes = paintMatchRun(this.metrics, header, current, {
+          phase: t(phases[current.clock.phase]), face: face(), condition: conditionLine(), warning,
+          select: canRecord ? [header.homeTeamId, header.awayTeamId].map((team) =>
+            guarded(() => this.teamEvent({ team, page: 0 }))) : [],
+          swipeTo: guarded((index) => this.showSheet(index)),
+        });
+        this.conditionNode = nodes.metrics;
+        this.conditionText = conditionLine;
+        this.startCondition();
+        this.watchActive(shown, active, warning, () => {
+          if (!setWidgetText(nodes.clock, face())) this.paint(warning);
+        });
+        return;
+      }
+    }
     let title = t(preGame ? "preGame" : halfTime ? "halfTime" : "liveMatch");
     const teams = header.homeName + " – " + header.awayName;
     const button = (label, action, name, fill) => rows.push({
       label, name, fill, action: () => { if (active()) action(); },
     });
-    const choose = (next) => { this.choice = next; this.paint(); };
     let node = null;
     let breakNode = null;
     let previous = line(current);
     const breakLine = (face) => t("breakRemaining") + " · " + (face || t("timeUnverified"));
     const breakFace = halfTime ? rehearsalBreakFace(current, Date.now()) : null;
     let previousBreak = halfTime ? breakLine(breakFace) : null;
-    const showBreak = () => rows.push({ label: previousBreak, onText: (widget) => { breakNode = widget; this.breakNode = widget; } });
-    if (choice === "TOSS") {
-      title = t("coin");
-      rows.push({ label: t("kickoffAsk"), fitText: true });
-      button(header.homeName, () => this.commit(shown, "SELECT_KICKOFF", header.homeTeamId), "rehearsal-toss-home");
-      button(header.awayName, () => this.commit(shown, "SELECT_KICKOFF", header.awayTeamId), "rehearsal-toss-away");
-    } else if (choice === "WARMUP") {
-      title = t("warmup");
-      const start = this.warmupStarted;
-      const elapsed = () => this.warmupElapsed + (start == null ? 0 : Math.max(0, Date.now() - start));
-      previous = warmupFace(elapsed());
-      rows.push({ label: t("warmupBody"), fitText: true });
-      rows.push({ label: previous, onText: (widget) => { node = widget; } });
-      button(t(start == null ? "warmupStart" : "warmupStop"), () => {
-        this.warmupElapsed = elapsed();
-        this.warmupStarted = start == null ? Date.now() : null;
-        this.paint();
-      }, "rehearsal-warmup-toggle");
-      if (start != null) {
-        this.tick = setInterval(() => {
-          if (!active()) return;
-          const next = warmupFace(elapsed());
-          if (next !== previous && setWidgetText(node, next)) previous = next;
-        }, 500);
-      }
-    } else if (choice === "INCIDENTS") {
-      title = t("preGameIncidents");
-      rows.push({ label: t("recordingUnavailable"), color: TEXT_WARNING, fitText: true });
-    } else if (this.listening) {
+    if (this.listening) {
       title = t("voiceListening");
       rows.push({ label: t("voiceSpeak"), fitText: true });
     } else if (choice === "VOICE_CARD" && this.voiceDraft) {
@@ -671,9 +791,6 @@ Page({
       button(t("kickOff"), () => choose("TOSS"), "rehearsal-toss");
     } else if (choice === "TEAM_EVENT") {
       title = this.paintTeamEvent(shown, rows, button);
-    } else if (choice === "BREAK_REVIEW") {
-      showBreak();
-      this.paintBreakReview(shown, rows, button);
     } else if (choice) {
       rows.push({ label: t(choice === "EMERGENCY_FINISH" ? "emergencyConfirm" : "confirmStep") +
         (choice === "EMERGENCY_FINISH" ? "" : " " + t(labels[choice])), fitText: true });
@@ -688,10 +805,23 @@ Page({
       if (this.returnJob) rows.push({ label: t("rehearsalSending"), fitText: true });
       else button(t("rehearsalSync"), () => this.syncFinished(false), "rehearsal-sync", "primary");
     }
-    button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT", "BREAK_REVIEW"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
-    followRehearsal(this, shown);
+    button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
     const heading = title;
-    if (choice === "TEAM_EVENT" || choice === "BREAK_REVIEW" || (this.carousel && this.sheet === 2)) {
+    if (this.carousel && this.sheet === 0 && !halfTime) {
+      const m = this.metrics;
+      const showStatus = current.clock.phase.includes("PAUSED") || current.clock.phase.includes("SUSPENDED") ||
+        rehearsalClockStage(current, Date.now()) === "unverified";
+      masterTitle(m, t("masterControls"), 22);
+      if (showStatus) masterText(m, 103, 37, line(current), 19, { color: TEXT_WARNING });
+      const controls = rows.filter((row) => row.action && row.name !== "rehearsal-back");
+      masterRows(m, showStatus ? 146 : 116, controls.map((row) => ({ ...row, size: 34 })), {
+        rowHeight: 72, bottom: 395,
+      });
+      matchDots(this.metrics, 0, guarded((index) => this.showSheet(index)));
+      this.watchActive(shown, active, warning);
+      return;
+    }
+    if (choice === "TEAM_EVENT" || (this.carousel && this.sheet === 2)) {
       this.attachCondition(rows, heading);
       scrollList(this.metrics, heading, rows, 1);
     } else stack(this.metrics, this.attachCondition(rows, heading), rows);
@@ -710,17 +840,12 @@ Page({
           this.tick = null;
         }
       }, 500);
-    } else if (!current.finished && rehearsalRunning(current)) {
-      const signature = rehearsalActions(current, Date.now(), shown.seq).join("|");
-      this.tick = setInterval(() => {
-        if (!active()) return;
-        const now = Date.now();
-        this.updatePeriodAlert(current, now, true);
-        if (signature !== rehearsalActions(current, now, shown.seq).join("|")) return this.paint(warning);
+    } else {
+      this.watchActive(shown, active, warning, () => {
         if (choice || !node) return;
         const next = line(current);
         if (next !== previous && setWidgetText(node, next)) previous = next;
-      }, 500);
+      });
     }
     if (this.conditionNode) this.startCondition();
   },

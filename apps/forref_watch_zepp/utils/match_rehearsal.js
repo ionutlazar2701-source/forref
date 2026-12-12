@@ -85,12 +85,11 @@ function reduce(current, step, header, replay = false) {
   if (!clock || (!legacyStart && !actions(current).includes(capAction || step.action))) return null;
   if (step.action !== "DISCIPLINE" && step.discipline !== undefined) return null;
   const next = { ...current, clock, at: step.at };
-  const firstHalf = clock.phase === Phase.FIRST_HALF_RUNNING || clock.phase === Phase.FIRST_HALF_PAUSED ||
-    clock.phase === Phase.FIRST_HALF_SUSPENDED;
-  const addFirstHalfEvent = (kind, discipline) => {
-    if (!firstHalf) return;
-    next.firstHalfEvents = [...current.firstHalfEvents, {
-      kind, teamId: step.team, time: displayText(present(clock, step.at)), discipline,
+  const projectEvent = (kind, discipline) => {
+    const inPeriod = /^(FIRST|SECOND)_HALF_(RUNNING|PAUSED|SUSPENDED)$/.test(clock.phase);
+    const time = inPeriod ? displayText(present(clock, step.at)) : null;
+    next.events = [...current.events, {
+      kind, teamId: step.team, time, discipline, period: inPeriod ? clock.periodSlot : null, seq: step.seq,
     }];
   };
   if (step.action === "SELECT_KICKOFF") {
@@ -100,7 +99,7 @@ function reduce(current, step, header, replay = false) {
     if (step.team === header.homeTeamId) next.home++;
     else if (step.team === header.awayTeamId) next.away++;
     else return null;
-    addFirstHalfEvent("GOAL", null);
+    projectEvent("GOAL", null);
   } else if (step.action === "DISCIPLINE") {
     const discipline = validateDiscipline(header, step.team, step.discipline);
     if (!discipline) return null;
@@ -108,7 +107,7 @@ function reduce(current, step, header, replay = false) {
     next.cards = [...(current.cards || []), {
       discipline, teamId: step.team, time: displayText(present(clock, step.at)) || "",
     }];
-    addFirstHalfEvent("CARD", discipline);
+    projectEvent("CARD", discipline);
   } else {
     if (step.team !== null) return null;
     if (step.action === "FINISH") next.finished = true;
@@ -168,7 +167,7 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       let current = {
         clock: { ...freshSession(), engine: "utc_segment", halfLimitMs: header.halfDurationMs },
         home: 0, away: 0, at: 0, finished: false, kickoffTeamId: null, lastDiscipline: null,
-        cards: [], firstHalfEvents: [], breakStartedAt: null,
+        cards: [], events: [], breakStartedAt: null,
       };
       for (let index = 0; index < matches.length; index++) {
         const seq = index + 1;
