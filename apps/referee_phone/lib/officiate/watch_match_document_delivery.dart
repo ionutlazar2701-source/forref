@@ -47,6 +47,15 @@ final class WatchMatchDocumentDelivery {
           offer.associationId != pair.associationId ||
           _clock.elapsed >= offer.until);
 
+  bool hasActiveOffer(String matchId) {
+    final offer = _offers[matchId];
+    if (offer == null || _clock.elapsed >= offer.until) return false;
+    return pairing.readVerifiedAssociation()?.associationId ==
+        offer.associationId;
+  }
+
+  void withdrawOffer(String matchId) => _offers.remove(matchId);
+
   /// Called only by the explicit phone selection action.
   Future<String> offer(String matchId) async {
     final pair = pairing.readVerifiedAssociation();
@@ -66,6 +75,8 @@ final class WatchMatchDocumentDelivery {
         return 'match';
       }
       final issued = await database.readIssuedMatchDocument(matchId);
+      final preparation = await database.readPreparation(matchId);
+      if (issued == null && preparation?.confirmed == false) return 'match';
       if (issued != null &&
           (issued.genesis.writerInstallationId != pair.watchInstallationId ||
               issued.genesis.principalId != principalId)) {

@@ -8,6 +8,10 @@ import 'package:referee_phone/infrastructure/temporal/phone_temporal_evidence_st
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 
+import 'account/account_store.dart';
+import 'account/mobile_account.dart';
+import 'training/training_store.dart';
+
 class AppScope extends InheritedWidget {
   const AppScope({
     super.key,
@@ -19,6 +23,8 @@ class AppScope extends InheritedWidget {
     this.temporalEvidence,
     this.storageRoot,
     required this.sync,
+    this.account,
+    this.presentation = const MobilePresentation(),
     required super.child,
   });
 
@@ -42,6 +48,13 @@ class AppScope extends InheritedWidget {
 
   /// Pairing and match sync. Settings does not own this.
   final WatchSyncCoordinator sync;
+  TrainingStore? get trainingStore {
+    final root = storageRoot;
+    return sync.trainingStore ?? (root == null ? null : TrainingStore(root));
+  }
+
+  final MobileAccount? account;
+  final MobilePresentation presentation;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -58,5 +71,7 @@ class AppScope extends InheritedWidget {
       oldWidget.matchCaptureContext != matchCaptureContext ||
       oldWidget.temporalEvidence != temporalEvidence ||
       oldWidget.storageRoot?.path != storageRoot?.path ||
-      !identical(oldWidget.sync, sync);
+      !identical(oldWidget.sync, sync) ||
+      !identical(oldWidget.account, account) ||
+      oldWidget.presentation != presentation;
 }

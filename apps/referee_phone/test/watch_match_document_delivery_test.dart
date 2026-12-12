@@ -15,6 +15,7 @@ import 'package:referee_phone/officiate/minimal_watch_association.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 import 'package:referee_phone/officiate/watch_transport_gateway.dart';
+import 'package:referee_phone/training/training_session.dart';
 import 'package:uuid/uuid.dart';
 
 const phone = '11111111-1111-4111-8111-111111111111';
@@ -131,6 +132,7 @@ void main() {
     await sync.restore();
     final match = await draft('Emergency', 30);
     expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    expect((await post(packet(matchId: match.matchId)))['disposition'], 'prepared');
     final issued = (await db.readIssuedMatchDocument(match.matchId))!;
     final header = parseAssignmentEnvelopeV2(issued.headerCanonical).document!;
     final steps = <String>[];
@@ -175,6 +177,42 @@ void main() {
     expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
     expect(await composition.boundary.durableStore.readCommittedForMatch(match.matchId),
         isEmpty);
+  });
+
+  test('publishes match updates for offers and issuance and scopes training receipts to the paired watch',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final match = await draft('Queued', 45);
+    var matchUpdates = 0;
+    sync.matchUpdates.addListener(() => matchUpdates++);
+    expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    expect(matchUpdates, 1);
+    expect((await post(packet()))['matches'], hasLength(1));
+    expect(matchUpdates, 1);
+    expect((await post(packet(matchId: match.matchId)))['disposition'], 'prepared');
+    expect(matchUpdates, 2);
+
+    final plan = {
+      'schema': trainingPlanSchema,
+      'planId': const Uuid().v4(),
+      'revision': 1,
+      'name': 'Warm-up',
+      'blocks': [
+        {'id': const Uuid().v4(), 'role': 'work', 'name': 'Jog', 'durationMs': 60000},
+      ],
+    };
+    const start = 1700000000000;
+    final executionId = const Uuid().v4();
+    final execution = endTraining(startTraining(plan, executionId, start)!,
+        start + 60000, 'completed')!;
+    final request = {...packet(), 'operation': 'training.result.push', 'execution': execution};
+    final reply = await post(request);
+    expect(reply['requestId'], request['requestId']);
+    expect(sync.currentTrainingReceipt?.executionId, executionId);
+    expect(await sync.unpairVisualWatch(association), isTrue);
+    expect(sync.currentTrainingReceipt, isNull);
+    expect(sync.trainingStore!.readExecutions().single['executionId'], executionId);
   });
 
   test('explicit A45/B35/C30 offers and exact local loopback delivery',

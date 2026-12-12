@@ -87,6 +87,12 @@ export function clearDigits() {
   drop(digitOwned);
 }
 
+export function drawScreenWidget(kind, properties) {
+  const node = hmUI.createWidget(kind, properties);
+  shellOwned.push(node);
+  return node;
+}
+
 export function paintBase(m) {
   shellOwned.push(
     hmUI.createWidget(hmUI.widget.FILL_RECT, {
@@ -103,11 +109,14 @@ export function setWidgetText(node, value) {
   if (!node || typeof node.setProperty !== "function" || !hmUI.prop || hmUI.prop.TEXT == null) {
     return false;
   }
-  node.setProperty(hmUI.prop.TEXT, value);
-  return true;
+  try {
+    return node.setProperty(hmUI.prop.TEXT, value) !== false;
+  } catch {
+    return false;
+  }
 }
 
-export function textAt(x, y, w, h, value, size, color, digits) {
+export function textAt(x, y, w, h, value, size, color, digits, font) {
   const node = hmUI.createWidget(hmUI.widget.TEXT, {
     x: x,
     y: y,
@@ -116,6 +125,7 @@ export function textAt(x, y, w, h, value, size, color, digits) {
     color: color || TEXT_PRIMARY,
     text: value,
     text_size: size,
+    ...(font ? { font } : {}),
     align_h: hmUI.align.CENTER_H,
     align_v: hmUI.align.CENTER_V,
     text_style: hmUI.text_style.WRAP,
@@ -179,7 +189,7 @@ export function zoneButton(x, y, w, h, onClick, name, info, label) {
     color: label ? label.color : TEXT_PRIMARY,
     text: label ? label.text : "",
     text_size: label ? label.size : 16,
-    ...(label ? { font: label.font, text_w: w - 32 } : {}),
+    ...(label ? { font: label.font, text_w: w - (label.inset ?? 32) } : {}),
     click_func: onClick,
   });
   shellOwned.push(node);

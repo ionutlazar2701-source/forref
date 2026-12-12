@@ -120,7 +120,7 @@ test("the app canvas is exact black and the old full-screen navy is gone", () =>
     assert.equal(source.includes("0x071d33"), false, path);
     assert.equal(source.includes("0x0b2d5b"), false, path);
     assert.equal(/0x[0-9a-fA-F]{3,8}/.test(source), false, path);
-    assert.equal(source.includes("stack(") || source.includes("scrollList(") || source.includes("paintBase("), true, path);
+    assert.equal(["stack(", "scrollList(", "paintBase(", "trainingStatus("].some((helper) => source.includes(helper)), true, path);
   }
 });
 
@@ -174,7 +174,7 @@ test("the manifest still has the current routes and each one paints through the 
   assert.equal(appJson.app.version.code, 134);
   for (const route of ROUTES) {
     const source = readFileSync(new URL("../" + route + ".js", import.meta.url), "utf8");
-    assert.equal(source.includes("stack(") || source.includes("scrollList(") || source.includes("paintBase("), true, route);
+    assert.equal(["stack(", "scrollList(", "paintBase(", "trainingStatus("].some((helper) => source.includes(helper)), true, route);
   }
 });
 

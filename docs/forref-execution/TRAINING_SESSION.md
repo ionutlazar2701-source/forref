@@ -1,5 +1,8 @@
 # Training session
 
+This report records the original 1.0.129 preview. For the current Watch controls,
+timing evidence, and synchronization behavior, see [Watch Training Experience](WATCH_TRAINING_EXPERIENCE.md).
+
 Mobile plans. The watch executes. Mobile analyzes. A training session is not a match, does not use the match clock, and does not write Match Memory.
 
 The phone keeps plans and imported results in its own files under the app support directory. The watch keeps plans and executions in its own files. An execution stores the plan name, revision, hash, and expanded steps, so a later edit of the plan does not rewrite a finished session.

@@ -196,6 +196,7 @@ extension MatchDocumentStorage on LocalMatchDatabase {
             if (match == null ||
                 match.matchId != matchId ||
                 !_preparedSportingBaseline(match) ||
+                (await readPreparation(matchId))?.confirmed == false ||
                 rules == null) {
               throw ConfigurationFrozen('document-configuration');
             }

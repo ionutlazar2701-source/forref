@@ -1,10 +1,11 @@
 import { push } from "@zos/router";
-import { bindBack, clear, logDevice, scrollList, stack } from "../../../utils/chrome";
+import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
 import { afterPaint } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
-import { formatTrainingClock, plannedDurationMs, projectTraining } from "../../../utils/training_session";
+import { paintPreparedPlans, trainingPlanDuration } from "../../../utils/training_list";
 import { trainingInventory } from "../../../utils/training_store";
 import { TEXT_WARNING } from "../../../utils/theme";
+import { trainingStatus } from "../../../utils/training_surface";
 
 Page({
   onInit() { this._needsRefresh = false; },
@@ -12,7 +13,7 @@ Page({
     this._metrics = logDevice("train");
     bindBack(false);
     clear();
-    stack(this._metrics, t("trainTitle"), [{ label: t("listLoading") }]);
+    stack(this._metrics, t("trainListTitle"), [{ label: t("listLoading") }]);
     this.load();
   },
   onShow() {
@@ -32,28 +33,33 @@ Page({
   },
   paint({ plans, executions }) {
     clear();
-    const rows = [];
     if (!plans.ok || !executions.ok || plans.unreadable || executions.unreadable) {
-      rows.push({ label: t("trainUnreadable"), color: TEXT_WARNING });
+      trainingStatus(this._metrics, t("trainListTitle"), t("trainStorageUnavailable"), t("trainRecoveryRequired"));
+      return;
     }
-    const open = (executions.items || []).filter((item) => !item.end && projectTraining(item, Date.now()).ok);
-    if (open.length) {
-      const latest = open.sort((left, right) => right.startedAtUtc - left.startedAtUtc)[0];
-      rows.push({
-        label: t("trainResume") + " · " + latest.planName,
-        name: "train-resume",
-        action: () => push({ url: "page/gt/train-live/index.page", params: JSON.stringify({ executionId: latest.executionId }) }),
-      });
-    }
-    const items = plans.ok ? plans.items : [];
-    items.forEach((plan, index) => {
-      rows.push({
-        label: plan.name + " · " + formatTrainingClock(plannedDurationMs(plan)),
-        name: "train-plan-" + index,
-        action: () => push({ url: "page/gt/train-warm/index.page", params: JSON.stringify({ planId: plan.planId }) }),
-      });
+    const route = (page, params) => () => push({
+      url: "page/gt/" + page + "/index.page", params: JSON.stringify(params),
     });
-    if (!items.length) rows.push({ label: t("trainEmpty") });
-    scrollList(this._metrics, t("trainTitle"), rows, 0);
+    const executionsNewest = executions.items.slice().sort((a, b) => b.startedAtUtc - a.startedAtUtc);
+    const open = executionsNewest.filter((item) => !item.end);
+    if (open.length > 1) {
+      stack(this._metrics, t("trainListTitle"), [{ label: t("trainUncertain"), color: TEXT_WARNING }]);
+      return;
+    }
+    const rows = executionsNewest.map((item) => ({
+      label: item.planName,
+      detail: t(!item.end ? "trainInProgress" : item.end.reason === "completed" ? "trainComplete" : "trainEndedEarly"),
+      action: route(item.end ? "train-done" : "train-live", { executionId: item.executionId }),
+    }));
+    for (const plan of plans.items) {
+      if (executionsNewest.some((item) => item.planId === plan.planId)) continue;
+      rows.push({ label: plan.name, detail: trainingPlanDuration(plan) + " · " + t("trainPlanned"),
+        action: route("train-warm", { planId: plan.planId }) });
+    }
+    if (!rows.length) {
+      trainingStatus(this._metrics, t("trainListTitle"), t("trainNoPlans"), t("trainPrepareOnPhone"));
+      return;
+    }
+    paintPreparedPlans(this._metrics, t("trainListTitle"), rows);
   },
 });

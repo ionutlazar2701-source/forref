@@ -39,3 +39,16 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  fonts:
+    - family: FORREFOverviewInter
+      fonts:
+        - asset: assets/performance/inter-regular.ttf
+          weight: 400
+        - asset: assets/performance/inter-semibold.ttf
+          weight: 600
+        - asset: assets/performance/inter-bold.ttf
+          weight: 700
+    - family: FORREFOverviewMono
+      fonts:
+        - asset: assets/performance/roboto-mono.ttf
+          weight: 500

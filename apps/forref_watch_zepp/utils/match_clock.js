@@ -2,14 +2,15 @@
 // Elapsed comes from injected UTC observations. A UI callback must not add one second.
 // 45:00 and 90:00 are display marks. They never end a period.
 
+import { SEGMENT_MAX_MS, utcSegmentFault } from "./utc_segment.js";
+export { SEGMENT_MAX_MS } from "./utc_segment.js";
+
 export const REGULATION_HALF_MS = 45 * 60 * 1000;
 export const MAX_SAME_SESSION_GAP_MS = 120 * 1000;
 // Sampler engine only. A healthy utc_segment anchor is not invalidated by sleep.
 // Anything longer than this, on the sampler path, is a gap and must not be shown
 // as precise elapsed time.
 export const DISPLAY_CONTINUITY_MS = 2500;
-// Diagnostic bound for one open UTC segment. Not a football rule.
-export const SEGMENT_MAX_MS = 6 * 60 * 60 * 1000;
 export const JOURNAL_LIMIT = 30;
 
 export const Phase = {
@@ -181,17 +182,10 @@ export function gateSegment(session, utc, epoch) {
   if (!isRunning(session.phase) || session.trust === Trust.UNVERIFIED) {
     return { ok: true, session: session, reason: "HELD" };
   }
-  if (session.openStartUtc == null || utc == null) {
-    const failed = failClosed(cloneSession(session), session.lastUtc, "CLOCK_UNAVAILABLE");
-    return { ok: false, session: failed.session, reason: "CLOCK_UNAVAILABLE" };
-  }
-  if (utc < session.openStartUtc || (session.lastUtc != null && utc < session.lastUtc)) {
-    const failed = failClosed(cloneSession(session), session.lastUtc, "BACKWARD");
-    return { ok: false, session: failed.session, reason: "BACKWARD" };
-  }
-  if (utc - session.openStartUtc > SEGMENT_MAX_MS) {
-    const failed = failClosed(cloneSession(session), session.lastUtc, "SEGMENT_OUTSIDE_WINDOW");
-    return { ok: false, session: failed.session, reason: "SEGMENT_OUTSIDE_WINDOW" };
+  const reason = utcSegmentFault(session.openStartUtc, session.lastUtc, utc);
+  if (reason) {
+    const failed = failClosed(cloneSession(session), session.lastUtc, reason);
+    return { ok: false, session: failed.session, reason };
   }
   const next = cloneSession(session);
   // A new process id is not a civil-time correction. The persisted UTC anchor

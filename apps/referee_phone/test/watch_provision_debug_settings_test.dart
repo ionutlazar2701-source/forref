@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_core/match_core.dart';
-import 'package:referee_phone/app.dart';
+import 'package:referee_phone/features/settings/watch_provision_debug_section.dart';
+import 'package:referee_phone/l10n/app_localizations.dart';
+import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/competition_rules/phone_match_capture_context.dart';
@@ -60,8 +62,8 @@ void main() {
         .readAsStringSync();
     final release =
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-    expect(settings,
-        contains('if (kDebugMode) const WatchProvisionDebugSection()'));
+    expect(settings, isNot(contains('WatchProvisionDebugSection')));
+    expect(settings, contains('const MyAccountPage()'));
     expect(
         section, contains('if (!kDebugMode) return const SizedBox.shrink()'));
     expect(section, contains('bridge.start(match.matchId)'));
@@ -90,21 +92,33 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
+    final sync = WatchSyncCoordinator();
+    final locale = ValueNotifier<Locale?>(const Locale('en'));
+    addTearDown(() async {
+      await sync.close();
+      locale.dispose();
+    });
     await tester.pumpWidget(
-      RefereeApp(
+      AppScope(
         database: db,
+        locale: locale,
+        sync: sync,
         matchApplication: composition.boundary,
         captureIdentity: identity,
         matchCaptureContext: matchCaptureContext,
         temporalEvidence: evidence,
         storageRoot: temp,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+              body: ListView(children: const [WatchProvisionDebugSection()])),
+        ),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
 
     expect(find.text('Watch provision'), findsOneWidget);
     expect(find.text('Watch installation UUID'), findsOneWidget);
@@ -117,7 +131,6 @@ void main() {
     expect(find.text('Read enroll'), findsOneWidget);
     expect(find.text('Connect Watch'), findsOneWidget);
 
-    final sync = AppScope.of(tester.element(find.text('Connect Watch'))).sync;
     sync.provisionPort = 0;
     expect(await tester.runAsync(sync.startVisualPairing), isTrue);
     final visual = sync.visualPairing!;

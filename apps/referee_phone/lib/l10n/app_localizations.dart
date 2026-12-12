@@ -881,7 +881,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchDocumentOffered.
   ///
   /// In en, this message translates to:
-  /// **'Offer open for five minutes. Find it in Match Docs on the watch.'**
+  /// **'Offer open for five minutes. Run Sync from Watch Home.'**
   String get watchDocumentOffered;
 
   /// No description provided for @watchDocumentAssociation.
@@ -1217,7 +1217,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainingNew.
   ///
   /// In en, this message translates to:
-  /// **'New plan'**
+  /// **'New Training'**
   String get trainingNew;
 
   /// No description provided for @trainingTemplate.
@@ -1331,7 +1331,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainingSend.
   ///
   /// In en, this message translates to:
-  /// **'Send to watch'**
+  /// **'Queue for Watch Sync'**
   String get trainingSend;
 
   /// No description provided for @trainingStored.
@@ -1343,7 +1343,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainingWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Open Train on the watch. This screen confirms when the plan is stored.'**
+  /// **'Run Sync from Watch Home. Storage is confirmed here when the watch reports it.'**
   String get trainingWaiting;
 
   /// No description provided for @trainingNotPaired.
@@ -1495,6 +1495,3859 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Synchronized from the watch'**
   String get trainingSyncedFromWatch;
+
+  /// No description provided for @matchDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Match details'**
+  String get matchDetails;
+
+  /// No description provided for @upcomingMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming matches'**
+  String get upcomingMatches;
+
+  /// No description provided for @recordedMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded matches'**
+  String get recordedMatches;
+
+  /// No description provided for @searchMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Search teams, competition or venue'**
+  String get searchMatches;
+
+  /// No description provided for @noMatchingFixtures.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches match these filters'**
+  String get noMatchingFixtures;
+
+  /// No description provided for @allMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'All matches'**
+  String get allMatches;
+
+  /// No description provided for @dataUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get dataUnavailable;
+
+  /// No description provided for @dataUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Data could not be verified'**
+  String get dataUncertain;
+
+  /// No description provided for @matchLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Match information could not be loaded'**
+  String get matchLoadError;
+
+  /// No description provided for @matchNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Match not found'**
+  String get matchNotFound;
+
+  /// No description provided for @retryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retryAction;
+
+  /// No description provided for @matchFixture.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixture'**
+  String get matchFixture;
+
+  /// No description provided for @matchKickoffTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled kick-off'**
+  String get matchKickoffTime;
+
+  /// No description provided for @matchAbbreviation.
+  ///
+  /// In en, this message translates to:
+  /// **'Abbreviation'**
+  String get matchAbbreviation;
+
+  /// No description provided for @matchPrimaryKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary kit'**
+  String get matchPrimaryKit;
+
+  /// No description provided for @matchSecondaryKit.
+  ///
+  /// In en, this message translates to:
+  /// **'Secondary kit'**
+  String get matchSecondaryKit;
+
+  /// No description provided for @matchColourHex.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour (RRGGBB)'**
+  String get matchColourHex;
+
+  /// No description provided for @matchRuleset.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruleset'**
+  String get matchRuleset;
+
+  /// No description provided for @matchExtraTimeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra time required'**
+  String get matchExtraTimeRequired;
+
+  /// No description provided for @matchExtraTimeLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra-time half length (minutes)'**
+  String get matchExtraTimeLength;
+
+  /// No description provided for @matchExtraTimeLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra-time duration is stored on the phone. The current Watch document carries the regulation duration.'**
+  String get matchExtraTimeLocal;
+
+  /// No description provided for @matchUnknownFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra-time decision unresolved'**
+  String get matchUnknownFormat;
+
+  /// No description provided for @matchUnknownRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruleset unavailable or unsupported'**
+  String get matchUnknownRules;
+
+  /// No description provided for @matchCrew.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee crew'**
+  String get matchCrew;
+
+  /// No description provided for @matchMyRole.
+  ///
+  /// In en, this message translates to:
+  /// **'My role'**
+  String get matchMyRole;
+
+  /// No description provided for @matchSelectMyself.
+  ///
+  /// In en, this message translates to:
+  /// **'Select myself'**
+  String get matchSelectMyself;
+
+  /// No description provided for @matchProfileName.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile name'**
+  String get matchProfileName;
+
+  /// No description provided for @matchTeamLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Team Library'**
+  String get matchTeamLibrary;
+
+  /// No description provided for @matchUseLibraryTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Select team from library'**
+  String get matchUseLibraryTeam;
+
+  /// No description provided for @matchSaveLibraryTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Save team to library'**
+  String get matchSaveLibraryTeam;
+
+  /// No description provided for @matchLibrarySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Team saved to library'**
+  String get matchLibrarySaved;
+
+  /// No description provided for @matchLibraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved teams yet'**
+  String get matchLibraryEmpty;
+
+  /// No description provided for @matchLibraryPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Select library player'**
+  String get matchLibraryPlayer;
+
+  /// No description provided for @matchLibraryOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Select library official'**
+  String get matchLibraryOfficial;
+
+  /// No description provided for @matchLibraryNoEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching library entries'**
+  String get matchLibraryNoEntries;
+
+  /// No description provided for @matchTeamOfficials.
+  ///
+  /// In en, this message translates to:
+  /// **'Team officials'**
+  String get matchTeamOfficials;
+
+  /// No description provided for @matchAddOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Add official'**
+  String get matchAddOfficial;
+
+  /// No description provided for @matchOfficialRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Official role'**
+  String get matchOfficialRole;
+
+  /// No description provided for @matchStarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Starter'**
+  String get matchStarter;
+
+  /// No description provided for @matchSubstitute.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitute'**
+  String get matchSubstitute;
+
+  /// No description provided for @matchUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get matchUnspecified;
+
+  /// No description provided for @matchOptionalNotSupplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supplied'**
+  String get matchOptionalNotSupplied;
+
+  /// No description provided for @matchSaveDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save draft'**
+  String get matchSaveDraft;
+
+  /// No description provided for @matchSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save match'**
+  String get matchSave;
+
+  /// No description provided for @matchEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit match'**
+  String get matchEdit;
+
+  /// No description provided for @matchDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get matchDraft;
+
+  /// No description provided for @matchPrepared.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepared locally'**
+  String get matchPrepared;
+
+  /// No description provided for @matchPreparation.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparation'**
+  String get matchPreparation;
+
+  /// No description provided for @matchLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing is closed for this match'**
+  String get matchLocked;
+
+  /// No description provided for @matchPrepareForWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare for Watch'**
+  String get matchPrepareForWatch;
+
+  /// No description provided for @matchWatchTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch transfer'**
+  String get matchWatchTransfer;
+
+  /// No description provided for @matchWatchUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch storage unconfirmed'**
+  String get matchWatchUnconfirmed;
+
+  /// No description provided for @matchWatchIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Document issued · Watch storage unconfirmed'**
+  String get matchWatchIssued;
+
+  /// No description provided for @matchWatchOffered.
+  ///
+  /// In en, this message translates to:
+  /// **'Offered to Watch · storage unconfirmed'**
+  String get matchWatchOffered;
+
+  /// No description provided for @matchWatchLegacyReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch configuration receipt recorded (legacy)'**
+  String get matchWatchLegacyReceipt;
+
+  /// No description provided for @matchWatchUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch offer unavailable'**
+  String get matchWatchUnavailable;
+
+  /// No description provided for @matchWatchSaveFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a valid match before preparing it for Watch'**
+  String get matchWatchSaveFirst;
+
+  /// No description provided for @matchValidTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a team name of up to 80 characters'**
+  String get matchValidTeam;
+
+  /// No description provided for @matchDifferentTeams.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose two different teams'**
+  String get matchDifferentTeams;
+
+  /// No description provided for @matchValidDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive duration in whole minutes'**
+  String get matchValidDuration;
+
+  /// No description provided for @matchValidColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a six-digit hexadecimal colour'**
+  String get matchValidColour;
+
+  /// No description provided for @matchDuplicateNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'This shirt number already exists in this squad'**
+  String get matchDuplicateNumber;
+
+  /// No description provided for @matchValidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a shirt number from 1 to 99'**
+  String get matchValidNumber;
+
+  /// No description provided for @matchPlayerRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name or shirt number'**
+  String get matchPlayerRequired;
+
+  /// No description provided for @matchOfficialRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the official\'s name and role'**
+  String get matchOfficialRequired;
+
+  /// No description provided for @matchDuplicateOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'This official already exists for this team'**
+  String get matchDuplicateOfficial;
+
+  /// No description provided for @matchSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes could not be saved'**
+  String get matchSaveFailed;
+
+  /// No description provided for @matchOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get matchOverview;
+
+  /// No description provided for @matchEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Match events'**
+  String get matchEvents;
+
+  /// No description provided for @matchStatistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Match statistics'**
+  String get matchStatistics;
+
+  /// No description provided for @matchPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical performance'**
+  String get matchPhysical;
+
+  /// No description provided for @matchWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-match warm-up'**
+  String get matchWarmup;
+
+  /// No description provided for @matchReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Match report'**
+  String get matchReport;
+
+  /// No description provided for @matchFinalScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Final playing score'**
+  String get matchFinalScore;
+
+  /// No description provided for @matchHalfTimeScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Half-time score'**
+  String get matchHalfTimeScore;
+
+  /// No description provided for @matchRecordedDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded duration'**
+  String get matchRecordedDuration;
+
+  /// No description provided for @matchConfiguredDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured half duration'**
+  String get matchConfiguredDuration;
+
+  /// No description provided for @matchResultUnverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Result unverified'**
+  String get matchResultUnverified;
+
+  /// No description provided for @matchOfficialRecordsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Watch records are unavailable locally'**
+  String get matchOfficialRecordsMissing;
+
+  /// No description provided for @matchLegacyEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical local events'**
+  String get matchLegacyEvents;
+
+  /// No description provided for @matchRehearsalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Rehearsal received · official results unavailable'**
+  String get matchRehearsalOnly;
+
+  /// No description provided for @matchCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Event counts reflect available records. Complete totals are unverified.'**
+  String get matchCoverage;
+
+  /// No description provided for @matchNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No available events'**
+  String get matchNoEvents;
+
+  /// No description provided for @matchEventType.
+  ///
+  /// In en, this message translates to:
+  /// **'Event category'**
+  String get matchEventType;
+
+  /// No description provided for @matchEventTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Event team'**
+  String get matchEventTeam;
+
+  /// No description provided for @matchAllEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'All events'**
+  String get matchAllEvents;
+
+  /// No description provided for @matchUncertainMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'Match minute unavailable'**
+  String get matchUncertainMinute;
+
+  /// No description provided for @matchSecondCautionDismissal.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismissal after second caution'**
+  String get matchSecondCautionDismissal;
+
+  /// No description provided for @matchNoPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible match activity data is available'**
+  String get matchNoPhysical;
+
+  /// No description provided for @matchNoWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'No synchronized warm-up is linked to this match'**
+  String get matchNoWarmup;
+
+  /// No description provided for @matchLocalOnlyFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixture details, kit colours, crew and team officials are stored on Mobile. The Watch document carries teams, players, regulation duration and supported rules.'**
+  String get matchLocalOnlyFields;
+
+  /// No description provided for @matchRoleLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Field role'**
+  String get matchRoleLeft;
+
+  /// No description provided for @matchSetProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Set profile name'**
+  String get matchSetProfile;
+
+  /// No description provided for @matchClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get matchClear;
+
+  /// No description provided for @matchWarmupSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Training sessions cannot currently be assigned to this match.'**
+  String get matchWarmupSource;
+
+  /// No description provided for @matchRecordPeriodStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Period started'**
+  String get matchRecordPeriodStart;
+
+  /// No description provided for @matchRecordPeriodEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Period ended'**
+  String get matchRecordPeriodEnd;
+
+  /// No description provided for @matchRecordAbandoned.
+  ///
+  /// In en, this message translates to:
+  /// **'Match abandoned'**
+  String get matchRecordAbandoned;
+
+  /// No description provided for @matchRecordIncident.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded incident'**
+  String get matchRecordIncident;
+
+  /// No description provided for @matchExtraTimeResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra-time result'**
+  String get matchExtraTimeResult;
+
+  /// No description provided for @matchShootoutResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty shoot-out result'**
+  String get matchShootoutResult;
+
+  /// No description provided for @matchRecordLifecycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Match lifecycle'**
+  String get matchRecordLifecycle;
+
+  /// No description provided for @matchRulesEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get matchRulesEnabled;
+
+  /// No description provided for @matchRulesDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get matchRulesDisabled;
+
+  /// No description provided for @trainNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Session'**
+  String get trainNext;
+
+  /// No description provided for @trainWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This Week'**
+  String get trainWeek;
+
+  /// No description provided for @trainLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest Session'**
+  String get trainLatest;
+
+  /// No description provided for @trainPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'My Plans'**
+  String get trainPlans;
+
+  /// No description provided for @trainTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Template Library'**
+  String get trainTemplates;
+
+  /// No description provided for @trainNoNext.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming training is scheduled.'**
+  String get trainNoNext;
+
+  /// No description provided for @trainNoRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded session. Activity without a Watch recording does not appear here.'**
+  String get trainNoRecord;
+
+  /// No description provided for @trainPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned'**
+  String get trainPlanned;
+
+  /// No description provided for @trainRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get trainRecorded;
+
+  /// No description provided for @trainUnknownDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration depends on manual completion'**
+  String get trainUnknownDuration;
+
+  /// No description provided for @trainSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled date'**
+  String get trainSchedule;
+
+  /// No description provided for @trainUnscheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'No date scheduled'**
+  String get trainUnscheduled;
+
+  /// No description provided for @trainBuilder.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Builder'**
+  String get trainBuilder;
+
+  /// No description provided for @trainCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get trainCategory;
+
+  /// No description provided for @trainIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'Intervals'**
+  String get trainIntervals;
+
+  /// No description provided for @trainSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get trainSpeed;
+
+  /// No description provided for @trainEndurance.
+  ///
+  /// In en, this message translates to:
+  /// **'Endurance'**
+  String get trainEndurance;
+
+  /// No description provided for @trainAgility.
+  ///
+  /// In en, this message translates to:
+  /// **'Agility'**
+  String get trainAgility;
+
+  /// No description provided for @trainRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery'**
+  String get trainRecovery;
+
+  /// No description provided for @trainFitnessTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitness Test'**
+  String get trainFitnessTest;
+
+  /// No description provided for @trainAllCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get trainAllCategories;
+
+  /// No description provided for @trainSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get trainSearch;
+
+  /// No description provided for @trainNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results match the current filters.'**
+  String get trainNoResults;
+
+  /// No description provided for @trainLocalError.
+  ///
+  /// In en, this message translates to:
+  /// **'Local training data could not be read.'**
+  String get trainLocalError;
+
+  /// No description provided for @trainResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume Draft'**
+  String get trainResume;
+
+  /// No description provided for @trainDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Draft'**
+  String get trainDraft;
+
+  /// No description provided for @trainDraftSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved'**
+  String get trainDraftSaved;
+
+  /// No description provided for @trainDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Changes'**
+  String get trainDiscard;
+
+  /// No description provided for @trainContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Editing'**
+  String get trainContinue;
+
+  /// No description provided for @trainUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your draft or discard your changes before leaving.'**
+  String get trainUnsaved;
+
+  /// No description provided for @trainSaveSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Session'**
+  String get trainSaveSession;
+
+  /// No description provided for @trainNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get trainNameRequired;
+
+  /// No description provided for @trainCategoryRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a category.'**
+  String get trainCategoryRequired;
+
+  /// No description provided for @trainBlocksRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one block.'**
+  String get trainBlocksRequired;
+
+  /// No description provided for @trainInvalidPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'The structure does not fit the supported training format.'**
+  String get trainInvalidPlan;
+
+  /// No description provided for @trainBlockRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Block type'**
+  String get trainBlockRole;
+
+  /// No description provided for @trainGroupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get trainGroupName;
+
+  /// No description provided for @trainCompletion.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion method'**
+  String get trainCompletion;
+
+  /// No description provided for @trainTimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed'**
+  String get trainTimed;
+
+  /// No description provided for @trainDurationInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive duration up to 3 hours and seconds from 0 to 59.'**
+  String get trainDurationInvalid;
+
+  /// No description provided for @trainRepeatInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter between 2 and 30 repetitions.'**
+  String get trainRepeatInvalid;
+
+  /// No description provided for @trainEasyRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy running'**
+  String get trainEasyRun;
+
+  /// No description provided for @trainRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get trainRun;
+
+  /// No description provided for @trainSprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sprint'**
+  String get trainSprint;
+
+  /// No description provided for @trainWalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Walking'**
+  String get trainWalk;
+
+  /// No description provided for @trainMobility.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic mobility'**
+  String get trainMobility;
+
+  /// No description provided for @trainLateral.
+  ///
+  /// In en, this message translates to:
+  /// **'Lateral movement'**
+  String get trainLateral;
+
+  /// No description provided for @trainBackward.
+  ///
+  /// In en, this message translates to:
+  /// **'Backward running'**
+  String get trainBackward;
+
+  /// No description provided for @trainChangeDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Change of direction'**
+  String get trainChangeDirection;
+
+  /// No description provided for @trainStanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Standing recovery'**
+  String get trainStanding;
+
+  /// No description provided for @trainStretch.
+  ///
+  /// In en, this message translates to:
+  /// **'Stretching'**
+  String get trainStretch;
+
+  /// No description provided for @trainCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom activity'**
+  String get trainCustom;
+
+  /// No description provided for @trainSaveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes'**
+  String get trainSaveChanges;
+
+  /// No description provided for @trainAddGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Repeat Group'**
+  String get trainAddGroup;
+
+  /// No description provided for @trainEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Plan'**
+  String get trainEdit;
+
+  /// No description provided for @trainDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate Plan'**
+  String get trainDuplicate;
+
+  /// No description provided for @trainDuplicateBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate Block'**
+  String get trainDuplicateBlock;
+
+  /// No description provided for @trainMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get trainMoveUp;
+
+  /// No description provided for @trainMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get trainMoveDown;
+
+  /// No description provided for @trainPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Structure Preview'**
+  String get trainPreview;
+
+  /// No description provided for @trainOneRepetition.
+  ///
+  /// In en, this message translates to:
+  /// **'One repetition'**
+  String get trainOneRepetition;
+
+  /// No description provided for @trainGroupTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Group total'**
+  String get trainGroupTotal;
+
+  /// No description provided for @trainPlanDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Plan Details'**
+  String get trainPlanDetails;
+
+  /// No description provided for @trainSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get trainSort;
+
+  /// No description provided for @trainRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently used'**
+  String get trainRecent;
+
+  /// No description provided for @trainAZ.
+  ///
+  /// In en, this message translates to:
+  /// **'Name A–Z'**
+  String get trainAZ;
+
+  /// No description provided for @trainDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get trainDuration;
+
+  /// No description provided for @trainExecutions.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded executions'**
+  String get trainExecutions;
+
+  /// No description provided for @trainLastExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Last execution'**
+  String get trainLastExecution;
+
+  /// No description provided for @trainViewExecutions.
+  ///
+  /// In en, this message translates to:
+  /// **'View Executions'**
+  String get trainViewExecutions;
+
+  /// No description provided for @trainViewPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'View Plan'**
+  String get trainViewPlan;
+
+  /// No description provided for @trainArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive Plan'**
+  String get trainArchive;
+
+  /// No description provided for @trainArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get trainArchived;
+
+  /// No description provided for @trainUseTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Template'**
+  String get trainUseTemplate;
+
+  /// No description provided for @trainTemplateIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval conditioning'**
+  String get trainTemplateIntervals;
+
+  /// No description provided for @trainTemplateIntervalsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Six running intervals with walking recoveries.'**
+  String get trainTemplateIntervalsDesc;
+
+  /// No description provided for @trainTemplateSprints.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated sprints'**
+  String get trainTemplateSprints;
+
+  /// No description provided for @trainTemplateSprintsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Short sprints with walking between efforts.'**
+  String get trainTemplateSprintsDesc;
+
+  /// No description provided for @trainTemplateEndurance.
+  ///
+  /// In en, this message translates to:
+  /// **'Aerobic endurance'**
+  String get trainTemplateEndurance;
+
+  /// No description provided for @trainTemplateEnduranceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Steady running with an easy warm-up and cooldown.'**
+  String get trainTemplateEnduranceDesc;
+
+  /// No description provided for @trainTemplateAgility.
+  ///
+  /// In en, this message translates to:
+  /// **'Change of direction'**
+  String get trainTemplateAgility;
+
+  /// No description provided for @trainTemplateAgilityDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat changes of direction with standing recovery.'**
+  String get trainTemplateAgilityDesc;
+
+  /// No description provided for @trainTemplateRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery session'**
+  String get trainTemplateRecovery;
+
+  /// No description provided for @trainTemplateRecoveryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy movement with walking and stretching.'**
+  String get trainTemplateRecoveryDesc;
+
+  /// No description provided for @trainTemplateFitness.
+  ///
+  /// In en, this message translates to:
+  /// **'Fitness test preparation'**
+  String get trainTemplateFitness;
+
+  /// No description provided for @trainTemplateFitnessDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice alternating timed efforts and recovery.'**
+  String get trainTemplateFitnessDesc;
+
+  /// No description provided for @trainPrepare.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare for Watch'**
+  String get trainPrepare;
+
+  /// No description provided for @trainPrepareUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare Updated Plan'**
+  String get trainPrepareUpdated;
+
+  /// No description provided for @trainReviewCompatibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Compatibility'**
+  String get trainReviewCompatibility;
+
+  /// No description provided for @trainCompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Compatible with the current Watch training format.'**
+  String get trainCompatible;
+
+  /// No description provided for @trainTooManySteps.
+  ///
+  /// In en, this message translates to:
+  /// **'The Watch execution format supports up to 400 expanded activities. Reduce the number of blocks or repetitions.'**
+  String get trainTooManySteps;
+
+  /// No description provided for @trainTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target watch'**
+  String get trainTarget;
+
+  /// No description provided for @trainPairMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No verified watch association.'**
+  String get trainPairMissing;
+
+  /// No description provided for @trainExchangeDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Training exchange is unavailable in this build.'**
+  String get trainExchangeDisabled;
+
+  /// No description provided for @trainListenerReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone listener available. Watch connection is unconfirmed.'**
+  String get trainListenerReady;
+
+  /// No description provided for @trainListenerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone listener unavailable.'**
+  String get trainListenerOffline;
+
+  /// No description provided for @trainReceiptPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued. Run Sync from Watch Home. Watch storage is unconfirmed.'**
+  String get trainReceiptPending;
+
+  /// No description provided for @trainOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier revision was confirmed on this watch.'**
+  String get trainOutdated;
+
+  /// No description provided for @trainOfferChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan changed. Review the current revision before sending.'**
+  String get trainOfferChanged;
+
+  /// No description provided for @trainVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan revision'**
+  String get trainVersion;
+
+  /// No description provided for @trainList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get trainList;
+
+  /// No description provided for @trainCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar'**
+  String get trainCalendar;
+
+  /// No description provided for @trainDateRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Date range'**
+  String get trainDateRange;
+
+  /// No description provided for @trainPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get trainPrevious;
+
+  /// No description provided for @trainNextMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get trainNextMonth;
+
+  /// No description provided for @trainSelectCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Select for comparison'**
+  String get trainSelectCompare;
+
+  /// No description provided for @trainCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare Sessions'**
+  String get trainCompare;
+
+  /// No description provided for @trainSelectTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Select two distinct recorded sessions to compare.'**
+  String get trainSelectTwo;
+
+  /// No description provided for @trainDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Details'**
+  String get trainDetails;
+
+  /// No description provided for @trainOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Session Overview'**
+  String get trainOverview;
+
+  /// No description provided for @trainExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Execution'**
+  String get trainExecution;
+
+  /// No description provided for @trainMovement.
+  ///
+  /// In en, this message translates to:
+  /// **'Movement Analysis'**
+  String get trainMovement;
+
+  /// No description provided for @trainRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS Route'**
+  String get trainRoute;
+
+  /// No description provided for @trainHeatmap.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS Fix Density'**
+  String get trainHeatmap;
+
+  /// No description provided for @trainRouteScope.
+  ///
+  /// In en, this message translates to:
+  /// **'This geographic view uses recorded fixes. Gaps remain open.'**
+  String get trainRouteScope;
+
+  /// No description provided for @trainSampledSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Average speed over observed GPS segments'**
+  String get trainSampledSpeed;
+
+  /// No description provided for @trainSampledDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance over observed GPS segments'**
+  String get trainSampledDistance;
+
+  /// No description provided for @trainCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Sources & Coverage'**
+  String get trainCoverage;
+
+  /// No description provided for @trainSource.
+  ///
+  /// In en, this message translates to:
+  /// **'FORREF Watch'**
+  String get trainSource;
+
+  /// No description provided for @trainPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial recording coverage'**
+  String get trainPartial;
+
+  /// No description provided for @trainGpsCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance and top speed describe accepted GPS segments.'**
+  String get trainGpsCoverage;
+
+  /// No description provided for @trainIntervalsAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval Analysis'**
+  String get trainIntervalsAnalysis;
+
+  /// No description provided for @trainNoIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'No work or recovery intervals in this recording.'**
+  String get trainNoIntervals;
+
+  /// No description provided for @trainHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart Rate Analysis'**
+  String get trainHeart;
+
+  /// No description provided for @trainHeartAvg.
+  ///
+  /// In en, this message translates to:
+  /// **'Average heart rate'**
+  String get trainHeartAvg;
+
+  /// No description provided for @trainHeartMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum heart rate'**
+  String get trainHeartMax;
+
+  /// No description provided for @trainHeartScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart-rate averages and maxima describe recorded samples. This format has no timestamps or per-block heart-rate measurements.'**
+  String get trainHeartScope;
+
+  /// No description provided for @trainUnobserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Unobserved'**
+  String get trainUnobserved;
+
+  /// No description provided for @trainRepeatRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded repetitions'**
+  String get trainRepeatRecorded;
+
+  /// No description provided for @trainReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference Session'**
+  String get trainReference;
+
+  /// No description provided for @trainComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparison Session'**
+  String get trainComparison;
+
+  /// No description provided for @trainSameStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'The sessions have the same planned structure.'**
+  String get trainSameStructure;
+
+  /// No description provided for @trainDifferentStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'The sessions have different planned structures. Interval differences are unavailable.'**
+  String get trainDifferentStructure;
+
+  /// No description provided for @trainNotComparable.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparable measurement unavailable'**
+  String get trainNotComparable;
+
+  /// No description provided for @trainDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference'**
+  String get trainDifference;
+
+  /// No description provided for @trainChangeSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Selected Session'**
+  String get trainChangeSession;
+
+  /// No description provided for @trainPercentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Percentage unavailable for a zero reference.'**
+  String get trainPercentUnavailable;
+
+  /// No description provided for @trainWarmupAssign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign Warm-up to Match'**
+  String get trainWarmupAssign;
+
+  /// No description provided for @trainWarmupChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Assigned Warm-up'**
+  String get trainWarmupChange;
+
+  /// No description provided for @trainWarmupRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Assignment'**
+  String get trainWarmupRemove;
+
+  /// No description provided for @trainWarmupCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Warm-up Plan'**
+  String get trainWarmupCreate;
+
+  /// No description provided for @trainWarmupPrepare.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare Warm-up for Watch'**
+  String get trainWarmupPrepare;
+
+  /// No description provided for @trainWarmupLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link Recorded Warm-up'**
+  String get trainWarmupLink;
+
+  /// No description provided for @trainWarmupNoExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded warm-up is linked to this match.'**
+  String get trainWarmupNoExecution;
+
+  /// No description provided for @trainWarmupNoEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'No unlinked recorded execution matches this exact plan revision.'**
+  String get trainWarmupNoEligible;
+
+  /// No description provided for @trainWarmupRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'The assigned revision differs from the current plan. Assign the updated plan to prepare it.'**
+  String get trainWarmupRevision;
+
+  /// No description provided for @trainAssociatedMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Associated match'**
+  String get trainAssociatedMatch;
+
+  /// No description provided for @trainConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get trainConfirm;
+
+  /// No description provided for @trainWeekSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recorded sessions · {duration} recorded'**
+  String trainWeekSummary(int count, String duration);
+
+  /// No description provided for @trainWarmupAssociationHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The current Watch format records the training plan. Select the execution that you performed as this match’s warm-up.'**
+  String get trainWarmupAssociationHelp;
+
+  /// No description provided for @trainShowArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Show archived plans'**
+  String get trainShowArchived;
+
+  /// No description provided for @trainUnknownCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category unavailable'**
+  String get trainUnknownCategory;
+
+  /// No description provided for @trainRouteMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Geographic view'**
+  String get trainRouteMap;
+
+  /// No description provided for @trainDurationChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned and recorded duration'**
+  String get trainDurationChart;
+
+  /// No description provided for @trainSpeedChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Observed GPS speed by work interval'**
+  String get trainSpeedChart;
+
+  /// No description provided for @trainReferenceSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Reference Session'**
+  String get trainReferenceSelect;
+
+  /// No description provided for @trainComparisonSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Comparison Session'**
+  String get trainComparisonSelect;
+
+  /// No description provided for @trainDraftRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'Session saved. The earlier draft could not be removed.'**
+  String get trainDraftRetained;
+
+  /// No description provided for @trainEditBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Block'**
+  String get trainEditBlock;
+
+  /// No description provided for @trainWatchCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'This plan’s expanded recording exceeds Watch storage capacity. Shorten the structure or reduce repetitions.'**
+  String get trainWatchCapacity;
+
+  /// No description provided for @perfTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance'**
+  String get perfTitle;
+
+  /// No description provided for @perfFour.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 4 weeks'**
+  String get perfFour;
+
+  /// No description provided for @perfEight.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 8 weeks'**
+  String get perfEight;
+
+  /// No description provided for @perfSeason.
+  ///
+  /// In en, this message translates to:
+  /// **'Season'**
+  String get perfSeason;
+
+  /// No description provided for @perfSeasonDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Set season dates'**
+  String get perfSeasonDates;
+
+  /// No description provided for @perfSeasonMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the first and last day of the season to analyze it.'**
+  String get perfSeasonMissing;
+
+  /// No description provided for @perfActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Activity'**
+  String get perfActivity;
+
+  /// No description provided for @perfTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity Over Time'**
+  String get perfTimeline;
+
+  /// No description provided for @perfTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Performance'**
+  String get perfTraining;
+
+  /// No description provided for @perfOfficiating.
+  ///
+  /// In en, this message translates to:
+  /// **'Officiating Activity'**
+  String get perfOfficiating;
+
+  /// No description provided for @perfMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get perfMinutes;
+
+  /// No description provided for @perfSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded training sessions'**
+  String get perfSessions;
+
+  /// No description provided for @perfMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded football matches'**
+  String get perfMatches;
+
+  /// No description provided for @perfDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded training duration'**
+  String get perfDuration;
+
+  /// No description provided for @perfWarmMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches with a recorded warm-up'**
+  String get perfWarmMatches;
+
+  /// No description provided for @perfVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get perfVolume;
+
+  /// No description provided for @perfDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get perfDistance;
+
+  /// No description provided for @perfSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get perfSpeed;
+
+  /// No description provided for @perfHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart Rate'**
+  String get perfHeart;
+
+  /// No description provided for @perfEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Event Statistics'**
+  String get perfEvents;
+
+  /// No description provided for @perfPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical'**
+  String get perfPhysical;
+
+  /// No description provided for @perfPreparation.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparation'**
+  String get perfPreparation;
+
+  /// No description provided for @perfOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Read errors affect some of these records.'**
+  String get perfOffline;
+
+  /// No description provided for @perfUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'Some match records cannot be placed in this period or verified.'**
+  String get perfUndated;
+
+  /// No description provided for @perfNoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded activity in this period.'**
+  String get perfNoActivity;
+
+  /// No description provided for @perfNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No records match the selected filters.'**
+  String get perfNoMatches;
+
+  /// No description provided for @perfUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unclassified'**
+  String get perfUnknown;
+
+  /// No description provided for @perfCategorySourceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Training categories could not be read.'**
+  String get perfCategorySourceMissing;
+
+  /// No description provided for @perfMeanWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Average recorded minutes per week'**
+  String get perfMeanWeek;
+
+  /// No description provided for @perfActiveWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Weeks with a recorded training session'**
+  String get perfActiveWeeks;
+
+  /// No description provided for @perfWeeklyDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly recorded training duration'**
+  String get perfWeeklyDuration;
+
+  /// No description provided for @perfWeeklySessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly recorded training sessions'**
+  String get perfWeeklySessions;
+
+  /// No description provided for @perfCategoryVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded duration by category'**
+  String get perfCategoryVolume;
+
+  /// No description provided for @perfTotalDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Total eligible distance'**
+  String get perfTotalDistance;
+
+  /// No description provided for @perfWeeklyDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly eligible distance'**
+  String get perfWeeklyDistance;
+
+  /// No description provided for @perfDistanceSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions with eligible distance'**
+  String get perfDistanceSessions;
+
+  /// No description provided for @perfPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Training plan'**
+  String get perfPlan;
+
+  /// No description provided for @perfStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparable structure'**
+  String get perfStructure;
+
+  /// No description provided for @perfRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision'**
+  String get perfRevision;
+
+  /// No description provided for @perfMeanSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean session average speed'**
+  String get perfMeanSpeed;
+
+  /// No description provided for @perfCombinedSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Combined eligible distance and time speed'**
+  String get perfCombinedSpeed;
+
+  /// No description provided for @perfLowSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest session average speed'**
+  String get perfLowSpeed;
+
+  /// No description provided for @perfHighSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest session average speed'**
+  String get perfHighSpeed;
+
+  /// No description provided for @perfFirstSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'First eligible session speed'**
+  String get perfFirstSpeed;
+
+  /// No description provided for @perfLastSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest eligible session speed'**
+  String get perfLastSpeed;
+
+  /// No description provided for @perfDelta.
+  ///
+  /// In en, this message translates to:
+  /// **'Change from first to latest'**
+  String get perfDelta;
+
+  /// No description provided for @perfPercentDelta.
+  ///
+  /// In en, this message translates to:
+  /// **'Percentage change from first to latest'**
+  String get perfPercentDelta;
+
+  /// No description provided for @perfMeanHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean session average heart rate'**
+  String get perfMeanHeart;
+
+  /// No description provided for @perfLowHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest session average heart rate'**
+  String get perfLowHeart;
+
+  /// No description provided for @perfHighHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest session average heart rate'**
+  String get perfHighHeart;
+
+  /// No description provided for @perfMaxHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum recorded heart rate'**
+  String get perfMaxHeart;
+
+  /// No description provided for @perfHeartTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Session heart rate over time'**
+  String get perfHeartTrend;
+
+  /// No description provided for @perfSpeedTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Session average speed over time'**
+  String get perfSpeedTrend;
+
+  /// No description provided for @perfPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed and heart rate for the same sessions'**
+  String get perfPaired;
+
+  /// No description provided for @perfAllRoles.
+  ///
+  /// In en, this message translates to:
+  /// **'All roles'**
+  String get perfAllRoles;
+
+  /// No description provided for @perfMainRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Main referee'**
+  String get perfMainRole;
+
+  /// No description provided for @perfAssistantRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistant referee'**
+  String get perfAssistantRole;
+
+  /// No description provided for @perfOtherRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Other recorded role'**
+  String get perfOtherRole;
+
+  /// No description provided for @perfUnknownRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown role'**
+  String get perfUnknownRole;
+
+  /// No description provided for @perfAllCompetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'All competitions'**
+  String get perfAllCompetitions;
+
+  /// No description provided for @perfUnknownCompetition.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown competition'**
+  String get perfUnknownCompetition;
+
+  /// No description provided for @perfCompetitionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Distinct recorded competitions'**
+  String get perfCompetitionCount;
+
+  /// No description provided for @perfRoleSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches by role'**
+  String get perfRoleSplit;
+
+  /// No description provided for @perfCompetitionSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches by competition'**
+  String get perfCompetitionSplit;
+
+  /// No description provided for @perfPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible recorded playing time'**
+  String get perfPlaying;
+
+  /// No description provided for @perfMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded matches by month'**
+  String get perfMonthly;
+
+  /// No description provided for @perfOtherEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Other events'**
+  String get perfOtherEvents;
+
+  /// No description provided for @perfKnownEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Known accepted events'**
+  String get perfKnownEvents;
+
+  /// No description provided for @perfVerifiedEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified event total'**
+  String get perfVerifiedEvents;
+
+  /// No description provided for @perfMeanEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Average events per eligible match'**
+  String get perfMeanEvents;
+
+  /// No description provided for @perfEventCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified matches for this event category'**
+  String get perfEventCoverage;
+
+  /// No description provided for @perfMeanMatchDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean distance per eligible match'**
+  String get perfMeanMatchDistance;
+
+  /// No description provided for @perfMatchSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Match average speed'**
+  String get perfMatchSpeed;
+
+  /// No description provided for @perfMatchTopSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Match maximum speed'**
+  String get perfMatchTopSpeed;
+
+  /// No description provided for @perfMatchHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean recorded match heart rate'**
+  String get perfMatchHeart;
+
+  /// No description provided for @perfMatchPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum recorded match heart rate'**
+  String get perfMatchPeak;
+
+  /// No description provided for @perfWarmDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded warm-up duration'**
+  String get perfWarmDuration;
+
+  /// No description provided for @perfWarmCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded warm-up executions'**
+  String get perfWarmCount;
+
+  /// No description provided for @perfWarmAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average recorded warm-up duration'**
+  String get perfWarmAverage;
+
+  /// No description provided for @perfWarmRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Preparation'**
+  String get perfWarmRecent;
+
+  /// No description provided for @perfKnownVsVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Known and verified event totals are separate. Match coverage says how many matches contributed a verified total.'**
+  String get perfKnownVsVerified;
+
+  /// No description provided for @perfPhysicalMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This build has no eligible match sensor source for this metric.'**
+  String get perfPhysicalMissing;
+
+  /// No description provided for @perfPlayingMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'An exact, admitted playing duration is unavailable. Configured duration does not contribute.'**
+  String get perfPlayingMissing;
+
+  /// No description provided for @perfWarmMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'A missing warm-up record leaves preparation unknown.'**
+  String get perfWarmMissing;
+
+  /// No description provided for @perfWarmPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'The denominator for average warm-up duration has not been approved.'**
+  String get perfWarmPolicy;
+
+  /// No description provided for @perfComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare first and latest eligible sessions'**
+  String get perfComparison;
+
+  /// No description provided for @perfIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted or incomplete'**
+  String get perfIncomplete;
+
+  /// No description provided for @perfOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Committed Match Memory'**
+  String get perfOfficial;
+
+  /// No description provided for @perfArchiveSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Local match archive'**
+  String get perfArchiveSource;
+
+  /// No description provided for @perfUnknownDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date unavailable'**
+  String get perfUnknownDate;
+
+  /// No description provided for @perfMatchScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts known recorded matches once by the date in Match Details. Roles and competitions come from the stored match. Rehearsals and unplayed fixtures are excluded.'**
+  String get perfMatchScope;
+
+  /// No description provided for @perfTrainingScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts each independent recorded execution once, using its local start date. Explicitly linked warm-ups are excluded.'**
+  String get perfTrainingScope;
+
+  /// No description provided for @perfDurationMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds recorded active duration, excluding training pauses. Planned duration does not contribute.'**
+  String get perfDurationMethod;
+
+  /// No description provided for @perfWeekMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds recorded active duration. The weekly average divides by the full date range in days divided by seven. The chart starts at the selected range start.'**
+  String get perfWeekMethod;
+
+  /// No description provided for @perfDistanceMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds Watch-recorded distance only when accepted GPS edges cover the recorded active time. Partial distance stays visible with its source session and is excluded from totals.'**
+  String get perfDistanceMethod;
+
+  /// No description provided for @perfSpeedMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses average GPS speed over eligible recorded active time for sessions with the same plan and training structure. A mean gives each session equal weight.'**
+  String get perfSpeedMethod;
+
+  /// No description provided for @perfCombinedMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Divides the eligible GPS distance by the corresponding observed active time across contributing sessions. Longer sessions have greater weight.'**
+  String get perfCombinedMethod;
+
+  /// No description provided for @perfHeartMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses eligible heart-rate samples aggregated by the Watch. The mean gives each session equal weight. Sample timestamps and per-interval heart rate are unavailable; equal structure does not prove equal sampling coverage.'**
+  String get perfHeartMethod;
+
+  /// No description provided for @perfEventsMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads accepted Match Memory events. Goals use the existing effective-goal and score projections. The verified average uses only matches with category-specific verified evidence.'**
+  String get perfEventsMethod;
+
+  /// No description provided for @perfWarmMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts distinct recorded matches with a readable execution linked to the match. Duration sums the recorded active time of contributing warm-ups and remains separate from playing time.'**
+  String get perfWarmMethod;
+
+  /// No description provided for @perfCoveredMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Coverage describes the known records in this selection. It does not measure activity outside the available records or sensor accuracy.'**
+  String get perfCoveredMeaning;
+
+  /// No description provided for @perfMethodology.
+  ///
+  /// In en, this message translates to:
+  /// **'Methodology'**
+  String get perfMethodology;
+
+  /// No description provided for @perfMethodVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance methodology v1'**
+  String get perfMethodVersion;
+
+  /// No description provided for @perfRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get perfRecords;
+
+  /// No description provided for @perfCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Coverage'**
+  String get perfCoverage;
+
+  /// No description provided for @perfIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Included'**
+  String get perfIncluded;
+
+  /// No description provided for @perfPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial'**
+  String get perfPartial;
+
+  /// No description provided for @perfUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get perfUnavailable;
+
+  /// No description provided for @perfPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification pending'**
+  String get perfPending;
+
+  /// No description provided for @perfConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicting information'**
+  String get perfConflict;
+
+  /// No description provided for @perfVerifiedZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified zero'**
+  String get perfVerifiedZero;
+
+  /// No description provided for @perfIncludedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Included records only'**
+  String get perfIncludedOnly;
+
+  /// No description provided for @perfFilterContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied filters'**
+  String get perfFilterContext;
+
+  /// No description provided for @perfUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance and speed units'**
+  String get perfUnits;
+
+  /// No description provided for @perfMetricUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Kilometers and km/h'**
+  String get perfMetricUnits;
+
+  /// No description provided for @perfImperialUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Miles and mph'**
+  String get perfImperialUnits;
+
+  /// No description provided for @perfScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected date range'**
+  String get perfScope;
+
+  /// No description provided for @perfNoVerification.
+  ///
+  /// In en, this message translates to:
+  /// **'Category-specific completeness evidence is unavailable for this source.'**
+  String get perfNoVerification;
+
+  /// No description provided for @perfTrendContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Each observation is tied to a recorded session. Gaps remain unmeasured.'**
+  String get perfTrendContext;
+
+  /// No description provided for @perfNoWarmupLink.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable linked warm-up in this match.'**
+  String get perfNoWarmupLink;
+
+  /// No description provided for @perfMatchDurationContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Role is shown alongside the result. Comparisons requiring recorded playing time need eligible temporal evidence.'**
+  String get perfMatchDurationContext;
+
+  /// No description provided for @perfHeartVariation.
+  ///
+  /// In en, this message translates to:
+  /// **'Variation in session average heart rate'**
+  String get perfHeartVariation;
+
+  /// No description provided for @perfRequiresPair.
+  ///
+  /// In en, this message translates to:
+  /// **'At least two eligible sessions are required.'**
+  String get perfRequiresPair;
+
+  /// No description provided for @perfSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a comparable set of executions.'**
+  String get perfSelection;
+
+  /// No description provided for @perfRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee role'**
+  String get perfRole;
+
+  /// No description provided for @perfGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'Goals'**
+  String get perfGoals;
+
+  /// No description provided for @perfYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow cards'**
+  String get perfYellow;
+
+  /// No description provided for @perfRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red cards'**
+  String get perfRed;
+
+  /// No description provided for @perfSubstitutions.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitutions'**
+  String get perfSubstitutions;
+
+  /// No description provided for @perfActiveWeekMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts seven-day buckets containing at least one recorded independent session. The last bucket may contain fewer days.'**
+  String get perfActiveWeekMethod;
+
+  /// No description provided for @perfChangeMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtracts the first eligible value from the latest. Percentage divides the difference by the first value. Two eligible measurements and a nonzero reference are required for percentage change.'**
+  String get perfChangeMethod;
+
+  /// No description provided for @perfCompetitionMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Counts distinct available competition labels stored with the selected matches. Unknown competitions remain visible in the distribution.'**
+  String get perfCompetitionMethod;
+
+  /// No description provided for @accountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Account'**
+  String get accountTitle;
+
+  /// No description provided for @accountProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee Profile'**
+  String get accountProfile;
+
+  /// No description provided for @accountSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Up Profile'**
+  String get accountSetUp;
+
+  /// No description provided for @accountEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Profile'**
+  String get accountEdit;
+
+  /// No description provided for @accountLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local profile'**
+  String get accountLocal;
+
+  /// No description provided for @accountLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved name · profile setup available'**
+  String get accountLegacy;
+
+  /// No description provided for @accountNoProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile not set up'**
+  String get accountNoProfile;
+
+  /// No description provided for @accountPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get accountPersonal;
+
+  /// No description provided for @accountDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get accountDevices;
+
+  /// No description provided for @accountSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices & Sync'**
+  String get accountSync;
+
+  /// No description provided for @accountWatchPrefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch Preferences'**
+  String get accountWatchPrefs;
+
+  /// No description provided for @accountDataSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & Security'**
+  String get accountDataSecurity;
+
+  /// No description provided for @accountPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Data & Privacy'**
+  String get accountPrivacy;
+
+  /// No description provided for @accountBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & Restore'**
+  String get accountBackup;
+
+  /// No description provided for @accountDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics & Recovery'**
+  String get accountDiagnostics;
+
+  /// No description provided for @accountSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & Support'**
+  String get accountSupport;
+
+  /// No description provided for @accountGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Field Guide'**
+  String get accountGuide;
+
+  /// No description provided for @accountAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About FORREF'**
+  String get accountAbout;
+
+  /// No description provided for @accountAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Attention'**
+  String get accountAttention;
+
+  /// No description provided for @accountLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited Visibility'**
+  String get accountLimited;
+
+  /// No description provided for @accountRecoveryRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery Required'**
+  String get accountRecoveryRequired;
+
+  /// No description provided for @accountUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available in this build'**
+  String get accountUnavailable;
+
+  /// No description provided for @accountReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Local information could not be read.'**
+  String get accountReadFailed;
+
+  /// No description provided for @accountSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes could not be saved.'**
+  String get accountSaveFailed;
+
+  /// No description provided for @accountSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone'**
+  String get accountSaved;
+
+  /// No description provided for @accountFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First name'**
+  String get accountFirst;
+
+  /// No description provided for @accountLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last name'**
+  String get accountLast;
+
+  /// No description provided for @accountCountry.
+  ///
+  /// In en, this message translates to:
+  /// **'Country'**
+  String get accountCountry;
+
+  /// No description provided for @accountAssociation.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee association'**
+  String get accountAssociation;
+
+  /// No description provided for @accountRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary referee role'**
+  String get accountRole;
+
+  /// No description provided for @accountLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Competition level'**
+  String get accountLevel;
+
+  /// No description provided for @accountGrassroots.
+  ///
+  /// In en, this message translates to:
+  /// **'Grassroots'**
+  String get accountGrassroots;
+
+  /// No description provided for @accountRegional.
+  ///
+  /// In en, this message translates to:
+  /// **'Regional'**
+  String get accountRegional;
+
+  /// No description provided for @accountNational.
+  ///
+  /// In en, this message translates to:
+  /// **'National'**
+  String get accountNational;
+
+  /// No description provided for @accountInternational.
+  ///
+  /// In en, this message translates to:
+  /// **'International'**
+  String get accountInternational;
+
+  /// No description provided for @accountOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get accountOther;
+
+  /// No description provided for @accountFourth.
+  ///
+  /// In en, this message translates to:
+  /// **'Fourth official'**
+  String get accountFourth;
+
+  /// No description provided for @accountSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Refereeing since'**
+  String get accountSince;
+
+  /// No description provided for @accountInvalidYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid year up to this year.'**
+  String get accountInvalidYear;
+
+  /// No description provided for @accountRequiredName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name.'**
+  String get accountRequiredName;
+
+  /// No description provided for @accountNameLength.
+  ///
+  /// In en, this message translates to:
+  /// **'First and last names together may contain up to 80 characters.'**
+  String get accountNameLength;
+
+  /// No description provided for @accountLicence.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee licence number'**
+  String get accountLicence;
+
+  /// No description provided for @accountLicenceGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Licence numbers require an approved data protection policy.'**
+  String get accountLicenceGate;
+
+  /// No description provided for @accountSelfDeclared.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile is self-declared and stored on this phone.'**
+  String get accountSelfDeclared;
+
+  /// No description provided for @accountUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard your unsaved changes?'**
+  String get accountUnsaved;
+
+  /// No description provided for @accountSaveProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Profile'**
+  String get accountSaveProfile;
+
+  /// No description provided for @accountAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & Localization'**
+  String get accountAppearance;
+
+  /// No description provided for @accountTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get accountTheme;
+
+  /// No description provided for @accountLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get accountLight;
+
+  /// No description provided for @accountDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get accountDark;
+
+  /// No description provided for @accountSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get accountSystem;
+
+  /// No description provided for @accountTimeFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Time format'**
+  String get accountTimeFormat;
+
+  /// No description provided for @account24.
+  ///
+  /// In en, this message translates to:
+  /// **'24-hour'**
+  String get account24;
+
+  /// No description provided for @account12.
+  ///
+  /// In en, this message translates to:
+  /// **'12-hour'**
+  String get account12;
+
+  /// No description provided for @accountUnits.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurement units'**
+  String get accountUnits;
+
+  /// No description provided for @accountMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'Metric'**
+  String get accountMetric;
+
+  /// No description provided for @accountImperial.
+  ///
+  /// In en, this message translates to:
+  /// **'Imperial'**
+  String get accountImperial;
+
+  /// No description provided for @accountPace.
+  ///
+  /// In en, this message translates to:
+  /// **'Pace'**
+  String get accountPace;
+
+  /// No description provided for @accountDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get accountDuration;
+
+  /// No description provided for @accountSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Average speed'**
+  String get accountSpeed;
+
+  /// No description provided for @accountPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get accountPreview;
+
+  /// No description provided for @accountEmptyOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Unspecified'**
+  String get accountEmptyOption;
+
+  /// No description provided for @accountYourWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Watch'**
+  String get accountYourWatch;
+
+  /// No description provided for @accountAddDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Device'**
+  String get accountAddDevice;
+
+  /// No description provided for @accountManageDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Device'**
+  String get accountManageDevice;
+
+  /// No description provided for @accountCapabilities.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Capabilities'**
+  String get accountCapabilities;
+
+  /// No description provided for @accountDeviceInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Information'**
+  String get accountDeviceInfo;
+
+  /// No description provided for @accountRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Device'**
+  String get accountRename;
+
+  /// No description provided for @accountNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Device nickname'**
+  String get accountNickname;
+
+  /// No description provided for @accountRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Device'**
+  String get accountRemove;
+
+  /// No description provided for @accountRemoveGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Removal requires proof that the watch is idle and that no records are unresolved. Mobile cannot verify both states.'**
+  String get accountRemoveGate;
+
+  /// No description provided for @accountTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Associated installation'**
+  String get accountTarget;
+
+  /// No description provided for @accountModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch model'**
+  String get accountModel;
+
+  /// No description provided for @accountWatchVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch app version'**
+  String get accountWatchVersion;
+
+  /// No description provided for @accountWatchStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Available Watch storage'**
+  String get accountWatchStorage;
+
+  /// No description provided for @accountAssociationState.
+  ///
+  /// In en, this message translates to:
+  /// **'Association'**
+  String get accountAssociationState;
+
+  /// No description provided for @accountConnectionState.
+  ///
+  /// In en, this message translates to:
+  /// **'Current connection'**
+  String get accountConnectionState;
+
+  /// No description provided for @accountConnectionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Current Watch reachability is unverified.'**
+  String get accountConnectionUnknown;
+
+  /// No description provided for @accountLastContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Last confirmed communication'**
+  String get accountLastContact;
+
+  /// No description provided for @accountLastTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Last observed transfer'**
+  String get accountLastTransfer;
+
+  /// No description provided for @accountSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare for Watch'**
+  String get accountSend;
+
+  /// No description provided for @accountReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch Results'**
+  String get accountReceive;
+
+  /// No description provided for @accountTransferHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer History'**
+  String get accountTransferHistory;
+
+  /// No description provided for @accountOfferPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Offered · storage unconfirmed'**
+  String get accountOfferPending;
+
+  /// No description provided for @accountPreparedReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Document prepared for the Watch · Watch storage unconfirmed'**
+  String get accountPreparedReply;
+
+  /// No description provided for @accountSyncGate.
+  ///
+  /// In en, this message translates to:
+  /// **'The existing Watch exchange is available in supported debug builds.'**
+  String get accountSyncGate;
+
+  /// No description provided for @accountRecordSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Sync from Watch Home to exchange prepared matches, training plans and available results. Received results open in Matches and Training History.'**
+  String get accountRecordSource;
+
+  /// No description provided for @accountTrainingRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'The current Watch training exchange removes its local copy after Mobile acknowledges receipt. A receive workflow that keeps both copies is unavailable.'**
+  String get accountTrainingRetention;
+
+  /// No description provided for @accountNoTransfers.
+  ///
+  /// In en, this message translates to:
+  /// **'No transfer evidence is available on this phone.'**
+  String get accountNoTransfers;
+
+  /// No description provided for @accountFreshSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the five characters on the Watch and confirm only if they match this phone.'**
+  String get accountFreshSetup;
+
+  /// No description provided for @accountDeviceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Association establishes the device identity. Official execution and physical capabilities require separate evidence.'**
+  String get accountDeviceWarning;
+
+  /// No description provided for @accountNotEstablished.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Established'**
+  String get accountNotEstablished;
+
+  /// No description provided for @accountSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported'**
+  String get accountSupported;
+
+  /// No description provided for @accountIndependentTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent match timing'**
+  String get accountIndependentTime;
+
+  /// No description provided for @accountSportingCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Match event recording'**
+  String get accountSportingCapture;
+
+  /// No description provided for @accountDurability.
+  ///
+  /// In en, this message translates to:
+  /// **'Durable local storage'**
+  String get accountDurability;
+
+  /// No description provided for @accountTrainExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Training execution'**
+  String get accountTrainExecution;
+
+  /// No description provided for @accountConfigTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration transfer'**
+  String get accountConfigTransfer;
+
+  /// No description provided for @accountResultTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded result transfer'**
+  String get accountResultTransfer;
+
+  /// No description provided for @accountHaptics.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptics'**
+  String get accountHaptics;
+
+  /// No description provided for @accountGesture.
+  ///
+  /// In en, this message translates to:
+  /// **'Gesture Capture'**
+  String get accountGesture;
+
+  /// No description provided for @accountVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Record'**
+  String get accountVoice;
+
+  /// No description provided for @accountWatchDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get accountWatchDisplay;
+
+  /// No description provided for @accountWatchElapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Elapsed'**
+  String get accountWatchElapsed;
+
+  /// No description provided for @accountWatchRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get accountWatchRemaining;
+
+  /// No description provided for @accountWatchSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'Second Half Display'**
+  String get accountWatchSecond;
+
+  /// No description provided for @accountWatchContinuous.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous'**
+  String get accountWatchContinuous;
+
+  /// No description provided for @accountWatchRelative.
+  ///
+  /// In en, this message translates to:
+  /// **'Period-relative'**
+  String get accountWatchRelative;
+
+  /// No description provided for @accountWatchTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen timeout'**
+  String get accountWatchTimeout;
+
+  /// No description provided for @accountWatchWrist.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake on wrist'**
+  String get accountWatchWrist;
+
+  /// No description provided for @accountWatchOrientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen orientation'**
+  String get accountWatchOrientation;
+
+  /// No description provided for @accountWatchVibration.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration intensity'**
+  String get accountWatchVibration;
+
+  /// No description provided for @accountWatchTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch feedback'**
+  String get accountWatchTouch;
+
+  /// No description provided for @accountWatchEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Event confirmation'**
+  String get accountWatchEvent;
+
+  /// No description provided for @accountWatchAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get accountWatchAlerts;
+
+  /// No description provided for @accountWatchCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical warnings remain mandatory.'**
+  String get accountWatchCritical;
+
+  /// No description provided for @accountWatchHapticGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Interaction, saved event, reminder, critical warning and failed action are separate feedback categories.'**
+  String get accountWatchHapticGuide;
+
+  /// No description provided for @accountWatchDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save local draft'**
+  String get accountWatchDraft;
+
+  /// No description provided for @accountWatchDraftOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a Mobile draft. Mobile cannot read or apply confirmed Watch preferences with the current exchange.'**
+  String get accountWatchDraftOnly;
+
+  /// No description provided for @accountWatchApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to Watch'**
+  String get accountWatchApply;
+
+  /// No description provided for @accountWatchRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read Current Watch Preferences'**
+  String get accountWatchRead;
+
+  /// No description provided for @accountWatchBeyond.
+  ///
+  /// In en, this message translates to:
+  /// **'After the configured regulation boundary'**
+  String get accountWatchBeyond;
+
+  /// No description provided for @accountWatchUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporal evidence uncertain'**
+  String get accountWatchUncertain;
+
+  /// No description provided for @accountWatchExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustration: 45-minute halves · second half'**
+  String get accountWatchExample;
+
+  /// No description provided for @accountWatchSecondary.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible for elapsed time. The saved half preference is retained.'**
+  String get accountWatchSecondary;
+
+  /// No description provided for @accountLocalData.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Data'**
+  String get accountLocalData;
+
+  /// No description provided for @accountStorageMetrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical measurements'**
+  String get accountStorageMetrics;
+
+  /// No description provided for @accountStorageProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile and settings'**
+  String get accountStorageProfile;
+
+  /// No description provided for @accountStorageTemporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary data'**
+  String get accountStorageTemporary;
+
+  /// No description provided for @accountEmbedded.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored inside training executions and counted under Training.'**
+  String get accountEmbedded;
+
+  /// No description provided for @accountStorageScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured sizes cover recognized files in app storage.'**
+  String get accountStorageScope;
+
+  /// No description provided for @accountPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get accountPermissions;
+
+  /// No description provided for @accountNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth / Nearby Devices'**
+  String get accountNearby;
+
+  /// No description provided for @accountLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get accountLocation;
+
+  /// No description provided for @accountFileAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'File access'**
+  String get accountFileAccess;
+
+  /// No description provided for @accountPermissionGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get accountPermissionGranted;
+
+  /// No description provided for @accountPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get accountPermissionDenied;
+
+  /// No description provided for @accountPermissionUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'This build does not request this permission.'**
+  String get accountPermissionUnused;
+
+  /// No description provided for @accountSystemSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open System Settings'**
+  String get accountSystemSettings;
+
+  /// No description provided for @accountExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Available Data'**
+  String get accountExport;
+
+  /// No description provided for @accountExportGate.
+  ///
+  /// In en, this message translates to:
+  /// **'No approved file export is available for this source. You can consult your records in Matches and Train.'**
+  String get accountExportGate;
+
+  /// No description provided for @accountClearTemp.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Temporary Data'**
+  String get accountClearTemp;
+
+  /// No description provided for @accountClearGate.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible regenerable files have been identified.'**
+  String get accountClearGate;
+
+  /// No description provided for @accountLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave FORREF'**
+  String get accountLeave;
+
+  /// No description provided for @accountRemovalPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent removal requires an approved privacy and retention policy.'**
+  String get accountRemovalPolicy;
+
+  /// No description provided for @accountOfflinePrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches, training, profiles and settings use local application storage. Intentional Watch exchange and sharing are separate actions.'**
+  String get accountOfflinePrivacy;
+
+  /// No description provided for @accountProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Local storage does not establish archive encryption. Review what you choose to share.'**
+  String get accountProtection;
+
+  /// No description provided for @accountCreateBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Backup'**
+  String get accountCreateBackup;
+
+  /// No description provided for @accountRestoreBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Backup'**
+  String get accountRestoreBackup;
+
+  /// No description provided for @accountLastBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Last verified backup'**
+  String get accountLastBackup;
+
+  /// No description provided for @accountFullBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed full backup'**
+  String get accountFullBackup;
+
+  /// No description provided for @accountEssentialBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed essential backup'**
+  String get accountEssentialBackup;
+
+  /// No description provided for @accountFullScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile, preferences, team library, match history, training plans, results and available measurements.'**
+  String get accountFullScope;
+
+  /// No description provided for @accountEssentialScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile, preferences and records needed to preserve historical integrity.'**
+  String get accountEssentialScope;
+
+  /// No description provided for @accountBackupGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive protection, recovery password handling and verified restoration are awaiting approval. Records held only on Watch are outside a Mobile backup.'**
+  String get accountBackupGate;
+
+  /// No description provided for @accountRestoreGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore requires a verified empty destination and a compatible protected archive. Device credentials and current authority require separate reconciliation.'**
+  String get accountRestoreGate;
+
+  /// No description provided for @accountRunChecks.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Available Checks'**
+  String get accountRunChecks;
+
+  /// No description provided for @accountLastCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Last completed check'**
+  String get accountLastCheck;
+
+  /// No description provided for @accountCheckRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Readable local records'**
+  String get accountCheckRecords;
+
+  /// No description provided for @accountPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending transfer'**
+  String get accountPending;
+
+  /// No description provided for @accountWatchPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch-only records and executions'**
+  String get accountWatchPending;
+
+  /// No description provided for @accountReconciliation.
+  ///
+  /// In en, this message translates to:
+  /// **'Record reconciliation'**
+  String get accountReconciliation;
+
+  /// No description provided for @accountRecoveryHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery History'**
+  String get accountRecoveryHistory;
+
+  /// No description provided for @accountNoRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'No recoveries are recorded by this build.'**
+  String get accountNoRecovery;
+
+  /// No description provided for @accountLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost or Unavailable Watch'**
+  String get accountLost;
+
+  /// No description provided for @accountLostHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Unreturned records may remain on the Watch. Keep historical records and re-check the device if available. A controlled retirement process is unavailable.'**
+  String get accountLostHelp;
+
+  /// No description provided for @accountDiagnosticReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostic Report'**
+  String get accountDiagnosticReport;
+
+  /// No description provided for @accountShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Diagnostic Report'**
+  String get accountShare;
+
+  /// No description provided for @accountSafeReport.
+  ///
+  /// In en, this message translates to:
+  /// **'This report contains technical status and issue categories only.'**
+  String get accountSafeReport;
+
+  /// No description provided for @accountNoIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'No Known Issues'**
+  String get accountNoIssues;
+
+  /// No description provided for @accountCheckLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Local files and existing receipt evidence were inspected. Live reachability, free storage and record completeness remain separate checks.'**
+  String get accountCheckLimit;
+
+  /// No description provided for @accountTroubleshoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Troubleshooting'**
+  String get accountTroubleshoot;
+
+  /// No description provided for @accountContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact Support'**
+  String get accountContact;
+
+  /// No description provided for @accountVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile app version'**
+  String get accountVersion;
+
+  /// No description provided for @accountLegal.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms of Use'**
+  String get accountLegal;
+
+  /// No description provided for @accountLicences.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party licences'**
+  String get accountLicences;
+
+  /// No description provided for @accountMotto.
+  ///
+  /// In en, this message translates to:
+  /// **'Precision. Authority. Calm.'**
+  String get accountMotto;
+
+  /// No description provided for @accountBuilt.
+  ///
+  /// In en, this message translates to:
+  /// **'Built for referees.'**
+  String get accountBuilt;
+
+  /// No description provided for @accountMission.
+  ///
+  /// In en, this message translates to:
+  /// **'To equip referees with reliable tools that strengthen their preparation, support their authority on the field and empower their professional development.'**
+  String get accountMission;
+
+  /// No description provided for @accountGuideStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting Started'**
+  String get accountGuideStart;
+
+  /// No description provided for @accountGuideOfficiating.
+  ///
+  /// In en, this message translates to:
+  /// **'Officiating'**
+  String get accountGuideOfficiating;
+
+  /// No description provided for @accountGuideTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get accountGuideTraining;
+
+  /// No description provided for @accountGuidePerformance.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance'**
+  String get accountGuidePerformance;
+
+  /// No description provided for @accountGuideReliability.
+  ///
+  /// In en, this message translates to:
+  /// **'Mission Reliability'**
+  String get accountGuideReliability;
+
+  /// No description provided for @accountGuideData.
+  ///
+  /// In en, this message translates to:
+  /// **'Protecting Your Data'**
+  String get accountGuideData;
+
+  /// No description provided for @accountGuideStartText.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a local profile in My Account. In Devices & Sync, use the visual code to associate a Watch when the existing exchange is available. Mobile prepares the match; Watch carries out the on-field workflow.'**
+  String get accountGuideStartText;
+
+  /// No description provided for @accountGuideOfficiatingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare teams and squads from Matches, choose your role, and use Select Myself to copy your saved name into the fixture. Offer the prepared match from Match Details and review the evidence shown there.'**
+  String get accountGuideOfficiatingText;
+
+  /// No description provided for @accountGuideTrainingText.
+  ///
+  /// In en, this message translates to:
+  /// **'In Train, build an ordered plan with timed, manual and repeat blocks. Save locally, then choose Prepare for Watch to review compatibility. Synchronized results open individually in Training History.'**
+  String get accountGuideTrainingText;
+
+  /// No description provided for @accountGuidePerformanceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an analysis period and open Metric Details to see source records, eligibility and coverage. A measured zero, partial coverage and missing data have different meanings.'**
+  String get accountGuidePerformanceText;
+
+  /// No description provided for @accountGuideReliabilityText.
+  ///
+  /// In en, this message translates to:
+  /// **'A verified association identifies the device. Match document preparation, Watch storage and recorded results are separate evidence. Use Diagnostics & Recovery when a confirmation is missing.'**
+  String get accountGuideReliabilityText;
+
+  /// No description provided for @accountGuideDataText.
+  ///
+  /// In en, this message translates to:
+  /// **'Review local storage and permissions in Data & Privacy. Check backup availability before relying on it. Preview any diagnostic summary before choosing to share.'**
+  String get accountGuideDataText;
+
+  /// No description provided for @accountTopSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Top speed'**
+  String get accountTopSpeed;
+
+  /// No description provided for @homeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get homeTitle;
+
+  /// No description provided for @homeTrain.
+  ///
+  /// In en, this message translates to:
+  /// **'Train'**
+  String get homeTrain;
+
+  /// No description provided for @homeMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning'**
+  String get homeMorning;
+
+  /// No description provided for @homeAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon'**
+  String get homeAfternoon;
+
+  /// No description provided for @homeEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening'**
+  String get homeEvening;
+
+  /// No description provided for @homePrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Next action'**
+  String get homePrimary;
+
+  /// No description provided for @homeUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming Activities'**
+  String get homeUpcoming;
+
+  /// No description provided for @homeWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This Week'**
+  String get homeWeek;
+
+  /// No description provided for @homeRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Activity'**
+  String get homeRecent;
+
+  /// No description provided for @homeNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No scheduled or recorded activity on this phone.'**
+  String get homeNone;
+
+  /// No description provided for @homeSourcesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some local information could not be verified.'**
+  String get homeSourcesUnavailable;
+
+  /// No description provided for @homeNoUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming activity is scheduled.'**
+  String get homeNoUpcoming;
+
+  /// No description provided for @homeNoRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded activity is available.'**
+  String get homeNoRecent;
+
+  /// No description provided for @homeWatchStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch Status'**
+  String get homeWatchStatus;
+
+  /// No description provided for @homeNoWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No Watch Configured'**
+  String get homeNoWatch;
+
+  /// No description provided for @homeMatchStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'View Match Status'**
+  String get homeMatchStatus;
+
+  /// No description provided for @homeViewMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'View Match'**
+  String get homeViewMatch;
+
+  /// No description provided for @homeSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete Match Setup'**
+  String get homeSetup;
+
+  /// No description provided for @homeViewUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'View Upcoming Matches'**
+  String get homeViewUpcoming;
+
+  /// No description provided for @homeReviewTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Transfer'**
+  String get homeReviewTransfer;
+
+  /// No description provided for @homeScheduleMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled match'**
+  String get homeScheduleMatch;
+
+  /// No description provided for @homeScheduleTrain.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled training'**
+  String get homeScheduleTrain;
+
+  /// No description provided for @homeDayOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Date set · time unavailable'**
+  String get homeDayOnly;
+
+  /// No description provided for @homeWatchSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest Watch record available on this phone. Current match state and time are unverified.'**
+  String get homeWatchSnapshot;
+
+  /// No description provided for @homeInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress at last record'**
+  String get homeInProgress;
+
+  /// No description provided for @homeUnfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Match remains unfinished in the available records'**
+  String get homeUnfinished;
+
+  /// No description provided for @homeFullTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing periods ended · finish unconfirmed'**
+  String get homeFullTime;
+
+  /// No description provided for @homeLatestEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest recorded evidence'**
+  String get homeLatestEvidence;
+
+  /// No description provided for @homeResultDateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded date unavailable'**
+  String get homeResultDateUnavailable;
+
+  /// No description provided for @homeRecordedWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded warm-ups'**
+  String get homeRecordedWarmup;
+
+  /// No description provided for @homeIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent training sessions'**
+  String get homeIndependent;
+
+  /// No description provided for @homeViewProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'View Weekly Progress'**
+  String get homeViewProgress;
+
+  /// No description provided for @homeNoDayActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity recorded or scheduled for this day.'**
+  String get homeNoDayActivity;
+
+  /// No description provided for @homeScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get homeScheduled;
+
+  /// No description provided for @homeRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get homeRecorded;
+
+  /// No description provided for @homeReviewMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Match Results'**
+  String get homeReviewMatch;
+
+  /// No description provided for @homeReviewTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Review Training Results'**
+  String get homeReviewTraining;
+
+  /// No description provided for @homeReviewWarmup.
+  ///
+  /// In en, this message translates to:
+  /// **'View Warm-up Results'**
+  String get homeReviewWarmup;
+
+  /// No description provided for @homeReadSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a draft to complete its schedule.'**
+  String get homeReadSetUp;
+
+  /// No description provided for @homePartialMeasurements.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance coverage'**
+  String get homePartialMeasurements;
+
+  /// No description provided for @homeTransferLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch storage confirmation is not available for this match document.'**
+  String get homeTransferLimit;
+
+  /// No description provided for @integrityStaleMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Match setup changed while this editor was open. Reopen Match Details to edit the current setup.'**
+  String get integrityStaleMatch;
+
+  /// No description provided for @integrityStaleTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'This draft no longer matches the saved plan. Open the plan to edit its current version.'**
+  String get integrityStaleTraining;
+
+  /// No description provided for @integrityMatchTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Match totals'**
+  String get integrityMatchTotal;
+
+  /// No description provided for @integrityIndependentTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent training'**
+  String get integrityIndependentTraining;
+
+  /// No description provided for @integrityEventLog.
+  ///
+  /// In en, this message translates to:
+  /// **'This timeline shows original records. Open Statistics for totals after corrections.'**
+  String get integrityEventLog;
+  /// Performance Overview label.
+  String get perfOverviewExplore;
+
+
+  /// Performance Overview label.
+  String get perfOverviewSources;
+
+
+  /// Performance Overview label.
+  String get perfOverviewMethod;
+
+
+  /// Performance Overview label.
+  String get perfOverviewNoHistory;
+
+
+  /// Performance Overview label.
+  String get perfOverviewNoPeriod;
+
+
+  /// Performance Overview label.
+  String get perfOverviewLoading;
+
+
+  /// Performance Overview label.
+  String get perfOverviewUnavailable;
+
+
+  /// Performance Overview label.
+  String get perfOverviewTrainingTopics;
+
+
+  /// Performance Overview label.
+  String get perfOverviewOfficiatingTopics;
+
+
+  /// Performance Overview label.
+  String get perfOverviewWeeks;
+
+
+  /// Performance Overview label.
+  String get perfOverviewSessionsShort;
+
+
+  /// Performance Overview label.
+  String get perfOverviewMatchesShort;
+
+
+
 }
 
 class _AppLocalizationsDelegate

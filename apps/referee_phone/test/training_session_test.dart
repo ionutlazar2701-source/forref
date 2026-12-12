@@ -162,9 +162,6 @@ void main() {
     final store = TrainingStore(root);
     final plan = store.savePlan(acceptancePlan())!;
     expect(store.watchState(_planId), 'local');
-    expect(store.offer(_planId), 'offered');
-    expect(store.offeredPlans(), hasLength(1));
-
     final pair = _Pair(
       const VerifiedWatchAssociation(
         associationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
@@ -172,6 +169,9 @@ void main() {
         watchInstallationId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       ),
     );
+    final target = (association: pair.current!.associationId, installation: pair.current!.watchInstallationId);
+    expect(store.offer(_planId, target: target), 'offered');
+    expect(store.offeredPlans(target: target), hasLength(1));
     final exchange = TrainingExchange(store: store, pairing: pair);
     final scope = {
       'protocolVersion': 1,
@@ -196,7 +196,7 @@ void main() {
     });
     expect(stored['ok'], isTrue);
     expect(store.watchState(_planId), 'stored');
-    expect(store.offeredPlans(), isEmpty);
+    expect(store.offeredPlans(target: target), isEmpty);
 
     final session = startTraining(plan, _executionA, _t0)!;
     final ended = endTraining(session, _t0 + 30 * 60 * 1000, 'completed')!;
@@ -238,7 +238,7 @@ void main() {
 
     File('${root.path}/forref_training_plans_v1.json').writeAsStringSync('{');
     expect(store.readPlans(), isEmpty);
-    expect(store.readExecutions(), hasLength(2));
+    expect(store.readExecutions, throwsFormatException);
     expect(projectTraining(const {}, _t0)['uncertain'], isTrue);
 
     final gateway = WatchTransportGateway(port: 0);

@@ -1,27 +1,62 @@
 import { parseTrainingPlan, trainingHash } from "./training_session.js";
 import {
   confirmTrainingCleanup, prepareTrainingResult, recoverTrainingCleanup, retainOfferedTrainingPlan,
+  retainedTrainingDelivery, retainTrainingDelivery,
   trainingExecutions, trainingLink, trainingRequestId,
 } from "./training_store.js";
 import { TRAINING_PULL, TRAINING_RESULT, TRAINING_STORED } from "./training_wire.js";
 
 export async function syncTraining(ask, isCurrent = () => true) {
   const link = trainingLink();
-  const result = { ok: false, stored: 0, sessions: [] };
-  if (!link || typeof ask !== "function" || !isCurrent()) return result;
-  const scope = () => ({ requestId: trainingRequestId(), ...link });
-  const current = () => {
-    const peer = trainingLink();
-    return isCurrent() && peer?.associationId === link.associationId &&
-      peer.phoneInstallationId === link.phoneInstallationId && peer.watchInstallationId === link.watchInstallationId;
-  };
-  const send = async (method, params) => {
+  return exchangeTraining(ask, link, isCurrent);
+}
+
+export async function syncTrainingResult(execution, ask, link, isCurrent) {
+  const current = () => isCurrent() && sameTrainingPeer(link);
+  const prepared = current() && prepareTrainingResult(execution);
+  if (!prepared) return "uncertain";
+  const state = retainedTrainingDelivery(prepared);
+  if (state !== "absent") return state === "verified" ? "confirmed" : "uncertain";
+  const outcome = await correlatedResult(prepared, link, confirmedSender(ask, current));
+  if (outcome !== "confirmed") return outcome;
+  return current() && retainTrainingDelivery(prepared) ? "confirmed" : "uncertain";
+}
+
+function sameTrainingPeer(link) {
+  const peer = trainingLink();
+  return !!link && peer?.associationId === link.associationId &&
+    peer.phoneInstallationId === link.phoneInstallationId && peer.watchInstallationId === link.watchInstallationId;
+}
+
+function confirmedSender(ask, current) {
+  return async (method, params) => {
     if (!current()) return null;
     try {
       const reply = await ask(method, params);
       return current() ? reply : null;
     } catch { return null; }
   };
+}
+
+async function correlatedResult(prepared, link, send) {
+  const execution = prepared.payload;
+  const params = { requestId: trainingRequestId(), ...link, execution };
+  const reply = await send(TRAINING_RESULT, params);
+  if (reply?.ok === true && reply.synced === true && reply.requestId === params.requestId &&
+      reply.executionId === execution.executionId && reply.planHash === execution.planHash &&
+      (reply.disposition === "received" || reply.disposition === "duplicate")) return "confirmed";
+  // Mobile's v1 conflict refusal has no echoed request ID. Storage and
+  // transport errors can leave a completed phone write with no receipt.
+  return reply?.ok === false && reply.reason === "conflict" &&
+    (reply.requestId === undefined || reply.requestId === params.requestId) ? "refused" : "uncertain";
+}
+
+async function exchangeTraining(ask, link, isCurrent) {
+  const result = { ok: false, stored: 0, sessions: [] };
+  if (!link || typeof ask !== "function" || !isCurrent()) return result;
+  const scope = () => ({ requestId: trainingRequestId(), ...link });
+  const current = () => isCurrent() && sameTrainingPeer(link);
+  const send = confirmedSender(ask, current);
 
   let ok = recoverTrainingCleanup();
   const pull = await send(TRAINING_PULL, scope());
@@ -50,12 +85,12 @@ export async function syncTraining(ask, isCurrent = () => true) {
     if (!current()) return result;
     const prepared = prepareTrainingResult(execution);
     if (!prepared) { ok = false; continue; }
-    const params = { ...scope(), execution: prepared.payload };
-    const reply = await send(TRAINING_RESULT, params);
-    const accepted = reply?.ok === true && reply.synced === true &&
-      reply.requestId === params.requestId && reply.executionId === execution.executionId &&
-      reply.planHash === execution.planHash &&
-      (reply.disposition === "received" || reply.disposition === "duplicate");
+    const state = retainedTrainingDelivery(prepared);
+    if (state !== "absent") {
+      if (state !== "verified") ok = false;
+      continue;
+    }
+    const accepted = (await correlatedResult(prepared, link, send)) === "confirmed";
     const removed = accepted && confirmTrainingCleanup(prepared);
     if (!removed) ok = false;
     result.sessions.push({ executionId: execution.executionId, confirmed: accepted, removed });

@@ -422,7 +422,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get watchDocumentOffered =>
-      'Oferta este deschisă timp de cinci minute. O găsești în Documente meci pe ceas.';
+      'Oferta este valabilă cinci minute. Pornește sincronizarea din ecranul principal al ceasului.';
 
   @override
   String get watchDocumentAssociation =>
@@ -629,7 +629,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get trainingTitle => 'Antrenament';
 
   @override
-  String get trainingNew => 'Plan nou';
+  String get trainingNew => 'Antrenament nou';
 
   @override
   String get trainingTemplate => 'Intervale de 30 de minute';
@@ -688,14 +688,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get trainingSave => 'Salvează';
 
   @override
-  String get trainingSend => 'Trimite către ceas';
+  String get trainingSend => 'Pregătește pentru sincronizarea cu ceasul';
 
   @override
   String get trainingStored => 'Salvat pe ceas';
 
   @override
   String get trainingWaiting =>
-      'Deschide Antrenament pe ceas. Acest ecran confirmă când planul este salvat.';
+      'Pornește sincronizarea din ecranul principal al ceasului. Stocarea se confirmă aici când ceasul o raportează.';
 
   @override
   String get trainingNotPaired => 'Asociază ceasul înainte să trimiți un plan.';
@@ -793,4 +793,1959 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get trainingSyncedFromWatch => 'Sincronizat de pe ceas';
+
+  @override
+  String get matchDetails => 'Detalii meci';
+
+  @override
+  String get upcomingMatches => 'Meciuri viitoare';
+
+  @override
+  String get recordedMatches => 'Meciuri înregistrate';
+
+  @override
+  String get searchMatches => 'Caută echipe, competiții sau terenuri';
+
+  @override
+  String get noMatchingFixtures => 'Niciun meci nu corespunde filtrelor';
+
+  @override
+  String get allMatches => 'Toate meciurile';
+
+  @override
+  String get dataUnavailable => 'Indisponibil';
+
+  @override
+  String get dataUncertain => 'Datele nu au putut fi verificate';
+
+  @override
+  String get matchLoadError => 'Informațiile meciului nu au putut fi încărcate';
+
+  @override
+  String get matchNotFound => 'Meciul nu a fost găsit';
+
+  @override
+  String get retryAction => 'Reîncearcă';
+
+  @override
+  String get matchFixture => 'Programarea meciului';
+
+  @override
+  String get matchKickoffTime => 'Ora programată';
+
+  @override
+  String get matchAbbreviation => 'Abreviere';
+
+  @override
+  String get matchPrimaryKit => 'Primul echipament';
+
+  @override
+  String get matchSecondaryKit => 'Al doilea echipament';
+
+  @override
+  String get matchColourHex => 'Culoare (RRGGBB)';
+
+  @override
+  String get matchRuleset => 'Regulament';
+
+  @override
+  String get matchExtraTimeRequired => 'Prelungiri obligatorii';
+
+  @override
+  String get matchExtraTimeLength => 'Durata unei reprize de prelungiri (minute)';
+
+  @override
+  String get matchExtraTimeLocal => 'Durata prelungirilor este stocată pe telefon. Documentul actual pentru ceas include durata regulamentară.';
+
+  @override
+  String get matchUnknownFormat => 'Decizia privind prelungirile este neclară';
+
+  @override
+  String get matchUnknownRules => 'Regulament indisponibil sau neacceptat';
+
+  @override
+  String get matchCrew => 'Brigadă de arbitri';
+
+  @override
+  String get matchMyRole => 'Rolul meu';
+
+  @override
+  String get matchSelectMyself => 'Selectează-mă pe mine';
+
+  @override
+  String get matchProfileName => 'Numele de profil';
+
+  @override
+  String get matchTeamLibrary => 'Biblioteca de echipe';
+
+  @override
+  String get matchUseLibraryTeam => 'Selectează echipa din bibliotecă';
+
+  @override
+  String get matchSaveLibraryTeam => 'Salvează echipa în bibliotecă';
+
+  @override
+  String get matchLibrarySaved => 'Echipa a fost salvată în bibliotecă';
+
+  @override
+  String get matchLibraryEmpty => 'Nu există echipe salvate';
+
+  @override
+  String get matchLibraryPlayer => 'Selectează jucător din bibliotecă';
+
+  @override
+  String get matchLibraryOfficial => 'Selectează oficial din bibliotecă';
+
+  @override
+  String get matchLibraryNoEntries => 'Nu există înregistrări în bibliotecă';
+
+  @override
+  String get matchTeamOfficials => 'Oficialii echipelor';
+
+  @override
+  String get matchAddOfficial => 'Adaugă oficial';
+
+  @override
+  String get matchOfficialRole => 'Rolul oficialului';
+
+  @override
+  String get matchStarter => 'Titular';
+
+  @override
+  String get matchSubstitute => 'Rezervă';
+
+  @override
+  String get matchUnspecified => 'Nespecificat';
+
+  @override
+  String get matchOptionalNotSupplied => 'Nefurnizat';
+
+  @override
+  String get matchSaveDraft => 'Salvează ciorna';
+
+  @override
+  String get matchSave => 'Salvează meciul';
+
+  @override
+  String get matchEdit => 'Editează meciul';
+
+  @override
+  String get matchDraft => 'Ciornă';
+
+  @override
+  String get matchPrepared => 'Pregătit local';
+
+  @override
+  String get matchPreparation => 'Pregătire';
+
+  @override
+  String get matchLocked => 'Editarea este închisă pentru acest meci';
+
+  @override
+  String get matchPrepareForWatch => 'Pregătește pentru ceas';
+
+  @override
+  String get matchWatchTransfer => 'Transfer către ceas';
+
+  @override
+  String get matchWatchUnconfirmed => 'Stocarea pe ceas nu este confirmată';
+
+  @override
+  String get matchWatchIssued => 'Document emis · stocare pe ceas neconfirmată';
+
+  @override
+  String get matchWatchOffered => 'Ofertat ceasului · stocare neconfirmată';
+
+  @override
+  String get matchWatchLegacyReceipt => 'Confirmarea configurației de pe ceas a fost înregistrată (sistem vechi)';
+
+  @override
+  String get matchWatchUnavailable => 'Oferta către ceas este indisponibilă';
+
+  @override
+  String get matchWatchSaveFirst => 'Salvează un meci valid înainte de a-l pregăti pentru ceas';
+
+  @override
+  String get matchValidTeam => 'Introdu un nume de echipă de maximum 80 de caractere';
+
+  @override
+  String get matchDifferentTeams => 'Alege două echipe diferite';
+
+  @override
+  String get matchValidDuration => 'Introdu o durată pozitivă în minute întregi';
+
+  @override
+  String get matchValidColour => 'Introdu o culoare hexazecimală de șase cifre';
+
+  @override
+  String get matchDuplicateNumber => 'Acest număr de tricou există deja în lot';
+
+  @override
+  String get matchValidNumber => 'Introdu un număr de tricou între 1 și 99';
+
+  @override
+  String get matchPlayerRequired => 'Introdu un nume sau un număr de tricou';
+
+  @override
+  String get matchOfficialRequired => 'Introdu numele și rolul oficialului';
+
+  @override
+  String get matchDuplicateOfficial => 'Acest oficial există deja la echipă';
+
+  @override
+  String get matchSaveFailed => 'Modificările nu au putut fi salvate';
+
+  @override
+  String get matchOverview => 'Prezentare';
+
+  @override
+  String get matchEvents => 'Evenimente';
+
+  @override
+  String get matchStatistics => 'Statistici';
+
+  @override
+  String get matchPhysical => 'Date fizice';
+
+  @override
+  String get matchWarmup => 'Încălzire înainte de meci';
+
+  @override
+  String get matchReport => 'Raportul meciului';
+
+  @override
+  String get matchFinalScore => 'Scor final din joc';
+
+  @override
+  String get matchHalfTimeScore => 'Scor la pauză';
+
+  @override
+  String get matchRecordedDuration => 'Durată înregistrată';
+
+  @override
+  String get matchConfiguredDuration => 'Durată configurată pe repriză';
+
+  @override
+  String get matchResultUnverified => 'Rezultat neverificat';
+
+  @override
+  String get matchOfficialRecordsMissing => 'Înregistrările oficiale ale ceasului sunt indisponibile local';
+
+  @override
+  String get matchLegacyEvents => 'Evenimente locale istorice';
+
+  @override
+  String get matchRehearsalOnly => 'Repetiție primită · rezultate oficiale indisponibile';
+
+  @override
+  String get matchCoverage => 'Numerele reflectă înregistrările disponibile. Totalurile complete nu sunt verificate.';
+
+  @override
+  String get matchNoEvents => 'Nu există evenimente disponibile';
+
+  @override
+  String get matchEventType => 'Categorie de eveniment';
+
+  @override
+  String get matchEventTeam => 'Echipa evenimentului';
+
+  @override
+  String get matchAllEvents => 'Toate evenimentele';
+
+  @override
+  String get matchUncertainMinute => 'Minutul de joc este indisponibil';
+
+  @override
+  String get matchSecondCautionDismissal => 'Eliminare după al doilea avertisment';
+
+  @override
+  String get matchNoPhysical => 'Nu sunt disponibile date eligibile despre activitatea din meci';
+
+  @override
+  String get matchNoWarmup => 'Nicio încălzire sincronizată nu este asociată acestui meci';
+
+  @override
+  String get matchLocalOnlyFields => 'Detaliile meciului, culorile, brigada și oficialii sunt stocate pe telefon. Documentul ceasului include echipele, jucătorii, durata regulamentară și regulile acceptate.';
+
+  @override
+  String get matchRoleLeft => 'Rol în teren';
+
+  @override
+  String get matchSetProfile => 'Setează numele de profil';
+
+  @override
+  String get matchClear => 'Șterge valoarea';
+
+  @override
+  String get matchWarmupSource => 'Sesiunile de antrenament nu pot fi asociate momentan cu acest meci.';
+
+  @override
+  String get matchRecordPeriodStart => 'Repriza a început';
+
+  @override
+  String get matchRecordPeriodEnd => 'Repriza s-a încheiat';
+
+  @override
+  String get matchRecordAbandoned => 'Meci abandonat';
+
+  @override
+  String get matchRecordIncident => 'Incident înregistrat';
+
+  @override
+  String get matchExtraTimeResult => 'Rezultat după prelungiri';
+
+  @override
+  String get matchShootoutResult => 'Rezultat la loviturile de departajare';
+
+  @override
+  String get matchRecordLifecycle => 'Desfășurarea meciului';
+
+  @override
+  String get matchRulesEnabled => 'Activată';
+
+  @override
+  String get matchRulesDisabled => 'Dezactivată';
+
+  @override
+  String get trainNext => 'Următoarea sesiune';
+
+  @override
+  String get trainWeek => 'Săptămâna aceasta';
+
+  @override
+  String get trainLatest => 'Ultima sesiune';
+
+  @override
+  String get trainPlans => 'Planurile mele';
+
+  @override
+  String get trainTemplates => 'Bibliotecă de șabloane';
+
+  @override
+  String get trainNoNext => 'Nu există sesiuni de antrenament programate.';
+
+  @override
+  String get trainNoRecord => 'Nicio sesiune înregistrată. Activitatea fără o înregistrare pe ceas nu apare aici.';
+
+  @override
+  String get trainPlanned => 'Planificat';
+
+  @override
+  String get trainRecorded => 'Înregistrat';
+
+  @override
+  String get trainUnknownDuration => 'Durata depinde de finalizarea manuală';
+
+  @override
+  String get trainSchedule => 'Dată programată';
+
+  @override
+  String get trainUnscheduled => 'Fără dată programată';
+
+  @override
+  String get trainBuilder => 'Editor de antrenament';
+
+  @override
+  String get trainCategory => 'Categorie';
+
+  @override
+  String get trainIntervals => 'Intervale';
+
+  @override
+  String get trainSpeed => 'Viteză';
+
+  @override
+  String get trainEndurance => 'Rezistență';
+
+  @override
+  String get trainAgility => 'Agilitate';
+
+  @override
+  String get trainRecovery => 'Recuperare';
+
+  @override
+  String get trainFitnessTest => 'Test fizic';
+
+  @override
+  String get trainAllCategories => 'Toate categoriile';
+
+  @override
+  String get trainSearch => 'Caută';
+
+  @override
+  String get trainNoResults => 'Niciun rezultat nu corespunde filtrelor.';
+
+  @override
+  String get trainLocalError => 'Datele locale de antrenament nu au putut fi citite.';
+
+  @override
+  String get trainResume => 'Continuă schița';
+
+  @override
+  String get trainDraft => 'Salvează schița';
+
+  @override
+  String get trainDraftSaved => 'Schița a fost salvată';
+
+  @override
+  String get trainDiscard => 'Renunță la modificări';
+
+  @override
+  String get trainContinue => 'Continuă editarea';
+
+  @override
+  String get trainUnsaved => 'Salvează schița sau renunță la modificări înainte de a ieși.';
+
+  @override
+  String get trainSaveSession => 'Salvează sesiunea';
+
+  @override
+  String get trainNameRequired => 'Introdu un nume.';
+
+  @override
+  String get trainCategoryRequired => 'Alege o categorie.';
+
+  @override
+  String get trainBlocksRequired => 'Adaugă cel puțin un bloc.';
+
+  @override
+  String get trainInvalidPlan => 'Structura nu respectă formatul de antrenament acceptat.';
+
+  @override
+  String get trainBlockRole => 'Tip de bloc';
+
+  @override
+  String get trainGroupName => 'Numele grupului';
+
+  @override
+  String get trainCompletion => 'Metodă de finalizare';
+
+  @override
+  String get trainTimed => 'Cu cronometru';
+
+  @override
+  String get trainDurationInvalid => 'Introdu o durată pozitivă de cel mult 3 ore și secunde între 0 și 59.';
+
+  @override
+  String get trainRepeatInvalid => 'Introdu între 2 și 30 de repetări.';
+
+  @override
+  String get trainEasyRun => 'Alergare ușoară';
+
+  @override
+  String get trainRun => 'Alergare';
+
+  @override
+  String get trainSprint => 'Sprint';
+
+  @override
+  String get trainWalk => 'Mers';
+
+  @override
+  String get trainMobility => 'Mobilitate dinamică';
+
+  @override
+  String get trainLateral => 'Deplasare laterală';
+
+  @override
+  String get trainBackward => 'Alergare cu spatele';
+
+  @override
+  String get trainChangeDirection => 'Schimbare de direcție';
+
+  @override
+  String get trainStanding => 'Recuperare în picioare';
+
+  @override
+  String get trainStretch => 'Stretching';
+
+  @override
+  String get trainCustom => 'Activitate personalizată';
+
+  @override
+  String get trainSaveChanges => 'Salvează modificările';
+
+  @override
+  String get trainAddGroup => 'Adaugă grup cu repetări';
+
+  @override
+  String get trainEdit => 'Editează planul';
+
+  @override
+  String get trainDuplicate => 'Duplică planul';
+
+  @override
+  String get trainDuplicateBlock => 'Duplică blocul';
+
+  @override
+  String get trainMoveUp => 'Mută mai sus';
+
+  @override
+  String get trainMoveDown => 'Mută mai jos';
+
+  @override
+  String get trainPreview => 'Previzualizarea structurii';
+
+  @override
+  String get trainOneRepetition => 'O repetare';
+
+  @override
+  String get trainGroupTotal => 'Total grup';
+
+  @override
+  String get trainPlanDetails => 'Detaliile planului';
+
+  @override
+  String get trainSort => 'Sortează după';
+
+  @override
+  String get trainRecent => 'Folosite recent';
+
+  @override
+  String get trainAZ => 'Nume A–Z';
+
+  @override
+  String get trainDuration => 'Durată';
+
+  @override
+  String get trainExecutions => 'Execuții înregistrate';
+
+  @override
+  String get trainLastExecution => 'Ultima execuție';
+
+  @override
+  String get trainViewExecutions => 'Vezi execuțiile';
+
+  @override
+  String get trainViewPlan => 'Vezi planul';
+
+  @override
+  String get trainArchive => 'Arhivează planul';
+
+  @override
+  String get trainArchived => 'Arhivat';
+
+  @override
+  String get trainUseTemplate => 'Folosește șablonul';
+
+  @override
+  String get trainTemplateIntervals => 'Pregătire cu intervale';
+
+  @override
+  String get trainTemplateIntervalsDesc => 'Șase intervale de alergare cu recuperare prin mers.';
+
+  @override
+  String get trainTemplateSprints => 'Sprinturi repetate';
+
+  @override
+  String get trainTemplateSprintsDesc => 'Sprinturi scurte cu mers între eforturi.';
+
+  @override
+  String get trainTemplateEndurance => 'Rezistență aerobă';
+
+  @override
+  String get trainTemplateEnduranceDesc => 'Alergare constantă cu încălzire și revenire ușoară.';
+
+  @override
+  String get trainTemplateAgility => 'Schimbare de direcție';
+
+  @override
+  String get trainTemplateAgilityDesc => 'Repetă schimbări de direcție cu recuperare în picioare.';
+
+  @override
+  String get trainTemplateRecovery => 'Sesiune de recuperare';
+
+  @override
+  String get trainTemplateRecoveryDesc => 'Mișcare ușoară cu mers și stretching.';
+
+  @override
+  String get trainTemplateFitness => 'Pregătire pentru testul fizic';
+
+  @override
+  String get trainTemplateFitnessDesc => 'Exersează alternarea efortului cronometrat cu recuperarea.';
+
+  @override
+  String get trainPrepare => 'Pregătește pentru ceas';
+
+  @override
+  String get trainPrepareUpdated => 'Pregătește planul actualizat';
+
+  @override
+  String get trainReviewCompatibility => 'Verifică compatibilitatea';
+
+  @override
+  String get trainCompatible => 'Compatibil cu formatul actual de antrenament al ceasului.';
+
+  @override
+  String get trainTooManySteps => 'Formatul de execuție al ceasului acceptă cel mult 400 de activități după extindere. Redu numărul de blocuri sau de repetări.';
+
+  @override
+  String get trainTarget => 'Ceas selectat';
+
+  @override
+  String get trainPairMissing => 'Nicio asociere verificată cu un ceas.';
+
+  @override
+  String get trainExchangeDisabled => 'Transferul antrenamentelor nu este disponibil în această versiune.';
+
+  @override
+  String get trainListenerReady => 'Serviciul de pe telefon este disponibil. Conexiunea cu ceasul nu este confirmată.';
+
+  @override
+  String get trainListenerOffline => 'Serviciul de pe telefon nu este disponibil.';
+
+  @override
+  String get trainReceiptPending => 'În așteptare. Pornește sincronizarea din ecranul principal al ceasului. Stocarea pe ceas nu este confirmată.';
+
+  @override
+  String get trainOutdated => 'O versiune anterioară a fost confirmată pe acest ceas.';
+
+  @override
+  String get trainOfferChanged => 'Planul s-a modificat. Verifică versiunea curentă înainte de trimitere.';
+
+  @override
+  String get trainVersion => 'Versiunea planului';
+
+  @override
+  String get trainList => 'Listă';
+
+  @override
+  String get trainCalendar => 'Calendar';
+
+  @override
+  String get trainDateRange => 'Interval de date';
+
+  @override
+  String get trainPrevious => 'Luna anterioară';
+
+  @override
+  String get trainNextMonth => 'Luna următoare';
+
+  @override
+  String get trainSelectCompare => 'Selectează pentru comparație';
+
+  @override
+  String get trainCompare => 'Compară sesiunile';
+
+  @override
+  String get trainSelectTwo => 'Selectează două sesiuni înregistrate distincte pentru comparație.';
+
+  @override
+  String get trainDetails => 'Detaliile sesiunii';
+
+  @override
+  String get trainOverview => 'Prezentare generală';
+
+  @override
+  String get trainExecution => 'Execuția antrenamentului';
+
+  @override
+  String get trainMovement => 'Analiza deplasării';
+
+  @override
+  String get trainRoute => 'Traseu GPS';
+
+  @override
+  String get trainHeatmap => 'Densitatea pozițiilor GPS';
+
+  @override
+  String get trainRouteScope => 'Această reprezentare folosește pozițiile GPS înregistrate. Golurile rămân vizibile.';
+
+  @override
+  String get trainSampledSpeed => 'Viteză medie pe segmentele GPS observate';
+
+  @override
+  String get trainSampledDistance => 'Distanță pe segmentele GPS observate';
+
+  @override
+  String get trainCoverage => 'Surse și acoperire';
+
+  @override
+  String get trainSource => 'Ceas FORREF';
+
+  @override
+  String get trainPartial => 'Acoperire parțială a înregistrării';
+
+  @override
+  String get trainGpsCoverage => 'Distanța și viteza maximă descriu segmentele GPS acceptate.';
+
+  @override
+  String get trainIntervalsAnalysis => 'Analiza intervalelor';
+
+  @override
+  String get trainNoIntervals => 'Această înregistrare nu conține intervale de efort sau recuperare.';
+
+  @override
+  String get trainHeart => 'Analiza pulsului';
+
+  @override
+  String get trainHeartAvg => 'Puls mediu';
+
+  @override
+  String get trainHeartMax => 'Puls maxim';
+
+  @override
+  String get trainHeartScope => 'Valorile medii și maxime descriu măsurătorile înregistrate. Formatul nu include marcaje temporale sau măsurători ale pulsului pe bloc.';
+
+  @override
+  String get trainUnobserved => 'Neobservat';
+
+  @override
+  String get trainRepeatRecorded => 'Repetări înregistrate';
+
+  @override
+  String get trainReference => 'Sesiune de referință';
+
+  @override
+  String get trainComparison => 'Sesiune comparată';
+
+  @override
+  String get trainSameStructure => 'Sesiunile au aceeași structură planificată.';
+
+  @override
+  String get trainDifferentStructure => 'Sesiunile au structuri planificate diferite. Diferențele dintre intervale nu sunt disponibile.';
+
+  @override
+  String get trainNotComparable => 'Măsurătoare comparabilă indisponibilă';
+
+  @override
+  String get trainDifference => 'Diferență';
+
+  @override
+  String get trainChangeSession => 'Schimbă sesiunea selectată';
+
+  @override
+  String get trainPercentUnavailable => 'Procent indisponibil pentru o valoare de referință zero.';
+
+  @override
+  String get trainWarmupAssign => 'Asociază încălzirea cu meciul';
+
+  @override
+  String get trainWarmupChange => 'Schimbă încălzirea asociată';
+
+  @override
+  String get trainWarmupRemove => 'Elimină asocierea';
+
+  @override
+  String get trainWarmupCreate => 'Creează plan de încălzire';
+
+  @override
+  String get trainWarmupPrepare => 'Pregătește încălzirea pentru ceas';
+
+  @override
+  String get trainWarmupLink => 'Asociază încălzirea înregistrată';
+
+  @override
+  String get trainWarmupNoExecution => 'Nicio încălzire înregistrată nu este asociată acestui meci.';
+
+  @override
+  String get trainWarmupNoEligible => 'Nicio execuție înregistrată neasociată nu corespunde acestei versiuni a planului.';
+
+  @override
+  String get trainWarmupRevision => 'Versiunea asociată diferă de planul curent. Asociază planul actualizat pentru a-l pregăti.';
+
+  @override
+  String get trainAssociatedMatch => 'Meci asociat';
+
+  @override
+  String get trainConfirm => 'Confirmă';
+
+  @override
+  String trainWeekSummary(int count, String duration) {
+    return '$count sesiuni înregistrate · $duration înregistrate';
+  }
+
+  @override
+  String get trainWarmupAssociationHelp => 'Formatul actual al ceasului înregistrează planul de antrenament. Selectează execuția efectuată ca încălzire pentru acest meci.';
+
+  @override
+  String get trainShowArchived => 'Arată planurile arhivate';
+
+  @override
+  String get trainUnknownCategory => 'Categorie indisponibilă';
+
+  @override
+  String get trainRouteMap => 'Reprezentare geografică';
+
+  @override
+  String get trainDurationChart => 'Durată planificată și înregistrată';
+
+  @override
+  String get trainSpeedChart => 'Viteza GPS observată pe intervale de efort';
+
+  @override
+  String get trainReferenceSelect => 'Alege sesiunea de referință';
+
+  @override
+  String get trainComparisonSelect => 'Alege sesiunea comparată';
+
+  @override
+  String get trainDraftRetained => 'Sesiunea a fost salvată. Schița anterioară nu a putut fi eliminată.';
+
+  @override
+  String get trainEditBlock => 'Editează blocul';
+
+  @override
+  String get trainWatchCapacity => 'Înregistrarea extinsă a planului depășește capacitatea de stocare a ceasului. Redu structura sau numărul de repetări.';
+
+  @override
+  String get perfTitle => 'Performanță';
+
+  @override
+  String get perfFour => 'Ultimele 4 săptămâni';
+
+  @override
+  String get perfEight => 'Ultimele 8 săptămâni';
+
+  @override
+  String get perfSeason => 'Sezon';
+
+  @override
+  String get perfSeasonDates => 'Stabilește datele sezonului';
+
+  @override
+  String get perfSeasonMissing => 'Alege prima și ultima zi a sezonului pentru analiză.';
+
+  @override
+  String get perfActivity => 'Activitatea ta';
+
+  @override
+  String get perfTimeline => 'Activitate în timp';
+
+  @override
+  String get perfTraining => 'Performanță la antrenament';
+
+  @override
+  String get perfOfficiating => 'Activitate de arbitraj';
+
+  @override
+  String get perfMinutes => 'Minute';
+
+  @override
+  String get perfSessions => 'Antrenamente înregistrate';
+
+  @override
+  String get perfMatches => 'Meciuri de fotbal înregistrate';
+
+  @override
+  String get perfDuration => 'Durata înregistrată a antrenamentelor';
+
+  @override
+  String get perfWarmMatches => 'Meciuri cu încălzire înregistrată';
+
+  @override
+  String get perfVolume => 'Volum';
+
+  @override
+  String get perfDistance => 'Distanță';
+
+  @override
+  String get perfSpeed => 'Viteză';
+
+  @override
+  String get perfHeart => 'Puls';
+
+  @override
+  String get perfEvents => 'Statistici de joc';
+
+  @override
+  String get perfPhysical => 'Activitate fizică';
+
+  @override
+  String get perfPreparation => 'Pregătire';
+
+  @override
+  String get perfOffline => 'Unele înregistrări nu au putut fi citite.';
+
+  @override
+  String get perfUndated => 'Unele înregistrări de meci nu pot fi plasate în această perioadă sau verificate.';
+
+  @override
+  String get perfNoActivity => 'Nu există activitate înregistrată în această perioadă.';
+
+  @override
+  String get perfNoMatches => 'Nicio înregistrare nu corespunde filtrelor.';
+
+  @override
+  String get perfUnknown => 'Neclasificat';
+
+  @override
+  String get perfCategorySourceMissing => 'Categoriile de antrenament nu au putut fi citite.';
+
+  @override
+  String get perfMeanWeek => 'Media minutelor înregistrate pe săptămână';
+
+  @override
+  String get perfActiveWeeks => 'Săptămâni cu antrenamente înregistrate';
+
+  @override
+  String get perfWeeklyDuration => 'Durata săptămânală a antrenamentelor înregistrate';
+
+  @override
+  String get perfWeeklySessions => 'Antrenamente înregistrate pe săptămână';
+
+  @override
+  String get perfCategoryVolume => 'Durata înregistrată pe categorii';
+
+  @override
+  String get perfTotalDistance => 'Distanța totală eligibilă';
+
+  @override
+  String get perfWeeklyDistance => 'Distanța eligibilă pe săptămână';
+
+  @override
+  String get perfDistanceSessions => 'Sesiuni cu distanță eligibilă';
+
+  @override
+  String get perfPlan => 'Plan de antrenament';
+
+  @override
+  String get perfStructure => 'Structură comparabilă';
+
+  @override
+  String get perfRevision => 'Versiune';
+
+  @override
+  String get perfMeanSpeed => 'Media vitezelor medii pe sesiune';
+
+  @override
+  String get perfCombinedSpeed => 'Viteza pentru distanța și timpul eligibile cumulate';
+
+  @override
+  String get perfLowSpeed => 'Cea mai mică viteză medie pe sesiune';
+
+  @override
+  String get perfHighSpeed => 'Cea mai mare viteză medie pe sesiune';
+
+  @override
+  String get perfFirstSpeed => 'Viteza primei sesiuni eligibile';
+
+  @override
+  String get perfLastSpeed => 'Viteza ultimei sesiuni eligibile';
+
+  @override
+  String get perfDelta => 'Diferența dintre prima și ultima valoare';
+
+  @override
+  String get perfPercentDelta => 'Diferența procentuală dintre prima și ultima valoare';
+
+  @override
+  String get perfMeanHeart => 'Media pulsului mediu pe sesiune';
+
+  @override
+  String get perfLowHeart => 'Cel mai mic puls mediu pe sesiune';
+
+  @override
+  String get perfHighHeart => 'Cel mai mare puls mediu pe sesiune';
+
+  @override
+  String get perfMaxHeart => 'Pulsul maxim înregistrat';
+
+  @override
+  String get perfHeartTrend => 'Pulsul pe sesiune în timp';
+
+  @override
+  String get perfSpeedTrend => 'Viteza medie pe sesiune în timp';
+
+  @override
+  String get perfPaired => 'Viteza și pulsul pentru aceleași sesiuni';
+
+  @override
+  String get perfAllRoles => 'Toate rolurile';
+
+  @override
+  String get perfMainRole => 'Arbitru central';
+
+  @override
+  String get perfAssistantRole => 'Arbitru asistent';
+
+  @override
+  String get perfOtherRole => 'Alt rol înregistrat';
+
+  @override
+  String get perfUnknownRole => 'Rol necunoscut';
+
+  @override
+  String get perfAllCompetitions => 'Toate competițiile';
+
+  @override
+  String get perfUnknownCompetition => 'Competiție necunoscută';
+
+  @override
+  String get perfCompetitionCount => 'Competiții înregistrate distincte';
+
+  @override
+  String get perfRoleSplit => 'Meciuri pe roluri';
+
+  @override
+  String get perfCompetitionSplit => 'Meciuri pe competiții';
+
+  @override
+  String get perfPlaying => 'Timp de joc înregistrat eligibil';
+
+  @override
+  String get perfMonthly => 'Meciuri înregistrate pe lună';
+
+  @override
+  String get perfOtherEvents => 'Alte evenimente';
+
+  @override
+  String get perfKnownEvents => 'Evenimente cunoscute și acceptate';
+
+  @override
+  String get perfVerifiedEvents => 'Total verificat de evenimente';
+
+  @override
+  String get perfMeanEvents => 'Media evenimentelor pe meci eligibil';
+
+  @override
+  String get perfEventCoverage => 'Meciuri verificate pentru această categorie';
+
+  @override
+  String get perfMeanMatchDistance => 'Distanța medie pe meci eligibil';
+
+  @override
+  String get perfMatchSpeed => 'Viteza medie pe meci';
+
+  @override
+  String get perfMatchTopSpeed => 'Viteza maximă pe meci';
+
+  @override
+  String get perfMatchHeart => 'Pulsul mediu înregistrat în meciuri';
+
+  @override
+  String get perfMatchPeak => 'Pulsul maxim înregistrat în meciuri';
+
+  @override
+  String get perfWarmDuration => 'Durata încălzirilor înregistrate';
+
+  @override
+  String get perfWarmCount => 'Încălziri înregistrate';
+
+  @override
+  String get perfWarmAverage => 'Durata medie a încălzirilor înregistrate';
+
+  @override
+  String get perfWarmRecent => 'Pregătire recentă';
+
+  @override
+  String get perfKnownVsVerified => 'Totalurile de evenimente cunoscute și verificate sunt separate. Acoperirea arată câte meciuri au contribuit cu un total verificat.';
+
+  @override
+  String get perfPhysicalMissing => 'Această versiune nu are o sursă eligibilă de date de la senzori pentru acest indicator de meci.';
+
+  @override
+  String get perfPlayingMissing => 'Durata exactă a jocului cu dovezi acceptate este indisponibilă. Durata configurată nu contribuie.';
+
+  @override
+  String get perfWarmMissing => 'O încălzire fără înregistrare lasă pregătirea necunoscută.';
+
+  @override
+  String get perfWarmPolicy => 'Numitorul pentru durata medie a încălzirilor nu a fost aprobat.';
+
+  @override
+  String get perfComparison => 'Compară prima și ultima sesiune eligibilă';
+
+  @override
+  String get perfIncomplete => 'Întrerupt sau incomplet';
+
+  @override
+  String get perfOfficial => 'Memoria oficială a meciului';
+
+  @override
+  String get perfArchiveSource => 'Arhiva locală de meciuri';
+
+  @override
+  String get perfUnknownDate => 'Dată indisponibilă';
+
+  @override
+  String get perfMatchScope => 'Numără o singură dată meciurile înregistrate, după data din detalii. Rolul și competiția provin din meciul salvat. Repetițiile și meciurile nejucate sunt excluse.';
+
+  @override
+  String get perfTrainingScope => 'Numără o singură dată fiecare execuție independentă, după data locală de început. Încălzirile asociate explicit sunt excluse.';
+
+  @override
+  String get perfDurationMethod => 'Adună durata activă înregistrată, fără pauzele antrenamentului. Durata planificată nu contribuie.';
+
+  @override
+  String get perfWeekMethod => 'Adună durata activă înregistrată. Media săptămânală împarte durata la numărul de zile din interval împărțit la șapte. Graficul începe la prima zi selectată.';
+
+  @override
+  String get perfDistanceMethod => 'Adună distanțele înregistrate pe ceas numai când segmentele GPS acceptate acoperă timpul activ. Distanța parțială rămâne vizibilă în sesiunea sursă și este exclusă din totaluri.';
+
+  @override
+  String get perfSpeedMethod => 'Folosește viteza GPS medie pe timpul activ eligibil, pentru sesiuni cu același plan și aceeași structură. Media acordă fiecărei sesiuni aceeași pondere.';
+
+  @override
+  String get perfCombinedMethod => 'Împarte distanța GPS eligibilă la timpul activ observat corespunzător din sesiunile incluse. Sesiunile mai lungi au pondere mai mare.';
+
+  @override
+  String get perfHeartMethod => 'Folosește măsurătorile eligibile ale pulsului agregate de ceas. Media acordă fiecărei sesiuni aceeași pondere. Marcajele temporale și pulsul pe interval nu sunt disponibile; structura identică nu dovedește acoperirea identică.';
+
+  @override
+  String get perfEventsMethod => 'Citește evenimentele acceptate din Memoria Meciului. Pentru goluri, folosește proiecțiile existente ale golurilor valabile și scorului. Media verificată include doar meciuri cu dovezi verificate pentru categorie.';
+
+  @override
+  String get perfWarmMethod => 'Numără meciurile înregistrate cu o execuție lizibilă asociată. Durata însumează timpul activ al încălzirilor incluse și rămâne separată de timpul de joc.';
+
+  @override
+  String get perfCoveredMeaning => 'Acoperirea descrie înregistrările cunoscute din selecție. Nu măsoară activitatea din afara înregistrărilor disponibile sau precizia senzorului.';
+
+  @override
+  String get perfMethodology => 'Metodologie';
+
+  @override
+  String get perfMethodVersion => 'Metodologia Performanță v1';
+
+  @override
+  String get perfRecords => 'Înregistrări';
+
+  @override
+  String get perfCoverage => 'Acoperire';
+
+  @override
+  String get perfIncluded => 'Inclus';
+
+  @override
+  String get perfPartial => 'Parțial';
+
+  @override
+  String get perfUnavailable => 'Indisponibil';
+
+  @override
+  String get perfPending => 'Verificare în așteptare';
+
+  @override
+  String get perfConflict => 'Informații contradictorii';
+
+  @override
+  String get perfVerifiedZero => 'Zero verificat';
+
+  @override
+  String get perfIncludedOnly => 'Doar înregistrările incluse';
+
+  @override
+  String get perfFilterContext => 'Filtre aplicate';
+
+  @override
+  String get perfUnits => 'Unități pentru distanță și viteză';
+
+  @override
+  String get perfMetricUnits => 'Kilometri și km/h';
+
+  @override
+  String get perfImperialUnits => 'Mile și mph';
+
+  @override
+  String get perfScope => 'Intervalul selectat';
+
+  @override
+  String get perfNoVerification => 'Dovezile de exhaustivitate pentru categorie nu sunt disponibile în această sursă.';
+
+  @override
+  String get perfTrendContext => 'Fiecare observație corespunde unei sesiuni înregistrate. Golurile rămân nemăsurate.';
+
+  @override
+  String get perfNoWarmupLink => 'Meciul nu are o încălzire asociată care să poată fi citită.';
+
+  @override
+  String get perfMatchDurationContext => 'Rolul este afișat împreună cu rezultatul. Comparațiile care depind de timpul de joc necesită dovezi temporale eligibile.';
+
+  @override
+  String get perfHeartVariation => 'Variația pulsului mediu pe sesiune';
+
+  @override
+  String get perfRequiresPair => 'Sunt necesare cel puțin două sesiuni eligibile.';
+
+  @override
+  String get perfSelection => 'Selectează un grup comparabil de execuții.';
+
+  @override
+  String get perfRole => 'Rolul arbitrului';
+
+  @override
+  String get perfGoals => 'Goluri';
+
+  @override
+  String get perfYellow => 'Cartonașe galbene';
+
+  @override
+  String get perfRed => 'Cartonașe roșii';
+
+  @override
+  String get perfSubstitutions => 'Înlocuiri';
+
+  @override
+  String get perfActiveWeekMethod => 'Numără intervalele de șapte zile cu cel puțin o sesiune independentă înregistrată. Ultimul interval poate conține mai puține zile.';
+
+  @override
+  String get perfChangeMethod => 'Scade prima valoare eligibilă din ultima. Procentul împarte diferența la prima valoare. Variația procentuală necesită două măsurători eligibile și o referință nenulă.';
+
+  @override
+  String get perfCompetitionMethod => 'Numără denumirile distincte disponibile ale competițiilor din meciurile selectate. Competițiile necunoscute rămân vizibile în distribuție.';
+
+  @override
+  String get accountTitle => 'Contul meu';
+
+  @override
+  String get accountProfile => 'Profilul arbitrului';
+
+  @override
+  String get accountSetUp => 'Configurează profilul';
+
+  @override
+  String get accountEdit => 'Editează profilul';
+
+  @override
+  String get accountLocal => 'Profil local';
+
+  @override
+  String get accountLegacy => 'Nume salvat · configurează profilul';
+
+  @override
+  String get accountNoProfile => 'Profil neconfigurat';
+
+  @override
+  String get accountPersonal => 'Personal';
+
+  @override
+  String get accountDevices => 'Dispozitive';
+
+  @override
+  String get accountSync => 'Dispozitive și sincronizare';
+
+  @override
+  String get accountWatchPrefs => 'Preferințele ceasului';
+
+  @override
+  String get accountDataSecurity => 'Date și securitate';
+
+  @override
+  String get accountPrivacy => 'Date și confidențialitate';
+
+  @override
+  String get accountBackup => 'Copiere și restaurare';
+
+  @override
+  String get accountDiagnostics => 'Diagnostic și recuperare';
+
+  @override
+  String get accountSupport => 'Ajutor și asistență';
+
+  @override
+  String get accountGuide => 'Ghid practic';
+
+  @override
+  String get accountAbout => 'Despre FORREF';
+
+  @override
+  String get accountAttention => 'Necesită atenție';
+
+  @override
+  String get accountLimited => 'Vizibilitate limitată';
+
+  @override
+  String get accountRecoveryRequired => 'Recuperare necesară';
+
+  @override
+  String get accountUnavailable => 'Indisponibil în această versiune';
+
+  @override
+  String get accountReadFailed => 'Informațiile locale nu au putut fi citite.';
+
+  @override
+  String get accountSaveFailed => 'Modificările nu au putut fi salvate.';
+
+  @override
+  String get accountSaved => 'Salvat pe acest telefon';
+
+  @override
+  String get accountFirst => 'Prenume';
+
+  @override
+  String get accountLast => 'Nume';
+
+  @override
+  String get accountCountry => 'Țară';
+
+  @override
+  String get accountAssociation => 'Asociația de arbitri';
+
+  @override
+  String get accountRole => 'Rolul principal';
+
+  @override
+  String get accountLevel => 'Nivel competițional';
+
+  @override
+  String get accountGrassroots => 'De bază';
+
+  @override
+  String get accountRegional => 'Regional';
+
+  @override
+  String get accountNational => 'Național';
+
+  @override
+  String get accountInternational => 'Internațional';
+
+  @override
+  String get accountOther => 'Altul';
+
+  @override
+  String get accountFourth => 'Al patrulea oficial';
+
+  @override
+  String get accountSince => 'Arbitrează din';
+
+  @override
+  String get accountInvalidYear => 'Introdu un an valid, până la anul curent.';
+
+  @override
+  String get accountRequiredName => 'Introdu un nume.';
+
+  @override
+  String get accountNameLength => 'Numele și prenumele pot avea împreună cel mult 80 de caractere.';
+
+  @override
+  String get accountLicence => 'Numărul licenței de arbitru';
+
+  @override
+  String get accountLicenceGate => 'Numărul licenței necesită o politică aprobată de protecție a datelor.';
+
+  @override
+  String get accountSelfDeclared => 'Profilul este declarat de tine și stocat pe acest telefon.';
+
+  @override
+  String get accountUnsaved => 'Renunți la modificările nesalvate?';
+
+  @override
+  String get accountSaveProfile => 'Salvează profilul';
+
+  @override
+  String get accountAppearance => 'Aspect și localizare';
+
+  @override
+  String get accountTheme => 'Aspect';
+
+  @override
+  String get accountLight => 'Luminos';
+
+  @override
+  String get accountDark => 'Întunecat';
+
+  @override
+  String get accountSystem => 'Sistem';
+
+  @override
+  String get accountTimeFormat => 'Format orar';
+
+  @override
+  String get account24 => '24 de ore';
+
+  @override
+  String get account12 => '12 ore';
+
+  @override
+  String get accountUnits => 'Unități de măsură';
+
+  @override
+  String get accountMetric => 'Metric';
+
+  @override
+  String get accountImperial => 'Imperial';
+
+  @override
+  String get accountPace => 'Ritm';
+
+  @override
+  String get accountDuration => 'Durată';
+
+  @override
+  String get accountSpeed => 'Viteză medie';
+
+  @override
+  String get accountPreview => 'Previzualizare';
+
+  @override
+  String get accountEmptyOption => 'Nespecificat';
+
+  @override
+  String get accountYourWatch => 'Ceasul tău';
+
+  @override
+  String get accountAddDevice => 'Adaugă un dispozitiv';
+
+  @override
+  String get accountManageDevice => 'Gestionează dispozitivul';
+
+  @override
+  String get accountCapabilities => 'Capabilitățile dispozitivului';
+
+  @override
+  String get accountDeviceInfo => 'Informații despre dispozitiv';
+
+  @override
+  String get accountRename => 'Redenumește dispozitivul';
+
+  @override
+  String get accountNickname => 'Porecla dispozitivului';
+
+  @override
+  String get accountRemove => 'Elimină dispozitivul';
+
+  @override
+  String get accountRemoveGate => 'Eliminarea necesită dovada că ceasul este inactiv și că nicio înregistrare nu este nerezolvată. Telefonul nu poate verifica ambele stări.';
+
+  @override
+  String get accountTarget => 'Instalare asociată';
+
+  @override
+  String get accountModel => 'Modelul ceasului';
+
+  @override
+  String get accountWatchVersion => 'Versiunea aplicației ceasului';
+
+  @override
+  String get accountWatchStorage => 'Spațiu disponibil pe ceas';
+
+  @override
+  String get accountAssociationState => 'Asociere';
+
+  @override
+  String get accountConnectionState => 'Conexiune curentă';
+
+  @override
+  String get accountConnectionUnknown => 'Accesibilitatea curentă a ceasului nu este verificată.';
+
+  @override
+  String get accountLastContact => 'Ultima comunicare confirmată';
+
+  @override
+  String get accountLastTransfer => 'Ultimul transfer observat';
+
+  @override
+  String get accountSend => 'Pregătește pentru ceas';
+
+  @override
+  String get accountReceive => 'Rezultate de pe ceas';
+
+  @override
+  String get accountTransferHistory => 'Istoricul transferurilor';
+
+  @override
+  String get accountOfferPending => 'Oferit · stocare neconfirmată';
+
+  @override
+  String get accountPreparedReply => 'Document pregătit pentru ceas · stocare neconfirmată';
+
+  @override
+  String get accountSyncGate => 'Schimbul existent cu ceasul este disponibil în versiunile de depanare compatibile.';
+
+  @override
+  String get accountRecordSource => 'Pornește sincronizarea din ecranul principal al ceasului pentru a schimba meciurile pregătite, planurile de antrenament și rezultatele disponibile. Rezultatele primite se deschid în Meciuri și în Istoricul antrenamentelor.';
+
+  @override
+  String get accountTrainingRetention => 'Schimbul actual de antrenamente șterge copia de pe ceas după confirmarea primirii pe telefon. Un flux care păstrează ambele copii nu este disponibil.';
+
+  @override
+  String get accountNoTransfers => 'Nu există dovezi de transfer pe acest telefon.';
+
+  @override
+  String get accountFreshSetup => 'Verifică cele cinci caractere de pe ceas și confirmă doar dacă se potrivesc cu cele de pe telefon.';
+
+  @override
+  String get accountDeviceWarning => 'Asocierea stabilește identitatea dispozitivului. Execuția oficială și capabilitățile fizice necesită dovezi separate.';
+
+  @override
+  String get accountNotEstablished => 'Nestabilit';
+
+  @override
+  String get accountSupported => 'Compatibil';
+
+  @override
+  String get accountIndependentTime => 'Cronometrare independentă a meciului';
+
+  @override
+  String get accountSportingCapture => 'Înregistrarea evenimentelor de meci';
+
+  @override
+  String get accountDurability => 'Stocare locală durabilă';
+
+  @override
+  String get accountTrainExecution => 'Execuția antrenamentului';
+
+  @override
+  String get accountConfigTransfer => 'Transfer de configurații';
+
+  @override
+  String get accountResultTransfer => 'Transfer de rezultate';
+
+  @override
+  String get accountHaptics => 'Feedback haptic';
+
+  @override
+  String get accountGesture => 'Captură prin gesturi';
+
+  @override
+  String get accountVoice => 'Înregistrare vocală';
+
+  @override
+  String get accountWatchDisplay => 'Afișaj';
+
+  @override
+  String get accountWatchElapsed => 'Timp scurs';
+
+  @override
+  String get accountWatchRemaining => 'Timp rămas';
+
+  @override
+  String get accountWatchSecond => 'Afișaj în repriza a doua';
+
+  @override
+  String get accountWatchContinuous => 'Continuu';
+
+  @override
+  String get accountWatchRelative => 'Relativ la repriză';
+
+  @override
+  String get accountWatchTimeout => 'Timp de stingere a ecranului';
+
+  @override
+  String get accountWatchWrist => 'Activare la ridicarea încheieturii';
+
+  @override
+  String get accountWatchOrientation => 'Orientarea ecranului';
+
+  @override
+  String get accountWatchVibration => 'Intensitatea vibrațiilor';
+
+  @override
+  String get accountWatchTouch => 'Feedback la atingere';
+
+  @override
+  String get accountWatchEvent => 'Confirmarea evenimentelor';
+
+  @override
+  String get accountWatchAlerts => 'Alerte';
+
+  @override
+  String get accountWatchCritical => 'Avertizările critice rămân obligatorii.';
+
+  @override
+  String get accountWatchHapticGuide => 'Interacțiunea, evenimentul salvat, mementoul, avertizarea critică și eșecul sunt categorii separate.';
+
+  @override
+  String get accountWatchDraft => 'Salvează schița locală';
+
+  @override
+  String get accountWatchDraftOnly => 'Aceasta este o schiță pe telefon. Schimbul actual nu permite citirea sau aplicarea preferințelor confirmate de ceas.';
+
+  @override
+  String get accountWatchApply => 'Aplică pe ceas';
+
+  @override
+  String get accountWatchRead => 'Citește preferințele actuale ale ceasului';
+
+  @override
+  String get accountWatchBeyond => 'După limita timpului regulamentar configurat';
+
+  @override
+  String get accountWatchUncertain => 'Dovezi temporale incerte';
+
+  @override
+  String get accountWatchExample => 'Exemplu: reprize de 45 de minute · repriza a doua';
+
+  @override
+  String get accountWatchSecondary => 'Disponibil pentru timpul scurs. Preferința salvată pentru repriză este păstrată.';
+
+  @override
+  String get accountLocalData => 'Date locale';
+
+  @override
+  String get accountStorageMetrics => 'Măsurători fizice';
+
+  @override
+  String get accountStorageProfile => 'Profil și setări';
+
+  @override
+  String get accountStorageTemporary => 'Date temporare';
+
+  @override
+  String get accountEmbedded => 'Stocate în execuțiile de antrenament și contorizate la Antrenament.';
+
+  @override
+  String get accountStorageScope => 'Dimensiunile măsurate acoperă fișierele recunoscute din stocarea aplicației.';
+
+  @override
+  String get accountPermissions => 'Permisiuni';
+
+  @override
+  String get accountNearby => 'Bluetooth / Dispozitive din apropiere';
+
+  @override
+  String get accountLocation => 'Locație';
+
+  @override
+  String get accountFileAccess => 'Acces la fișiere';
+
+  @override
+  String get accountPermissionGranted => 'Acordată';
+
+  @override
+  String get accountPermissionDenied => 'Refuzată';
+
+  @override
+  String get accountPermissionUnused => 'Această versiune nu solicită această permisiune.';
+
+  @override
+  String get accountSystemSettings => 'Deschide setările sistemului';
+
+  @override
+  String get accountExport => 'Exportă datele disponibile';
+
+  @override
+  String get accountExportGate => 'Nu există export aprobat pentru această sursă. Poți consulta înregistrările în Meciuri și Antrenament.';
+
+  @override
+  String get accountClearTemp => 'Șterge datele temporare';
+
+  @override
+  String get accountClearGate => 'Nu au fost identificate fișiere regenerabile eligibile.';
+
+  @override
+  String get accountLeave => 'Părăsește FORREF';
+
+  @override
+  String get accountRemovalPolicy => 'Ștergerea permanentă necesită o politică aprobată de confidențialitate și retenție.';
+
+  @override
+  String get accountOfflinePrivacy => 'Meciurile, antrenamentele, profilurile și setările folosesc stocarea locală. Schimbul cu ceasul și partajarea sunt acțiuni separate și deliberate.';
+
+  @override
+  String get accountProtection => 'Stocarea locală nu confirmă criptarea arhivei. Verifică informațiile pe care alegi să le partajezi.';
+
+  @override
+  String get accountCreateBackup => 'Creează copie de siguranță';
+
+  @override
+  String get accountRestoreBackup => 'Restaurează copia de siguranță';
+
+  @override
+  String get accountLastBackup => 'Ultima copie verificată';
+
+  @override
+  String get accountFullBackup => 'Copie completă propusă';
+
+  @override
+  String get accountEssentialBackup => 'Copie esențială propusă';
+
+  @override
+  String get accountFullScope => 'Profil, preferințe, bibliotecă de echipe, istoric de meci, planuri, rezultate și măsurători disponibile.';
+
+  @override
+  String get accountEssentialScope => 'Profil, preferințe și înregistrări necesare păstrării integrității istorice.';
+
+  @override
+  String get accountBackupGate => 'Protecția arhivei, gestionarea parolei de recuperare și restaurarea verificată necesită aprobare. Înregistrările aflate doar pe ceas nu fac parte din copia telefonului.';
+
+  @override
+  String get accountRestoreGate => 'Restaurarea necesită o destinație verificată și goală și o arhivă protejată compatibilă. Datele de autentificare și autoritatea necesită reconciliere separată.';
+
+  @override
+  String get accountRunChecks => 'Rulează verificările disponibile';
+
+  @override
+  String get accountLastCheck => 'Ultima verificare finalizată';
+
+  @override
+  String get accountCheckRecords => 'Înregistrări locale lizibile';
+
+  @override
+  String get accountPending => 'Transfer în așteptare';
+
+  @override
+  String get accountWatchPending => 'Înregistrări și execuții aflate doar pe ceas';
+
+  @override
+  String get accountReconciliation => 'Reconcilierea înregistrărilor';
+
+  @override
+  String get accountRecoveryHistory => 'Istoricul recuperării';
+
+  @override
+  String get accountNoRecovery => 'Această versiune nu înregistrează recuperări.';
+
+  @override
+  String get accountLost => 'Ceas pierdut sau indisponibil';
+
+  @override
+  String get accountLostHelp => 'Pe ceas pot rămâne înregistrări nereturnate. Păstrează istoricul și verifică din nou ceasul dacă este disponibil. Retragerea controlată nu este disponibilă.';
+
+  @override
+  String get accountDiagnosticReport => 'Raport de diagnostic';
+
+  @override
+  String get accountShare => 'Partajează raportul de diagnostic';
+
+  @override
+  String get accountSafeReport => 'Acest raport conține doar stări tehnice și categorii de probleme.';
+
+  @override
+  String get accountNoIssues => 'Nicio problemă cunoscută';
+
+  @override
+  String get accountCheckLimit => 'Au fost verificate fișierele locale și dovezile primirii. Accesibilitatea în timp real, spațiul liber și exhaustivitatea rămân verificări separate.';
+
+  @override
+  String get accountTroubleshoot => 'Depanare';
+
+  @override
+  String get accountContact => 'Contactează asistența';
+
+  @override
+  String get accountVersion => 'Versiunea aplicației mobile';
+
+  @override
+  String get accountLegal => 'Termeni de utilizare';
+
+  @override
+  String get accountLicences => 'Licențe pentru componente terțe';
+
+  @override
+  String get accountMotto => 'Precizie. Autoritate. Calm.';
+
+  @override
+  String get accountBuilt => 'Construit pentru arbitri.';
+
+  @override
+  String get accountMission => 'Să le oferim arbitrilor instrumente fiabile pentru pregătire, autoritate pe teren și dezvoltare profesională.';
+
+  @override
+  String get accountGuideStart => 'Primii pași';
+
+  @override
+  String get accountGuideOfficiating => 'Arbitraj';
+
+  @override
+  String get accountGuideTraining => 'Antrenament';
+
+  @override
+  String get accountGuidePerformance => 'Performanță';
+
+  @override
+  String get accountGuideReliability => 'Fiabilitate operațională';
+
+  @override
+  String get accountGuideData => 'Protejarea datelor';
+
+  @override
+  String get accountGuideStartText => 'Creează un profil local în Contul meu. În Dispozitive și sincronizare, folosește codul vizual pentru asocierea ceasului când schimbul este disponibil. Telefonul pregătește meciul; ceasul gestionează activitatea de pe teren.';
+
+  @override
+  String get accountGuideOfficiatingText => 'Pregătește echipele și loturile din Meciuri, alege rolul, apoi folosește Selectează-mă pentru a copia numele salvat. Oferă meciul pregătit din Detalii și verifică dovezile afișate.';
+
+  @override
+  String get accountGuideTrainingText => 'În Antrenament, construiește un plan ordonat cu blocuri cronometrate, manuale și repetări. Salvează local și alege Pregătește pentru ceas ca să verifici compatibilitatea. Rezultatele sincronizate se deschid individual în Istoric.';
+
+  @override
+  String get accountGuidePerformanceText => 'Alege perioada de analiză și deschide detaliile indicatorului pentru surse, eligibilitate și acoperire. Zero măsurat, acoperirea parțială și lipsa datelor au semnificații diferite.';
+
+  @override
+  String get accountGuideReliabilityText => 'Asocierea verificată identifică dispozitivul. Pregătirea documentului de meci, stocarea pe ceas și rezultatele înregistrate sunt dovezi separate. Folosește Diagnostic și recuperare când lipsește o confirmare.';
+
+  @override
+  String get accountGuideDataText => 'Verifică stocarea locală și permisiunile în Date și confidențialitate. Verifică disponibilitatea copiei de siguranță înainte de a te baza pe ea. Consultă raportul de diagnostic înainte de a-l partaja.';
+
+  @override
+  String get accountTopSpeed => 'Viteză maximă';
+
+  @override
+  String get homeTitle => 'Acasă';
+
+  @override
+  String get homeTrain => 'Antrenament';
+
+  @override
+  String get homeMorning => 'Bună dimineața';
+
+  @override
+  String get homeAfternoon => 'Bună ziua';
+
+  @override
+  String get homeEvening => 'Bună seara';
+
+  @override
+  String get homePrimary => 'Următoarea acțiune';
+
+  @override
+  String get homeUpcoming => 'Activități viitoare';
+
+  @override
+  String get homeWeek => 'Săptămâna aceasta';
+
+  @override
+  String get homeRecent => 'Activitate recentă';
+
+  @override
+  String get homeNone => 'Pe acest telefon nu există activități programate sau înregistrate.';
+
+  @override
+  String get homeSourcesUnavailable => 'Unele informații locale nu au putut fi verificate.';
+
+  @override
+  String get homeNoUpcoming => 'Nu există activități viitoare programate.';
+
+  @override
+  String get homeNoRecent => 'Nu există activități înregistrate disponibile.';
+
+  @override
+  String get homeWatchStatus => 'Starea ceasului';
+
+  @override
+  String get homeNoWatch => 'Niciun ceas configurat';
+
+  @override
+  String get homeMatchStatus => 'Vezi starea meciului';
+
+  @override
+  String get homeViewMatch => 'Vezi meciul';
+
+  @override
+  String get homeSetup => 'Finalizează configurarea meciului';
+
+  @override
+  String get homeViewUpcoming => 'Vezi meciurile viitoare';
+
+  @override
+  String get homeReviewTransfer => 'Verifică transferul';
+
+  @override
+  String get homeScheduleMatch => 'Meci programat';
+
+  @override
+  String get homeScheduleTrain => 'Antrenament programat';
+
+  @override
+  String get homeDayOnly => 'Dată stabilită · oră indisponibilă';
+
+  @override
+  String get homeWatchSnapshot => 'Ultima înregistrare de pe ceas disponibilă pe acest telefon. Starea actuală și timpul meciului nu sunt verificate.';
+
+  @override
+  String get homeInProgress => 'În desfășurare la ultima înregistrare';
+
+  @override
+  String get homeUnfinished => 'Meciul rămâne nefinalizat în înregistrările disponibile';
+
+  @override
+  String get homeFullTime => 'Reprize încheiate · finalizare neconfirmată';
+
+  @override
+  String get homeLatestEvidence => 'Ultima dovadă înregistrată';
+
+  @override
+  String get homeResultDateUnavailable => 'Data înregistrării este indisponibilă';
+
+  @override
+  String get homeRecordedWarmup => 'Încălziri înregistrate';
+
+  @override
+  String get homeIndependent => 'Sesiuni independente de antrenament';
+
+  @override
+  String get homeViewProgress => 'Vezi progresul săptămânal';
+
+  @override
+  String get homeNoDayActivity => 'Nicio activitate înregistrată sau programată pentru această zi.';
+
+  @override
+  String get homeScheduled => 'Programate';
+
+  @override
+  String get homeRecorded => 'Înregistrate';
+
+  @override
+  String get homeReviewMatch => 'Consultă rezultatele meciului';
+
+  @override
+  String get homeReviewTraining => 'Consultă rezultatele antrenamentului';
+
+  @override
+  String get homeReviewWarmup => 'Vezi rezultatele încălzirii';
+
+  @override
+  String get homeReadSetUp => 'Deschide o schiță pentru a-i completa programarea.';
+
+  @override
+  String get homePartialMeasurements => 'Acoperirea distanței';
+
+  @override
+  String get homeTransferLimit => 'Confirmarea stocării pe ceas nu este disponibilă pentru acest document de meci.';
+  @override
+  String get integrityStaleMatch =>
+      'Configurația meciului s-a schimbat între timp. Redeschide detaliile meciului pentru a edita configurația curentă.';
+
+  @override
+  String get integrityStaleTraining =>
+      'Această ciornă nu mai corespunde planului salvat. Deschide planul pentru a edita versiunea curentă.';
+
+  @override
+  String get integrityMatchTotal => 'Totaluri meci';
+
+  @override
+  String get integrityIndependentTraining => 'Antrenament individual';
+
+  @override
+  String get integrityEventLog =>
+      'Cronologia afișează înregistrările originale. Consultă Statisticile pentru totalurile după corecturi.';
+  @override
+  String get perfOverviewExplore => "Explorează performanța";
+
+
+  @override
+  String get perfOverviewSources => "Surse de date și acoperire";
+
+
+  @override
+  String get perfOverviewMethod => "Detalii și metodologie";
+
+
+  @override
+  String get perfOverviewNoHistory => "Nicio activitate înregistrată încă";
+
+
+  @override
+  String get perfOverviewNoPeriod => "Nicio înregistrare în această perioadă";
+
+
+  @override
+  String get perfOverviewLoading => "Se citesc activitățile locale…";
+
+
+  @override
+  String get perfOverviewUnavailable => "Activitate indisponibilă";
+
+
+  @override
+  String get perfOverviewTrainingTopics => "Volum · Distanță · Viteză · Puls";
+
+
+  @override
+  String get perfOverviewOfficiatingTopics => "Meciuri · Distribuția activității · Pregătire";
+
+
+  @override
+  String get perfOverviewWeeks => "Perioade de 7 zile";
+
+
+  @override
+  String get perfOverviewSessionsShort => "Sesiuni";
+
+
+  @override
+  String get perfOverviewMatchesShort => "Meciuri";
+
+
+
 }

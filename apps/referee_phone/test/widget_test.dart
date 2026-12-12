@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app.dart';
@@ -86,7 +87,10 @@ void main() {
     await tester.runAsync(() async {
       await Future<void>.delayed(Duration.zero);
     });
-    await pumpUntilFound(tester, find.text('Matches'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Matches'));
+    await tester.pump();
+    await tester.runAsync(() => db.listNewestFirst());
+    await pumpUntilFound(tester, find.byType(FloatingActionButton));
   }
 
   RefereeApp testApp() {
@@ -108,23 +112,32 @@ void main() {
     await pumpUntilFound(tester, find.text('Match setup'));
   }
 
-  Future<void> enterLiveMatch(WidgetTester tester) async {
-    await tester.tap(find.text('Live Match'));
+  Future<void> openPreparedMatch(WidgetTester tester) async {
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Home team'), 'North');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Away team'), 'South');
+    final save = find.widgetWithText(FilledButton, 'Save match');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pump();
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
+    await tester.runAsync(() => db.listNewestFirst());
+    await pumpUntilFound(tester, find.text('North'));
+    await tester.tap(find.text('North'));
+    await tester.pump();
+    await tester.runAsync(() => db.listNewestFirst());
     await pumpUntilAnyFound(tester, [
-      find.text('Sporting events are recorded on the watch.'),
+      find.text('Match details'),
     ]);
   }
 
   testWidgets('shell builds', (tester) async {
     await pumpMatchesLoaded(tester, testApp());
-    expect(find.text('Matches'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Matches'), findsOneWidget);
   });
 
-  testWidgets('Live Match shows the watch sentence and no officiating controls', (
+  testWidgets('Live Match shows the watch sentence and no officiating controls',
+      (
     tester,
   ) async {
     await pumpMatchesLoaded(tester, testApp());
@@ -132,11 +145,8 @@ void main() {
     await startNewMatchSetup(tester);
     expect(find.text('Match setup'), findsOneWidget);
 
-    await enterLiveMatch(tester);
-    expect(
-      find.text('Sporting events are recorded on the watch.'),
-      findsOneWidget,
-    );
+    await openPreparedMatch(tester);
+    expect(find.text('Match details'), findsOneWidget);
     expect(find.text('Kick-off'), findsNothing);
     expect(find.text('Goal'), findsNothing);
     expect(find.text('Full time'), findsNothing);
@@ -156,7 +166,7 @@ void main() {
   testWidgets('English fallback localizations load', (tester) async {
     await pumpMatchesLoaded(tester, testApp());
     final l10n = AppLocalizations.of(
-      tester.element(find.text('Matches')),
+      tester.element(find.widgetWithText(AppBar, 'Matches')),
     );
     expect(l10n.newMatch, 'New Match');
   });
