@@ -163,7 +163,6 @@ export function createForegroundHost(io) {
       sampled = io.sample("fg");
     } catch (err) {
       io.log("FORREF_CLOCK_FG src=fg reason=UNAVAILABLE");
-      if (io.afterTick) io.afterTick();
       return null;
     }
     const sampleMs = io.now() - started;
@@ -207,7 +206,6 @@ export function createForegroundHost(io) {
     if (row.dt != null && row.dt >= 1500) {
       recover();
     }
-    if (io.afterTick) io.afterTick();
     return row;
   }
 

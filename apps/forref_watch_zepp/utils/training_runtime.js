@@ -9,12 +9,6 @@ const fs = { readFileSync, statSync, writeFileSync };
 const limit = 384;
 const pathFor = (id) => "data://forref_training_utc." + id + ".json";
 
-export function bindTrainingPaint(fn) {
-  const app = appGlobalData();
-  if (app) app.trainingPaint = fn;
-  return () => { if (app?.trainingPaint === fn) delete app.trainingPaint; };
-}
-
 function clockState() {
   const app = appGlobalData();
   if (!app || typeof app.clockEpoch !== "string" || !/^[a-zA-Z0-9._-]{1,48}$/.test(app.clockEpoch)) return null;

@@ -8,7 +8,6 @@ import { createTimer, stopTimer } from "@zos/timer";
 import { deviceNow, deviceScreen } from "./clock_device";
 import { sampleFromScheduler } from "./live_session";
 import { createForegroundHost, nextTimerDelay } from "./clock_cadence";
-import { appGlobalData } from "./state";
 
 const host = createForegroundHost({
   utc: function () {
@@ -34,10 +33,6 @@ const host = createForegroundHost({
   },
   log: function (line) {
     console.log(line);
-  },
-  afterTick: function () {
-    try { appGlobalData()?.trainingPaint?.(); }
-    catch { console.log("FORREF_TRAIN render=unavailable"); }
   },
 });
 

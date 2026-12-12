@@ -5,7 +5,7 @@ import { clear, logDevice, paintBase, setWidgetText, textAt } from "../../../uti
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
 import { trainingPulse } from "../../../utils/training_haptic";
-import { beginTrainingTiming, bindTrainingPaint, endTrainingTiming, observeTrainingTiming, saveTrainingCheckpoint } from "../../../utils/training_runtime";
+import { beginTrainingTiming, endTrainingTiming, observeTrainingTiming, saveTrainingCheckpoint } from "../../../utils/training_runtime";
 import {
   confirmTrainingStep, endTraining, formatTrainingClock, pauseTraining, projectTraining, resumeTraining,
 } from "../../../utils/training_session";
@@ -97,12 +97,22 @@ Page({
   },
   onShow() {
     if (this._left || !this._ready) return;
+    this.stopRefresh();
     this.tick(false);
-    if (!this._left && !this._unbind) this._unbind = bindTrainingPaint(() => this.tick());
+    if (this._left) return;
+    // Same foreground refresh as Match Live. Each tick reads the UTC anchor.
+    const refresh = this._refresh = {};
+    refresh.timer = setInterval(() => {
+      if (this._refresh === refresh) this.tick();
+    }, 1000);
+  },
+  stopRefresh() {
+    const refresh = this._refresh;
+    this._refresh = null;
+    if (refresh) clearInterval(refresh.timer);
   },
   onHide() {
-    this._unbind?.();
-    this._unbind = null;
+    this.stopRefresh();
     this._prior = null;
     this._paint = null;
     this._livePaint = null;

@@ -109,8 +109,11 @@ export function setWidgetText(node, value) {
   if (!node || typeof node.setProperty !== "function" || !hmUI.prop || hmUI.prop.TEXT == null) {
     return false;
   }
-  node.setProperty(hmUI.prop.TEXT, value);
-  return true;
+  try {
+    return node.setProperty(hmUI.prop.TEXT, value) !== false;
+  } catch {
+    return false;
+  }
 }
 
 export function textAt(x, y, w, h, value, size, color, digits, font) {

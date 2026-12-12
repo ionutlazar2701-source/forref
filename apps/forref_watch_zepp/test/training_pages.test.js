@@ -54,6 +54,14 @@ async function setup(t, round = false) {
   replaces.length = 0;
   const app = { globalData: { clockEpoch: "e-test" } };
   const time = { now: start };
+  const refreshes = new Map();
+  let nextInterval = 0;
+  t.mock.method(globalThis, "setInterval", (callback, delay) => {
+    const handle = ++nextInterval;
+    refreshes.set(handle, { callback, delay });
+    return handle;
+  });
+  t.mock.method(globalThis, "clearInterval", (handle) => refreshes.delete(handle));
   const originalNow = Date.now;
   Date.now = () => time.now;
   globalThis.forrefDeviceNow = () => time.now;
@@ -78,10 +86,10 @@ async function setup(t, round = false) {
     resetWidgets();
     resetPlatformFiles();
     for (const key of ["getApp", "testDeviceInfo", "forrefVibratorTypes", "forrefVibrationPatterns", "testAppPlugin",
-      "forrefDeviceNow", "forrefPhoneTimeCallback", "forrefDeferTimers", "forrefDeferredTimer"]) delete globalThis[key];
+      "forrefDeviceNow", "forrefPhoneTimeCallback"]) delete globalThis[key];
   });
   const sequence = () => patterns.map((pattern) => pattern.filter(({ type }) => type === 21).map(({ duration }) => duration));
-  return { pages: specs.map((spec) => Object.create(spec)), time, app, store, timing, sequence };
+  return { pages: specs.map((spec) => Object.create(spec)), time, app, store, timing, sequence, refreshes };
 }
 
 function open(page, data) {
@@ -96,7 +104,7 @@ function pair() {
 }
 
 test("reference 27 minute session advances offline through all 12 repetitions without a tap", async (t) => {
-  const { pages: [list, preview, live, done], store, time, sequence } = await setup(t);
+  const { pages: [list, preview, live, done], store, time, sequence, refreshes } = await setup(t);
   const { syncTraining } = await import("../utils/training_sync.js");
   pair();
   const planHash = trainingHash(parseTrainingPlan(plan));
@@ -128,9 +136,10 @@ test("reference 27 minute session advances offline through all 12 repetitions wi
   assert.deepEqual(measurements, ["—", "bpm", "—", "km"]);
   assert.equal(action("Pause"), undefined);
   const phases = [];
+  const [refresh] = refreshes.values();
   for (let second = 1; second <= 1620; second++) {
     time.now = start + second * 1000;
-    live.tick();
+    refresh.callback();
     if (second >= 600 && second < 1320 && (second - 600) % 30 === 0) {
       phases.push([live._view.step.role, live._view.step.repeatIndex]);
     }
@@ -141,6 +150,7 @@ test("reference 27 minute session advances offline through all 12 repetitions wi
   assert.deepEqual(ended.end, { atUtc: start + 1620000, reason: "completed" });
   assert.equal(projectTraining(ended, time.now).activeMs, 1620000);
   assert.equal(projectTraining(ended, time.now).completedSteps, 26);
+  assert.equal(refreshes.size, 0);
   assert.equal(replaces.length, 2);
   const cues = sequence();
   assert.deepEqual(cues[0], [400]);
@@ -248,16 +258,12 @@ test("sleep crosses multiple phases, repeated wake-ups and completion without fa
   assert.deepEqual(sequence(), []);
 });
 
-test("one W03 Start remains RUNNING after a delayed page load and uses the existing app timer", async (t) => {
-  const { pages: [, preview, live], store, time, sequence, app } = await setup(t);
+test("one W03 Start remains RUNNING after a delayed page load and W04 refreshes without an app timer", async (t) => {
+  const { pages: [, preview, live], store, time, sequence, app, refreshes } = await setup(t);
   const data = app.globalData;
   app._options = { globalData: data };
   delete app.globalData;
   assert.ok(store.saveTrainingPlan(plan));
-  const { startForegroundClock, stopForegroundClock, bindLivePaint } = await import("../utils/clock_foreground_bind.js");
-  let matchPaints = 0;
-  const unbindMatch = bindLivePaint(() => { matchPaints++; });
-  t.after(() => { stopForegroundClock(); unbindMatch(); });
   open(preview, { planId: plan.planId });
   const press = action("START");
   press();
@@ -268,22 +274,55 @@ test("one W03 Start remains RUNNING after a delayed page load and uses the exist
   assert.deepEqual(original.pauses, []);
   delete data.trainingClock;
   time.now += 7500;
-  globalThis.forrefDeferTimers = true;
-  const initialTimers = globalThis.forrefTimerCalls;
-  startForegroundClock();
   open(live, { executionId });
   assert.equal(live._sheet, 1);
   assert.equal(live._view.status, "running");
   assert.equal(live._view.remainingMs, 592500);
-  assert.equal(globalThis.forrefTimerCalls, initialTimers + 1);
+  assert.equal(refreshes.size, 1);
+  const [first] = refreshes.values();
+  assert.equal(first.delay, 1000);
+  assert.ok(labels().includes("09:53"));
   time.now += 1000;
-  globalThis.forrefDeferredTimer();
-  assert.equal(matchPaints, 1);
+  first.callback();
+  assert.ok(labels().includes("09:52"));
   assert.equal(live._view.remainingMs, 591500);
+  live.onHide();
+  assert.equal(refreshes.size, 0);
+  time.now += 2000;
+  first.callback();
+  assert.ok(labels().includes("09:52"));
+  live.onShow();
+  assert.equal(refreshes.size, 1);
+  assert.ok(labels().includes("09:50"));
   assert.deepEqual(sequence(), [[400]]);
   live.onDestroy();
-  assert.equal(data.trainingPaint, undefined);
+  assert.equal(refreshes.size, 0);
   assert.equal(store.trainingExecutions().items.length, 1);
+});
+
+test("the visible countdown advances between taps and after Resume even if Zepp rejects an in-place update", async (t) => {
+  const { pages: [, , live], store, timing, time, refreshes } = await setup(t);
+  const session = startTraining(plan, id(59), start);
+  assert.ok(store.saveTrainingExecution(session));
+  assert.ok(timing.beginTrainingTiming(session, start));
+  open(live, { executionId: session.executionId });
+  assert.ok(labels().includes("10:00"));
+  const [refresh] = refreshes.values();
+  time.now += 1000;
+  refresh.callback();
+  assert.ok(labels().includes("09:59"));
+  time.now = start + 13000;
+  emitGesture(GESTURE_RIGHT);
+  click("Pause");
+  time.now += 5000;
+  click("Resume");
+  const digits = liveWidgets().find(({ props }) => props.text === "09:47");
+  assert.ok(digits);
+  digits.setProperty = () => false;
+  time.now += 1000;
+  refresh.callback();
+  assert.ok(labels().includes("09:46"));
+  assert.equal(refreshes.size, 1);
 });
 
 test("lost, changed, backward, or corrupt timing evidence withholds digits without altering the execution", async (t) => {
