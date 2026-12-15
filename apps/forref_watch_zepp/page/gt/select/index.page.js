@@ -5,7 +5,9 @@ import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
 import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { probeHistoricalFile } from "../../../utils/historical_evidence";
-import { bindBack, clear, logDevice, scrollList, stack } from "../../../utils/chrome";
+import { bindBack, clear, logDevice, paintBase, stack } from "../../../utils/chrome";
+import { matchListSurface } from "../../../utils/match_list_surface";
+import { presentationName, readMatchPresentation } from "../../../utils/match_presentation";
 import { recallMatchList, rememberMatchList } from "../../../utils/match_list_view";
 import { afterPaint } from "../../../utils/screen_yield";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
@@ -92,6 +94,12 @@ Page({
     try { names = readdirSync({ path: "data://" }); } catch { /* Unavailable. */ }
     const assigned = this.listed(names);
     const received = this.receivedMatches(names);
+    const files = new Set(Array.isArray(names) ? names.map(name => String(name).split("/").pop()) : []);
+    for (const list of [assigned, received]) {
+      list.matches = list.matches.map(entry => files.has(presentationName(entry.matchId))
+        ? { ...entry, presentation: readMatchPresentation(receivedFiles, entry.matchId, entry.assignmentHash || entry.contentHash) }
+        : entry);
+    }
     rememberMatchList(assigned, received);
     if (this._matchId || this._busy) return;
     this.paint();
@@ -121,13 +129,10 @@ Page({
       stack(this._metrics, view ? view.homeName : t("select"), rows);
       return;
     }
+    paintBase(this._metrics);
+    const show = (rows, state) => matchListSurface(this._metrics, t("officiateTitle"), rows, state);
     const cached = recallMatchList();
-    if (!cached) {
-      stack(this._metrics, t("officiateTitle"), [
-        { label: t("listLoading") },
-      ]);
-      return;
-    }
+    if (!cached) return show([], "loading");
     const assigned = cached.assigned;
     const received = cached.received;
     const matches = (assigned.ok ? assigned.matches : []).map((entry) => ({ entry, received: false }));
@@ -135,19 +140,12 @@ Page({
     for (const entry of received.matches) {
       if (!assignedIds.has(entry.matchId)) matches.push({ entry, received: true });
     }
-    const rows = [];
-    if (!assigned.ok || received.uncertain || this._notice) {
-      rows.push({ label: this._notice || t("matchesKept"), color: TEXT_WARNING });
-    } else if (!matches.length) rows.push({ label: t("noVerifiedMatch") });
-    matches.forEach(({ entry, received }, index) => {
-      rows.push({
-        label: entry.homeName + "  ·  " + entry.awayName +
-          (received ? " · " + t(entry.synchronized ? "rehearsalSynchronized" : "practiceMatch") : ""),
-        name: (received ? "select-received-" : "select-match-") + index,
-        action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
-      });
-    });
-    scrollList(this._metrics, t("officiateTitle"), rows, 0, { titleSize: this._metrics.round ? 26.4 : 25.2, flat: true });
+    const rows = matches.map(({ entry, received }) => ({
+      entry,
+      status: received ? t(entry.synchronized ? "rehearsalSynchronized" : "practiceMatch") : "",
+      action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
+    }));
+    show(rows, !assigned.ok || received.uncertain ? "unavailable" : "");
   },
   receivedMatches(names) {
     const ids = receivedDocuments.ids(names);

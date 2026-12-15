@@ -1,3 +1,4 @@
+import { readMatchPresentation } from "../utils/match_presentation.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -428,4 +429,19 @@ test("the Watch provision callback verifies A45 and displays the actual failure 
   assert.equal((await receive()).result, "config-verified");
   assert.equal(page._view.diagnostic, null);
   assert.deepEqual(scopeFiles.map((path) => watchRead({ path })), originalScope);
+});
+
+test("W05 verified assignment retains both kit colors and keeps the sporting score unchanged", async t => {
+  const box = fixture(t);
+  const body = preparedBody();
+  const matchPresentation = {
+    matchId, assignmentHash: body.assignmentHash, date: "2026-01-30", kickoffMinutes: 0,
+    home: { abbreviation: "NTH", primary: "FFC000", secondary: "000000" },
+    away: { abbreviation: "STH", primary: null, secondary: "0044EE" },
+  };
+  const result = await receive(box.fs, message => message.method === GET_WATCH_PROVISION_V1
+    ? { ...body, matchPresentation } : verifiedBody(body.contentHash, message));
+  assert.equal(result.result, "config-verified");
+  assertKnownZero(result.score);
+  assert.deepEqual(readMatchPresentation(box.fs, matchId, body.assignmentHash), matchPresentation);
 });

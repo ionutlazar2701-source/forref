@@ -244,7 +244,12 @@ Future<void> _answer(
       _write(response, _refused('path'));
       return;
     }
-    final answer = await handle(await _readBody(request));
+    var answer = await handle(await _readBody(request));
+    // Older Watch builds validate the exact v1 response key set.
+    if (answer.containsKey('matchPresentation') &&
+        request.headers['x-forref-match-presentation']?.first != '1') {
+      answer = {...answer}..remove('matchPresentation');
+    }
     final disposition = answer['disposition'];
     response.statusCode = switch (disposition) {
       'prepared' ||

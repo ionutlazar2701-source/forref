@@ -1,3 +1,5 @@
+import { readMatchPresentation, presentationName } from "../utils/match_presentation.js";
+import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
 import assert from "node:assert/strict";
 import { readFileSync as file } from "node:fs";
 import { register } from "node:module";
@@ -135,7 +137,10 @@ test("Side Service posts exact versioned list/fetch packets and preserves only p
   const adapter = async (options) => {
     assert.equal(options.url, PROVISION_BRIDGE_URL);
     assert.equal(options.method, "POST");
-    assert.deepEqual(options.headers, { "Content-Type": "application/json" });
+    assert.deepEqual(options.headers, {
+      "Content-Type": "application/json",
+      ...(JSON.parse(options.body).operation === "configuration.fetch" ? { "X-Forref-Match-Presentation": "1" } : {}),
+    });
     posts.push(JSON.parse(options.body));
     return reply;
   };
@@ -472,4 +477,31 @@ test("Provision ignores old pairing, stores exact selected bytes once, and opens
   } finally {
     console.log = log;
   }
+});
+
+test("W05 a verified fetch refreshes a legacy copy without changing its bytes", async () => {
+  seed();
+  const { fetcher, at } = client();
+  const documents = createReceivedMatchDocuments(fs);
+  const { catalogue } = await fetcher.list(at(listReply));
+  const options = { offers: catalogue, matchId };
+  const legacy = await fetcher.fetch({ ...at(fetchReply), ...options });
+  assert.equal(documents.retain(legacy.verified), true);
+  const path = durablePath(RECEIVED_DOCUMENT_PREFIX + matchId + ".json");
+  const before = fs.platformFile(path);
+  const assignmentHash = doc.genesis.assignmentHash;
+  const matchPresentation = {
+    matchId, assignmentHash, date: "2026-12-15", kickoffMinutes: 1140,
+    home: { abbreviation: "BVB", primary: "000000", secondary: "FFD600" },
+    away: { abbreviation: "RMA", primary: "FFFFFF", secondary: "AF3BAA" },
+  };
+  const current = await fetcher.fetch({ ...options, ...at(params => ({ ...fetchReply(params), matchPresentation })) });
+  assert.equal(documents.retain(current.verified), true);
+  assert.equal(fs.platformFile(path), before);
+  assert.deepEqual(readMatchPresentation(fs, matchId, assignmentHash), matchPresentation);
+  assert.equal(readMatchPresentation(fs, matchId, "0".repeat(64)), null);
+  const name = presentationName(matchId);
+  write(name, fs.platformFile(durablePath(name)).replace("RMA", "BAD"));
+  assert.equal(readMatchPresentation(fs, matchId, assignmentHash), null);
+  assert.equal(documents.read(watchInstallationId, matchId).document.canonical, doc.canonical);
 });

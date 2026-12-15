@@ -1,3 +1,4 @@
+import { storeMatchPresentation } from "./match_presentation.js";
 import { MAX_DOCUMENT_BYTES } from "./controlled_document_wire.js";
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath, RECEIVED_DOCUMENT_PREFIX } from "./installation_continuity.js";
@@ -60,18 +61,19 @@ export function createReceivedMatchDocuments(fs) {
         return null;
       }
     },
-    retain({ phoneInstallationId, watchInstallationId, matchId, document }) {
+    retain({ phoneInstallationId, watchInstallationId, matchId, document, matchPresentation }) {
       if (!validVisualId(phoneInstallationId) || !validVisualId(watchInstallationId) ||
           phoneInstallationId === watchInstallationId || !validVisualId(matchId)) return false;
       const verified = parse(document?.canonical, watchInstallationId, matchId)?.document;
       if (!verified || verified.documentHash !== document.documentHash) return false;
       const previous = read(watchInstallationId, matchId);
       if (previous.status === "read") {
-        return previous.document.canonical === verified.canonical && previous.phoneInstallationId === phoneInstallationId;
-      }
-      if (previous.status !== "absent" ||
-          readRehearsalReceipt(fs, matchId).status !== "absent") return false;
-      return writeExchangeFile(fs, pathFor(matchId), encode(phoneInstallationId, verified), limit);
+        if (previous.document.canonical !== verified.canonical || previous.phoneInstallationId !== phoneInstallationId) return false;
+      } else if (previous.status !== "absent" ||
+          readRehearsalReceipt(fs, matchId).status !== "absent" ||
+          !writeExchangeFile(fs, pathFor(matchId), encode(phoneInstallationId, verified), limit)) return false;
+      storeMatchPresentation(fs, matchId, verified.genesis.assignmentHash, matchPresentation);
+      return true;
     },
   };
 }

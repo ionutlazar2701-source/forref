@@ -1,3 +1,4 @@
+import { storeMatchPresentation } from "./match_presentation.js";
 import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { commitVerifiedAssignment, fileAssignmentStore } from "./assignment_store.js";
 import { readAssignedMatchScore } from "./assigned_match_score.js";
@@ -609,6 +610,7 @@ function applyTransferAssignment({ assignmentFs: fs, registry }, body, installat
   }
   const score = readAssignedMatchScore(scope);
   if (score.kind !== "KnownScore") return transferRefusal("memory", "match-memory:score-unavailable");
+  storeMatchPresentation(fs, matchId, prepared.assignmentHash, body.matchPresentation);
   return { ...verified, matchMemory, score };
 }
 
@@ -1284,7 +1286,7 @@ function dispatchControlledConfiguration(req, fetchImpl, endpoint) {
     const response = await fetchImpl({
       url: endpoint,
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(req.method === CONFIGURATION_FETCH ? { "X-Forref-Match-Presentation": "1" } : {}) },
       body: JSON.stringify(packet),
     });
     const status = response && (response.status ?? response.statusCode);
@@ -1385,7 +1387,7 @@ export function dispatchSideRequest(req, fetchImpl, url) {
   return fetchWithDeadline(() => fetchImpl({
     url: endpoint,
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(operation === "configuration.pending" ? { "X-Forref-Match-Presentation": "1" } : {}) },
     body: JSON.stringify(packet),
   }), PROVISION_DEADLINE_MS).then((response) => {
     const elapsed = Date.now() - started;

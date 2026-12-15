@@ -19,10 +19,10 @@ test("Home → Settings → Provision → Back keeps officiate and training", ()
     assert.ok(home.includes('["' + slot + '",'));
     assert.ok(home.includes('"' + route + '",'));
   }
-  assert.equal(settings.includes('push({ url: "page/gt/provision/index.page" })'), true);
+  assert.equal(settings.includes('push({ url: "page/gt/provision/index.page", params: SETTINGS_ORIGIN })'), true);
   assert.equal(settings.includes("settings-provision"), true);
-  assert.equal(settings.includes("settings-back"), true);
-  assert.equal(settings.includes("back()"), true);
+  assert.equal(settings.includes("settings-back"), false);
+  assert.equal(settings.includes("bindBack(false)"), true);
   assert.equal(provision.includes("BasePage"), false);
   assert.equal(provision.includes("provision-back"), true);
   assert.equal(provision.includes("back()"), true);

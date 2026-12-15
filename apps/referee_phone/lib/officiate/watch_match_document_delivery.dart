@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
 import 'package:referee_phone/officiate/minimal_watch_association.dart';
+import 'package:referee_phone/officiate/watch_match_presentation.dart';
 
 typedef _Reply = Map<String, Object?>;
 typedef _Exchange = ({
@@ -184,6 +185,8 @@ final class WatchMatchDocumentDelivery {
         principalId: principalId,
         associationId: scope.associationId,
       );
+      final presentation =
+          await watchMatchPresentation(database, document.headerCanonical);
       if (_clock.elapsed >= deadline) return _refuse('timeout');
       if (!_matches(scope, pairing.readVerifiedAssociation())) {
         return _refuse(pairing.associationFailure);
@@ -199,6 +202,7 @@ final class WatchMatchDocumentDelivery {
         'matchId': matchId,
         'documentHash': document.documentHash,
         'canonical': document.canonical,
+        if (presentation != null) 'matchPresentation': presentation,
       };
     } on ConfigurationFrozen catch (error) {
       trace('issuance', error.reason);

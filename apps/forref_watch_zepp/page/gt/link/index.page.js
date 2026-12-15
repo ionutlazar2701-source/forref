@@ -1,6 +1,6 @@
-import { back } from "@zos/router";
+import { settingsWindow } from "../../../utils/settings_surface";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
-import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
+import { bindBack, clear, logDevice, paintBase } from "../../../utils/chrome";
 import { attachDeviceMessaging, nextLinkVisit, retireLinkVisit } from "../../../utils/device_messaging";
 import { isPong, nextLinkSeq, pingRequest } from "../../../utils/link_channel";
 import { t } from "../../../utils/text";
@@ -66,10 +66,10 @@ Page({
     const m = logDevice("link");
     clear();
     const status = this._status === "pong" ? t("linkPong") : this._status === "wait" ? t("linkWait") : this._status === "down" ? t("linkDown") : t("linkReady");
-    stack(m, t("link"), [
+    paintBase(m);
+    settingsWindow(m, t("settingsStatus"), [
       { label: status },
-      { label: t("linkPing"), action: () => this.ping(), name: "link-ping" },
-      { label: t("back"), action: () => back(), name: "link-back" },
+      { kind: "command", label: t("linkPing"), action: () => this.ping(), disabled: this._busy, name: "link-ping" },
     ]);
   },
   ping() {

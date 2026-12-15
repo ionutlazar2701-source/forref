@@ -473,12 +473,11 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   selector.onInit();
   selector.build();
   assert.ok(labels().includes("OFFICIATE"));
-  assert.ok(labels().includes("B35  ·  Iași · PRACTICE"));
-  assert.ok(labels().includes("A45  ·  Brașov · PRACTICE"));
-  assert.ok(labels().includes("Alba  ·  Târgu Mureș · PRACTICE"));
+  assert.deepEqual(labels().filter(text => text === "PRACTICE"), Array(4).fill("PRACTICE"));
+  for (const code of ["Ș", "O", "B", "I", "A", "TM"]) assert.ok(labels().includes(code));
   assert.equal(labels().includes("NEXT"), false);
   assert.equal(labels().includes("PREVIOUS"), false);
-  tap("Știința  ·  Oaspeți · PRACTICE");
+  tap("Ș");
   assert.deepEqual(pushes.at(-1), {
     url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId: id }),
   });
@@ -963,20 +962,28 @@ test("the Home sync page sends finished match and training results and receives 
     app.globalData = original;
   });
   page.build();
-  const stale = callback("SYNC WITH PHONE");
+  const syncWidgets = liveWidgets();
+  const first = syncWidgets.find(node => node.type === "button");
+  const rest = syncWidgets.map(node => ({ ...node.props }));
+  first.emit("down");
+  assert.deepEqual(syncWidgets.map(node => node.props),
+    rest.map(props => props.text === "Sync with phone" ? { ...props, color: 0x3fc3be } : props));
+  first.emit("out");
+  assert.deepEqual(syncWidgets.map(node => node.props), rest);
+  const stale = callback("Sync with phone");
   stale();
   stale();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(labels().includes("SYNC COMPLETE"), labels().join(" | "));
+  assert.ok(labels().includes("Sync complete"), labels().join(" | "));
   assert.equal(methods.length, 6);
   assert.equal(docs.read(watch, incoming).status, "read");
   assert.ok(store().inspectArchived(id).current.finished);
   assert.equal(trainingPlan(plan.planId).name, plan.name);
   assert.equal(trainingExecution(execId), null);
   assert.ok(trainingExecution(active));
-  tap("SYNC WITH PHONE");
+  tap("Sync with phone");
   await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(labels().includes("SYNC COMPLETE"));
+  assert.ok(labels().includes("Sync complete"));
   assert.equal(methods.filter((method) => method.includes("TRAINING_RESULT")).length, 1);
   assert.equal(methods.filter((method) => method.startsWith("WATCH_TRANSPORT_REHEARSAL")).length, 1);
 });

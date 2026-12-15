@@ -51,6 +51,7 @@ export function readConfigurationReply(method, params, body) {
   if (!isControlledConfiguration(method)) return null;
   const fetch = method === CONFIGURATION_FETCH;
   const keys = ["ok", "disposition", ...BINDINGS, ...(fetch ? ["matchId", "documentHash", "canonical"] : ["matches"])];
+  if (fetch && body?.matchPresentation !== undefined) keys.push("matchPresentation");
   if (!exactKeys(body, keys) || body.ok !== true || body.disposition !== "prepared" ||
       !BINDINGS.every((key) => body[key] === params[key])) return null;
   if (fetch) {

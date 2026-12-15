@@ -61,12 +61,16 @@ export const VIBRATOR_SCENE_NOTIFICATION = 3;
 export const VIBRATOR_SCENE_DURATION = 4;
 
 export function createWidget(type, props) {
+  const listeners = new Map();
   const node = {
+    addEventListener(type, handler) { listeners.set(type, handler); },
+    emit(type) { listeners.get(type)?.(); },
     type: type,
     props: props,
     children: [],
     setProperty(property, value) {
       if (property === prop.TEXT) this.props.text = value;
+      if (property === prop.COLOR) this.props.color = value;
       return true;
     },
     createWidget(kind, properties) {
@@ -119,7 +123,8 @@ export const widget = {
 
 export const align = { LEFT: "left", RIGHT: "right", CENTER_H: "center-h", CENTER_V: "center-v" };
 export const text_style = { WRAP: "wrap", ELLIPSIS: "ellipsis" };
-export const prop = { TEXT: "text" };
+export const prop = { TEXT: "text", COLOR: "color" };
+export const event = { CLICK_DOWN: "down", CLICK_UP: "up", MOVE_OUT: "out" };
 
 export const SCREEN_SHAPE_ROUND = 1;
 export const KEY_BACK = 1;

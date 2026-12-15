@@ -1,3 +1,4 @@
+import { presentationName, readMatchPresentation } from "./match_presentation.js";
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath, RECEIVED_DOCUMENT_PREFIX } from "./installation_continuity.js";
 import { MAX_RETURN_BATCH, MAX_RETURN_STEPS, REHEARSAL_RETURN, rehearsalDigest, rehearsalReturnPacket, rehearsalReturnReply } from "./rehearsal_return_wire.js";
@@ -130,5 +131,9 @@ export async function removeRehearsalFromWatch({ fs, documents, receipt, ...exch
   if (beforeRemoval.status !== "read" || beforeRemoval.document.canonical !== stored.document.canonical ||
       beforeRemoval.phoneInstallationId !== phoneInstallationId) return false;
   fs.rmSync({ path: documentPath });
-  return documents.read(watchInstallationId, matchId).status === "absent";
+  if (documents.read(watchInstallationId, matchId).status !== "absent") return false;
+  if (readMatchPresentation(fs, matchId, stored.document.genesis.assignmentHash)) {
+    try { fs.rmSync({ path: durablePath(presentationName(matchId)) }); } catch { /* Optional display cache. */ }
+  }
+  return true;
 }

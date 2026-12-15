@@ -92,7 +92,7 @@ test("the matches list paints before the directory read and the first show reads
     globalThis.forrefDeferredTimer();
     const loaded = directoryReadCount();
     assert.equal(loaded > before, true);
-    assert.equal(texts().some((label) => label.includes("East")), true);
+    assert.equal(texts().includes("E") && texts().includes("W"), true);
     assert.equal(texts().includes("LOADING MATCHES"), false);
     select.onShow();
     assert.equal(globalThis.forrefTimerCalls, 2);
@@ -101,7 +101,7 @@ test("the matches list paints before the directory read and the first show reads
     const again = Object.create(Object.getPrototypeOf(select));
     again.onInit();
     again.build();
-    assert.equal(texts().some((label) => label.includes("East")), true);
+    assert.equal(texts().includes("E") && texts().includes("W"), true);
     assert.equal(texts().includes("LOADING MATCHES"), false);
     assert.equal(directoryReadCount(), loaded);
   } finally {
@@ -122,7 +122,7 @@ test("a shown matches list does not read the directory again", async () => {
   select.onShow();
   assert.equal(directoryReadCount(), once);
   assert.equal(once > before, true);
-  assert.equal(texts().some((label) => label.includes("East")), true);
+  assert.equal(texts().includes("E") && texts().includes("W"), true);
 });
 
 test("settings paints the menu before the activation file is read", async () => {

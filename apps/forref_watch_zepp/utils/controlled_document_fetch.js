@@ -142,7 +142,9 @@ export function createControlledDocumentFetch({ fs, association, allocate = newP
       trace("verified", "ok", { hash: document.documentHash, bytes: utf8Bytes(document.canonical).length });
       // Future import may consume this verified value. This operation never
       // stores it, builds a receipt, ACKs, or grants sporting authority.
-      return { ok: true, verified: Object.freeze({ ...peer, matchId, document }) };
+      return { ok: true, verified: Object.freeze({ ...peer, matchId, document,
+        ...(reply.matchPresentation ? { matchPresentation: reply.matchPresentation } : {}),
+      }) };
     } finally {
       if (exchange === params) exchange = null;
     }

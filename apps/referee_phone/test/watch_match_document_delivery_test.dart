@@ -10,6 +10,7 @@ import 'package:referee_phone/infrastructure/competition_rules/match_competition
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_configuration_boundary.dart';
+import 'package:referee_phone/infrastructure/match_preparation/match_preparation.dart';
 import 'package:referee_phone/match/new_match.dart';
 import 'package:referee_phone/officiate/minimal_watch_association.dart';
 import 'package:referee_phone/officiate/watch_pairing_session.dart';
@@ -112,10 +113,12 @@ void main() {
         if (matchId != null) 'matchId': matchId,
       };
 
-  Future<Map<String, Object?>> post(Map<String, Object?> body) async {
+  Future<Map<String, Object?>> post(Map<String, Object?> body,
+      {bool presentation = false}) async {
     final request = await http.postUrl(Uri.parse(
       'http://${sync.endpoint}$forrefWatchTransportPath',
     ));
+    if (presentation) request.headers.set('X-Forref-Match-Presentation', '1');
     request.write(jsonEncode(body));
     final response = await request.close();
     final text = await response.transform(utf8.decoder).join();
@@ -213,6 +216,44 @@ void main() {
     expect(await sync.unpairVisualWatch(association), isTrue);
     expect(sync.currentTrainingReceipt, isNull);
     expect(sync.trainingStore!.readExecutions().single['executionId'], executionId);
+  });
+
+  test('W05 sends both kits separately and keeps the legacy document intact',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final match = await draft('Madrid', 45);
+    final id = match.matchId;
+    const prep = MatchPreparation(
+      confirmed: true,
+      kickoffMinutes: 1140,
+      homeKit: (abbreviation: 'RMA', primary: 'FFFFFF', secondary: 'AA53BE'),
+      awayKit: (abbreviation: 'BVB', primary: '000000', secondary: 'FFD600'),
+    );
+    await db.savePreparation(
+        match,
+        prep,
+        const CompetitionRulesContext(
+          rulesetId: 'ifab',
+          additionalPlayingPhase: AdditionalPlayingPhaseDisposition.unresolved,
+        ),
+        expected: (await db.readPreparationSnapshot(id))!);
+    expect(await sync.offerMatchDocument(id), 'offered');
+    final legacy = await post(packet(matchId: id));
+    expect(legacy.containsKey('matchPresentation'), isFalse);
+    final reply = await post(packet(matchId: id), presentation: true);
+    final issued = (await db.readIssuedMatchDocument(id))!;
+    expect(reply['canonical'], legacy['canonical']);
+    expect(reply['documentHash'], issued.documentHash);
+    expect(issued.canonical, isNot(contains('AA53BE')));
+    expect(reply['matchPresentation'], {
+      'matchId': id,
+      'assignmentHash': issued.genesis.assignmentHash,
+      'date': match.date.split('T').first,
+      'kickoffMinutes': 1140,
+      'home': {'abbreviation': 'RMA', 'primary': 'FFFFFF', 'secondary': 'AA53BE'},
+      'away': {'abbreviation': 'BVB', 'primary': '000000', 'secondary': 'FFD600'},
+    });
   });
 
   test('explicit A45/B35/C30 offers and exact local loopback delivery',
