@@ -19,6 +19,7 @@ enum MatchTransferStatus {
   unconfirmed,
   offered,
   issued,
+  stored,
   legacyReceipt,
   uncertain
 }
@@ -117,10 +118,13 @@ class MatchReview {
     var transfer = MatchTransferStatus.unconfirmed;
     try {
       issued = await db.readIssuedMatchDocument(id);
-      if (issued != null) {
-        transfer = MatchTransferStatus.issued;
-      } else if (scope.sync.hasActiveDocumentOffer(id)) {
+      if (scope.sync.hasActiveDocumentOffer(id)) {
         transfer = MatchTransferStatus.offered;
+      } else if (issued != null) {
+        transfer = scope.sync.hasDocumentStorageReport(
+                id, issued.documentHash, issued.genesis.writerInstallationId)
+            ? MatchTransferStatus.stored
+            : MatchTransferStatus.issued;
       } else if (!hasDocumentScope && scope.storageRoot != null) {
         final registry = WatchTransferRegistry(
           File('${scope.storageRoot!.path}/${WatchTransferRegistry.fileName}'),
@@ -419,6 +423,7 @@ Iterable<ReviewEvent> _legacyEvents(List<MatchEvent> records) sync* {
 String transferLabel(MatchTransferStatus status, AppLocalizations l10n) =>
     switch (status) {
       MatchTransferStatus.issued => l10n.matchWatchIssued,
+      MatchTransferStatus.stored => l10n.matchWatchStored,
       MatchTransferStatus.offered => l10n.matchWatchOffered,
       MatchTransferStatus.legacyReceipt => l10n.matchWatchLegacyReceipt,
       MatchTransferStatus.uncertain => l10n.dataUncertain,

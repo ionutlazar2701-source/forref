@@ -34,17 +34,22 @@ export function createWatchSync(fs) {
   return {
     association,
     async run({ peer, allocate, request, isCurrent }) {
+      let reason;
       const current = () => isCurrent() && sameSyncPeer(association().peer, peer);
       const send = async (message) => {
         if (!current() || !sameSyncPeer(message.params, peer)) return null;
-        const reply = await request(message);
+        let reply;
+        try { reply = await request(message); } catch { reply = null; }
+        if (!reason && (!reply || reply.ok === false)) {
+          reason = typeof reply?.reason === "string" ? reply.reason : "transport";
+        }
         return current() ? reply : null;
       };
       const attempt = async (operation) => {
         try { return await operation(); } catch { return null; }
       };
       const matches = { ok: false, stored: 0, returned: 0 };
-      const incomplete = () => ({ ok: false, matches, training: { ok: false, stored: 0, sessions: [] } });
+      const incomplete = () => ({ ok: false, reason, matches, training: { ok: false, stored: 0, sessions: [] } });
       if (!current()) return incomplete();
 
       const watchId = peer.watchInstallationId;
@@ -83,13 +88,17 @@ export function createWatchSync(fs) {
             prior.receipt.phoneInstallationId === peer.phoneInstallationId &&
             prior.receipt.watchInstallationId === watchId &&
             documents.read(watchId, matchId).status === "absent") continue;
-        if (documents.retain(verified)) matches.stored++;
-        else ok = false;
+        const delivery = await attempt(() => receiver.retainAndReport(fetched, { ...options, documents }));
+        if (delivery?.stored) matches.stored++;
+        if (!delivery?.reported) {
+          if (delivery?.stored) matches.reportPending = true;
+          ok = false;
+        }
       }
       matches.ok = ok && current();
       const training = await attempt(() => syncTraining((method, params) => send({ method, params }), current));
       if (!training) return incomplete();
-      return { ok: matches.ok && training.ok && current(), matches, training };
+      return { ok: matches.ok && training.ok && current(), reason, matches, training };
     },
   };
 }

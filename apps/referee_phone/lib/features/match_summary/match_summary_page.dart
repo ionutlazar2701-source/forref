@@ -55,7 +55,11 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   }
 
   void _refresh() {
-    if (mounted) setState(() => _loading = _read());
+    if (!mounted) return;
+    final loading = _read();
+    setState(() {
+      _loading = loading;
+    });
   }
 
   Future<void> _edit() async {
@@ -380,6 +384,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
         FilledButton.icon(
           onPressed: !_offering &&
                   (review.prepared ||
+                      review.transfer == MatchTransferStatus.stored ||
                       review.transfer == MatchTransferStatus.issued) &&
                   review.transfer != MatchTransferStatus.uncertain
               ? _offer

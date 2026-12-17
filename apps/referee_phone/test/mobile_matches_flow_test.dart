@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:referee_phone/app.dart';
+import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
@@ -66,10 +67,18 @@ void main() {
     expect(find.text('Match details'), findsOneWidget);
     expect(find.text('Kick-off'), findsNothing);
     expect(find.text('Start match'), findsNothing);
-    await tester.scrollUntilVisible(find.text('Edit match'), 250);
+    final context = tester.element(find.byType(Scaffold));
+    await tester.runAsync(() async {
+      AppScope.of(context).sync.rehearsalReceipts.value++;
+      await db.listNewestFirst();
+    });
+    await tester.pumpAndSettle();
+    final overview = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down);
+    await tester.scrollUntilVisible(find.text('Edit match'), 250,
+        scrollable: overview.first);
     expect(find.text('Prepare for Watch'), findsOneWidget);
 
-    final context = tester.element(find.byType(Scaffold));
     Navigator.of(context)
         .pushNamed(AppRouter.liveMatch, arguments: match.matchId);
     await tester.runAsync(

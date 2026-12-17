@@ -426,7 +426,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchDocumentCapacity =>
-      'Three offers are already open. Try again when one expires.';
+      'Three offers are open. Run Sync on the watch or wait for an offer to expire.';
 
   @override
   String get watchDocumentRecipient =>
@@ -945,6 +945,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get matchWatchUnconfirmed => 'Watch storage unconfirmed';
+
+  @override
+  String get matchWatchStored =>
+      'Watch confirmed storage of this match configuration';
 
   @override
   String get matchWatchIssued => 'Document issued · Watch storage unconfirmed';
@@ -2239,10 +2243,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSyncGate => 'The existing Watch exchange is available in supported debug builds.';
 
   @override
-  String get accountRecordSource => 'Run Sync from Watch Home to exchange prepared matches, training plans and available results. Received results open in Matches and Training History.';
+  String get accountRecordSource =>
+      'Keep this app and Zepp open. Run Sync from Watch Home to exchange match configurations, rehearsals, training plans and results. Official match results are unavailable on this connection.';
 
   @override
-  String get accountTrainingRetention => 'The current Watch training exchange removes its local copy after Mobile acknowledges receipt. A receive workflow that keeps both copies is unavailable.';
+  String get accountTrainingRetention =>
+      'Sync from the training result screen to keep a copy on the watch until you choose Delete. Home Sync removes results it sends after the phone confirms receipt.';
 
   @override
   String get accountNoTransfers => 'No transfer evidence is available on this phone.';

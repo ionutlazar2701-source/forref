@@ -14,7 +14,7 @@ Baseline `6e6d9dcee84007f4b03d6886d8f4a61a4a91cf6e` (PR #122). Both English and 
 | Criteria | Execution status |
 | --- | --- |
 | 1–4 · Create, save, reopen, edit and review | Implemented. The database test reopens SQLite and checks rules, crew, squad, kit, fixture and edit lock. The new Flutter navigation test still needs the pinned engine. |
-| 5 · Preparation and transfer status | Implemented through the existing controlled offer, issued document and legacy configuration receipt evidence. The current Match Document transport cannot confirm official Watch storage. An offer is transient and an issued document remains storage-unconfirmed. |
+| 5 · Preparation and transfer status | Match Details distinguishes an open offer, issuance, Watch confirmation of the exact configuration and legacy receipt evidence. Issuance alone leaves storage unconfirmed. See [current sync and recovery](SIMPLE_DATA_EXCHANGE.md#current-sync-and-recovery). |
 | 6–7 · Synchronized result, events, statistics and physical data | Read-only consultation is wired to local Match Memory. Official Watch record return is unavailable on this baseline. The delivered return path carries isolated rehearsal evidence. Official synchronization and post-match measurement acceptance remain open. |
 | 8–9 · Offline and unavailable states | Fixture storage and library reopening were exercised offline. Synchronized history still requires an eligible replica. Numeric score requires proof. Missing duration, half-time score, extra-time and shootout results, match minutes, activity data and warm-up links are identified as unavailable. |
 | 10 · Watch executes the match | The phone module exposes configuration and consultation. The historic live route resolves to read-only details. |

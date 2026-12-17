@@ -69,7 +69,11 @@ class _PerformancePageState extends State<PerformancePage> {
   }
 
   void _refresh() {
-    if (mounted) setState(() => _data = PerformanceSource(_scope).load());
+    if (!mounted) return;
+    final data = PerformanceSource(_scope).load();
+    setState(() {
+      _data = data;
+    });
   }
 
   @override

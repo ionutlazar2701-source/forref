@@ -3,7 +3,7 @@ import { align } from "@zos/ui";
 import { push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, clear, logDevice, paintBase } from "../../../utils/chrome";
-import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
+import { isTemporaryLinkFailure, nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { forgetMatchList } from "../../../utils/match_list_view";
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
 import { afterPaint } from "../../../utils/screen_yield";
@@ -44,8 +44,11 @@ Page({
     }
     const w = round ? 320 : 342;
     let y = round ? 114 : 108;
+    const hint = this.result?.matches.reportPending ? "documentReportPending" :
+      this.result && isTemporaryLinkFailure(this.result.reason) ? "syncOpenPhone" :
+      this.result?.reason?.startsWith("association") ? "syncPair" : "";
     if (this.notice) {
-      const h = this.result ? 44 : 74;
+      const h = hint ? 32 : this.result ? 44 : 74;
       line(lane(y + h / 2, h, w), t(this.notice), this.result ? 26 : 28, { font: medium });
       y += h;
     } else {
@@ -61,6 +64,10 @@ Page({
       };
       summary("syncMatches", matches.ok, matches.stored, matches.returned);
       summary("syncTraining", training.ok, training.stored, training.sessions.filter(item => item.confirmed).length);
+      if (hint) {
+        line(lane(y + 11, 22, w), t(hint), 17, { color: TEXT_WARNING });
+        y += 22;
+      }
     }
     const command = (key, action) => {
       const h = this.result ? 56 : 80;
@@ -77,9 +84,9 @@ Page({
   },
   start() {
     if (this.job) return;
+    this.result = null;
     const app = typeof getApp === "function" ? getApp() : null;
     if (!app) { this.notice = "syncIncomplete"; this.paint(); return; }
-    this.result = null;
     const job = this.job = { app, visit: nextLinkVisit(app) };
     this.notice = "syncRunning";
     this.paint();
@@ -101,7 +108,8 @@ Page({
         });
       }
     } catch { /* Report the unresolved exchange. */ }
-    if (!isCurrent()) return;
+    if (this.job !== job) return;
+    if (!isCurrent()) result = null;
     forgetMatchList();
     this.stop();
     this.result = result;

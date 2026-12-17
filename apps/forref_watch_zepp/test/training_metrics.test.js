@@ -177,6 +177,46 @@ test("synchronization sends the path and still deletes it with the session", asy
   assert.equal(store.trainingTrack(executionId), null);
 });
 
+test("a stale plan reply cannot store a plan or confirm another revision", async () => {
+  resetPlatformFiles();
+  const { writeFileSync } = await import("./platform/fs_backend.js");
+  const watchId = "11111111-1111-4111-8111-111111111111";
+  writeFileSync({ path: "data://forref_watch_installation_v1.txt", data: watchId });
+  writeFileSync({ path: "data://forref_device_association_v2.json", data: JSON.stringify({
+    state: "paired", watchInstallationId: watchId, associationId: "33333333-3333-4333-8333-333333333333",
+    phoneInstallationId: "22222222-2222-4222-8222-222222222222",
+  }) });
+  const planHash = session.trainingHash(session.parseTrainingPlan(plan));
+  const exchange = (pull, receipt) => sync.syncTraining((method, params) =>
+    params.planId
+      ? { ok: true, stored: true, ...params, ...receipt }
+      : { ok: true, requestId: params.requestId, plans: [plan], hashes: [planHash], ...pull });
+  assert.equal((await exchange({ requestId: "stale" })).ok, false);
+  assert.equal(store.trainingPlan(plan.planId), null);
+  for (const change of [{ requestId: "stale" }, { planHash: "0".repeat(64) }, { revision: 2 }]) {
+    const result = await exchange({}, change);
+    assert.equal(result.stored, 0);
+    assert.equal(result.ok, false);
+    assert.equal(store.trainingPlan(plan.planId).name, plan.name);
+  }
+  assert.equal((await exchange()).stored, 1);
+  let pulls = 0;
+  const second = { ...plan, planId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" };
+  const batched = async (acknowledge) => sync.syncTraining((method, params) => {
+    if (params.planId) return { ...params, ok: true, stored: acknowledge };
+    const item = pulls++ === 0 ? plan : second;
+    return { ok: true, requestId: params.requestId, plans: [item],
+      hashes: [session.trainingHash(session.parseTrainingPlan(item))], remaining: item === plan ? 1 : 0 };
+  });
+  assert.equal((await batched(false)).ok, false);
+  assert.equal(pulls, 1);
+  assert.equal(store.trainingPlan(second.planId), null);
+  pulls = 0;
+  assert.equal((await batched(true)).stored, 2);
+  assert.equal(pulls, 2);
+  assert.ok(store.trainingPlan(second.planId));
+});
+
 test("the path stops at the point cap and says it is partial", () => {
   const body = metrics.emptyTrainingBody();
   body.trackPoints = metrics.TRACK_POINT_CAP;

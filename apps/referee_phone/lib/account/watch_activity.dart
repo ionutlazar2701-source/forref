@@ -4,6 +4,8 @@ import 'dart:io';
 enum WatchActivityKind {
   matchOffer,
   matchPrepared,
+  matchStored,
+  rehearsalReceived,
   trainingOffer,
   trainingStored,
   trainingReceived,
@@ -105,6 +107,8 @@ class WatchActivityStore {
       final rows = read();
       if ((event.kind == WatchActivityKind.trainingStored ||
               event.kind == WatchActivityKind.trainingReceived ||
+              event.kind == WatchActivityKind.matchStored ||
+              event.kind == WatchActivityKind.rehearsalReceived ||
               event.kind == WatchActivityKind.matchPrepared) &&
           rows.any((row) =>
               row.kind == event.kind &&

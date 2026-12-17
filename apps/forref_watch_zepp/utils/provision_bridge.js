@@ -3,7 +3,7 @@ import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { commitVerifiedAssignment, fileAssignmentStore } from "./assignment_store.js";
 import { readAssignedMatchScore } from "./assigned_match_score.js";
 import { BUILD_CODE, BUILD_NAME, BUILD_REV, BUILD_VERSION } from "./build_stamp.js";
-import { CONFIGURATION_FETCH, configurationGatewayPacket, configurationRefusal, isControlledConfiguration, readConfigurationHttpBody, readConfigurationReply } from "./controlled_document_wire.js";
+import { CONFIGURATION_FETCH, CONFIGURATION_STORED, configurationGatewayPacket, configurationRefusal, isControlledConfiguration, readConfigurationHttpBody, readConfigurationReply } from "./controlled_document_wire.js";
 import { traceDocumentExchange } from "./document_qualification_trace.js";
 import { initializeEmptyMatchMemory, prepareEmptyMatchMemory, readEmptyMatchMemory } from "./empty_match_memory.js";
 import { sanitizeWitness } from "./identity_witness.js";
@@ -1272,7 +1272,8 @@ function dispatchVisualPair(req, fetchImpl, endpoint) {
 
 function dispatchControlledConfiguration(req, fetchImpl, endpoint) {
   const started = Date.now();
-  const trace = (stage, reason) => traceDocumentExchange("side", req.method === CONFIGURATION_FETCH ? "fetch" : "list",
+  const operation = req.method === CONFIGURATION_STORED ? "stored" : req.method === CONFIGURATION_FETCH ? "fetch" : "list";
+  const trace = (stage, reason) => traceDocumentExchange("side", operation,
     stage, req.params, started, reason);
   const refuse = (stage, reason) => {
     trace(stage, reason);

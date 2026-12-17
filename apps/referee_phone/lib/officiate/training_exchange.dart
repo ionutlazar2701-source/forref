@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../training/training_session.dart';
 import '../training/training_store.dart';
 import 'minimal_watch_association.dart';
@@ -51,11 +53,27 @@ class TrainingExchange {
       String operation, Map<String, Object?> body, TrainingWatchTarget target) {
     if (operation == 'training.plan.pull') {
       final plans = store.offeredPlans(target: target);
+      // The Side Service reader accepts 96 KiB plus 1 KiB of envelope.
+      // Each plan adds a quoted SHA-256 hash and two list separators.
+      final batch = <TrainingJson>[];
+      var budget = 96 * 1024;
+      for (final plan in plans) {
+        final wire = trainingWirePlan(plan);
+        final encoded = jsonEncode(wire).replaceAll('\uFFFD', r'\ufffd');
+        budget -= utf8.encode(encoded).length + 68;
+        if (budget < 0) break;
+        batch.add(wire);
+      }
+      if (batch.isEmpty && plans.isNotEmpty) return _refuse('plan');
       return {
         'ok': true,
         'disposition': 'received',
-        'plans': plans.map(trainingWirePlan).toList(),
-        'hashes': [for (final plan in plans) trainingHash(plan)],
+        'requestId': body['requestId'],
+        'plans': batch,
+        'hashes': [
+          for (final plan in plans.take(batch.length)) trainingHash(plan)
+        ],
+        'remaining': plans.length - batch.length,
       };
     }
     if (operation == 'training.plan.stored') {
@@ -73,7 +91,9 @@ class TrainingExchange {
               'ok': true,
               'disposition': 'stored',
               'stored': true,
+              'requestId': body['requestId'],
               'planId': planId,
+              'planHash': hash,
               'revision': revision
             }
           : _refuse('plan');
@@ -81,7 +101,9 @@ class TrainingExchange {
     final execution = body['execution'];
     if (execution is! Map) return _refuse('message');
     final normalized = _map(execution);
-    if (normalized == null) return _refuse('message');
+    if (normalized == null || !_completeTrack(normalized)) {
+      return _refuse('message');
+    }
     final disposition = store.saveExecution(normalized);
     if (disposition == 'received' || disposition == 'duplicate') {
       final end = normalized['end'];
@@ -103,6 +125,36 @@ class TrainingExchange {
     }
     return _refuse(disposition);
   }
+}
+
+// Home Sync can remove the Watch copy after a positive reply. Match the
+// Watch's track bounds before acknowledging, including gaps and partial GPS.
+bool _completeTrack(TrainingJson execution) {
+  final metrics = execution['metrics'];
+  final expected = metrics is Map ? metrics['trackPoints'] : null;
+  final track = execution['track'];
+  if (track == null) return expected == null || expected == 0;
+  if (track is! List || track.length > 2400) return false;
+  var count = 0;
+  for (final point in track) {
+    if (point == null) continue;
+    if (point case [int ms, num latitude, num longitude]) {
+      if (ms < 0 ||
+          ms > Duration.millisecondsPerDay ||
+          !latitude.isFinite ||
+          latitude.abs() > 90 ||
+          !longitude.isFinite ||
+          longitude.abs() > 180) {
+        return false;
+      }
+      count++;
+    } else {
+      return false;
+    }
+  }
+  return count <= 1200 &&
+      (expected == null ||
+          expected is int && expected >= 0 && count >= expected);
 }
 
 Map<String, Object?> _refuse(String reason) => {'ok': false, 'reason': reason};

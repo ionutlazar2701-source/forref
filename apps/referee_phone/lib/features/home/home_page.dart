@@ -51,7 +51,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _sync = scope.sync;
       _sync!.addListener(_refresh);
       _sync!.trainingReceipts.addListener(_refresh);
-      _sync!.rehearsalReceipts.addListener(_refresh);
+      _sync!.matchUpdates.addListener(_refresh);
     }
     _scope = scope;
     if (PrimaryTabActivity.isActive(context)) {
@@ -75,7 +75,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _detach() {
     _sync?.removeListener(_refresh);
     _sync?.trainingReceipts.removeListener(_refresh);
-    _sync?.rehearsalReceipts.removeListener(_refresh);
+    _sync?.matchUpdates.removeListener(_refresh);
   }
 
   Future<void> _refresh() async {
@@ -421,6 +421,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ].where((x) => x.trim().isNotEmpty).join(' · '),
           switch (match.transfer) {
             MatchTransferStatus.issued => l.accountPreparedReply,
+            MatchTransferStatus.stored => l.matchWatchStored,
             MatchTransferStatus.legacyReceipt => l.matchWatchLegacyReceipt,
             MatchTransferStatus.offered => l.accountOfferPending,
             MatchTransferStatus.uncertain => l.dataUncertain,

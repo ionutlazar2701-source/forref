@@ -67,6 +67,9 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('Performance'), findsOneWidget);
+    sync.trainingReceipts.value++;
+    await tester.runAsync(() => db.listNewestFirst());
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Last 8 weeks'));
     await tester.pumpAndSettle();
     if (PerformancePage.refinedOverview) {
@@ -89,6 +92,7 @@ void main() {
     final overview = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text('Training Performance'), 260,
         scrollable: overview);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Training Performance'));
     await tester.pumpAndSettle();
     expect(

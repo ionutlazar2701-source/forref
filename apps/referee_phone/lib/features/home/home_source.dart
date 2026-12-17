@@ -108,6 +108,7 @@ class HomeSource {
               MatchTransferStatus.issued ||
               MatchTransferStatus.uncertain =>
                 HomeAction.reviewTransfer,
+              MatchTransferStatus.stored ||
               MatchTransferStatus.legacyReceipt => HomeAction.match,
               MatchTransferStatus.unconfirmed => review.prepared
                   ? HomeAction.prepareMatch

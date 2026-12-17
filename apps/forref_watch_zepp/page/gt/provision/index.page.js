@@ -438,6 +438,7 @@ Page({
       const { catalogue } = at;
       if (catalogue) {
         catalogue.matches.forEach((row, index) => {
+          if (at.reported?.has(row.matchId)) return;
           rows.push({
             label: offerLabel(row, index),
             action: () => {
@@ -524,6 +525,9 @@ Page({
     try {
       result = matchId ? await this._documentClient.fetch({ ...options, matchId, offers: at.catalogue }) :
         await this._documentClient.list(options);
+      if (result.verified) {
+        result = await this._documentClient.retainAndReport(result, { ...options, documents: receivedDocuments });
+      }
     } catch {
       result = { ok: false };
     }
@@ -531,12 +535,12 @@ Page({
     this._busy = false;
     if (result.ok && result.catalogue) {
       at.catalogue = result.catalogue;
+      at.reported = new Set();
       at.status = result.catalogue.matches.length ? "chooseDocumentOffer" : "noDocumentOffers";
-    } else if (result.ok && result.verified) {
-      const current = watchAssociation(watchId).peer;
-      at.status = current?.associationId === result.verified.associationId &&
-          current.phoneInstallationId === result.verified.phoneInstallationId &&
-          receivedDocuments.retain(result.verified) ? "documentStoredOnWatch" : "documentStorageUncertain";
+    } else if (result.stored !== undefined) {
+      at.status = !result.stored ? "documentStorageUncertain" :
+        result.reported ? "documentStoredOnWatch" : "documentReportPending";
+      if (result.reported) at.reported.add(matchId);
     } else if (Object.prototype.hasOwnProperty.call(documentAssociationStatus, result.reason)) {
       at.catalogue = null;
       at.status = documentAssociationStatus[result.reason];

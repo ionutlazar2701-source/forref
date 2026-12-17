@@ -11,6 +11,9 @@ import { dispatchSideRequest, newProvisionRequestId } from "../utils/provision_b
 import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } from "../utils/rehearsal_archive.js";
 import { REHEARSAL_RETURN } from "../utils/rehearsal_return_wire.js";
 import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
+import { endTraining, startTraining, TRAINING_PLAN } from "../utils/training_session.js";
+import { trainingSideRequest } from "../utils/training_side.js";
+import { TRAINING_RESULT } from "../utils/training_wire.js";
 import { VISUAL_PAIR_ACK } from "../utils/visual_pair_wire.js";
 
 const [endpoint, directory, watchId, matchIdOnRestart, hashOnRestart, mode] = process.argv.slice(2);
@@ -215,13 +218,27 @@ if (endpoint === "offline") {
     for (let i = 0; i < 2; i++) {
       const received = await client.fetch({ ...documentOptions, matchId, offers: listed.catalogue });
       assert.equal(received.ok, true, JSON.stringify(received));
-      assert.ok(copied.retain(received.verified));
+      if (i === 0) {
+        assert.ok(copied.retain(received.verified));
+      } else {
+        const report = { ...documentOptions, documents: copied };
+        const lost = await client.retainAndReport(received, {
+          ...report,
+          request: async (message) => {
+            assert.equal((await requestDocuments(message)).disposition, "stored");
+            return null;
+          },
+        });
+        assert.deepEqual(lost, { stored: true, reported: false });
+        assert.deepEqual(await client.retainAndReport(received, report), { stored: true, reported: true });
+      }
       first ??= received.verified.document.canonical;
       assert.equal(received.verified.document.canonical, first);
     }
     const reread = createReceivedMatchDocuments(fs);
     assert.deepEqual(reread.ids(), [matchId]);
     assert.equal(reread.read(watchId, matchId).document.canonical, first);
+    assert.deepEqual((await client.list(documentOptions)).catalogue.matches, []);
     if (matchIdOnRestart) {
       assert.equal(matchId, matchIdOnRestart);
       assert.equal(reread.read(watchId, matchId).document.documentHash, hashOnRestart);
@@ -233,6 +250,27 @@ if (endpoint === "offline") {
         assert.equal((await checkDevice(options)).result, "pair-unpaired");
       }
     } else {
+      const start = 1700000000000;
+      const plan = {
+        schema: TRAINING_PLAN, planId: newProvisionRequestId(), revision: 1, name: "Ședință GPS",
+        blocks: [{ id: newProvisionRequestId(), role: "work", name: "Run", durationMs: 3600000 }],
+      };
+      const execution = endTraining(startTraining(plan, newProvisionRequestId(), start), start + 3600000, "completed");
+      execution.metrics = { hrSamples: 1, hrMax: 140, hrSum: 140, distanceMeters: 1350,
+        maxSpeedMps: 2, trackPoints: 1200, trackTruncated: true };
+      execution.track = Array.from({ length: 1200 }, (_, i) => [i * 3000, 44.4268, 26.1025]);
+      execution.track.splice(42, 0, null);
+      for (const disposition of ["received", "duplicate"]) {
+        const { phoneInstallationId, watchInstallationId, associationId } = listed.catalogue;
+        const params = { requestId: newProvisionRequestId(), phoneInstallationId, watchInstallationId, associationId, execution };
+        const reply = await trainingSideRequest({ method: TRAINING_RESULT, params }, ({ body, headers, method }) =>
+          fetch(`http://${endpoint}/watch-transport/v1`, { method, headers, body }));
+        assert.equal(reply.disposition, disposition);
+        assert.equal(reply.requestId, params.requestId);
+        assert.equal(reply.executionId, execution.executionId);
+        assert.equal(reply.planHash, execution.planHash);
+      }
+      console.log("VERIFIED: storage report replay and full GPS training upload through the Side Service adapters");
       console.log("VERIFIED: Watch JS and Side Service interoperated with Flutter HTTP, including a lost pairing ACK and one exact Unicode copy");
     }
   } finally {

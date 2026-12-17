@@ -893,7 +893,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchDocumentCapacity.
   ///
   /// In en, this message translates to:
-  /// **'Three offers are already open. Try again when one expires.'**
+  /// **'Three offers are open. Run Sync on the watch or wait for an offer to expire.'**
   String get watchDocumentCapacity;
 
   /// No description provided for @watchDocumentRecipient.
@@ -1807,6 +1807,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Watch storage unconfirmed'**
   String get matchWatchUnconfirmed;
+
+  /// No description provided for @matchWatchStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch confirmed storage of this match configuration'**
+  String get matchWatchStored;
 
   /// No description provided for @matchWatchIssued.
   ///
@@ -4391,13 +4397,13 @@ abstract class AppLocalizations {
   /// No description provided for @accountRecordSource.
   ///
   /// In en, this message translates to:
-  /// **'Run Sync from Watch Home to exchange prepared matches, training plans and available results. Received results open in Matches and Training History.'**
+  /// **'Keep this app and Zepp open. Run Sync from Watch Home to exchange match configurations, rehearsals, training plans and results. Official match results are unavailable on this connection.'**
   String get accountRecordSource;
 
   /// No description provided for @accountTrainingRetention.
   ///
   /// In en, this message translates to:
-  /// **'The current Watch training exchange removes its local copy after Mobile acknowledges receipt. A receive workflow that keeps both copies is unavailable.'**
+  /// **'Sync from the training result screen to keep a copy on the watch until you choose Delete. Home Sync removes results it sends after the phone confirms receipt.'**
   String get accountTrainingRetention;
 
   /// No description provided for @accountNoTransfers.

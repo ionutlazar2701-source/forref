@@ -40,6 +40,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // Search is available once the library contains a match.
+    expect(await tester.runAsync(() => db.listNewestFirst()), isEmpty);
+    final draft =
+        await tester.runAsync(() => db.createMatchDraft(DateTime.now()));
     await select('Matches');
     expect(find.byType(MatchesPage), findsOneWidget);
     final search = find.descendant(
@@ -60,6 +64,8 @@ void main() {
     await select('Matches');
     expect(tester.widget<TextField>(search).controller!.text, 'North');
     await select('Home');
-    expect(await tester.runAsync(() => db.listNewestFirst()), isEmpty);
+    final matches = await tester.runAsync(() => db.listNewestFirst());
+    expect(matches!.single.matchId, draft!.matchId);
+    expect(matches.single.events, isEmpty);
   });
 }

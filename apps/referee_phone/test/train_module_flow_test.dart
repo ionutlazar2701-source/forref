@@ -58,7 +58,11 @@ void main() {
     await tester.ensureVisible(find.text('00:30'));
     await tester.tap(find.text('00:30'));
     final submitBlock = find.widgetWithText(FilledButton, 'Add block');
-    await tester.scrollUntilVisible(submitBlock, 120);
+    await tester.scrollUntilVisible(submitBlock, 120,
+        scrollable: find
+            .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+            .first);
     await tester.tap(submitBlock);
     await tester.pumpAndSettle();
     expect(find.text('Planned 00:30'), findsOneWidget);
@@ -105,10 +109,10 @@ void main() {
     expect(find.text('Recorded intervals'), findsNWidgets(2));
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byType(Checkbox).last, 100);
+    await tester.ensureVisible(find.byType(Checkbox).last);
     await tester.tap(find.byType(Checkbox).last);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Compare Sessions (2/2)'), -100);
+    await tester.ensureVisible(find.text('Compare Sessions (2/2)'));
     await tester.tap(find.text('Compare Sessions (2/2)'));
     await tester.pumpAndSettle();
     expect(find.text('Reference Session'), findsWidgets);

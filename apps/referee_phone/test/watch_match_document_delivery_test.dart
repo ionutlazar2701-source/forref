@@ -3,9 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/widgets.dart' show Locale, SizedBox, ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forref_match_core/forref_match_core.dart';
 import 'package:match_core/match_core.dart';
+import 'package:referee_phone/account/watch_activity.dart';
+import 'package:referee_phone/app_scope.dart';
+import 'package:referee_phone/features/matches/match_review.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
@@ -125,7 +129,10 @@ void main() {
     expect(text, isNot(contains('\uFFFD')));
     final reply = jsonDecode(text) as Map<String, Object?>;
     expect(response.statusCode,
-        ['prepared', 'verified', 'received', 'staged'].contains(reply['disposition']) ? 200 : 409);
+        ['prepared', 'verified', 'received', 'staged', 'stored', 'duplicate']
+                .contains(reply['disposition'])
+            ? 200
+            : 409);
     return reply;
   }
 
@@ -178,6 +185,12 @@ void main() {
     expect((await post(batch()))['disposition'], 'received');
     expect((await post(batch()))['disposition'], 'received');
     expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    final received = sync.watchActivities!
+        .read()
+        .where((event) => event.kind == WatchActivityKind.rehearsalReceived);
+    expect(received.single.entity, match.matchId);
+    expect(received.single.revision, head);
     expect(await composition.boundary.durableStore.readCommittedForMatch(match.matchId),
         isEmpty);
   });
@@ -254,6 +267,193 @@ void main() {
       'home': {'abbreviation': 'RMA', 'primary': 'FFFFFF', 'secondary': 'AA53BE'},
       'away': {'abbreviation': 'BVB', 'primary': '000000', 'secondary': 'FFD600'},
     });
+  });
+
+  test('only read-back of the exact current fetch closes a match offer',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final match = await draft('Confirmed', 45);
+    final id = match.matchId;
+    final locale = ValueNotifier<Locale?>(null);
+    addTearDown(locale.dispose);
+    Future<MatchReview> review() => MatchReview.load(
+          AppScope(
+            database: db,
+            sync: sync,
+            storageRoot: root,
+            locale: locale,
+            child: const SizedBox(),
+          ),
+          match,
+        );
+    expect(await sync.offerMatchDocument(id), 'offered');
+    final request = packet(matchId: id);
+    final fetched = await post(request);
+    final receipt = {
+      ...request,
+      'operation': 'configuration.stored',
+      'documentHash': fetched['documentHash'],
+    };
+    expect((await review()).transfer, MatchTransferStatus.offered);
+    for (final change in [
+      {'requestId': other},
+      {'associationId': other},
+      {'watchInstallationId': other},
+      {'phoneInstallationId': other},
+      {'matchId': other},
+      {'documentHash': '0' * 64},
+      {'documentHash': 'wrong'},
+      {'saved': true},
+    ]) {
+      expect((await post({...receipt, ...change}))['ok'], isFalse);
+      expect(sync.hasActiveDocumentOffer(id), isTrue);
+    }
+    expect((await post(receipt))['disposition'], 'stored');
+    expect((await post(receipt))['disposition'], 'stored');
+    expect((await post(packet()))['matches'], isEmpty);
+    expect(sync.hasActiveDocumentOffer(id), isFalse);
+    final confirmed = await review();
+    expect(confirmed.transfer, MatchTransferStatus.stored);
+    expect(confirmed.canEdit, isFalse);
+    expect(confirmed.isRecorded, isFalse);
+    expect(
+        sync.watchActivities!
+            .read()
+            .where((event) => event.kind == WatchActivityKind.matchStored),
+        hasLength(1));
+    expect(await sync.offerMatchDocument(id), 'offered');
+    expect((await post(receipt))['ok'], isFalse, reason: 'previous offer');
+    expect(sync.hasActiveDocumentOffer(id), isTrue);
+    final next = await post(packet(matchId: id));
+    expect(next['canonical'], fetched['canonical']);
+    expect((await post(receipt))['ok'], isFalse, reason: 'previous fetch');
+    await sync.close();
+    await start();
+    expect((await review()).transfer, MatchTransferStatus.stored);
+    storeAssociation(id: other);
+    await sync.restore();
+    expect((await review()).transfer, MatchTransferStatus.issued);
+    expect((await post(receipt))['ok'], isFalse);
+    expect(await composition.boundary.durableStore.readCommittedForMatch(id),
+        isEmpty);
+  });
+
+  test('large Unicode training queues drain in bounded acknowledged batches',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final store = sync.trainingStore!;
+    final ids = <String>{};
+    for (var i = 0; i < 30; i++) {
+      final id = const Uuid().v4();
+      ids.add(id);
+      expect(
+          store.savePlan({
+            'schema': trainingPlanSchema,
+            'planId': id,
+            'revision': 1,
+            'name': 'Ședință \uFFFD $i',
+            'blocks': [
+              for (var block = 0; block < 12; block++)
+                {
+                  'id': const Uuid().v4(),
+                  'name': 'Ș' * 40,
+                  'role': 'work',
+                  'durationMs': 60000,
+                  'instruction': 'Ț' * 80,
+                },
+            ],
+          }),
+          isNotNull);
+      expect(store.offer(id, target: sync.trainingWatchTarget), 'offered');
+    }
+    Future<Map<String, Object?>> pull() =>
+        post({...packet(), 'operation': 'training.plan.pull'});
+    var batch = await pull();
+    expect(batch['remaining'], greaterThan(0));
+    expect((await pull())['plans'], batch['plans']);
+    while (ids.isNotEmpty) {
+      final plans = batch['plans'] as List;
+      final hashes = batch['hashes'] as List;
+      expect(plans, isNotEmpty);
+      expect(
+          utf8.encode(jsonEncode(batch).replaceAll('\uFFFD', r'\ufffd')).length,
+          lessThanOrEqualTo(97 * 1024));
+      for (final (index, plan) in plans.indexed) {
+        final id = (plan as Map)['planId'] as String;
+        expect(ids.remove(id), isTrue);
+        final result = await post({
+          ...packet(),
+          'operation': 'training.plan.stored',
+          'planId': id,
+          'revision': plan['revision'],
+          'planHash': hashes[index],
+        });
+        expect(result['stored'], isTrue);
+      }
+      expect(batch['remaining'], ids.length);
+      batch = await pull();
+    }
+    expect(batch['plans'], isEmpty);
+  });
+
+  test('a full Watch GPS track survives the HTTP gateway and exact retries',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    const start = 1700000000000;
+    final plan = {
+      'schema': trainingPlanSchema,
+      'planId': const Uuid().v4(),
+      'revision': 1,
+      'name': 'Alergare',
+      'blocks': [
+        {
+          'id': const Uuid().v4(),
+          'role': 'work',
+          'name': 'Run',
+          'durationMs': 3600000
+        },
+      ],
+    };
+    final execution = endTraining(
+        startTraining(plan, const Uuid().v4(), start)!,
+        start + 3600000,
+        'completed')!;
+    final track = [
+      for (var i = 0; i < 1200; i++) ...[
+        if (i == 42) null,
+        [i * 3000, 44.4268, 26.1025],
+      ],
+    ];
+    final request = {
+      ...packet(),
+      'operation': 'training.result.push',
+      'execution': {
+        ...execution,
+        'metrics': {'trackPoints': 1200, 'trackTruncated': true},
+        'track': track,
+      },
+    };
+    expect(
+        utf8.encode(jsonEncode(request)).length, greaterThan(maxSportingBody));
+    expect((await post(request))['disposition'], 'received');
+    expect((await post(request))['disposition'], 'duplicate');
+    expect(sync.trainingStore!.readExecutions().single['track'], track);
+    expect((await post({...request, 'operation': 'training.plan.pull'}))['ok'],
+        isNot(true));
+    expect(
+        (await post({...request, 'padding': 'x' * 120000}))['ok'], isNot(true));
+    final incomplete = {
+      ...execution,
+      'executionId': const Uuid().v4(),
+      'metrics': {'trackPoints': 1200},
+      'track': track.sublist(1),
+    };
+    expect((await post({...request, 'execution': incomplete}))['synced'],
+        isNot(true));
+    expect(sync.trainingStore!.readExecutions(), hasLength(1));
   });
 
   test('explicit A45/B35/C30 offers and exact local loopback delivery',

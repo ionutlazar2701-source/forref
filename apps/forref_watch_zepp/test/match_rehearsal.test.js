@@ -924,6 +924,8 @@ test("the Home sync page sends finished match and training results and receives 
   assert.ok(saveTrainingExecution(startTraining(plan, active, t0)));
   const methods = [];
   let offered = true;
+  let matchOffered = true;
+  let offline = false;
   let spec;
   globalThis.Page = (value) => { spec = value; };
   await import("../page/gt/sync/index.page.js");
@@ -936,17 +938,23 @@ test("the Home sync page sends finished match and training results and receives 
         onCall() {}, disConnect() {},
         async request({ method, params }) {
           methods.push(method);
+          if (offline) return { ok: false, disposition: "refused", reason: "connection-refused" };
           if (method.startsWith("WATCH_TRANSPORT_REHEARSAL")) {
             const { steps, offset, ...binding } = params;
             assert.equal(JSON.parse(steps.at(-1)).action, "EMERGENCY_FINISH");
             return { ...binding, ok: true, disposition: "received", next: params.count };
           }
           if (method.includes("CONFIGURATION_LIST")) return {
-            ...params, ok: true, disposition: "prepared", matches: [{ matchId: incoming, label: "Fixture" }],
+            ...params, ok: true, disposition: "prepared", matches: matchOffered ? [{ matchId: incoming, label: "Fixture" }] : [],
           };
           if (method.includes("CONFIGURATION_FETCH")) return {
             ...params, ok: true, disposition: "prepared", canonical: document.canonical, documentHash: document.documentHash,
           };
+          if (method.includes("CONFIGURATION_STORED")) {
+            assert.equal(docs.read(watch, incoming).document.documentHash, params.documentHash);
+            matchOffered = false;
+            return { ...params, ok: true, disposition: "stored" };
+          }
           if (method.includes("TRAINING_PULL")) return {
             ok: true, plans: offered ? [plan] : [], hashes: offered ? [trainingHash(parseTrainingPlan(plan))] : [],
           };
@@ -982,7 +990,7 @@ test("the Home sync page sends finished match and training results and receives 
   stale();
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(labels().includes("Sync complete"), labels().join(" | "));
-  assert.equal(methods.length, 6);
+  assert.equal(methods.length, 7);
   assert.equal(docs.read(watch, incoming).status, "read");
   assert.ok(store().inspectArchived(id).current.finished);
   assert.equal(trainingPlan(plan.planId).name, plan.name);
@@ -992,7 +1000,17 @@ test("the Home sync page sends finished match and training results and receives 
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(labels().includes("Sync complete"));
   assert.equal(methods.filter((method) => method.includes("TRAINING_RESULT")).length, 1);
+  assert.equal(methods.filter((method) => method.includes("CONFIGURATION_STORED")).length, 1);
   assert.equal(methods.filter((method) => method.startsWith("WATCH_TRANSPORT_REHEARSAL")).length, 1);
+  offline = true;
+  const finished = new Promise((resolve) => {
+    page.execute = (job) => resolve(spec.execute.call(page, job));
+  });
+  tap("Sync with phone");
+  await finished;
+  assert.ok(labels().includes("Sync incomplete · retry"));
+  assert.ok(labels().includes("Open FORREF and Zepp on your phone"));
+  assert.ok(trainingExecution(active));
 });
 
 for (const round of [false, true]) for (const ro of [false, true]) {

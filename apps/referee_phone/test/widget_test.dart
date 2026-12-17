@@ -122,8 +122,10 @@ void main() {
     await tester.tap(save);
     await tester.pump();
     await tester.runAsync(() => db.listNewestFirst());
-    await pumpUntilFound(tester, find.text('North'));
-    await tester.tap(find.text('North'));
+    final matchCard = find.widgetWithText(Card, 'North');
+    await pumpUntilFound(tester, matchCard);
+    await tester.pumpAndSettle();
+    await tester.tap(matchCard);
     await tester.pump();
     await tester.runAsync(() => db.listNewestFirst());
     await pumpUntilAnyFound(tester, [
@@ -153,7 +155,10 @@ void main() {
 
     final stored = await db.listNewestFirst();
     expect(stored, hasLength(1));
-    expect(stored.single.status, MatchStatus.ready);
+    // Saving confirms preparation separately from the legacy lifecycle.
+    expect(stored.single.status, MatchStatus.setup);
+    expect(
+        (await db.readPreparation(stored.single.matchId))?.confirmed, isTrue);
     expect(stored.single.events, isEmpty);
     final matchId = stored.single.matchId;
     await tester.runAsync(() async {

@@ -47,7 +47,10 @@ class _MyAccountPageState extends State<MyAccountPage> {
   Future<void> _open(Widget page) async {
     await _push<void>(context, page);
     if (mounted) {
-      setState(() => _health = _runAvailableChecks(AppScope.of(context)));
+      final health = _runAvailableChecks(AppScope.of(context));
+      setState(() {
+        _health = health;
+      });
     }
   }
 

@@ -430,7 +430,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get watchDocumentCapacity =>
-      'Sunt deja trei oferte deschise. Încearcă din nou după ce expiră una.';
+      'Sunt trei oferte deschise. Pornește sincronizarea pe ceas sau așteaptă să expire o ofertă.';
 
   @override
   String get watchDocumentRecipient =>
@@ -949,6 +949,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get matchWatchUnconfirmed => 'Stocarea pe ceas nu este confirmată';
+
+  @override
+  String get matchWatchStored =>
+      'Ceasul a confirmat stocarea configurației acestui meci';
 
   @override
   String get matchWatchIssued => 'Document emis · stocare pe ceas neconfirmată';
@@ -2243,10 +2247,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get accountSyncGate => 'Schimbul existent cu ceasul este disponibil în versiunile de depanare compatibile.';
 
   @override
-  String get accountRecordSource => 'Pornește sincronizarea din ecranul principal al ceasului pentru a schimba meciurile pregătite, planurile de antrenament și rezultatele disponibile. Rezultatele primite se deschid în Meciuri și în Istoricul antrenamentelor.';
+  String get accountRecordSource =>
+      'Ține deschise această aplicație și Zepp. Pornește sincronizarea din ecranul principal al ceasului pentru a transfera configurații de meci, repetiții, planuri și rezultate de antrenament. Rezultatele oficiale ale meciurilor nu sunt disponibile prin această conexiune.';
 
   @override
-  String get accountTrainingRetention => 'Schimbul actual de antrenamente șterge copia de pe ceas după confirmarea primirii pe telefon. Un flux care păstrează ambele copii nu este disponibil.';
+  String get accountTrainingRetention =>
+      'Sincronizează din ecranul rezultatului antrenamentului pentru a păstra o copie pe ceas până când alegi Șterge. Sincronizarea din ecranul principal șterge rezultatele pe care le trimite după confirmarea primirii pe telefon.';
 
   @override
   String get accountNoTransfers => 'Nu există dovezi de transfer pe acest telefon.';

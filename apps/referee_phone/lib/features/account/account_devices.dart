@@ -282,9 +282,16 @@ class _CapabilitiesPage extends StatelessWidget {
     final received = history?.any(
             (entry) => entry.kind == WatchActivityKind.trainingReceived) ==
         true;
-    final stored = history
-            ?.any((entry) => entry.kind == WatchActivityKind.trainingStored) ==
-        true;
+    final stored = [
+      if (history?.any(
+              (entry) => entry.kind == WatchActivityKind.trainingStored) ==
+          true)
+        l.trainingTitle,
+      if (history
+              ?.any((entry) => entry.kind == WatchActivityKind.matchStored) ==
+          true)
+        l.matchesTitle,
+    ];
     return _page(context, l.accountCapabilities, [
       _info(l.accountDeviceWarning),
       _value(
@@ -299,8 +306,8 @@ class _CapabilitiesPage extends StatelessWidget {
           received ? l.accountSupported : l.accountNotEstablished),
       _value(
           l.accountConfigTransfer,
-          stored
-              ? '${l.accountSupported} · ${l.trainingTitle}'
+          stored.isNotEmpty
+              ? '${l.accountSupported} · ${stored.join(' · ')}'
               : l.accountNotEstablished),
       _value(
           l.accountResultTransfer,
@@ -343,7 +350,11 @@ class _SendToWatchPageState extends State<_SendToWatchPage> {
   }
 
   void _reloadMatches() {
-    if (mounted) setState(() => _matches = _readUpcoming(AppScope.of(context)));
+    if (!mounted) return;
+    final matches = _readUpcoming(AppScope.of(context));
+    setState(() {
+      _matches = matches;
+    });
   }
 
   @override
@@ -425,6 +436,9 @@ class _SendToWatchPageState extends State<_SendToWatchPage> {
                                 '${l.matchPrepared} · ${switch (review.transfer) {
                               MatchTransferStatus.issued =>
                                 l.accountPreparedReply,
+                              MatchTransferStatus.stored => l.matchWatchStored,
+                              MatchTransferStatus.legacyReceipt =>
+                                l.matchWatchLegacyReceipt,
                               MatchTransferStatus.offered =>
                                 l.accountOfferPending,
                               MatchTransferStatus.uncertain => l.dataUncertain,
@@ -490,8 +504,11 @@ class _TransferHistoryPage extends StatelessWidget {
                 ListTile(
                   title: Text(switch (entry.kind) {
                     WatchActivityKind.matchOffer ||
+                    WatchActivityKind.matchStored ||
                     WatchActivityKind.matchPrepared =>
                       '${l.accountSend} · ${l.matchDetails}',
+                    WatchActivityKind.rehearsalReceived =>
+                      '${l.accountReceive} · ${l.matchDetails}',
                     WatchActivityKind.trainingOffer ||
                     WatchActivityKind.trainingStored =>
                       '${l.accountSend} · ${l.trainingTitle}',
@@ -501,7 +518,12 @@ class _TransferHistoryPage extends StatelessWidget {
                       l.accountLastContact,
                   }),
                   subtitle: Text([
-                    _activityOutcome(l, entry.outcome),
+                    switch (entry.kind) {
+                      WatchActivityKind.rehearsalReceived =>
+                        l.matchRehearsalOnly,
+                      WatchActivityKind.matchStored => l.matchWatchStored,
+                      _ => _activityOutcome(l, entry.outcome),
+                    },
                     _stamp(context, entry.at),
                     _read(() =>
                             _store(context)?.nickname(entry.installation)) ??
@@ -514,6 +536,8 @@ class _TransferHistoryPage extends StatelessWidget {
                       ? null
                       : switch (entry.kind) {
                           WatchActivityKind.matchOffer ||
+                          WatchActivityKind.matchStored ||
+                          WatchActivityKind.rehearsalReceived ||
                           WatchActivityKind.matchPrepared =>
                             () => Navigator.of(context).pushNamed(
                                 AppRouter.matchSummary,

@@ -51,6 +51,45 @@ async function correlatedResult(prepared, link, send) {
     (reply.requestId === undefined || reply.requestId === params.requestId) ? "refused" : "uncertain";
 }
 
+// Only acknowledged plans leave the phone queue. A failed batch must
+// remain retryable without repeatedly requesting the same entries.
+async function receivePlans(scope, send, current, result) {
+  let pending = Infinity;
+  do {
+    const query = scope();
+    const pull = await send(TRAINING_PULL, query);
+    // Earlier v1 phones omitted correlation on plan replies. Never accept a
+    // mismatched echo or downgrade a correlated pull to an unscoped receipt.
+    const legacy = pull?.requestId === undefined;
+    const valid = pull?.ok === true && (legacy || pull.requestId === query.requestId) &&
+      Array.isArray(pull.plans) && Array.isArray(pull.hashes) &&
+      pull.plans.length === pull.hashes.length;
+    if (!valid) return false;
+    const remaining = pull.remaining ?? 0;
+    if (!Number.isSafeInteger(remaining) || remaining < 0 || (remaining && !pull.plans.length) ||
+        remaining + pull.plans.length > pending) return false;
+    let ok = true;
+    for (const [index, value] of pull.plans.entries()) {
+      if (!current()) return false;
+      const plan = parseTrainingPlan(value);
+      const planHash = pull.hashes[index];
+      if (!plan || trainingHash(plan) !== planHash) { ok = false; continue; }
+      if (!retainOfferedTrainingPlan(plan, planHash)) { ok = false; continue; }
+      const receipt = { ...scope(), planId: plan.planId, revision: plan.revision, planHash };
+      const reply = await send(TRAINING_STORED, receipt);
+      const correlated = (legacy && reply?.requestId === undefined && reply?.planHash === undefined) ||
+        (reply?.requestId === receipt.requestId && reply.planHash === planHash);
+      if (correlated && reply?.ok === true && reply.stored === true &&
+          reply.planId === plan.planId && reply.revision === plan.revision) {
+        result.stored++;
+      } else ok = false;
+    }
+    if (!ok) return false;
+    pending = remaining;
+  } while (pending > 0);
+  return true;
+}
+
 async function exchangeTraining(ask, link, isCurrent) {
   const result = { ok: false, stored: 0, sessions: [] };
   if (!link || typeof ask !== "function" || !isCurrent()) return result;
@@ -59,23 +98,7 @@ async function exchangeTraining(ask, link, isCurrent) {
   const send = confirmedSender(ask, current);
 
   let ok = recoverTrainingCleanup();
-  const pull = await send(TRAINING_PULL, scope());
-  const valid = pull?.ok === true && Array.isArray(pull.plans) && Array.isArray(pull.hashes) &&
-    pull.plans.length === pull.hashes.length;
-  if (!valid) ok = false;
-  for (const [index, value] of (valid ? pull.plans : []).entries()) {
-    if (!current()) return result;
-    const plan = parseTrainingPlan(value);
-    const planHash = pull.hashes[index];
-    if (!plan || trainingHash(plan) !== planHash) { ok = false; continue; }
-    if (!retainOfferedTrainingPlan(plan, planHash)) { ok = false; continue; }
-    const reply = await send(TRAINING_STORED, {
-      ...scope(), planId: plan.planId, revision: plan.revision, planHash,
-    });
-    if (reply?.ok === true && reply.stored === true && reply.planId === plan.planId && reply.revision === plan.revision) {
-      result.stored++;
-    } else ok = false;
-  }
+  if (!await receivePlans(scope, send, current, result)) ok = false;
 
   if (!current()) return result;
   const executions = trainingExecutions();

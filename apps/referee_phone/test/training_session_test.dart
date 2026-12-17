@@ -182,6 +182,7 @@ void main() {
     };
     final pulled = exchange.handle({...scope, 'operation': 'training.plan.pull'});
     expect(pulled['ok'], isTrue);
+    expect(pulled['requestId'], scope['requestId']);
     final wired = (pulled['plans'] as List).single as Map;
     expect(wired.containsKey('instruction'), isFalse);
     expect((pulled['hashes'] as List).single, trainingHash(plan));
@@ -195,6 +196,8 @@ void main() {
       'planHash': trainingHash(plan),
     });
     expect(stored['ok'], isTrue);
+    expect(stored['requestId'], scope['requestId']);
+    expect(stored['planHash'], trainingHash(plan));
     expect(store.watchState(_planId), 'stored');
     expect(store.offeredPlans(target: target), isEmpty);
 
