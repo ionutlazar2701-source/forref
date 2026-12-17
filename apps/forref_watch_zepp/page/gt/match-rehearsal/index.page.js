@@ -4,7 +4,7 @@ import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { activityPulse } from "../../../utils/activity_haptic";
 import { afterPaint } from "../../../utils/screen_yield";
-import { clear, logDevice, paintBase, scrollList, setWidgetText, stack } from "../../../utils/chrome";
+import { clear, logDevice, scrollList, setWidgetText, stack } from "../../../utils/chrome";
 import { createDeviceAssociation } from "../../../utils/device_association";
 import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
@@ -14,15 +14,14 @@ import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
 import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } from "../../../utils/rehearsal_archive";
 import {
-  matchDots, paintCautions, paintCoinToss, paintFinalMatch, paintHalfTime, paintMatchDecision, paintMatchEvents,
+  liveDigits, paintControls, paintIncident, paintReason, paintRoster, paintWarmup, paintCautions, paintCoinToss, paintFinalMatch, paintHalfTime, paintMatchDecision, paintMatchEvents,
   paintMatchRun, paintMatchSelector, paintMatchSync, paintPreMatch, paintStartMatch,
 } from "../../../utils/rehearsal_master_surface";
-import { masterAction, masterRows, masterSplit, masterText, masterTitle, MASTER_SECONDARY,
-  MASTER_RED_CARD, MASTER_YELLOW_CARD } from "../../../utils/master_watch";
+import { matchDots, result, sides } from "../../../utils/master_watch";
+import { readMatchPresentation } from "../../../utils/match_presentation";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "../../../utils/rehearsal_discipline";
 import { localeChoice, t } from "../../../utils/text";
-import { trainingAction, trainingCaption, trainingStageLine } from "../../../utils/training_surface";
-import { ACCENT, TEXT_WARNING } from "../../../utils/theme";
+import { TEXT_WARNING } from "../../../utils/theme";
 import { createVoiceSession, readTranscript } from "../../../utils/voice_capture";
 import { interpretVoiceEvent } from "../../../utils/voice_event";
 import { asVoiceBytes } from "../../../utils/voice_opus";
@@ -58,6 +57,10 @@ function line(current) {
 function warmupFace(ms) {
   const seconds = Math.floor(ms / 1000);
   return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+function cancelLabel() {
+  return localeChoice().lang === "ro-RO" ? "ANULEAZĂ" : "CANCEL";
 }
 
 function cardLabel(sanction) {
@@ -144,6 +147,7 @@ Page({
     this.returnJob = null;
     this.stopTick();
     this.view = null;
+    this.presentation = null;
     this.choice = null;
     this.review = null;
     this.event = null;
@@ -329,6 +333,7 @@ Page({
       if (this.opening !== opening) return;
       this.opening = null;
       this.view = rehearsal.load(this.matchId);
+      this.presentation = this.view.ok ? readMatchPresentation(fs, this.matchId, this.view.header.contentHash) : null;
       if (this.view.ok) this.updatePeriodAlert(this.view.current, Date.now(), false);
       this.paint();
     });
@@ -404,6 +409,11 @@ Page({
     retireLinkVisit(app, visit);
     this.paint(ok ? null : remove ? "rehearsalRemovalUnconfirmed" : "rehearsalReturnUnavailable");
   },
+  visualHeader(header) {
+    // Do not mutate the replay header or carry kits across assignments.
+    const presentation = this.presentation;
+    return presentation && presentation.assignmentHash === header.contentHash ? { ...header, presentation } : header;
+  },
   paintReceipt(receipt, warning, exit) {
     const rows = [];
     const identity = readDurableInstallation(fs);
@@ -420,7 +430,7 @@ Page({
       const archived = rehearsal.inspectArchived(receipt.matchId);
       if (archived.ok && archived.current.clock.phase === "FULL_TIME" && !warning &&
           !this.choice && !this.returnJob) {
-        return paintFinalMatch(this.metrics, archived.header, archived.current, {
+        return paintFinalMatch(this.metrics, this.visualHeader(archived.header), archived.current, {
           events: () => { if (active()) this.openMatchEvents(); },
           sync: () => { if (active()) { this.choice = "MATCH_SYNC"; this.paint(); } },
         });
@@ -439,7 +449,7 @@ Page({
     } else if (verifiedScope) {
       button("rehearsalRemove", () => { this.choice = "REMOVE"; this.paint(); }, "rehearsal-remove");
     }
-    rows.push({ label: t(this.choice === "REMOVE" ? "cancel" : "back"), action: exit });
+    rows.push({ label: this.choice === "REMOVE" ? cancelLabel() : t("back"), action: exit });
     stack(this.metrics, this.attachCondition(rows, t("rehearsalTitle")), rows);
     if (this.conditionNode) this.startCondition();
   },
@@ -570,7 +580,9 @@ Page({
       else { this.release(); back(); }
     };
     if (choice === "MATCH_EVENTS") {
-      return paintMatchEvents(this.metrics, this.review.match, this.review.category, (category) => {
+      const match = this.review.match;
+      const snapshot = match?.ok ? { ...match, header: this.visualHeader(match.header) } : match;
+      return paintMatchEvents(this.metrics, snapshot, this.review.category, (category) => {
         if (!active()) return;
         this.review.category = category;
         this.paint();
@@ -609,7 +621,8 @@ Page({
       ]);
     }
 
-    const { header, current } = shown;
+    const { current } = shown;
+    const header = this.visualHeader(shown.header);
     followRehearsal(this, shown);
     const actions = rehearsalActions(current, Date.now(), shown.seq);
     const halfTime = current.clock.phase === "HALF_TIME";
@@ -623,18 +636,13 @@ Page({
       ]);
     }
     if (choice === "INCIDENTS") {
-      masterTitle(this.metrics, t("masterIncident"), this.metrics.round ? 26.4 : 25.2);
-      masterText(this.metrics, 175, 72, t("recordingUnavailable"), 30);
-      return;
+      return paintIncident(this.metrics);
     }
     if (choice === "WARMUP") {
       const m = this.metrics;
       const started = this.warmupStarted;
       const elapsed = () => this.warmupElapsed + (started == null ? 0 : Math.max(0, Date.now() - started));
-      paintBase(m);
-      trainingCaption(m, t("warmup"));
-      const node = trainingStageLine(m, 116, 101, warmupFace(elapsed()), 80, { mono: true });
-      trainingAction(m, 282, 68, t(started == null ? "warmupStart" : "warmupStop"), guarded(() => {
+      const node = paintWarmup(m, warmupFace(elapsed()), t(started == null ? "warmupStart" : "warmupStop"), guarded(() => {
         this.warmupElapsed = elapsed();
         this.warmupStarted = started == null ? Date.now() : null;
         this.paint();
@@ -660,21 +668,13 @@ Page({
       const codes = disciplineReasons(sanction, subject.kind);
       const person = teamParticipants(header, team).find(({ participantId }) => participantId === subject.participantId);
       const recipient = person ? participantLabel(person) : t(subject.kind === PARTICIPANT ? "unlistedPlayer" : "unnamedOfficial");
-      const side = team === header.homeTeamId ? header.homeName : header.awayName;
-      masterTitle(m, t("masterReason"), 22.4);
-      masterText(m, 101, 34, side + " · " + recipient, 20, { color: MASTER_SECONDARY });
-      masterText(m, 135, 32, cardLabel(sanction), 18, { color: sanction === YELLOW ? MASTER_YELLOW_CARD : MASTER_RED_CARD });
-      masterRows(m, 171, codes.map((code) => ({
-        label: t(code), color: code === reason ? ACCENT : undefined,
+      const side = sides(header)[team === header.homeTeamId ? 0 : 1];
+      return paintReason(m, side, recipient, sanction, codes.map(code => ({
+        label: t(code), selected: code === reason, size: 34,
         action: guarded(() => this.teamEvent({ ...this.event, reason: code })),
-      })), { bottom: 337, rowHeight: 55 });
-      const footer = masterSplit(m, 348, 58, 1);
-      masterAction(m, 348, 58, t("masterSkip"), 24, null, { box: footer[0] });
-      masterAction(m, 348, 58, t("masterSave"), 24,
-        codes.includes(reason) ? guarded(() => this.commit(shown, "DISCIPLINE", team, {
-          ...subject, sanction, code: reason, catalogueVersion: REHEARSAL_LAW12_VERSION,
-        })) : null, { box: footer[1] });
-      return;
+      })), codes.includes(reason) ? guarded(() => this.commit(shown, "DISCIPLINE", team, {
+        ...subject, sanction, code: reason, catalogueVersion: REHEARSAL_LAW12_VERSION,
+      })) : null);
     }
     if (!choice && !this.listening && !this.voiceNote && !this.returnJob) {
       if (preGame) {
@@ -695,6 +695,7 @@ Page({
         const node = paintHalfTime(this.metrics, face() || t("timeUnverified"), {
           start: actions.includes("START_SECOND_HALF") ? guarded(() => this.commit(shown, "START_SECOND_HALF")) : null,
           events: guarded(() => this.openMatchEvents()),
+          summary: result(header, current),
           clock: t("breakMatchClock") + " · " + (rehearsalFace(current, current.at) || t("timeUnverified")),
           warning,
         });
@@ -744,7 +745,8 @@ Page({
         this.conditionText = conditionLine;
         this.startCondition();
         this.watchActive(shown, active, warning, () => {
-          if (!setWidgetText(nodes.clock, face())) this.paint(warning);
+          const next = liveDigits(face());
+          if (nodes.mark !== next.mark || !setWidgetText(nodes.clock, next.digits)) this.paint(warning);
         });
         return;
       }
@@ -805,25 +807,22 @@ Page({
       if (this.returnJob) rows.push({ label: t("rehearsalSending"), fitText: true });
       else button(t("rehearsalSync"), () => this.syncFinished(false), "rehearsal-sync", "primary");
     }
-    button(t(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT"].includes(choice) ? "cancel" : "back"), exit, "rehearsal-back");
+    button(choice && !["WARMUP", "INCIDENTS", "TEAM_EVENT"].includes(choice) ? cancelLabel() : t("back"), exit, "rehearsal-back");
     const heading = title;
     if (this.carousel && this.sheet === 0 && !halfTime) {
       const m = this.metrics;
       const showStatus = current.clock.phase.includes("PAUSED") || current.clock.phase.includes("SUSPENDED") ||
         rehearsalClockStage(current, Date.now()) === "unverified";
-      masterTitle(m, t("masterControls"), 22);
-      if (showStatus) masterText(m, 103, 37, line(current), 19, { color: TEXT_WARNING });
-      const controls = rows.filter((row) => row.action && row.name !== "rehearsal-back");
-      masterRows(m, showStatus ? 146 : 116, controls.map((row) => ({ ...row, size: 34 })), {
-        rowHeight: 72, bottom: 395,
-      });
+      const controls = rows.filter(row => row.action && row.name !== "rehearsal-back");
+      paintControls(m, showStatus ? line(current) : null, controls);
       matchDots(this.metrics, 0, guarded((index) => this.showSheet(index)));
       this.watchActive(shown, active, warning);
       return;
     }
     if (choice === "TEAM_EVENT" || (this.carousel && this.sheet === 2)) {
       this.attachCondition(rows, heading);
-      scrollList(this.metrics, heading, rows, 1);
+      if (choice === "TEAM_EVENT" && rows.some(row => row.name === "rehearsal-unlisted-player")) paintRoster(this.metrics, heading, rows);
+      else scrollList(this.metrics, heading, rows, 1);
     } else stack(this.metrics, this.attachCondition(rows, heading), rows);
     if (this.carousel) {
       breakNode = this.breakNode;

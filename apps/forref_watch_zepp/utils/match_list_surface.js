@@ -25,7 +25,7 @@ function schedule(data) {
   return values.join(" · ");
 }
 
-function marker(body, x, y, hex) {
+export function marker(body, x, y, hex) {
   const color = hex ? parseInt(hex, 16) : neutral;
   // A black shirt still needs a visible edge against the true-black canvas.
   const dark = Math.max(color >> 16, (color >> 8) & 255, color & 255) < 48;

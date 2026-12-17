@@ -1,100 +1,117 @@
-import { align, text_style, widget } from "@zos/ui";
 import * as ui from "@zos/ui";
-import { drawScreenWidget, paintBase, rule, zoneButton } from "./chrome.js";
-import { place } from "./geometry.js";
-import { TEXT_PRIMARY } from "./theme.js";
+import { paintBase } from "./chrome.js";
+import { marker } from "./match_list_surface.js";
+import { localeChoice, t } from "./text.js";
+import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING } from "./theme.js";
+import { medium, regular, semibold, textWidth, watchSurface } from "./watch_surface.js";
 
-export const MASTER_SECONDARY = 0x969696;
-export const MASTER_LINE = 0x26363b;
-export const MASTER_MONO = "fonts/training-mono.ttf";
-export const MASTER_RED_CARD = 0xff3b30;
-export const MASTER_YELLOW_CARD = 0xffd600;
-const inter = "fonts/inter-semibold.ttf";
-const rowFont = "fonts/inter-regular.ttf";
+export const muted = 0x969696;
+export const disabled = 0x737373;
+export const blue = 0x159bd8;
+export const mono = "fonts/match-clock.ttf";
+export const bold = "fonts/match-bold.ttf";
+export const ro = () => localeChoice().lang === "ro-RO";
+export const sides = header => [header.presentation?.home?.abbreviation || header.homeName,
+  header.presentation?.away?.abbreviation || header.awayName];
+export const score = current => current.home + " – " + current.away;
+export const result = (header, current) => sides(header).join(" " + score(current) + " ");
 
-function fit(value, box, max, font, min = 15) {
-  let size = max;
-  const widthAt = (current) => {
-    try {
-      const measured = ui.getTextLayout(value, { text_size: current, font_name: font, wrapped: 0 });
-      if (measured?.width > 0) return measured.width;
-    } catch { /* Older firmware can still render the fixed box. */ }
-    return Array.from(value).length * current * 0.65;
-  };
-  if (widthAt(size) <= box.w - 8) return size;
-  while (size > min && widthAt(size) > box.w - 8) size -= 1;
-  return size;
-}
-
-function masterBox(m, y, h, width) {
-  return place(m, y, h, width || m.width - (m.round ? 132 : 40));
-}
-
-export function masterText(m, y, h, value, size, { color = TEXT_PRIMARY, width, font = inter, box } = {}) {
-  const pos = box || masterBox(m, y, h, width);
-  return drawScreenWidget(widget.TEXT, {
-    x: pos.x, y, w: pos.w, h, text: value, text_size: fit(value, pos, size, font, 13),
-    color, font, align_h: align.CENTER_H, align_v: align.CENTER_V, text_style: text_style.ELLIPSIS,
-  });
-}
-
-export function masterAction(m, y, h, value, size, action, { color = TEXT_PRIMARY, box, name } = {}) {
-  const pos = box || masterBox(m, y, h);
-  if (!action) return masterText(m, y, h, value, size, { box: pos, color: MASTER_SECONDARY });
-  return zoneButton(pos.x, y, pos.w, h, action, name, m, {
-    text: value, color, font: inter, inset: 12, size: fit(value, pos, size, inter),
-  });
-}
-
-export function masterTouch(x, y, w, h, action) {
-  if (!action) return null;
-  return drawScreenWidget(widget.BUTTON, {
-    x, y, w, h, normal_src: "ui/row-touch.png", press_src: "ui/row-touch.png", click_func: action,
-  });
-}
-
-export function masterTitle(m, value, size, y = m.round ? 62 : m.originY) {
+export function screen(m, title, size = 22.4, y = m.round ? 90 : 79) {
   paintBase(m);
-  return masterText(m, y, 34, value, size, { color: MASTER_SECONDARY });
+  const s = watchSurface(m);
+  if (title) s.line(s.lane(y, Math.ceil(size * 1.28), m.round ? 312 : 350), title, size, { font: semibold, color: muted });
+  return s;
 }
 
-export function masterSplit(m, y, h, divide, { colored = false } = {}) {
-  const box = masterBox(m, y, h);
-  const w = Math.floor((box.w - divide) / 2);
-  if (divide && !colored) rule(box.x + w, y, divide, h, MASTER_LINE);
-  if (divide && colored) {
-    drawScreenWidget(widget.IMG, {
-      x: (m.width - 3) / 2, y, w: 3, h, src: "ui/brand-divider-vertical.png", auto_scale: true,
-    });
-  }
-  return [{ x: box.x, w }, { x: box.x + box.w - w, w }];
-}
-
-// Centered, neutral scroll rows used for match review. A row is the touch
-// target. The optional count occupies the second line under its category.
-export function masterRows(m, y, rows, { width, bottom, rowHeight = 58, box } = {}) {
-  const h = (bottom || m.height - (m.round ? 66 : 22)) - y;
-  const { x, w } = box || masterBox(m, y, h, width);
-  const viewport = drawScreenWidget(widget.VIEW_CONTAINER, {
-    x, y, w, h, scroll_enable: rows.length * rowHeight > h ? 1 : 0, bounce: 0, modal: 0,
+// Figma 69:83 uses a native pressed surface. Home and Settings instead
+// tint the resting text, so this button is specific to the match flow.
+export function matchTarget(s, box, action) {
+  return s.draw(ui.widget.BUTTON, {
+    ...box, normal_src: "ui/row-touch.png", press_color: ACCENT, click_func: action,
   });
-  const put = (kind, props) => viewport.createWidget(kind, props);
-  put(widget.FILL_RECT, { x: 0, y: 0, w, h: Math.max(h, rows.length * rowHeight), color: 0 });
-  rows.forEach(({ label, detail, action, size = 22, color = TEXT_PRIMARY, count }, index) => {
-    const top = index * rowHeight;
-    const field = (text, left, y, width, h, fontSize, tint, align_h = align.CENTER_H) => put(widget.TEXT, {
-      x: left, y, w: width, h, text, font: rowFont, text_size: fit(text, { w: width }, fontSize, rowFont, 13),
-      color: tint, align_h, align_v: align.CENTER_V, text_style: text_style.ELLIPSIS,
-    });
-    const secondary = detail || (count === undefined ? null : String(count));
-    field(label, 6, top, w - 12, secondary ? rowHeight - 25 : rowHeight, size, color,
-      count === undefined ? align.CENTER_H : align.LEFT);
-    if (secondary) field(secondary, 6, top + rowHeight - 26, w - 12, 24,
-      count === undefined ? 16 : m.round ? 17.6 : 16.8, MASTER_SECONDARY,
-      count === undefined ? align.CENTER_H : align.LEFT);
-    if (index < rows.length - 1) put(widget.FILL_RECT, { x: 0, y: top + rowHeight - 1, w, h: 1, color: MASTER_LINE });
-    if (action) put(widget.BUTTON, {
-      x: 0, y: top, w, h: rowHeight, normal_src: "ui/row-touch.png", press_src: "ui/row-touch.png", click_func: action,
-    });
+}
+
+export function command(s, box, label, size, action, color = TEXT_PRIMARY, font = semibold, wrap = false) {
+  const node = s.line(box, label, size, { color: action ? color : disabled, font, wrap });
+  if (action) matchTarget(s, box, action);
+  return node;
+}
+
+export function practice(s, y, warning) {
+  s.line(s.lane(y, 22, s.round ? 268 : 352), t(warning || "rehearsalOnly"), 15, { color: TEXT_WARNING });
+}
+
+export function stripe(s, header, index, x, y) {
+  const kit = index ? header.presentation?.away : header.presentation?.home;
+  marker(s, x, y - 19, kit?.primary);
+  marker(s, x, y, kit?.secondary);
+}
+
+export function teamLabel(s, header, index, cx, cy, size = 34) {
+  const name = sides(header)[index];
+  const width = Math.min(124, Math.ceil(textWidth(name, size, medium)) + 3);
+  // Native firmware may return no text metrics. Reserve room for capitals.
+  const safe = typeof ui.getTextLayout === "function" ? width : Math.min(124, Math.ceil(name.length * size * 0.83));
+  const x = cx - safe / 2 + (index ? -10 : 10);
+  stripe(s, header, index, index ? x + safe + 7 : x - 19, cy);
+  return s.line({ x, y: cy - 22, w: safe, h: 44 }, name, size, { font: medium });
+}
+
+export function matchDots(m, active, select, small = false) {
+  const s = watchSurface(m);
+  const cy = (m.round ? 427 : 420) + (active === 0 ? 6 : 0);
+  const d = small ? 5 : 10;
+  for (let i = 0; i < 3; i++) {
+    const cx = s.width / 2 + (i - 1) * 20;
+    s.draw(ui.widget.FILL_RECT, { x: cx - d / 2, y: cy - d / 2, w: d, h: d,
+      radius: s.px(d / 2), color: active === i ? ACCENT : 0x64748b });
+    if (select) matchTarget(s, { x: s.width / 2 + (i - 1) * 40 - 20, y: cy - 15, w: 40, h: 30 },
+      () => select(i));
+  }
+}
+
+// Rows keep their own native scrolling and share the same bounds in all states.
+export function matchRows(s, box, entries, height, options = {}) {
+  const { w } = box;
+  const { left, reasons, centered } = options;
+  const rows = entries.map(row => {
+    const centeredReason = reasons && s.round;
+    const width = w - (reasons && !centeredReason ? 39 : 10);
+    const size = row.size || 22;
+    let lines = 1;
+    if (reasons) {
+      let line = "";
+      for (const word of row.label.split(" ")) {
+        const next = line ? line + " " + word : word;
+        if (line && textWidth(next, size, regular) > width - 4) {
+          line = word;
+          lines++;
+        } else line = next;
+      }
+    }
+    const check = centeredReason ? 24 : 0;
+    const h = Math.max(height, lines * Math.ceil(size * 1.17) + check + 12);
+    return { ...row, width, size, h, lines, check };
+  });
+  const total = rows.reduce((acc, r) => acc + r.h, 0);
+  const body = s.viewport(box, total);
+  let y = centered ? Math.max(0, (box.h - total) / 2) : 0;
+  rows.forEach(({ label, detail, action, size, font, color = TEXT_PRIMARY, selected, h, width, lines, check }, i) => {
+    const align = left && !check ? ui.align.LEFT : ui.align.CENTER_H;
+    const sub = detail != null;
+    body.line({ x: 5, y, w: width, h: h - (sub ? 24 : check) }, label, size,
+      { font, color: selected ? ACCENT : color, align, wrap: lines > 1 });
+    if (sub) body.line({ x: 5, y: y + h - 30, w: width, h: 22 }, String(detail), 17,
+      { color: TEXT_SECONDARY, align });
+    if (rows[i].kit) {
+      const { header, index } = rows[i].kit;
+      const x = w / 2 - Math.min(w - 40, textWidth(label, size, regular)) / 2 - 18;
+      stripe(body, header, index, x, y + h / 2);
+    }
+    if (selected) body.draw(ui.widget.IMG, { x: check ? w / 2 - 7 : w - 24, y: check ? y + h - 24 : y + h / 2 - 5, w: 15, h: 11,
+      src: "ui/settings-check.png", auto_scale: true });
+    if (i < rows.length - 1 && left) body.divider(0, y + h - 1, w);
+    if (action) matchTarget(body, { x: 0, y, w, h }, action);
+    y += h;
   });
 }

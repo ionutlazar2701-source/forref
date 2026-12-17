@@ -42,16 +42,16 @@ function layout(row, width, last) {
   const command = kind === "command";
   const note = kind === "note";
   const choice = row.selected != null;
-  const x = note ? 20 : command ? 19 : 8;
+  const x = note ? 23 : command ? 19 : 8;
   const w = width - x - (command ? 19 : choice ? 41 : 8);
-  const size = option ? 24 : command ? 18 : note ? 14 : kind === "id" ? 24 : 23;
+  const size = option ? 24 : command ? 18 : note ? 16 : kind === "id" ? 24 : 23;
   const font = note ? regular : kind === "id" ? MONO : semibold;
   const lines = linesFor(row.label, w, size, font);
-  const details = row.detail ? linesFor(row.detail, w, 13, regular) : [];
-  const step = option ? 29 : command ? 22 : note ? 20 : kind === "id" ? 30 : 27;
+  const details = row.detail ? linesFor(row.detail, w, 15, regular) : [];
+  const step = option ? 33 : command ? 22 : note ? 23 : kind === "id" ? 30 : 27;
   const labelH = lines.length * step;
-  const contentH = labelH + (details.length ? 4 + details.length * 17 : 0);
-  const h = option ? Math.max(last ? 65 : 64, contentH + 16) + (last ? 0 : 1)
+  const contentH = labelH + (details.length ? 4 + details.length * 19 : 0);
+  const h = option ? Math.max(last ? 69 : 72, contentH + 16) + (last ? 0 : 1)
     : command ? contentH + 22 : note || kind === "id" ? contentH : contentH + 12;
   const margin = command || note ? 10 : 0;
   return { row, kind, choice, lines, details, x, w, size, font, step, h, margin, last };
@@ -79,16 +79,16 @@ function drawRow(body, width, y, item, px) {
   });
   top += 4;
   for (const text of details) {
-    body.line({ x, y: top, w, h: 17 }, text, 13, { color: TEXT_SECONDARY, align: ui.align.LEFT, fit: false });
-    top += 17;
+    body.line({ x, y: top, w, h: 19 }, text, 15, { color: TEXT_SECONDARY, align: ui.align.LEFT, fit: false });
+    top += 19;
   }
   if (choice) {
     const left = width - 30;
     const ringY = y + Math.floor((h - 19) / 2);
     body.draw(ui.widget.IMG, {
-      x: left, y: ringY, w: 19, h: 19, src: row.selected ? "ui/settings-selected.png" : "ui/settings-empty.png",
+      x: left, y: ringY, w: 19, h: 19, auto_scale: true, src: row.selected ? "ui/settings-selected.png" : "ui/settings-empty.png",
     });
-    if (row.selected) body.draw(ui.widget.IMG, { x: left + 4, y: ringY + 5, w: 11, h: 8, src: "ui/settings-check.png" });
+    if (row.selected) body.draw(ui.widget.IMG, { x: left + 4, y: ringY + 5, w: 11, h: 8, auto_scale: true, src: "ui/settings-check.png" });
   }
   if (!row.action || row.disabled) return;
   // The selected + pressed variant stays teal. Only change the label

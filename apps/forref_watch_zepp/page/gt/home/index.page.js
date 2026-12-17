@@ -1,12 +1,12 @@
 import { push } from "@zos/router";
-import { logDevice, bindBack, clear, paintBase, zoneButton } from "../../../utils/chrome";
+import { logDevice, bindBack, clear, paintBase, drawScreenWidget, textAt } from "../../../utils/chrome";
+import { labelTarget } from "../../../utils/watch_surface";
 import { layoutSyncHome } from "../../../utils/geometry";
 import { t, language } from "../../../utils/text";
-import { paintBrandDivider } from "../../../utils/brand_divider";
 import { TEXT_PRIMARY, TEXT_SECONDARY } from "../../../utils/theme";
 
 const primaryFont = "fonts/home-inter-bold.ttf";
-const secondaryFont = "fonts/inter-semibold.ttf";
+const secondaryFont = "fonts/home-aux.ttf";
 const options = [
   ["sync", "homeSync", "sync", true],
   ["train", "homeTrain", "train", false],
@@ -24,14 +24,18 @@ Page({
     clear();
     paintBase(m);
     const layout = layoutSyncHome(m);
-    for (const [slot, label, route, secondary] of options) {
+    const scale = Math.min(m.width / (m.round ? 480 : 390), m.height / (m.round ? 480 : 450));
+    for (const [slot, labelKey, route, secondary] of options) {
       const { x, y, w, h } = layout[slot];
-      zoneButton(x, y, w, h, () => push({ url: "page/gt/" + route + "/index.page" }), "home-" + slot, m, {
-        text: t(label), size: secondary ? (m.round ? 26.4 : 24) : (m.round ? 50 : 48),
-        color: secondary ? TEXT_SECONDARY : TEXT_PRIMARY,
-        font: secondary ? secondaryFont : primaryFont,
-      });
+      const size = secondary ? (m.round ? 22 : 20) : (m.round ? 42.5 : 40.8);
+      const shift = slot === "train" ? 2 : slot === "officiate" ? -9 : 0;
+      const color = secondary ? TEXT_SECONDARY : TEXT_PRIMARY;
+      const labelHeight = Math.round(size * scale * 1.3);
+      const top = y + Math.round((h - labelHeight) / 2 + shift * scale);
+      const label = textAt(x, top, w, labelHeight, t(labelKey).toUpperCase(), size * scale, color, false,
+        secondary ? secondaryFont : primaryFont);
+      labelTarget(drawScreenWidget, { x, y, w, h }, label,
+        () => push({ url: "page/gt/" + route + "/index.page" }), color);
     }
-    for (const y of layout.dividers) paintBrandDivider(m, y);
   },
 });
