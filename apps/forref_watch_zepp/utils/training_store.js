@@ -42,7 +42,7 @@ function names() {
   }
 }
 
-function load(prefix, parse, listed = names()) {
+function* readItems(prefix, parse, listed = names(), progressive = false, project) {
   if (!listed) return { ok: false, items: [], unreadable: 0 };
   const items = [];
   let unreadable = 0;
@@ -57,9 +57,32 @@ function load(prefix, parse, listed = names()) {
       parsed = null;
     }
     if (!parsed || name !== prefix + (parsed.executionId || parsed.planId) + ".json") unreadable += 1;
-    else items.push(parsed);
+    else items.push(project ? project(parsed) : parsed);
+    if (progressive) yield;
   }
   return { ok: true, items: items, unreadable: unreadable };
+}
+
+function load(prefix, parse, listed) {
+  return readItems(prefix, parse, listed).next().value;
+}
+
+function executionSummary({ executionId, planId, planName, startedAtUtc, end }) {
+  return { executionId, planId, planName, startedAtUtc, end };
+}
+
+// Keep full executions out of list memory. Each item must still parse, even
+// when only its active/finished state is needed by the preview.
+export function* trainingListRows(duration) {
+  const snapshot = names();
+  const executions = yield* readItems(EXEC_PREFIX, parseTrainingExecution, snapshot, true, executionSummary);
+  const plans = yield* readItems(PLAN_PREFIX, parseTrainingPlan, snapshot, true,
+    (plan) => ({ planId: plan.planId, name: plan.name, duration: duration(plan) }));
+  return { executions, plans };
+}
+
+export function previewExecutions() {
+  return readItems(EXEC_PREFIX, parseTrainingExecution, names(), true, executionSummary);
 }
 
 export function trainingPlans() {
@@ -129,11 +152,15 @@ function parseTrack(executionId, value) {
   return { schema: TRACK_SCHEMA, executionId: executionId, points: points };
 }
 
-export function saveTrainingTrack(executionId, points) {
+export function saveTrainingTrack(executionId, points, mayBeUnchanged = false) {
   const parsed = parseTrack(executionId, { schema: TRACK_SCHEMA, executionId: executionId, points: points });
   if (!parsed) return null;
   const path = "data://" + TRACK_PREFIX + executionId + ".json";
-  return writeText(path, JSON.stringify(parsed), TRACK_LIMIT) ? parsed : null;
+  const text = JSON.stringify(parsed);
+  // A point count or a previous write alone is insufficient. Verify exact
+  // bytes, including segment breaks, before skipping a redundant write.
+  if (mayBeUnchanged && text.length <= TRACK_LIMIT && readText(path) === text) return parsed;
+  return writeText(path, text, TRACK_LIMIT) ? parsed : null;
 }
 
 export function trainingTrack(executionId) {
@@ -147,9 +174,35 @@ export function trainingTrack(executionId) {
   }
 }
 
+// Scoped to one live page. Skip parsing only on an exact read of the same
+// persisted bytes. Clock observation, commands and saves remain independent.
+export function liveTrainingReader(executionId) {
+  let last;
+  return () => {
+    if (typeof executionId !== "string" || !UUID.test(executionId)) return null;
+    const text = readText("data://" + EXEC_PREFIX + executionId + ".json");
+    if (last && last.text === text) return last.execution;
+    const execution = decodeExecution(executionId, text);
+    last = null;
+    if (execution && text.length <= 16000) {
+      for (const list of [execution.steps, execution.pauses, execution.confirms]) {
+        list.forEach((value) => Object.freeze(value));
+        Object.freeze(list);
+      }
+      if (execution.end) Object.freeze(execution.end);
+      if (execution.metrics) Object.freeze(execution.metrics);
+      last = { execution: Object.freeze(execution), text };
+    }
+    return execution;
+  };
+}
+
 export function trainingExecution(executionId) {
   if (typeof executionId !== "string" || !UUID.test(executionId)) return null;
-  const text = readText("data://" + EXEC_PREFIX + executionId + ".json");
+  return decodeExecution(executionId, readText("data://" + EXEC_PREFIX + executionId + ".json"));
+}
+
+function decodeExecution(executionId, text) {
   if (!text) return null;
   try {
     const execution = parseTrainingExecution(JSON.parse(text));

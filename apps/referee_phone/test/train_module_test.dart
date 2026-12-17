@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:referee_phone/training/training_review.dart';
+import 'package:referee_phone/training/training_library.dart';
 import 'package:referee_phone/training/training_session.dart';
 import 'package:referee_phone/training/training_store.dart';
 import 'package:test/test.dart';
@@ -50,6 +51,80 @@ void main() {
     root = Directory.systemTemp.createTempSync('forref-train-module-');
     store = TrainingStore(root);
     addTearDown(() => root.deleteSync(recursive: true));
+  });
+
+  test(
+      'display indexes track each collection and never authorize a stale write',
+      () {
+    final saved = store.savePlan(plan())!;
+    expect(store.saveExecution(completed(saved, 20)), 'received');
+    final original = TrainingLibrary.forStore(store);
+    final record = original.byId[id(20)];
+    expect(original.byPlan[id(1)]!.single, same(record));
+    expect(original.catalog.single.preparationState(watchA), 'local');
+    expect(store.offer(id(1), target: watchA), 'offered');
+    final updated = TrainingLibrary.forStore(store);
+    expect(updated, isNot(same(original)));
+    expect(updated.byId[id(20)], same(record));
+    expect(updated.catalog.single.preparationState(watchA), 'offered');
+    expect(updated.catalog.single.preparationState(watchB), 'local');
+    final version = updated.catalog.single.editVersion;
+    store.savePlan({...saved, 'name': 'Different'});
+    expect(() => store.savePlan(saved, expected: (version: version)),
+        throwsA(isA<StaleTrainingPlan>()));
+    expect(
+        store.saveExecution(completed(saved, 21, at: start + 500)), 'received');
+    expect(TrainingLibrary.forStore(store).recordings.first.id, id(21));
+    File('${root.path}/forref_training_executions_v1.json')
+        .writeAsStringSync('broken');
+    store.invalidate();
+    expect(() => TrainingLibrary.forStore(store).recordings,
+        throwsFormatException);
+  });
+
+  test(
+      'large histories share a worker and discard a read superseded by a receipt',
+      () async {
+    final saved = store.savePlan(plan())!;
+    for (var n = 0; n < 6; n++) {
+      expect(
+          store.saveExecution({
+            ...completed(saved, 30 + n, at: start + n * 1000),
+            'metrics': {'trackPoints': 1200, 'trackTruncated': true},
+            'track': [
+              for (var i = 0; i < 1200; i++) [i * 1000, 44.4268, 26.1025]
+            ],
+          }),
+          'received');
+    }
+    final first = TrainingLibrary.forStore(store);
+    final pending = first.prepareHistory();
+    expect(pending, isNotNull);
+    expect(first.prepareHistory(), same(pending));
+    expect(store.saveExecution(completed(saved, 40)), 'received');
+    await pending;
+    expect(() => first.recordings, throwsStateError);
+    final second = TrainingLibrary.forStore(store);
+    await second.prepareHistory();
+    expect(second.byId, hasLength(7));
+    expect(second.byId[id(40)], isNotNull);
+    expect(second.prepareHistory(), isNull);
+  });
+
+  test('interval movement excludes both boundary crossings and segment gaps',
+      () {
+    final data = completed(plan(), 91);
+    final track = TrainingTrack.read({
+      ...data,
+      'track': [
+        for (var i = 0; i < 1200; i++)
+          i == 600 ? null : [i * 1000, 44.4268, 26.1025],
+      ],
+    });
+    expect(track.movement(598000, 602000)?.observedMs, 2000);
+    expect(track.movement(598001, 601999), isNull);
+    expect(track.movement(1179999, 1199000)?.observedMs, 19000);
+    expect(track.movement(1200000, 1210000), isNull);
   });
 
   test('stale plan and draft cannot overwrite newer preparation after restart',

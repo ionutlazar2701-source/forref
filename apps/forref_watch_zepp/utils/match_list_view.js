@@ -5,7 +5,10 @@ export function recallMatchList() {
 }
 
 export function rememberMatchList(assigned, received) {
-  view = { assigned: assigned, received: received };
+  // Authorization and participants are always loaded by the selected route.
+  const matches = assigned.matches.map(({ matchId, homeName, awayName, halfDurationMs, presentation }) =>
+    ({ matchId, homeName, awayName, halfDurationMs, presentation }));
+  view = { assigned: { ...assigned, matches }, received };
 }
 
 export function forgetMatchList() {

@@ -1,3 +1,4 @@
+import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
 import { push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
@@ -5,11 +6,11 @@ import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
 import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { probeHistoricalFile } from "../../../utils/historical_evidence";
-import { bindBack, clear, logDevice, paintBase, stack } from "../../../utils/chrome";
+import { bindBack, clear, logDevice, ownsScreenWidget, paintBase, setWidgetText, stack } from "../../../utils/chrome";
 import { matchListSurface } from "../../../utils/match_list_surface";
 import { presentationName, readMatchPresentation } from "../../../utils/match_presentation";
 import { recallMatchList, rememberMatchList } from "../../../utils/match_list_view";
-import { afterPaint } from "../../../utils/screen_yield";
+import { afterPaint, readInSlices } from "../../../utils/screen_yield";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
 import { durablePath, readDurableInstallation, readDurableText } from "../../../utils/installation_continuity";
 import { INSTALLATION_FILE } from "../../../utils/installation_id";
@@ -60,6 +61,7 @@ Page({
     this._code = "";
   },
   build() {
+    screenMark("select.build");
     this._metrics = logDevice("select");
     bindBack(false);
     this._showReady = false;
@@ -70,9 +72,19 @@ Page({
     this.paint();
     this.scheduleLoad();
   },
-  onDestroy() { this._closed = true; },
+  onHide() {
+    this._hidden = true;
+    this._opening = this._loadQueued = null;
+  },
+  onDestroy() { this.onHide(); this._closed = true; },
   onShow() {
-    if (!this._metrics || this._matchId || this._busy) return;
+    if (!this._metrics || this._closed) return;
+    if (this._matchId || this._busy) { this._hidden = false; return; }
+    if (this._hidden) {
+      this._hidden = false;
+      this._showReady = true;
+      this.paint();
+    }
     if (!this._showReady) {
       this._showReady = true;
       return;
@@ -81,33 +93,32 @@ Page({
   },
   scheduleLoad() {
     if (this._loadQueued) return;
-    this._loadQueued = true;
-    const page = this;
+    const ticket = this._loadQueued = {};
+    const current = () => this._loadQueued === ticket && !this._closed && !this._hidden &&
+      !this._matchId && !this._busy && !this._opening;
     afterPaint(() => {
-      page._loadQueued = false;
-      if (page._closed || page._matchId || page._busy) return;
-      page.loadList();
+      if (!current()) return;
+      let names = null;
+      try { names = readdirSync({ path: "data://" }); } catch { /* Unavailable. */ }
+      const files = new Set(Array.isArray(names) ? names.map(name => String(name).split("/").pop()) : []);
+      const presentation = (id, hash) => files.has(presentationName(id))
+        ? readMatchPresentation(receivedFiles, id, hash) : null;
+      const assigned = this.listed(names);
+      for (const entry of assigned.matches) entry.presentation = presentation(entry.matchId, entry.assignmentHash);
+      const publish = (received) => {
+        rememberMatchList(assigned, received);
+        this.paint();
+      };
+      readInSlices(this.receivedMatches(names, publish, presentation), current, (received) => {
+        this._loadQueued = null;
+        publish(received);
+      });
     });
   },
-  loadList() {
-    let names = null;
-    try { names = readdirSync({ path: "data://" }); } catch { /* Unavailable. */ }
-    const assigned = this.listed(names);
-    const received = this.receivedMatches(names);
-    const files = new Set(Array.isArray(names) ? names.map(name => String(name).split("/").pop()) : []);
-    for (const list of [assigned, received]) {
-      list.matches = list.matches.map(entry => files.has(presentationName(entry.matchId))
-        ? { ...entry, presentation: readMatchPresentation(receivedFiles, entry.matchId, entry.assignmentHash || entry.contentHash) }
-        : entry);
-    }
-    rememberMatchList(assigned, received);
-    if (this._matchId || this._busy) return;
-    this.paint();
-  },
   paint() {
-    clear();
     const selected = this._matchId ? this.assignment(this._matchId) : null;
     if (this._matchId) {
+      clear();
       const view = selected && selected.ok ? selected.view : null;
       const rows = [];
       if (view) {
@@ -129,8 +140,16 @@ Page({
       stack(this._metrics, view ? view.homeName : t("select"), rows);
       return;
     }
-    paintBase(this._metrics);
-    const show = (rows, state) => matchListSurface(this._metrics, t("officiateTitle"), rows, state);
+    const show = (rows, state) => {
+      // Preserve the viewport only while both the labels and destinations match.
+      const key = JSON.stringify([t("officiateTitle"), state, rows.map(({ entry, status }) => [entry, status])]);
+      if (this._listKey === key && ownsScreenWidget(this._heading) &&
+          setWidgetText(this._heading, t("officiateTitle"))) return;
+      clear();
+      paintBase(this._metrics);
+      this._listKey = key;
+      this._heading = matchListSurface(this._metrics, t("officiateTitle"), rows, state);
+    };
     const cached = recallMatchList();
     if (!cached) return show([], "loading");
     const assigned = cached.assigned;
@@ -145,9 +164,9 @@ Page({
       status: received ? t(entry.synchronized ? "rehearsalSynchronized" : "practiceMatch") : "",
       action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
     }));
-    show(rows, !assigned.ok || received.uncertain ? "unavailable" : "");
+    show(rows, !assigned.ok || received.uncertain ? "unavailable" : received.loading ? "loading" : "");
   },
-  receivedMatches(names) {
+  *receivedMatches(names, publish, presentation) {
     const ids = receivedDocuments.ids(names);
     if (!ids) return { matches: [], uncertain: true };
     if (!ids.length) return { matches: [], uncertain: false };
@@ -155,21 +174,40 @@ Page({
     if (!watch.ok) return { matches: [], uncertain: true };
     const matches = [];
     let uncertain = false;
-    for (const id of ids) {
+    for (let i = 0; i < ids.length; i++) {
+      if (i > 0) yield;
+      const id = ids[i];
       const result = receivedDocuments.read(watch.id, id);
       if (result.status !== "read") { uncertain = true; continue; }
       const { receipt } = readRehearsalReceipt(receivedFiles, id);
       const synchronized = receipt?.documentHash === result.document.documentHash &&
         receipt.watchInstallationId === watch.id && receipt.phoneInstallationId === result.phoneInstallationId;
-      matches.push({ ...result.header, synchronized });
+      const { homeName, awayName, halfDurationMs } = result.header;
+      matches.push({ matchId: id, homeName, awayName, halfDurationMs, synchronized,
+        presentation: presentation(id, result.header.contentHash) });
+      if (matches.length === 4 && i + 1 < ids.length && !recallMatchList()) {
+        publish({ matches: matches.slice(), uncertain, loading: true });
+      }
     }
     return { matches, uncertain };
   },
   openReceived(matchId) {
     this._notice = "";
-    push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
+    if (this._opening || this._hidden || this._closed) return;
+    screenMark("officiate.tap");
+    const entry = recallMatchList()?.received.matches.find((item) => item.matchId === matchId);
+    this._loadQueued = null;
+    const ticket = this._opening = {};
+    if (entry) setWidgetText(this._heading, entry.homeName + " – " + entry.awayName);
+    screenMark("officiate.label");
+    afterPaint(() => {
+      if (this._opening !== ticket) return;
+      push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
+    });
   },
   openMatch(matchId) {
+    if (this._opening || this._hidden || this._closed) return;
+    this._loadQueued = null;
     this._matchId = matchId;
     this._notice = "";
     this._code = "";

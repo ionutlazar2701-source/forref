@@ -1,14 +1,26 @@
 import * as ui from "@zos/ui";
 import { drawScreenWidget, paintBase } from "./chrome.js";
 import { place } from "./geometry.js";
-import { expandTrainingPlan, formatTrainingClock } from "./training_session.js";
+import { formatTrainingClock } from "./training_session.js";
 import { trainingAction, trainingLabel, trainingMono } from "./training_surface.js";
 import { ACCENT, CANVAS, TEXT_PRIMARY, TEXT_SECONDARY } from "./theme.js";
 
 export function trainingPlanDuration(plan) {
-  const steps = expandTrainingPlan(plan);
-  if (steps.some((step) => step.durationMs == null)) return "—";
-  return formatTrainingClock(steps.reduce((ms, step) => ms + step.durationMs, 0));
+  // Sum each validated group once. Expanding every repetition is only
+  // needed when the training execution is created.
+  let total = 0;
+  for (const block of plan.blocks) {
+    if (block.role === "repeat") {
+      for (const child of block.blocks) {
+        if (child.durationMs == null) return "—";
+        total += block.repetitions * child.durationMs;
+      }
+    } else {
+      if (block.durationMs == null) return "—";
+      total += block.durationMs;
+    }
+  }
+  return formatTrainingClock(total);
 }
 
 function paintRows(m, y, bottom, rows, preview) {
@@ -52,8 +64,30 @@ function paintRows(m, y, bottom, rows, preview) {
 export function paintPreparedPlans(m, title, rows) {
   paintBase(m);
   const top = m.round ? 54 : m.originY;
-  trainingLabel(m, top, 36, title, m.round ? 22 : 20, TEXT_SECONDARY, "fonts/inter-semibold.ttf");
-  paintRows(m, top + 43, m.height - (m.round ? 63 : 18), rows, false);
+  const heading = trainingLabel(m, top, 36, title, m.round ? 22 : 20, TEXT_SECONDARY, "fonts/inter-semibold.ttf");
+  const bottom = m.height - (m.round ? 63 : 18);
+  if (rows.length <= 8) {
+    paintRows(m, top + 43, bottom, rows, false);
+  } else {
+    // Let the same native list as Officiate recycle offscreen cells.
+    const box = place(m, top + 43, bottom - top - 43, m.width - (m.round ? 104 : 48));
+    const text = (key, y, h, size, color) => ({
+      key, x: 4, y, w: box.w - 8, h, text_size: size, color,
+      align_h: ui.align.CENTER_H, align_v: ui.align.CENTER_V, action: true,
+    });
+    drawScreenWidget(ui.widget.SCROLL_LIST, {
+      x: box.x, y: top + 43, w: box.w, h: box.h, item_space: 3,
+      item_config: [{ type_id: 1, item_height: 108, item_bg_color: CANVAS,
+        text_view_count: 2, text_view: [text("text", 0, 68, 28, TEXT_PRIMARY),
+          text("detail", 68, 36, 18, TEXT_SECONDARY)] }],
+      item_config_count: 1,
+      data_array: rows.map((row) => ({ text: row.label, detail: row.detail, press: "1" })),
+      data_count: rows.length, data_type_config_count: 1,
+      data_type_config: [{ start: 0, end: rows.length - 1, type_id: 1 }],
+      item_click_func: (_, index) => rows[index]?.action(),
+    });
+  }
+  return heading;
 }
 
 export function paintPlanPreview(m, title, duration, rows, start) {

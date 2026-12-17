@@ -27,6 +27,23 @@ class SavedTraining {
   String? get scheduledDay => _row['scheduledDay'] as String?;
   bool get archived => _row['archived'] == true;
 
+  String preparationState(TrainingWatchTarget? target) {
+    final row = _row;
+    final hash = trainingHash(plan);
+    if (row['storedHash'] == hash &&
+        _targetMatches(row['storedTarget'], target)) {
+      return 'stored';
+    }
+    if (row['offered'] == true && _targetMatches(row['offerTarget'], target)) {
+      return 'offered';
+    }
+    if (row['storedHash'] != null &&
+        _targetMatches(row['storedTarget'], target)) {
+      return 'outdated';
+    }
+    return 'local';
+  }
+
   String get editVersion => trainingHash({
         'plan': plan,
         'category': category?.name,
@@ -60,6 +77,19 @@ class TrainingStore {
   TrainingStore(this.root);
 
   final Directory root;
+
+  // Revisions invalidate presentation indexes only. Storage and transfer
+  // checks always read the underlying files, including on a failed write.
+  int _revision = 0;
+  int _historyRevision = 0;
+  int get revision => _revision;
+  int get historyRevision => _historyRevision;
+  int get executionBytes => _executionsFile.statSync().size;
+
+  void invalidate() {
+    _revision++;
+    _historyRevision++;
+  }
 
   File get _plansFile => _file('plans');
   File get _executionsFile => _file('executions');
@@ -98,24 +128,8 @@ class TrainingStore {
     return item._row['offered'] == true ? 'offered' : 'local';
   }
 
-  String preparationState(String planId, {TrainingWatchTarget? target}) {
-    final item = savedPlan(planId);
-    if (item == null) return 'missing';
-    final row = item._row;
-    final hash = trainingHash(item.plan);
-    if (row['storedHash'] == hash &&
-        _targetMatches(row['storedTarget'], target)) {
-      return 'stored';
-    }
-    if (row['offered'] == true && _targetMatches(row['offerTarget'], target)) {
-      return 'offered';
-    }
-    if (row['storedHash'] != null &&
-        _targetMatches(row['storedTarget'], target)) {
-      return 'outdated';
-    }
-    return 'local';
-  }
+  String preparationState(String planId, {TrainingWatchTarget? target}) =>
+      savedPlan(planId)?.preparationState(target) ?? 'missing';
 
   /// A changed structure or category receives the next wire revision so that
   /// executions retain the category of the plan they used. Scheduling and
@@ -454,6 +468,11 @@ class TrainingStore {
       return file.readAsStringSync() == text;
     } on FileSystemException {
       return false;
+    } finally {
+      // A failed first write can leave a temporary file. The next view must
+      // distinguish that evidence from an empty collection.
+      _revision++;
+      if (file.path == _executionsFile.path) _historyRevision++;
     }
   }
 }

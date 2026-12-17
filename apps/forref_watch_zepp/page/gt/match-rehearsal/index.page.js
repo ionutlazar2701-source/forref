@@ -1,16 +1,18 @@
+import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
 import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
 import { back } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { activityPulse } from "../../../utils/activity_haptic";
-import { afterPaint } from "../../../utils/screen_yield";
+import { afterPaint, readInSlices } from "../../../utils/screen_yield";
 import { clear, logDevice, scrollList, setWidgetText, stack } from "../../../utils/chrome";
 import { createDeviceAssociation } from "../../../utils/device_association";
 import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
+import { recallMatchList } from "../../../utils/match_list_view";
 import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
 import { formatTelemetryLine, gpsStatusKey, hrStatusKey, noteClockCommit, pulseTelemetry } from "../../../utils/telemetry";
-import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
+import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
 import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } from "../../../utils/rehearsal_archive";
 import {
@@ -105,6 +107,7 @@ function currentPeer() {
 
 Page({
   onInit(params) {
+    screenMark("match-rehearsal.init");
     try { this.matchId = JSON.parse(params)?.matchId; } catch { this.matchId = null; }
     this.conditionBooted = false;
     this.timeAlerts = new Set();
@@ -112,6 +115,7 @@ Page({
     this.carousel = false;
   },
   build() {
+    screenMark("match-rehearsal.build");
     this.metrics = logDevice("match-rehearsal");
     onKey({ callback: (key, event) => {
       if (this.voiceButton(event)) return true;
@@ -140,6 +144,7 @@ Page({
   onDestroy() { this.release(); },
   release() {
     this.opening = null;
+    this.archived = null;
     this.voiceWait = 0;
     this.voiceBusy = false;
     this.cancelVoice(false);
@@ -327,15 +332,28 @@ Page({
     this.warmupElapsed = 0;
     const opening = this.opening = {};
     clear();
-    stack(this.metrics, t("rehearsalTitle"), [{ label: t("listLoading") }]);
+    const preview = recallMatchList()?.received.matches.find((row) => row.matchId === this.matchId);
+    const rows = preview ? [{ label: preview.homeName + " – " + preview.awayName, fitText: true }] : [];
+    stack(this.metrics, t("rehearsalTitle"), [...rows, { label: t("listLoading") }]);
     this.exit = () => { this.release(); back(); };
-    afterPaint(() => {
-      if (this.opening !== opening) return;
+    screenMark("match-rehearsal.preview");
+    const current = () => this.opening === opening;
+    const ready = (view, archived) => {
       this.opening = null;
-      this.view = rehearsal.load(this.matchId);
-      this.presentation = this.view.ok ? readMatchPresentation(fs, this.matchId, this.view.header.contentHash) : null;
-      if (this.view.ok) this.updatePeriodAlert(this.view.current, Date.now(), false);
+      this.archived = archived;
+      this.view = view;
+      this.presentation = view.ok ? readMatchPresentation(fs, this.matchId, view.header.contentHash) : null;
+      if (view.ok) this.updatePeriodAlert(view.current, Date.now(), false);
       this.paint();
+      screenMark(view.ok || archived?.ok ? "match-rehearsal.ready" : "match-rehearsal.blocked");
+    };
+    afterPaint(() => {
+      if (!current()) return;
+      readInSlices(rehearsal.display(this.matchId), current, (view) => {
+        if (view.reason === "archived") {
+          readInSlices(rehearsal.display(this.matchId, true), current, (archived) => ready(view, archived));
+        } else ready(view, null);
+      });
     });
   },
   commit(expected, action, team, discipline) {
@@ -427,7 +445,10 @@ Page({
     });
     if (verifiedScope) {
       rows.push({ label: stored.header.homeName + " – " + stored.header.awayName, fitText: true });
-      const archived = rehearsal.inspectArchived(receipt.matchId);
+      const archived = this.archived?.ok && this.archived.key === receipt.head &&
+        this.archived.seq === receipt.count && this.archived.binding.documentHash === receipt.documentHash
+        ? this.archived : rehearsal.inspectArchived(receipt.matchId);
+      if (archived.ok) this.archived = archived;
       if (archived.ok && archived.current.clock.phase === "FULL_TIME" && !warning &&
           !this.choice && !this.returnJob) {
         return paintFinalMatch(this.metrics, this.visualHeader(archived.header), archived.current, {
@@ -459,8 +480,11 @@ Page({
     this.paint();
   },
   openMatchEvents() {
-    const active = rehearsal.load(this.matchId);
-    this.review = { match: active.ok ? active : rehearsal.inspectArchived(this.matchId), category: null };
+    // A read-only sheet can reuse the current visit. Writes, sync and removal
+    // always re-open the persisted journal and check the exact frontier.
+    const match = this.view?.ok ? this.view : this.archived;
+    if (!match?.ok) return;
+    this.review = { match, category: null };
     this.choice = "MATCH_EVENTS";
     this.paint();
   },

@@ -192,6 +192,17 @@ final class RehearsalReturn {
     }
   }
 
+  /// Only for a read-only review. Reuse its verified seal and check the
+  /// original replica with exactly the same digest and scope validation.
+  bool hasReceivedForReview(MatchListEntry entry) {
+    try {
+      final issuance = entry.issuance;
+      return issuance != null && _read(entry.match.matchId, issuance) != null;
+    } on Object {
+      return false;
+    }
+  }
+
   (_Seal, List<String>)? _read(String matchId, _Issuance issuance) {
     if (!File(_file).existsSync()) return null;
     final db = sqlite3.open(_file, mode: OpenMode.readOnly);

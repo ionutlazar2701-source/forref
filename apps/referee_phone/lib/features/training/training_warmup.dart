@@ -107,7 +107,7 @@ class _MatchTrainingWarmupState extends State<MatchTrainingWarmup> {
   @override
   Widget build(BuildContext context) => _refreshing(context, () {
         final l = _l(context);
-        final assignments = _read(() => _store(context).readWarmups());
+        final assignments = _read(() => _library(context).assignments);
         if (assignments == null) return _info(l.trainLocalError);
         final assignment = assignments
             .where((item) => item.matchId == widget.matchId)
@@ -116,11 +116,9 @@ class _MatchTrainingWarmupState extends State<MatchTrainingWarmup> {
             .map((item) => item.executionId)
             .whereType<String>()
             .toSet();
-        final plans = _read(() => _store(context)
-            .readCatalog()
-            .where((plan) => !plan.archived)
-            .toList());
-        final records = _read(() => _recordings(_store(context)));
+        final plans = _read(() =>
+            _library(context).catalog.where((plan) => !plan.archived).toList());
+        final records = _read(() => _library(context).recordings);
         final execution = records
             ?.where((r) =>
                 r.id == assignment?.executionId &&

@@ -49,8 +49,32 @@ class WatchSyncCoordinator extends ChangeNotifier {
   final trainingReceipts = ValueNotifier<int>(0);
   final _matchDocuments = ValueNotifier<int>(0);
   VerifiedWatchAssociation? _documentPeer;
-  late final matchUpdates = Listenable.merge([_matchDocuments, rehearsalReceipts]);
-  ({TrainingWatchTarget target, TrainingSyncReceipt receipt})? _lastTrainingReceipt;
+
+  // Only meaningful during synchronous notification. Unknown scope (including
+  // pairing changes or expiry of several offers) requires a full refresh.
+  String? _changedMatch;
+  String? get changedMatch => _changedMatch;
+  void _notifyMatch(String id, {bool rehearsal = false}) {
+    if (_closed) return;
+    final previous = _changedMatch;
+    _changedMatch = id;
+    try {
+      if (rehearsal) {
+        rehearsalReceipts.value++;
+      } else {
+        _matchDocuments.value++;
+      }
+    } finally {
+      _changedMatch = previous;
+    }
+  }
+
+  late final matchUpdates =
+      Listenable.merge([_matchDocuments, rehearsalReceipts]);
+  ({
+    TrainingWatchTarget target,
+    TrainingSyncReceipt receipt
+  })? _lastTrainingReceipt;
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
   String link = 'unpaired';
@@ -76,7 +100,12 @@ class WatchSyncCoordinator extends ChangeNotifier {
     required String principalId,
   }) {
     _root = storageRoot;
-    trainingStore = TrainingStore(storageRoot);
+    _listTarget = null;
+    if (trainingStore?.root.path == storageRoot.path) {
+      trainingStore!.invalidate();
+    } else {
+      trainingStore = TrainingStore(storageRoot);
+    }
     watchActivities = WatchActivityStore(storageRoot);
     _boundary = boundary;
     _database = database;
@@ -114,6 +143,11 @@ class WatchSyncCoordinator extends ChangeNotifier {
         : null;
   }
 
+  // Only for list labels. Admission and transfers always re-read the peer.
+  ({TrainingWatchTarget? target})? _listTarget;
+  TrainingWatchTarget? get trainingListTarget =>
+      (_listTarget ??= (target: trainingWatchTarget,)).target;
+
   TrainingWatchTarget? get trainingWatchTarget {
     final pair = visualPairing?.readVerifiedAssociation();
     return pair == null
@@ -150,6 +184,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
       });
 
   void _visualChanged() {
+    _listTarget = null;
     if (_closed) return;
     final peer = visualPairing?.readVerifiedAssociation();
     if (peer != _documentPeer) {
@@ -228,12 +263,15 @@ class WatchSyncCoordinator extends ChangeNotifier {
               target: target,
               entity: matchId);
         }
-        if (ready && !_closed) _matchDocuments.value++;
+        if (ready) _notifyMatch(matchId);
         return ready ? 'offered' : 'offline';
       });
 
   Future<bool> hasReceivedRehearsal(String matchId) =>
       _rehearsalReturn?.hasReceived(matchId) ?? Future.value(false);
+
+  bool hasReceivedForReview(MatchListEntry entry) =>
+      _rehearsalReturn?.hasReceivedForReview(entry) ?? false;
 
   bool hasActiveDocumentOffer(String matchId) =>
       (_gateway?.endpoint.isNotEmpty ?? false) &&
@@ -266,9 +304,8 @@ class WatchSyncCoordinator extends ChangeNotifier {
   ) =>
       serializeSession(() async {
         await save();
-        final offered = hasActiveDocumentOffer(matchId);
         _documentDelivery?.withdrawOffer(matchId);
-        if (offered && !_closed) _matchDocuments.value++;
+        _notifyMatch(matchId);
       });
 
   WatchProvisionDebugBridge requireTransferBridge() => _transfer ??= _register(
@@ -303,7 +340,9 @@ class WatchSyncCoordinator extends ChangeNotifier {
     Timer.run(() {
       if (_closed) return;
       if (!store.observe(event)) watchActivityWriteFailed = true;
-      if (kind == WatchActivityKind.matchStored) _matchDocuments.value++;
+      if (kind == WatchActivityKind.matchStored && entity != null) {
+        _notifyMatch(entity);
+      }
       notifyListeners();
     });
   }
@@ -330,7 +369,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
               result['associationId'] is String &&
               result['watchInstallationId'] is String) {
             final stored = result['disposition'] == 'stored';
-            if (!stored && !_closed) _matchDocuments.value++;
+            if (!stored) _notifyMatch(id);
             _observe(
                 stored
                     ? WatchActivityKind.matchStored
@@ -391,11 +430,11 @@ class WatchSyncCoordinator extends ChangeNotifier {
             serializeSession(() async => _closed ? _deliveryDisabled : apply()),
         () {
           if (_closed) return;
-          rehearsalReceipts.value++;
+          _notifyMatch(body!['matchId'] as String, rehearsal: true);
           _observe(WatchActivityKind.rehearsalReceived,
               WatchActivityOutcome.received,
               target: (
-                association: body!['associationId'] as String,
+                association: body['associationId'] as String,
                 installation: body['watchInstallationId'] as String
               ),
               entity: body['matchId'] as String,
@@ -643,7 +682,9 @@ class TrainingSyncReceipt {
     final reason = result['reason'];
     final active = result['activeMs'];
     if (id is! String || name is! String || name.trim().isEmpty) return null;
-    if (reason is! String || (reason != 'completed' && reason != 'ended-early')) return null;
+    if (reason is! String || (reason != 'completed' && reason != 'ended-early')) {
+      return null;
+    }
     if (active is! int || active < 0) return null;
     return TrainingSyncReceipt(
       executionId: id,

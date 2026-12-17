@@ -1090,3 +1090,99 @@ for (const round of [false, true]) for (const ro of [false, true]) {
     }
   });
 }
+
+test("selection paints immediately and a hidden or superseded read cannot enable a match", async (t) => {
+  const matchId = start();
+  const writer = store();
+  let view = writer.perform(matchId, writer.load(matchId), "SELECT_KICKOFF", t0, homeTeamId);
+  view = writer.perform(matchId, view, "START_GAME", t0 + 1);
+  for (let i = 2; i < 14; i++) view = writer.perform(matchId, view, "GOAL", t0 + i, homeTeamId);
+  assert.ok(view.ok);
+  const [select, match] = (await loadPages()).map((spec) => Object.create(spec));
+  t.mock.method(Date, "now", () => t0 + 100);
+  t.after(() => {
+    match.onDestroy();
+    select.onDestroy();
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  select.onInit();
+  select.build();
+  globalThis.forrefDeferTimers = true;
+  const before = fs.directoryReadCount();
+  select.openReceived(matchId);
+  const navigate = globalThis.forrefDeferredTimer;
+  select.openReceived(matchId);
+  assert.equal(globalThis.forrefDeferredTimer, navigate);
+  assert.ok(labels().includes("Știința – Oaspeți"));
+  assert.equal(fs.directoryReadCount(), before);
+  select.onHide();
+  navigate();
+  assert.equal(pushes.length, 0);
+
+  match.onInit(JSON.stringify({ matchId }));
+  match.build();
+  assert.ok(labels().includes("Știința – Oaspeți"));
+  assert.equal(fs.directoryReadCount(), before);
+  globalThis.forrefDeferredTimer();
+  assert.ok(match.opening && !match.view);
+  const stale = globalThis.forrefDeferredTimer;
+  match.onHide();
+  match.onShow();
+  stale();
+  assert.ok(match.opening && !match.view);
+  globalThis.forrefDeferredTimer();
+  assert.ok(writer.perform(matchId, view, "GOAL", t0 + 30, homeTeamId).ok);
+  globalThis.forrefDeferredTimer();
+  assert.equal(match.view.ok, false);
+  assert.equal(match.view.reason, "stale");
+});
+
+test("cached match document refuses another recipient and an equal-length edit", () => {
+  const id = start();
+  const path = durablePath("forref_received_document_v1." + id + ".json");
+  const raw = fs.platformFile(path);
+  const verified = docs.read(watch, id);
+  assert.equal(verified.status, "read");
+  assert.equal(docs.read(watch, id), verified);
+  assert.equal(docs.read(phone, id).status, "uncertain");
+  assert.throws(() => { verified.header.homeName = "changed"; });
+  const tampered = raw.replace("Oaspe", "Xaspe");
+  assert.notEqual(raw, tampered);
+  assert.equal(raw.length, tampered.length);
+  write(path, tampered);
+  assert.equal(store().load(id).ok, false);
+  write(path, raw);
+  assert.equal(store().load(id).ok, true);
+});
+
+test("sync groups unstarted journals and checks cancellation before the next stage", async () => {
+  const { createWatchSync } = await import("../utils/watch_sync.js");
+  start();
+  for (const digit of "bcdef1234") received(digit);
+  const sessionId = "99999999-9999-4999-8999-999999999999";
+  assert.ok(createDeviceAssociation(fs).commit(watch, { sessionId, phoneInstallationId: phone, watchInstallationId: watch }));
+  const sync = createWatchSync(fs);
+  const { peer } = sync.association();
+  const phases = [];
+  const requests = [];
+  const options = {
+    peer, allocate: () => sessionId, isCurrent: () => true,
+    progress: async (phase) => phases.push(phase),
+    request: async ({ method, params }) => {
+      requests.push(method);
+      if (method.includes("CONFIGURATION_LIST")) return { ...params, ok: true, disposition: "prepared", matches: [] };
+      if (method.includes("TRAINING_PULL")) return { ok: true, requestId: params.requestId, plans: [], hashes: [], remaining: 0 };
+      throw Error(method);
+    },
+  };
+  const scans = fs.directoryReadCount();
+  assert.ok((await sync.run(options)).ok);
+  assert.equal(fs.directoryReadCount() - scans, 3);
+  assert.deepEqual(phases, ["syncMatches", "syncMatches", "syncTraining"]);
+  assert.equal(requests.length, 2);
+  let current = true;
+  const cancelled = await sync.run({ ...options, isCurrent: () => current, progress: () => { current = false; } });
+  assert.equal(cancelled.ok, false);
+  assert.equal(requests.length, 2);
+});

@@ -7,7 +7,8 @@ import { validVisualId } from "./visual_pair_wire.js";
 
 const marker = (id) => durablePath("forref_rehearsal_receipt_v1." + id + ".json");
 const limit = 640;
-export const rehearsalPrefix = (id) => "forref_rehearsal_v1." + id + ".";
+export const REHEARSAL_PREFIX = "forref_rehearsal_v1.";
+export const rehearsalPrefix = (id) => REHEARSAL_PREFIX + id + ".";
 export const rehearsalStepName = (id, seq) => rehearsalPrefix(id) + String(seq).padStart(3, "0") + ".json";
 
 function stableReceipt(value) {

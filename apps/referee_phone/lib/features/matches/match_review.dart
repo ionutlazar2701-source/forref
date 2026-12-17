@@ -105,19 +105,44 @@ class MatchReview {
         awayTeamId: core.MatchTeamId(match.teams.away.teamId),
       );
 
+  static Future<MatchReview?> detail(AppScope scope, String id) async {
+    final entry = await scope.database.readForReview(id);
+    return entry == null
+        ? null
+        : _load(scope, entry.match, details: true, entry: entry);
+  }
+
   static Future<MatchReview> load(
     AppScope scope,
     Match match, {
     bool details = false,
+    MatchListEntry? entry,
+  }) async {
+    if (entry != null && (details || !identical(entry.match, match))) {
+      throw ArgumentError('List evidence only applies to its own summary');
+    }
+    return _load(scope, match, details: details, entry: entry);
+  }
+
+  static Future<MatchReview> _load(
+    AppScope scope,
+    Match match, {
+    required bool details,
+    required MatchListEntry? entry,
   }) async {
     final db = scope.database;
     final id = match.matchId;
-    final preparation = await db.readPreparation(id);
-    final hasDocumentScope = await db.hasMatchDocumentScope(id);
+    final preparation =
+        entry == null ? await db.readPreparation(id) : entry.preparation;
+    final hasDocumentScope = entry == null
+        ? await db.hasMatchDocumentScope(id)
+        : entry.hasDocumentScope;
     core.MatchDocumentV1? issued;
     var transfer = MatchTransferStatus.unconfirmed;
     try {
-      issued = await db.readIssuedMatchDocument(id);
+      issued = entry == null
+          ? await db.readIssuedMatchDocument(id)
+          : entry.issuance?.document;
       if (scope.sync.hasActiveDocumentOffer(id)) {
         transfer = MatchTransferStatus.offered;
       } else if (issued != null) {
@@ -236,8 +261,9 @@ class MatchReview {
       ]..sort();
       latestRecordedAt = times.lastOrNull;
     }
-    final rules =
-        details ? await _readRules(scope, id) : const CompetitionRulesMissing();
+    final rules = details
+        ? await _readRules(scope, id, entry)
+        : const CompetitionRulesMissing();
     return MatchReview(
       match: match,
       preparation: preparation,
@@ -246,8 +272,10 @@ class MatchReview {
       canEdit: !officialHistory &&
           !uncertainHistory &&
           transfer != MatchTransferStatus.uncertain &&
-          await db.canEditPreparation(match),
-      rehearsal: await scope.sync.hasReceivedRehearsal(id),
+          (entry == null ? await db.canEditPreparation(match) : entry.canEdit),
+      rehearsal: entry == null
+          ? await scope.sync.hasReceivedRehearsal(id)
+          : issued != null && scope.sync.hasReceivedForReview(entry),
       events: events,
       officialHistory: officialHistory,
       uncertainHistory: uncertainHistory,
@@ -278,9 +306,12 @@ bool hasMatchParticipation(
         (match.events.isNotEmpty ||
             match.periods.any((period) => period.startedAt != null));
 
-Future<CompetitionRulesEvidence> _readRules(AppScope scope, String id) async {
+Future<CompetitionRulesEvidence> _readRules(
+    AppScope scope, String id, MatchListEntry? entry) async {
   try {
-    return await scope.database.readDocumentRules(id) ??
+    return (entry == null
+            ? await scope.database.readDocumentRules(id)
+            : entry.rules) ??
         await scope.matchCaptureContext?.rulesStore.readEvidence(id) ??
         const CompetitionRulesMissing();
   } catch (_) {

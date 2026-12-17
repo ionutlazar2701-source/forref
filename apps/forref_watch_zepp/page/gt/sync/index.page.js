@@ -5,7 +5,7 @@ import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { bindBack, clear, logDevice, paintBase } from "../../../utils/chrome";
 import { isTemporaryLinkFailure, nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { forgetMatchList } from "../../../utils/match_list_view";
-import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
+import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
 import { afterPaint } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
 import { SYNC_SEPARATOR, medium, semibold, watchSurface } from "../../../utils/watch_surface";
@@ -39,7 +39,7 @@ Page({
     line(lane(84, 40, 320), t("syncTitle"), 34, { font: semibold });
     if (this.job) {
       line(lane(round ? 250 : 242, 46), t(this.notice), 34, { font: medium });
-      line(lane(round ? 289 : 281, 32), t("syncWait"), round ? 22 : 21, { color: TEXT_SECONDARY });
+      line(lane(round ? 289 : 281, 32), this.job.phase || t("syncWait"), round ? 22 : 21, { color: TEXT_SECONDARY });
       return;
     }
     const w = round ? 320 : 342;
@@ -101,6 +101,12 @@ Page({
       if (peer && isCurrent()) {
         result = await sync.run({
           peer, isCurrent, allocate: newProvisionRequestId,
+          progress: (phase, index, total) => {
+            if (!isCurrent()) return;
+            job.phase = t(phase) + (total ? " · " + index + "/" + total : "");
+            this.paint();
+            return new Promise((resume) => afterPaint(resume));
+          },
           request: (message) => requestWithLinkRecovery({
             app, plugin: appPlugin, visit, message, timeout: PROVISION_PAGE_TIMEOUT_MS,
             isCurrent: () => isCurrent() && sameSyncPeer(sync.association().peer, peer),

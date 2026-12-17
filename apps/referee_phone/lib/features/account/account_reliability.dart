@@ -199,18 +199,21 @@ Future<_AccountHealth> _runAvailableChecks(AppScope scope) async {
   int? matchCount;
   final conflicts = <String>[];
   try {
-    final executions = store?.readExecutions();
-    final plans = store?.readCatalog();
-    store?.readWarmupLinks(executions: executions ?? const []);
+    // The manual diagnostics action invalidates this index before running.
+    final library = store == null ? null : TrainingLibrary.forStore(store);
+    await library?.prepareHistory();
+    final executions = library?.recordings;
+    final plans = library?.catalog;
+    library?.links;
     final account = scope.account?.store;
     account?.readPresentation();
     account?.readProfile(year: DateTime.now().year);
     scope.sync.watchActivities?.read();
     final target = scope.sync.trainingWatchTarget;
     if (target != null) {
-      pending = plans?.any((plan) =>
-              store!.preparationState(plan.id, target: target) == 'offered') ==
-          true;
+      pending =
+          plans?.any((plan) => plan.preparationState(target) == 'offered') ==
+              true;
     }
     trainingCount = executions?.length;
   } on Exception {
@@ -265,13 +268,19 @@ class DiagnosticsPageState extends State<DiagnosticsPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _health ??= _runAvailableChecks(AppScope.of(context));
+    if (_health == null) {
+      final scope = AppScope.of(context);
+      scope.trainingStore?.invalidate();
+      _health = _runAvailableChecks(scope);
+    }
   }
 
   Future<void> _run() async {
     final store = _store(context);
     final l = _l(context);
-    final next = _runAvailableChecks(AppScope.of(context));
+    final scope = AppScope.of(context);
+    scope.trainingStore?.invalidate();
+    final next = _runAvailableChecks(scope);
     setState(() {
       _checking = true;
       _health = next;

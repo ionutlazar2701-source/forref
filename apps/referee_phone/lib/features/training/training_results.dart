@@ -23,11 +23,8 @@ class _TrainingHistoryPageState extends State<TrainingHistoryPage> {
     return Scaffold(
         appBar: AppBar(title: Text(l.trainingHistory)),
         body: _refreshing(context, () {
-          final all = _read(() => _recordings(_store(context)));
-          final catalog = _read(() => _store(context).readCatalog());
-          final plans = catalog == null
-              ? null
-              : {for (final plan in catalog) plan.id: plan};
+          final all = _read(() => _library(context).recordings);
+          final plans = _read(() => _library(context).plans);
           if (all == null) return _body([_info(l.trainLocalError)]);
           final source = all
               .where((r) => widget.planId == null || widget.planId == r.planId)
@@ -102,8 +99,7 @@ class _TrainingHistoryPageState extends State<TrainingHistoryPage> {
             ]),
             if (_selection.isNotEmpty)
               for (final id in _selection)
-                if (all.where((item) => item.id == id).firstOrNull
-                    case final r?)
+                if (_library(context).byId[id] case final r?)
                   InputChip(
                       label: Text('${r.name} · ${_date(context, r.date)}'),
                       onDeleted: () => setState(() => _selection.remove(id))),
@@ -257,11 +253,9 @@ class TrainingSessionPage extends StatelessWidget {
     return Scaffold(
         appBar: AppBar(title: Text(l.trainDetails)),
         body: _refreshing(context, () {
-          final record = _read(() => _recordings(_store(context))
-              .where((r) => r.id == executionId)
-              .firstOrNull);
+          final record = _read(() => _library(context).byId[executionId]);
           if (record == null) return _body([_info(l.trainingUncertain)]);
-          final assignments = _read(() => _store(context).readWarmups());
+          final assignments = _read(() => _library(context).assignments);
           final warmup = assignments
               ?.where((w) => w.executionId == executionId)
               .firstOrNull;
@@ -580,10 +574,10 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
     return Scaffold(
         appBar: AppBar(title: Text(l.trainCompare)),
         body: _refreshing(context, () {
-          final all = _read(() => _recordings(_store(context)));
+          final all = _read(() => _library(context).recordings);
           if (all == null) return _body([_info(l.trainLocalError)]);
-          final a = all.where((r) => r.id == _reference).firstOrNull;
-          final b = all.where((r) => r.id == _comparison).firstOrNull;
+          final a = _library(context).byId[_reference];
+          final b = _library(context).byId[_comparison];
           if (a == null || b == null || a.id == b.id) {
             return _body([_info(l.trainSelectTwo)]);
           }

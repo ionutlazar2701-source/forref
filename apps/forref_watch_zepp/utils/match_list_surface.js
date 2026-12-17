@@ -104,8 +104,8 @@ export function matchListSurface(metrics, title, rows, state) {
   const h = round ? 140 : 165;
   const box = screen.lane(round ? 260 : 259, 2 * h, round ? 320 : 342);
   // The rectangular OS owns the first 64 px.
-  screen.line(screen.lane(round ? 92 : 79, 30), title, round ? 26.4 : 25.2, { font: medium, color: titleColor });
-  const warning = rows.length && state === "unavailable" ? 48 : 0;
+  const heading = screen.line(screen.lane(round ? 92 : 79, 30), title, round ? 26.4 : 25.2, { font: medium, color: titleColor });
+  const warning = rows.length && state ? 48 : 0;
   const body = screen.viewport(box, rows.length * h + warning);
   if (!rows.length) {
     const unavailable = state === "unavailable";
@@ -118,8 +118,10 @@ export function matchListSurface(metrics, title, rows, state) {
     body.line({ x: 8, y: y - 37, w, h: 74 }, headline, loading ? 23 : 32, { font: medium, wrap: two });
     if (!loading) body.line({ x: 8, y: y + (two ? (unavailable ? 45 : 32) : 20), w, h: two ? 60 : 46 },
       detail, round ? 22 : 21, { color: TEXT_SECONDARY, wrap: two });
-    return;
+    return heading;
   }
-  if (warning) body.line({ x: 0, y: 0, w: box.w, h: warning }, t("matchesKept"), 21, { color: TEXT_WARNING });
+  if (warning) body.line({ x: 0, y: 0, w: box.w, h: warning }, t(state === "loading" ? "listLoading" : "matchesKept"), 21,
+    { color: state === "loading" ? TEXT_SECONDARY : TEXT_WARNING });
   rows.forEach((value, i) => row(body, value, warning + i * h, box.w, h, round));
+  return heading;
 }

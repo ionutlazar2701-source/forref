@@ -18,6 +18,24 @@ function encode(phoneId, document) {
   }).replace(/[^\x00-\x7f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
+// Shared by the list and the detail page. Compare the entire envelope after
+// reading it from storage, including the issuer, digest and canonical bytes.
+// Bound retained memory even for very large rosters.
+let recent = [];
+function remember(watchId, matchId, text, value) {
+  if (text.length > 20000) return;
+  const { header } = value;
+  if (header.participants) {
+    for (const person of header.participants) Object.freeze(person);
+    Object.freeze(header.participants);
+  }
+  if (header.competitionRules) Object.freeze(header.competitionRules);
+  Object.freeze(header);
+  recent = recent.filter((row) => row.matchId !== matchId);
+  recent.unshift({ watchId, matchId, text, value: Object.freeze(value) });
+  while (recent.length > 3 || recent.reduce((n, row) => n + row.text.length, 0) > 24000) recent.pop();
+}
+
 function parse(canonical, watchId, matchId) {
   if (typeof canonical !== "string" || utf8Bytes(canonical).length > MAX_DOCUMENT_BYTES) return null;
   return parseMatchDocumentWithHeaderV1(canonical, { expectedRecipientInstallationId: watchId, expectedMatchId: matchId });
@@ -30,13 +48,17 @@ export function createReceivedMatchDocuments(fs) {
     if (!validVisualId(matchId) || !validVisualId(watchId)) return { status: "uncertain" };
     const stored = readExchangeFile(fs, pathFor(matchId), limit);
     if (stored.status !== "read") return stored;
+    const known = recent.find((row) => row.watchId === watchId && row.matchId === matchId && row.text === stored.text);
+    if (known) return known.value;
     try {
       const { canonical, phoneInstallationId } = JSON.parse(stored.text);
       const parsed = parse(canonical, watchId, matchId);
       const { document, header } = parsed || {};
       if (document && validVisualId(phoneInstallationId) && phoneInstallationId !== watchId &&
           encode(phoneInstallationId, document) === stored.text) {
-        return { status: "read", document, header, phoneInstallationId };
+        const result = { status: "read", document, header, phoneInstallationId };
+        remember(watchId, matchId, stored.text, result);
+        return result;
       }
     } catch { /* Leave uncertain bytes in place. */ }
     return { status: "uncertain" };

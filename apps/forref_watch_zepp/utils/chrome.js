@@ -78,6 +78,11 @@ export function logDevice(pageName) {
   return m;
 }
 
+// A route may share this module with a child page that cleared its widgets.
+export function ownsScreenWidget(node) {
+  return !!node && shellOwned.includes(node);
+}
+
 export function clear() {
   drop(digitOwned);
   drop(shellOwned);
@@ -272,7 +277,7 @@ export function scrollList(m, title, rows, pinCount, { titleSize, flat = false }
   const sample = place(m, top, titleH, m.width - (m.round ? 8 : 16));
   const x = sample.x;
   const w = sample.w;
-  textAt(x, top, w, titleH, title, titleSize ?? Math.round(m.width * 0.045), flat ? 0x969696 : ACCENT);
+  const heading = textAt(x, top, w, titleH, title, titleSize ?? Math.round(m.width * 0.045), flat ? 0x969696 : ACCENT);
   let y = top + titleH + 4;
   fixed.forEach((row) => {
     const h = 36;
@@ -358,6 +363,7 @@ export function scrollList(m, title, rows, pinCount, { titleSize, flat = false }
       if (row.onText) row.onText(node);
     }
   });
+  return heading;
 }
 
 export function stack(m, title, rows) {

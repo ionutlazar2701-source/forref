@@ -3,7 +3,7 @@ import { createDeviceAssociation } from "./device_association.js";
 import { readDurableInstallation } from "./installation_continuity.js";
 import { createMatchRehearsal } from "./match_rehearsal.js";
 import { createReceivedMatchDocuments } from "./received_match_documents.js";
-import { exchangeRehearsal, readRehearsalReceipt } from "./rehearsal_archive.js";
+import { exchangeRehearsal, readRehearsalReceipt, REHEARSAL_PREFIX } from "./rehearsal_archive.js";
 import { syncTraining } from "./training_sync.js";
 
 function peerFor({ sessionId, phoneInstallationId, watchInstallationId }) {
@@ -33,7 +33,7 @@ export function createWatchSync(fs) {
 
   return {
     association,
-    async run({ peer, allocate, request, isCurrent }) {
+    async run({ peer, allocate, request, isCurrent, progress }) {
       let reason;
       const current = () => isCurrent() && sameSyncPeer(association().peer, peer);
       const send = async (message) => {
@@ -53,12 +53,27 @@ export function createWatchSync(fs) {
       if (!current()) return incomplete();
 
       const watchId = peer.watchInstallationId;
-      const ids = documents.ids();
+      let names;
+      try { names = fs.readdirSync({ path: "data://" }); } catch { names = null; }
+      const ids = documents.ids(names);
+      // A single directory snapshot is a scheduling hint only. Load any
+      // candidate from current storage before exporting the exact journal.
+      const withSteps = new Set();
+      for (const name of ids ? names : []) {
+        const leaf = name.split("/").pop();
+        if (leaf.startsWith(REHEARSAL_PREFIX)) withSteps.add(leaf.slice(REHEARSAL_PREFIX.length).split(".")[0]);
+      }
       let ok = ids != null;
+      let scanned = 0;
       for (const id of ids || []) {
+        if (progress && scanned++ % 6 === 0) await progress("syncMatches", scanned, ids.length);
         if (!current()) return incomplete();
         const receipt = readRehearsalReceipt(fs, id);
         if (receipt.status === "verified") continue;
+        if (receipt.status === "absent" && !withSteps.has(id)) {
+          if (documents.read(watchId, id).status !== "read") ok = false;
+          continue;
+        }
         const actual = rehearsals.load(id, true);
         if (!actual.ok) { ok = false; continue; }
         if (!actual.current.finished) continue;
@@ -95,7 +110,12 @@ export function createWatchSync(fs) {
           ok = false;
         }
       }
-      matches.ok = ok && current();
+      if (!current()) return incomplete();
+      matches.ok = ok;
+      if (progress) {
+        await progress("syncTraining");
+        if (!current()) return incomplete();
+      }
       const training = await attempt(() => syncTraining((method, params) => send({ method, params }), current));
       if (!training) return incomplete();
       return { ok: matches.ok && training.ok && current(), reason, matches, training };

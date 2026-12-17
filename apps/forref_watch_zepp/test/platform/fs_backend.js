@@ -5,6 +5,8 @@ let failJournal = false;
 let failSettled = false;
 let openOverride = null;
 let directoryReads = 0;
+let fileWrites = 0;
+export function fileWriteCount() { return fileWrites; }
 let removeFailure = null;
 
 export function resetPlatformFiles() {
@@ -15,6 +17,7 @@ export function resetPlatformFiles() {
   failSettled = false;
   openOverride = null;
   directoryReads = 0;
+  fileWrites = 0;
   removeFailure = null;
 }
 
@@ -64,6 +67,7 @@ export function readFileSync(request) {
 }
 
 export function writeFileSync(request) {
+  fileWrites++;
   if (failSettled && String(request.data).indexOf("\"admission\":\"settled\"") >= 0) throw new Error("lost-ack");
   files.set(request.path, String(request.data));
 }

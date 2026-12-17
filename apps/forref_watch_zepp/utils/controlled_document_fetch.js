@@ -7,7 +7,7 @@ import { traceDocumentExchange } from "./document_qualification_trace.js";
 import { PROVISION_ROOT_FILE } from "./goal_admission.js";
 import { parseMatchDocumentV1 } from "./match_document_v1.js";
 import { MATCH_REGISTRY_FILE, readMatchRegistry, transferAdmissionName, transferRootName } from "./match_registry.js";
-import { newProvisionRequestId, TRANSFER_ROOT_FILE } from "./provision_bridge.js";
+import { newProvisionRequestId, TRANSFER_ROOT_FILE } from "./provision_request.js";
 import { utf8Bytes } from "./sha256_hex.js";
 import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evidence.js";
 import { validVisualId } from "./visual_pair_wire.js";

@@ -8,6 +8,7 @@ import '../../l10n/match_labels.dart';
 import '../../officiate/watch_sync_coordinator.dart';
 import '../../routing/app_router.dart';
 import '../../routing/primary_shell.dart';
+import '../../routing/screen_refresh.dart';
 import '../../training/training_review.dart';
 import '../../training/training_session.dart';
 import '../account/account_page.dart';
@@ -30,6 +31,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<HomeData>? _data;
+  final _reads = ScreenRefresh<HomeData>();
+  bool _active = false;
   late AppScope _scope;
   WatchSyncCoordinator? _sync;
   DateTime _now = DateTime.now();
@@ -49,14 +52,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (_sync != scope.sync) {
       _detach();
       _sync = scope.sync;
-      _sync!.addListener(_refresh);
+      _sync!.addListener(_statusChanged);
       _sync!.trainingReceipts.addListener(_refresh);
       _sync!.matchUpdates.addListener(_refresh);
     }
     _scope = scope;
-    if (PrimaryTabActivity.isActive(context)) {
+    _active = PrimaryTabActivity.isActive(context);
+    if (_active) {
       _now = DateTime.now();
-      _data = HomeSource(scope).load();
+      _data = _reads.request(HomeSource(scope).load);
     }
   }
 
@@ -73,14 +77,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _detach() {
-    _sync?.removeListener(_refresh);
+    _sync?.removeListener(_statusChanged);
     _sync?.trainingReceipts.removeListener(_refresh);
     _sync?.matchUpdates.removeListener(_refresh);
   }
 
+  void _statusChanged() {
+    if (mounted && _active) setState(() {});
+  }
+
+  Future<void> _retry() {
+    _scope.trainingStore?.invalidate();
+    return _refresh();
+  }
+
   Future<void> _refresh() async {
-    if (!mounted || _sync == null) return;
-    final future = HomeSource(_scope).load();
+    if (!mounted || !_active || _sync == null) return;
+    final future = _reads.request(HomeSource(_scope).load);
     setState(() {
       _now = DateTime.now();
       _data = future;
@@ -93,14 +106,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _named(String route, {Object? arguments}) async {
+    final version = _scope.trainingStore?.revision;
     await Navigator.of(context).pushNamed(route, arguments: arguments);
-    await _refresh();
+    if (!mounted) return;
+    if (version != _scope.trainingStore?.revision ||
+        route == AppRouter.matches) {
+      await _refresh();
+    } else {
+      _statusChanged();
+    }
   }
 
   Future<void> _open(Widget page) async {
+    final version = _scope.trainingStore?.revision;
     await Navigator.of(context)
         .push<void>(MaterialPageRoute<void>(builder: (_) => page));
-    await _refresh();
+    if (!mounted) return;
+    if (version != _scope.trainingStore?.revision) {
+      await _refresh();
+    } else {
+      _statusChanged();
+    }
   }
 
   Future<void> _createMatch() async {
@@ -152,7 +178,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               HomeGreeting.evening => l.homeEvening,
             };
             return RefreshIndicator(
-                onRefresh: _refresh,
+                onRefresh: _retry,
                 child: ListView(
                   key: const PageStorageKey('home-content'),
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -168,8 +194,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ListTile(
                             title: Text(l.homeSourcesUnavailable),
                             trailing: TextButton(
-                                onPressed: _refresh,
-                                child: Text(l.retryAction)))
+                                onPressed: _retry, child: Text(l.retryAction)))
                       else
                         const Padding(
                             padding: EdgeInsets.all(24),

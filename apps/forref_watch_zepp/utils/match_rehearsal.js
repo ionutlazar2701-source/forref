@@ -1,3 +1,4 @@
+import { screenMark } from "./screen_trace.js";
 // Disposable, isolated field rehearsal. These entries are NOT Match Records.
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath } from "./installation_continuity.js";
@@ -147,7 +148,9 @@ export function createMatchRehearsal({ fs, documents, installation }) {
   // A bounded memo of byte comparisons. Always re-read and replay every step,
   // and only reuse hashes when the current bytes and their predecessor match.
   let checked = null;
-  function load(matchId, includeSteps = false, archived = false) {
+  // Only screen reads yield. The writer and exporter still run a complete
+  // synchronous validation against current storage before taking any action.
+  function* replay(matchId, includeSteps = false, archived = false, progressive = false) {
     try {
       const identity = installation();
       if (!validVisualId(matchId) || !identity?.ok || !validVisualId(identity.id)) return refused("scope");
@@ -156,11 +159,14 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       const { header, document, status, phoneInstallationId } = documents.read(identity.id, matchId);
       if (status !== "read" || !header || !hash(document?.documentHash)) return refused("document");
       const binding = { matchId, watchId: identity.id, documentHash: document.documentHash };
+      if (progressive) screenMark("match-rehearsal.document");
       const matches = enumerate(fs, matchId);
+      if (progressive) screenMark("match-rehearsal.directory");
       if (!matches) return refused("storage");
       const scope = matchId + ":" + identity.id + ":" + binding.documentHash;
       const cached = checked?.scope === scope ? checked.entries : [];
       const entries = [];
+      let resumed = false;
       let memoBytes = 0;
       let previous = binding.documentHash;
       const steps = includeSteps ? [] : null;
@@ -187,6 +193,23 @@ export function createMatchRehearsal({ fs, documents, installation }) {
         if (memoBytes <= REPLAY_CACHE_BYTES) entries.push(entry);
         previous = entry.head;
         if (steps) steps.push(raw.text);
+        if (progressive && index + 1 < matches.length) {
+          const dispatched = yield;
+          if (dispatched) resumed = true;
+        }
+      }
+      // A real timer turn lets another page receive a document, append a
+      // step or archive the session. Never publish a mixed frontier.
+      if (resumed) {
+        const latest = enumerate(fs, matchId);
+        const owner = installation();
+        const stored = documents.read(identity.id, matchId);
+        const receipt = readRehearsalReceipt(fs, matchId);
+        if (!latest || latest.length !== matches.length || latest.some((name, i) => matches[i] !== name) ||
+            !owner?.ok || owner.id !== identity.id || stored.status !== "read" ||
+            stored.document.canonical !== document.canonical || stored.phoneInstallationId !== phoneInstallationId ||
+            receipt.status !== receiptState.status ||
+            JSON.stringify(receipt.receipt) !== JSON.stringify(receiptState.receipt)) return refused("stale");
       }
       if (archived) {
         const { receipt } = receiptState;
@@ -194,13 +217,19 @@ export function createMatchRehearsal({ fs, documents, installation }) {
             receipt.documentHash !== binding.documentHash || receipt.watchInstallationId !== identity.id ||
             receipt.phoneInstallationId !== phoneInstallationId) return refused("archived");
       }
+      if (progressive) screenMark("match-rehearsal.replayed");
       checked = { scope, entries };
       return { ...good(current, previous, matches.length), binding, header, phoneInstallationId, steps };
     } catch {
       return refused("storage");
     }
   }
+  function load(matchId, includeSteps, archived) {
+    const result = replay(matchId, includeSteps, archived).next();
+    return result.done ? result.value : refused("storage");
+  }
   return {
+    display: (matchId, archived = false) => replay(matchId, false, archived, true),
     load: (matchId, includeSteps) => load(matchId, includeSteps),
     inspectArchived: (matchId) => load(matchId, false, true),
     exportFinished(matchId) {

@@ -10,6 +10,24 @@ import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 import 'package:referee_phone/training/training_session.dart';
 import 'package:referee_phone/training/training_store.dart';
 
+class _MeasuredStore extends TrainingStore {
+  _MeasuredStore(super.root);
+  int catalogs = 0;
+  int histories = 0;
+
+  @override
+  List<SavedTraining> readCatalog() {
+    catalogs++;
+    return super.readCatalog();
+  }
+
+  @override
+  List<TrainingJson> readExecutions() {
+    histories++;
+    return super.readExecutions();
+  }
+}
+
 void main() {
   late TrainingStore store;
   late WatchSyncCoordinator sync;
@@ -39,6 +57,40 @@ void main() {
           home: home,
         ),
       );
+
+  testWidgets('typing and returning from a training plan reuse the same reads',
+      (tester) async {
+    final measured = _MeasuredStore(root);
+    sync.trainingStore = measured;
+    measured.savePlan({
+      'schema': trainingPlanSchema,
+      'planId': 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'revision': 1,
+      'name': 'Running plan',
+      'blocks': [
+        {
+          'id': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          'role': 'work',
+          'name': 'Run',
+          'durationMs': 60000
+        },
+      ],
+    });
+    await tester.pumpWidget(application(const TrainingPlansPage()));
+    final field = find.byType(TextField).first;
+    for (final query in ['X', 'Run', 'Running']) {
+      await tester.enterText(field, query);
+      await tester.pumpAndSettle();
+      expect(find.text('Running plan'),
+          query == 'X' ? findsNothing : findsOneWidget);
+    }
+    await tester.tap(find.text('Running plan'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(measured.catalogs, 1);
+    expect(measured.histories, 1);
+  });
 
   testWidgets('Train saves a plan from the real builder without a watch',
       (tester) async {

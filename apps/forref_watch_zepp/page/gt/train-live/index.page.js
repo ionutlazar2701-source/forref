@@ -1,3 +1,4 @@
+import { screenMark } from "../../../utils/screen_trace";
 import { Geolocation, HeartRate } from "@zos/sensor";
 import { GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
 import { replace } from "@zos/router";
@@ -13,7 +14,7 @@ import {
   emptyTrainingBody, metricsRecord, observeHeart, observePosition, bodyFromRecord, restoreAnchor,
 } from "../../../utils/training_metrics";
 import { createTrainingSensors } from "../../../utils/training_sensors";
-import { saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
+import { liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
 import { trainingAction, trainingCaption, trainingDots, trainingLabel, trainingMono, trainingStageLine, trainingStatus } from "../../../utils/training_surface";
 import { TEXT_SECONDARY } from "../../../utils/theme";
 
@@ -61,7 +62,9 @@ function live(m, view, values) {
 
 Page({
   onInit(params) {
+    screenMark("train-live.init");
     this._executionId = readId(params);
+    this._readLive = liveTrainingReader(this._executionId);
     this._sheet = 1;
     this._confirmEnd = false;
     this._body = emptyTrainingBody();
@@ -70,6 +73,7 @@ Page({
     this._sensors = createTrainingSensors({ Geolocation, HeartRate });
   },
   build() {
+    screenMark("train-live.build");
     if (this._left) return;
     this._metrics = logDevice("train-live");
     onKey({ callback: (key, event) => {
@@ -84,21 +88,29 @@ Page({
     } });
     if (!this._ready) {
       this._ready = true;
-      const session = trainingExecution(this._executionId);
+      const session = this._readLive();
       this._body = bodyFromRecord(session?.metrics);
       const track = trainingTrack(this._executionId);
       this._points = track?.points.slice() ?? [];
       restoreAnchor(this._body, this._points);
       // A reopened recording always starts a separate spatial segment.
       this._body.held = true;
+      screenMark("train-live.restored");
       if (session && !session.end) this._sensors.start();
+      screenMark("train-live.sensors");
+      this.startRefresh(session);
+      screenMark(this._view ? "train-live.ready" : "train-live.blocked");
+      return;
     }
     this.onShow();
   },
   onShow() {
+    if (!this._refresh) this.startRefresh();
+  },
+  startRefresh(initial) {
     if (this._left || !this._ready) return;
     this.stopRefresh();
-    this.tick(false);
+    this.tick(false, initial);
     if (this._left) return;
     // Same foreground refresh as Match Live. Each tick reads the UTC anchor.
     const refresh = this._refresh = {};
@@ -115,6 +127,7 @@ Page({
     this.stopRefresh();
     this._prior = null;
     this._paint = null;
+    this._controls = null;
     this._livePaint = null;
   },
   selectSheet(index) {
@@ -156,7 +169,10 @@ Page({
     if (!session || session.end) return session;
     const record = metricsRecord(this._body);
     if (!record) return session;
-    if (this._points.length && !saveTrainingTrack(session.executionId, this._points)) return session;
+    if (this._points.length) {
+      if (!saveTrainingTrack(session.executionId, this._points, this._savedPoints === this._points.length)) return session;
+      this._savedPoints = this._points.length;
+    }
     return saveTrainingExecution({ ...session, metrics: record }) || session;
   },
   observation(session, now) {
@@ -164,9 +180,9 @@ Page({
     const tail = session.pauses[session.pauses.length - 1];
     return tail?.resumedAtUtc === null ? tail.atUtc : observeTrainingTiming(session, now);
   },
-  tick(deliverCues = true) {
+  tick(deliverCues = true, initial) {
     if (this._left) return;
-    const session = trainingExecution(this._executionId);
+    const session = initial === undefined ? this._readLive() : initial;
     if (session?.end) { this.finish(session); return; }
     const now = this.observation(session, deviceNow());
     const view = now === null ? null : projectTraining(session, now);
@@ -217,6 +233,9 @@ Page({
     const key = showLive ? [view.step.key, view.paused, values.timer.length].join("/") : null;
     if (showLive && this._livePaint?.key === key &&
         Object.keys(values).every((name) => setWidgetText(this._livePaint.nodes[name], values[name]))) return;
+    const controls = !showLive && view && [this._confirmEnd, view.paused, view.step?.key].join("/");
+    if (controls && this._controls === controls) return;
+    this._controls = controls;
     clear();
     this._livePaint = null;
     const ticket = this._paint = {};

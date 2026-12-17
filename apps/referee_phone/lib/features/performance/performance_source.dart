@@ -5,7 +5,7 @@ import 'package:match_core/match_core.dart';
 import '../../app_scope.dart';
 import '../../infrastructure/database/local_match_database.dart';
 import '../../infrastructure/match_preparation/match_preparation.dart';
-import '../../training/training_review.dart';
+import '../../training/training_library.dart';
 import '../../training/training_store.dart';
 import '../matches/match_review.dart';
 import 'performance_match_events.dart';
@@ -15,26 +15,28 @@ class PerformanceSource {
   const PerformanceSource(this.scope);
   final AppScope scope;
 
-  ({
-    List<SavedTraining>? catalog,
-    List<TrainingEvidence>? records,
-    List<WarmupAssignment>? assignments,
-    Map<String, String>? links,
-  }) readTrainingActivity() {
+  Future<
+      ({
+        List<SavedTraining>? catalog,
+        List<TrainingEvidence>? records,
+        List<WarmupAssignment>? assignments,
+        Map<String, String>? links,
+      })> readTrainingActivity() async {
     final store = scope.trainingStore;
-    final catalog = _read(() => store?.readCatalog());
-    final plans = {for (final plan in catalog ?? []) plan.id: plan};
-    final executions = _read(() => store?.readExecutions());
-    final training = executions?.map((row) {
-      final recording = TrainingRecording(row);
-      return TrainingEvidence(
-          recording, plans[recording.planId]?.categoryFor(row['planHash']));
-    }).toList();
-    final assignments = _read(() => store?.readWarmups());
-    final links = assignments == null
-        ? null
-        : _read(() => store?.readWarmupLinks(
-            assignments: assignments, executions: executions ?? const []));
+    final library = store == null ? null : TrainingLibrary.forStore(store);
+    final pending = library?.prepareHistory();
+    if (pending != null) await pending;
+    final catalog = _read(() => library?.catalog);
+    final plans = _read(() => library?.plans);
+    final recordings = _read(() => library?.recordings);
+    final training = recordings
+        ?.map((recording) => TrainingEvidence(
+            recording,
+            plans?[recording.planId]
+                ?.categoryFor(recording.execution['planHash'])))
+        .toList();
+    final assignments = _read(() => library?.assignments);
+    final links = _read(() => library?.links);
     return (
       catalog: catalog,
       records: training,
@@ -44,11 +46,11 @@ class PerformanceSource {
   }
 
   Future<PerformanceSnapshot> load() async {
-    final training = readTrainingActivity();
+    final activity = readTrainingActivity();
     List<MatchEvidence>? matches;
     var partiallyRead = false;
     try {
-      final fixtures = await scope.database.listNewestFirst();
+      final fixtures = await scope.database.listForReview();
       matches = [];
       for (final match in fixtures) {
         try {
@@ -68,6 +70,7 @@ class PerformanceSource {
     } on StateError {
       matches = null;
     }
+    final training = await activity;
     return PerformanceSnapshot(
       training: training.records,
       warmups: training.links,
@@ -77,10 +80,10 @@ class PerformanceSource {
     );
   }
 
-  Future<MatchEvidence?> _match(Match fixture) async {
-    final preparation = await scope.database.readPreparation(fixture.matchId);
-    final document =
-        await scope.database.hasMatchDocumentScope(fixture.matchId);
+  Future<MatchEvidence?> _match(MatchListEntry entry) async {
+    final fixture = entry.match;
+    final preparation = entry.preparation;
+    final document = entry.hasDocumentScope;
     final legacyPlayed = hasMatchParticipation(fixture,
         hasDocumentScope: document,
         committedStart: false,

@@ -8,6 +8,7 @@ import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/routing/app_router.dart';
 
 import '../../routing/primary_shell.dart';
+import '../../routing/screen_refresh.dart';
 import 'match_review.dart';
 import 'new_match.dart';
 
@@ -30,6 +31,9 @@ class _MatchesPageState extends State<MatchesPage> {
   bool _failed = false;
   bool _creating = false;
   int _revision = 0;
+  bool _active = false;
+  bool _reading = false;
+  final _reads = ScreenRefresh<List<MatchReview>>();
   Listenable? _matchUpdates;
 
   @override
@@ -37,27 +41,50 @@ class _MatchesPageState extends State<MatchesPage> {
     super.didChangeDependencies();
     final updates = AppScope.of(context).sync.matchUpdates;
     if (!identical(_matchUpdates, updates)) {
-      _matchUpdates?.removeListener(_reload);
-      _matchUpdates = updates..addListener(_reload);
+      _matchUpdates?.removeListener(_changed);
+      _matchUpdates = updates..addListener(_changed);
     }
-    if (PrimaryTabActivity.isActive(context)) _reload();
+    _active = PrimaryTabActivity.isActive(context);
+    if (_active) _reload();
   }
 
   @override
   void dispose() {
-    _matchUpdates?.removeListener(_reload);
+    _matchUpdates?.removeListener(_changed);
     _search.dispose();
     super.dispose();
   }
 
-  Future<void> _reload() async {
+  void _changed() {
+    if (_active) _reload(AppScope.of(context).sync.changedMatch);
+  }
+
+  Future<void> _reload([String? changed]) async {
+    if (!_active) return;
     final revision = ++_revision;
     final scope = AppScope.of(context);
+    // If another ID arrives mid-read, coalesce into one full pass so the
+    // earlier change cannot be lost when its result is superseded.
+    final index = _reading || _failed || changed == null
+        ? -1
+        : _matches.indexWhere((item) => item.match.matchId == changed);
+    _reading = true;
     try {
-      final matches = await scope.database.listNewestFirst();
-      final reviews = await Future.wait(
-        matches.map((match) => MatchReview.load(scope, match)),
-      );
+      final reviews = await _reads.request(() async {
+        if (index >= 0 && changed != null) {
+          final entry = await scope.database.readForReview(changed);
+          if (entry != null) {
+            final replacement =
+                await MatchReview.load(scope, entry.match, entry: entry);
+            return [..._matches]..[index] = replacement;
+          }
+        }
+        final matches = await scope.database.listForReview();
+        return Future.wait(
+          matches.map(
+              (entry) => MatchReview.load(scope, entry.match, entry: entry)),
+        );
+      });
       if (!mounted || revision != _revision) return;
       setState(() {
         _matches = reviews;
@@ -70,6 +97,8 @@ class _MatchesPageState extends State<MatchesPage> {
         _loading = false;
         _failed = true;
       });
+    } finally {
+      if (revision == _revision) _reading = false;
     }
   }
 
@@ -89,7 +118,8 @@ class _MatchesPageState extends State<MatchesPage> {
   Future<void> _open(Match match) async {
     await Navigator.of(context)
         .pushNamed(AppRouter.matchSummary, arguments: match.matchId);
-    if (mounted) await _reload();
+    // The matchUpdates listener already handles saves and receipts.
+    if (mounted && _failed) await _reload();
   }
 
   bool _matchesSearch(MatchReview review) {

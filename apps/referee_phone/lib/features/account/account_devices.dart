@@ -365,8 +365,8 @@ class _SendToWatchPageState extends State<_SendToWatchPage> {
 
   Future<List<MatchReview>> _readUpcoming(AppScope scope) async {
     final matches = <MatchReview>[];
-    for (final match in await scope.database.listNewestFirst()) {
-      final review = await MatchReview.load(scope, match);
+    for (final entry in await scope.database.listForReview()) {
+      final review = await MatchReview.load(scope, entry.match, entry: entry);
       if (!review.isRecorded && review.hasDocumentScope && review.prepared) {
         matches.add(review);
       }
@@ -388,7 +388,6 @@ class _SendToWatchPageState extends State<_SendToWatchPage> {
   Future<void> _openMatch(String matchId) async {
     await Navigator.of(context)
         .pushNamed(AppRouter.matchSummary, arguments: matchId);
-    _reloadMatches();
   }
 
   @override
@@ -401,14 +400,15 @@ class _SendToWatchPageState extends State<_SendToWatchPage> {
         body: ListenableBuilder(
           listenable: scope.sync,
           builder: (context, _) {
-            final plans = _read(() => store?.readCatalog())
-                ?.where((item) => !item.archived);
-            final warmups = _read(() => store?.readWarmups());
+            final library =
+                store == null ? null : TrainingLibrary.forStore(store);
+            final plans =
+                _read(() => library?.catalog)?.where((item) => !item.archived);
+            final warmups = _read(() => library?.assignments);
             final target = scope.sync.trainingWatchTarget;
-            String status(String id) => switch (target == null
+            String status(SavedTraining plan) => switch (target == null
                     ? null
-                    : _read(
-                        () => store?.preparationState(id, target: target))) {
+                    : _read(() => plan.preparationState(target))) {
                   'stored' => l.trainingStored,
                   'offered' => l.accountOfferPending,
                   'outdated' => l.trainOutdated,
@@ -473,7 +473,7 @@ class _SendToWatchPageState extends State<_SendToWatchPage> {
                   _entry(
                       Icons.fitness_center, plan.name, () => _openPlan(plan.id),
                       subtitle:
-                          '${status(plan.id)} · ${l.trainVersion} ${plan.plan['revision']}'
+                          '${status(plan)} · ${l.trainVersion} ${plan.plan['revision']}'
                           '${watchCompatibility(plan.plan) == null ? '' : ' · ${l.trainInvalidPlan}'}'),
             ]);
           },

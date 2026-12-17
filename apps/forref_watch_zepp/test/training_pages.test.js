@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
-import { resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
+import { fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
 import {
   emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
   liveWidgets, pushes, replaces, resetWidgets,
@@ -497,4 +497,62 @@ test("a stale plan preview cannot start a second execution for another plan", as
   assert.deepEqual(replaces, []);
   assert.equal(action("START"), undefined);
   assert.equal(action("Resume"), undefined);
+});
+
+test("long lists route once, show the selected structure and cancel pending Start on Back", async (t) => {
+  const { pages: [list, preview], store } = await setup(t);
+  for (let i = 1; i <= 12; i++) {
+    assert.ok(store.saveTrainingPlan({ ...plan, planId: id(100 + i), name: "Run " + i }));
+  }
+  open(list);
+  const native = liveWidgets().find(({ type }) => type === "scroll-list");
+  assert.equal(native.props.data_count, 12);
+  globalThis.forrefDeferTimers = true;
+  t.after(() => {
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  click("Run 12");
+  click("Run 1");
+  assert.equal(pushes.length, 0);
+  assert.equal(labels().filter((text) => text === "Run 12").length, 2);
+  globalThis.forrefDeferredTimer();
+  assert.equal(pushes.length, 1);
+  const params = JSON.parse(pushes[0].params);
+  assert.equal(params.planId, id(112));
+  list.onHide();
+  open(preview, params);
+  assert.ok(labels().includes("Run 12"));
+  assert.ok(labels().includes("27:00"));
+  assert.ok(!action("START"));
+  globalThis.forrefDeferredTimer();
+  assert.ok(labels().includes("Warm-up"));
+  assert.ok(!action("START"));
+  preview.onHide();
+  globalThis.forrefDeferredTimer();
+  assert.ok(!action("START"));
+  assert.deepEqual(store.trainingExecutions().items, []);
+  preview.onShow();
+  globalThis.forrefDeferredTimer();
+  globalThis.forrefDeferredTimer();
+  assert.ok(action("START"));
+  preview.onDestroy();
+});
+
+test("an unchanged GPS checkpoint verifies bytes and restores damaged or changed segments", async (t) => {
+  const { store } = await setup(t);
+  const executionId = id(123);
+  const path = "data://forref_training_track." + executionId + ".json";
+  const points = [[0, 40, 25], null, [10000, 40, 26]];
+  assert.ok(store.saveTrainingTrack(executionId, points));
+  const before = fileWriteCount();
+  assert.ok(store.saveTrainingTrack(executionId, points, true));
+  assert.equal(fileWriteCount(), before);
+  writeFileSync({ path, data: "broken" });
+  assert.ok(store.saveTrainingTrack(executionId, points, true));
+  assert.deepEqual(store.trainingTrack(executionId).points, points);
+  const moved = [points[0], null, [10000, 40, 27]];
+  assert.ok(store.saveTrainingTrack(executionId, moved, true));
+  assert.deepEqual(store.trainingTrack(executionId).points, moved);
+  assert.equal(fileWriteCount(), before + 3);
 });

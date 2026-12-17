@@ -8,7 +8,7 @@ import { createReceivedMatchDocuments } from "../utils/received_match_documents.
 import { createMatchRehearsal } from "../utils/match_rehearsal.js";
 import { forgetMatchList } from "../utils/match_list_view.js";
 import * as fs from "./platform/fs_backend.js";
-import { liveWidgets, resetWidgets } from "./platform/zos_bundle.js";
+import { liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
 
 register("./platform/zos_hooks.js", import.meta.url);
 
@@ -56,11 +56,22 @@ async function load(path) {
 const matches = await load("../page/gt/select/index.page.js");
 const train = await load("../page/gt/train/index.page.js");
 const match = await load("../page/gt/match-rehearsal/index.page.js");
+const warm = await load("../page/gt/train-warm/index.page.js");
+
+function drain() {
+  for (let turn = 0; globalThis.forrefDeferredTimer; turn++) {
+    assert.ok(turn < 512);
+    const resume = globalThis.forrefDeferredTimer;
+    globalThis.forrefDeferredTimer = null;
+    resume();
+  }
+}
+
 function percentile(samples, ratio) {
   const sorted = samples.slice().sort((a, b) => a - b);
   return Number(sorted[Math.ceil(sorted.length * ratio) - 1].toFixed(3));
 }
-function measure(spec, expected, matchId) {
+function measure(spec, expected, fromList, label) {
   const firstPaint = [];
   const ready = [];
   const scans = [];
@@ -70,13 +81,34 @@ function measure(spec, expected, matchId) {
     globalThis.forrefDeferTimers = true;
     globalThis.forrefDeferredTimer = null;
     const instance = Object.create(spec);
-    instance.onInit?.(matchId ? JSON.stringify({ matchId }) : undefined);
+    const source = fromList && Object.create(fromList);
+    let select;
+    pushes.length = 0;
+    if (source) {
+      source.onInit();
+      source.build();
+      drain();
+      select = source && fromList === matches
+        ? liveWidgets().filter(node => node.type === "button" && node.props.click_func)[label]?.props.click_func
+        : liveWidgets().find(({ props }) => props?.text?.includes(label) && props.click_func)?.props.click_func;
+      assert.equal(typeof select, "function");
+    }
     const before = fs.directoryReadCount();
     const start = performance.now();
-    if (matchId) Object.create(matches).openReceived(matchId);
+    let painted;
+    if (select) {
+      select();
+      painted = performance.now();
+      assert.equal(pushes.length, 0);
+      assert.equal(fs.directoryReadCount(), before);
+      drain();
+      assert.equal(pushes.length, 1);
+      source.onHide();
+    }
+    instance.onInit?.(pushes[0]?.params);
     instance.build();
-    const painted = performance.now();
-    globalThis.forrefDeferredTimer?.();
+    painted ??= performance.now();
+    drain();
     const stop = performance.now();
     assert.ok(liveWidgets().some(({ props }) => props?.text?.includes(expected)));
     if (i >= 5) {
@@ -85,6 +117,7 @@ function measure(spec, expected, matchId) {
       scans.push(fs.directoryReadCount() - before);
     }
     instance.onDestroy?.();
+    source?.onDestroy();
   }
   return {
     firstPaintP50ms: percentile(firstPaint, 0.50), firstPaintP95ms: percentile(firstPaint, 0.95),
@@ -93,7 +126,9 @@ function measure(spec, expected, matchId) {
   };
 }
 systemLog(JSON.stringify({
-  matches: measure(matches, "Home 1"),
+  matches: measure(matches, "H1"),
   training: measure(train, "Training 1"),
-  match: measure(match, "24", id(1)),
+  match: measure(match, "24", matches, 0),
+  newMatch: measure(match, "Home 2", matches, 1),
+  plan: measure(warm, "START", train, "Training 11"),
 }, null, 2));

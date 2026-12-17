@@ -24,13 +24,12 @@ String trainingDay(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
 class TrainingRecording {
-  TrainingRecording(this.execution)
-      : blocks = recordedTrainingBlocks(execution),
-        measures = readTrainingMeasure(execution);
+  TrainingRecording(this.execution);
 
   final TrainingJson execution;
-  final List<RecordedTrainingBlock> blocks;
-  final TrainingMeasure measures;
+  late final List<RecordedTrainingBlock> blocks =
+      recordedTrainingBlocks(execution);
+  late final TrainingMeasure measures = readTrainingMeasure(execution);
   late final TrainingTrack track = TrainingTrack.read(execution);
 
   String get id => execution['executionId'] as String;
@@ -94,12 +93,14 @@ class TrainingRecording {
     return movement?.observedMs == recorded ? movement : null;
   }
 
+  final _intervals = <(int, int), TrackMovement?>{};
   TrackMovement? movementFor(RecordedTrainingBlock block) {
     final from = block.from;
     final to = block.to;
     return from == null || to == null
         ? null
-        : track.movement(from - start, to - start);
+        : _intervals.putIfAbsent(
+            (from, to), () => track.movement(from - start, to - start));
   }
 }
 
@@ -185,10 +186,24 @@ class TrainingTrack {
     var elapsed = 0;
     var distance = 0.0;
     for (final segment in segments) {
-      for (var i = 1; i < segment.length; i++) {
+      if (segment.length < 2 || segment.last.time < from) continue;
+      if (segment.first.time > to) break;
+      // Accepted fixes are strictly ordered, including across gaps. Seek
+      // directly to this block instead of rescanning every earlier fix.
+      var low = 0;
+      var high = segment.length;
+      while (low < high) {
+        final mid = (low + high) ~/ 2;
+        if (segment[mid].time < from) {
+          low = mid + 1;
+        } else {
+          high = mid;
+        }
+      }
+      for (var i = low + 1; i < segment.length; i++) {
         final first = segment[i - 1];
         final last = segment[i];
-        if (first.time < from || last.time > to) continue;
+        if (last.time > to) break;
         distance += _meters(first, last);
         elapsed += last.time - first.time;
       }

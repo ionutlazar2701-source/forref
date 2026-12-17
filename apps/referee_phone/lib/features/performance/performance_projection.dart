@@ -199,17 +199,25 @@ class PerformanceSnapshot {
   final bool matchesPartiallyRead;
   final bool categoriesReadable;
 
+  // These indexes belong to one read of the sources. A change replaces
+  // the snapshot, while switching periods only filters the ordered rows.
+  late final _byExecution = {
+    for (final item in training ?? const <TrainingEvidence>[])
+      item.recording.id: item,
+  };
+  late final _linked = warmups?.values.toSet();
+  late final _independent = training
+      ?.where((item) => !_linked!.contains(item.recording.id))
+      .toList()
+    ?..sort((a, b) => a.recording.start.compareTo(b.recording.start));
+  late final _dated = matches?.where((match) => match.date != null).toList()
+    ?..sort((a, b) => a.date!.compareTo(b.date!));
+
   List<TrainingEvidence>? independent([PerformanceRange? range]) {
-    final records = training;
-    final links = warmups;
-    if (records == null || links == null) return null;
-    final linked = links.values.toSet();
-    return records
-        .where((item) =>
-            !linked.contains(item.recording.id) &&
-            (range == null || range.includes(item.recording.date)))
-        .toList()
-      ..sort((a, b) => a.recording.start.compareTo(b.recording.start));
+    if (_linked == null) return null;
+    return _independent
+        ?.where((item) => range == null || range.includes(item.recording.date))
+        .toList();
   }
 
   List<MatchEvidence>? officiated(
@@ -218,23 +226,19 @@ class PerformanceSnapshot {
     String? competition,
     bool unknownCompetition = false,
   }) {
-    return matches
+    return _dated
         ?.where((match) =>
-            match.date != null &&
             range.includes(match.date!) &&
             (role == null || match.role == role) &&
             (unknownCompetition
                 ? match.competition == null
                 : competition == null || match.competition == competition))
-        .toList()
-      ?..sort((a, b) => a.date!.compareTo(b.date!));
+        .toList();
   }
 
   TrainingEvidence? warmupFor(String matchId) {
     final id = warmups?[matchId];
-    return id == null
-        ? null
-        : training?.where((item) => item.recording.id == id).firstOrNull;
+    return id == null ? null : _byExecution[id];
   }
 
   Measurement warmupPresence(String matchId) {

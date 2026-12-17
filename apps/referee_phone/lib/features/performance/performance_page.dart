@@ -14,6 +14,7 @@ import '../../training/training_store.dart';
 import '../account/watch_status_ui.dart';
 import '../training/training_pages.dart';
 import '../../routing/primary_shell.dart';
+import '../../routing/screen_refresh.dart';
 import 'performance_projection.dart';
 import 'performance_source.dart';
 
@@ -39,21 +40,23 @@ class _PerformancePageState extends State<PerformancePage> {
   late Future<PerformanceSnapshot> _data;
   late AppScope _scope;
   bool _loaded = false;
+  bool _active = false;
+  final _reads = ScreenRefresh<PerformanceSnapshot>();
   int _series = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final active = PrimaryTabActivity.isActive(context);
+    _active = PrimaryTabActivity.isActive(context);
     if (_loaded) {
-      if (active) _data = PerformanceSource(_scope).load();
+      if (_active) _data = _reads.request(PerformanceSource(_scope).load);
       return;
     }
     _loaded = true;
     _scope = AppScope.of(context);
     _selection =
         _PerformanceSettings(_scope.storageRoot, period: widget.initialPeriod);
-    _data = PerformanceSource(_scope).load();
+    _data = _reads.request(PerformanceSource(_scope).load);
     _scope.sync.trainingReceipts.addListener(_refresh);
     _scope.sync.rehearsalReceipts.addListener(_refresh);
   }
@@ -68,9 +71,14 @@ class _PerformancePageState extends State<PerformancePage> {
     super.dispose();
   }
 
+  void _retry() {
+    _scope.trainingStore?.invalidate();
+    _refresh();
+  }
+
   void _refresh() {
-    if (!mounted) return;
-    final data = PerformanceSource(_scope).load();
+    if (!mounted || !_active) return;
+    final data = _reads.request(PerformanceSource(_scope).load);
     setState(() {
       _data = data;
     });
@@ -83,7 +91,7 @@ class _PerformancePageState extends State<PerformancePage> {
     return Scaffold(
       appBar: AppBar(title: Text(l.perfTitle), actions: [
         IconButton(
-            onPressed: _refresh,
+            onPressed: _retry,
             icon: const Icon(Icons.refresh),
             tooltip: l.retryAction),
       ]),
@@ -124,7 +132,7 @@ class _PerformancePageState extends State<PerformancePage> {
         scope: _scope,
         settings: _selection,
         data: _data,
-        refresh: _refresh,
+        refresh: _retry,
         series: _series,
         selectSeries: (value) => setState(() => _series = value),
         readOverview: (data, range) => _readOverview(context, data, range),

@@ -1,4 +1,7 @@
 import { storeMatchPresentation } from "./match_presentation.js";
+
+import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS, TRANSFER_ROOT_FILE } from "./provision_request.js";
+export { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS, TRANSFER_ROOT_FILE };
 import { parseAssignmentEnvelopeV2 } from "./assignment_envelope.js";
 import { commitVerifiedAssignment, fileAssignmentStore } from "./assignment_store.js";
 import { readAssignedMatchScore } from "./assigned_match_score.js";
@@ -26,7 +29,6 @@ export const PAIR_CORRELATION_FILE = "forref_watch_pair_correlation_v1.txt";
 export const PAIR_ROOT_FILE = "forref_watch_pair_v1.root";
 export const PAIR_ADMISSION_FILE = "forref_watch_pair_v1.admission";
 export const TRANSFER_CORRELATION_FILE = "forref_watch_transfer_correlation_v1.txt";
-export const TRANSFER_ROOT_FILE = "forref_watch_transfer_v1.root";
 export const TRANSFER_ADMISSION_FILE = "forref_watch_transfer_v1.admission";
 
 // Distinct wire names keep a stale Side Service from silently treating an
@@ -59,15 +61,6 @@ function freshRequestId(deps, current) {
   const next = deps && typeof deps.allocate === "function" ? deps.allocate() : "";
   if (UUID.test(next) && next !== current) return next;
   return newProvisionRequestId();
-}
-
-export function newProvisionRequestId() {
-  const bytes = new Array(16);
-  for (let i = 0; i < 16; i += 1) bytes[i] = Math.floor(Math.random() * 256);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = bytes.map((value) => value.toString(16).padStart(2, "0")).join("");
-  return hex.slice(0, 8) + "-" + hex.slice(8, 12) + "-" + hex.slice(12, 16) + "-" + hex.slice(16, 20) + "-" + hex.slice(20);
 }
 
 const PHASES = { pending: 1, verified: 1, activated: 1, reported: 1 };
@@ -326,7 +319,6 @@ export function sideFetchBody(method, params) {
 // messaging request() path does abort with its own timer. This deadline is
 // the one the side service enforces around that fetch.
 export const PROVISION_DEADLINE_MS = 4000;
-export const PROVISION_PAGE_TIMEOUT_MS = 8000;
 
 export function fetchWithDeadline(start, ms, clock) {
   const schedule = clock && clock.schedule ? clock.schedule : setTimeout;

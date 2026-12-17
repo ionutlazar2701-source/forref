@@ -9,6 +9,7 @@ import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/routing/app_router.dart';
 
+import '../../routing/screen_refresh.dart';
 import '../matches/match_review.dart';
 import '../matches/matches_page.dart' show KitColour;
 import '../performance/performance_projection.dart';
@@ -25,6 +26,7 @@ class MatchSummaryPage extends StatefulWidget {
 
 class _MatchSummaryPageState extends State<MatchSummaryPage> {
   Future<MatchReview?>? _loading;
+  final _reads = ScreenRefresh<MatchReview?>();
   bool _offering = false;
   String? _offerResult;
   ReviewEventKind? _eventKind;
@@ -36,22 +38,27 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
     super.didChangeDependencies();
     final updates = AppScope.of(context).sync.matchUpdates;
     if (!identical(_matchUpdates, updates)) {
-      _matchUpdates?.removeListener(_refresh);
-      _matchUpdates = updates..addListener(_refresh);
+      _matchUpdates?.removeListener(_changed);
+      _matchUpdates = updates..addListener(_changed);
       _loading = _read();
     }
   }
 
   @override
   void dispose() {
-    _matchUpdates?.removeListener(_refresh);
+    _matchUpdates?.removeListener(_changed);
     super.dispose();
   }
 
-  Future<MatchReview?> _read() async {
+  Future<MatchReview?> _read() {
     final scope = AppScope.of(context);
-    final match = await scope.database.getMatch(widget.matchId);
-    return match == null ? null : MatchReview.load(scope, match, details: true);
+    final id = widget.matchId;
+    return _reads.request(() => MatchReview.detail(scope, id));
+  }
+
+  void _changed() {
+    final changed = AppScope.of(context).sync.changedMatch;
+    if (changed == null || changed == widget.matchId) _refresh();
   }
 
   void _refresh() {
@@ -63,9 +70,9 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   }
 
   Future<void> _edit() async {
+    // Successful edits notify matchUpdates. Closing the editor is read-only.
     await Navigator.of(context)
         .pushNamed(AppRouter.matchSetup, arguments: widget.matchId);
-    _refresh();
   }
 
   Future<void> _offer() async {
@@ -161,8 +168,8 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
             body: TabBarView(children: [
               _list(_overview(review, l10n)),
               if (review.isRecorded) ...[
-                _list(_events(review, l10n)),
-                _list(_statistics(review, l10n)),
+                Builder(builder: (_) => _list(_events(review, l10n))),
+                Builder(builder: (_) => _list(_statistics(review, l10n))),
                 _list([_notice(l10n.matchNoPhysical)]),
               ],
               _list([
@@ -174,7 +181,8 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
                       !review.uncertainHistory,
                 ),
               ]),
-              if (review.isRecorded) _list(_report(review, l10n)),
+              if (review.isRecorded)
+                Builder(builder: (_) => _list(_report(review, l10n))),
             ]),
           ),
         );

@@ -52,7 +52,7 @@ class HomeSource {
   final AppScope scope;
 
   Future<HomeData> load() async {
-    final training = PerformanceSource(scope).readTrainingActivity();
+    final activity = PerformanceSource(scope).readTrainingActivity();
     final reviews = <String, MatchReview>{};
     final matchRecords = <MatchEvidence>[];
     final issues = <HomeIssue>[];
@@ -63,10 +63,11 @@ class HomeSource {
     var matchPartial = false;
 
     try {
-      final list = await scope.database.listNewestFirst();
-      for (final match in list) {
+      final list = await scope.database.listForReview();
+      for (final entry in list) {
+        final match = entry.match;
         try {
-          final review = await MatchReview.load(scope, match);
+          final review = await MatchReview.load(scope, match, entry: entry);
           reviews[match.matchId] = review;
           final id = match.matchId;
           final day = _day(match.date);
@@ -109,7 +110,8 @@ class HomeSource {
               MatchTransferStatus.uncertain =>
                 HomeAction.reviewTransfer,
               MatchTransferStatus.stored ||
-              MatchTransferStatus.legacyReceipt => HomeAction.match,
+              MatchTransferStatus.legacyReceipt =>
+                HomeAction.match,
               MatchTransferStatus.unconfirmed => review.prepared
                   ? HomeAction.prepareMatch
                   : HomeAction.matchSetup,
@@ -142,6 +144,7 @@ class HomeSource {
       matchReadFailed = true;
     }
 
+    final training = await activity;
     final plans = <String, SavedTraining>{
       for (final plan in training.catalog ?? []) plan.id: plan
     };
@@ -155,7 +158,6 @@ class HomeSource {
         entry.value: entry.key
     };
     final target = scope.sync.trainingWatchTarget;
-    final store = scope.trainingStore;
     final transferStates = <String, String?>{};
     var trainingTransferUnreadable = false;
     for (final plan in plans.values) {
@@ -163,7 +165,7 @@ class HomeSource {
       String? state;
       if (target != null) {
         try {
-          state = store?.preparationState(plan.id, target: target);
+          state = plan.preparationState(target);
         } on Exception {
           trainingTransferUnreadable = true;
         } on StateError {

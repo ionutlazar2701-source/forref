@@ -50,7 +50,7 @@ class AppScope extends InheritedWidget {
   final WatchSyncCoordinator sync;
   TrainingStore? get trainingStore {
     final root = storageRoot;
-    return sync.trainingStore ?? (root == null ? null : TrainingStore(root));
+    return sync.trainingStore ??= root == null ? null : TrainingStore(root);
   }
 
   final MobileAccount? account;

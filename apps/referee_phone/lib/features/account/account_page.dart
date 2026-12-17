@@ -16,6 +16,7 @@ import '../../l10n/match_labels.dart';
 import 'watch_status_ui.dart';
 import '../../routing/app_router.dart';
 import '../../training/training_session.dart';
+import '../../training/training_library.dart';
 import '../../training/training_store.dart';
 import '../matches/match_review.dart';
 import '../training/training_pages.dart';
@@ -47,10 +48,14 @@ class _MyAccountPageState extends State<MyAccountPage> {
   Future<void> _open(Widget page) async {
     await _push<void>(context, page);
     if (mounted) {
-      final health = _runAvailableChecks(AppScope.of(context));
-      setState(() {
-        _health = health;
-      });
+      final scope = AppScope.of(context);
+      if (page is DevicesSyncPage ||
+          page is DiagnosticsPage ||
+          page is RefereeProfilePage ||
+          page is _AppearancePage) {
+        _health = _runAvailableChecks(scope);
+      }
+      setState(() {});
     }
   }
 

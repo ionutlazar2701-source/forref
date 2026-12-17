@@ -14,6 +14,7 @@ import 'package:referee_phone/training/training_store.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../routing/primary_shell.dart';
+import '../../training/training_library.dart';
 
 part 'training_builder.dart';
 part 'training_results.dart';
@@ -87,12 +88,11 @@ String _date(BuildContext context, DateTime date) =>
 String _stamp(BuildContext context, DateTime date) =>
     '${_date(context, date)} · ${formatMobileTime(context, TimeOfDay.fromDateTime(date))}';
 
-String _prep(BuildContext context, String id) {
+String _prep(BuildContext context, SavedTraining plan) {
   final l = _l(context);
-  final target = AppScope.of(context).sync.trainingWatchTarget;
-  final state = target == null
-      ? 'local'
-      : _store(context).preparationState(id, target: target);
+  final target = AppScope.of(context).sync.trainingListTarget;
+  final state =
+      target == null ? 'local' : _library(context).stateOf(plan, target);
   return switch (state) {
     'stored' => l.trainingStored,
     'offered' => l.trainReceiptPending,
@@ -141,15 +141,28 @@ Widget _entry(IconData icon, String title, VoidCallback action,
 Widget _body(List<Widget> children) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: children);
 
-List<TrainingRecording> _recordings(TrainingStore store) =>
-    store.readExecutions().map(TrainingRecording.new).toList()
-      ..sort((a, b) => b.start.compareTo(a.start));
+TrainingLibrary _library(BuildContext context) =>
+    TrainingLibrary.forStore(_store(context));
 
-Widget _refreshing(BuildContext context, Widget Function() build) {
+Widget _refreshing(BuildContext context, Widget Function() build,
+    {bool history = true}) {
   final sync = AppScope.of(context).sync;
   return ListenableBuilder(
     listenable: Listenable.merge([sync, sync.trainingReceipts]),
-    builder: (context, child) => build(),
+    builder: (context, child) {
+      if (!PrimaryTabActivity.isActive(context)) return const SizedBox.shrink();
+      final pending =
+          history ? _read(() => _library(context).prepareHistory()) : null;
+      // Keep the same widget ancestry on the first keystroke after a
+      // background read. Replacing FutureBuilder would reset focus and scroll.
+      return FutureBuilder<void>(
+        future: pending,
+        builder: (_, snapshot) =>
+            pending == null || snapshot.connectionState == ConnectionState.done
+                ? build()
+                : const Center(child: CircularProgressIndicator()),
+      );
+    },
   );
 }
 
@@ -173,12 +186,10 @@ class _TrainingPageState extends State<TrainingPage> {
     return Scaffold(
       appBar: AppBar(title: Text(l.trainingTitle)),
       body: _refreshing(context, () {
-        final plans = _read(() => _store(context)
-            .readCatalog()
-            .where((plan) => !plan.archived)
-            .toList());
-        final records = _read(() => _recordings(_store(context)));
-        final drafts = _read(() => _store(context).readDrafts());
+        final plans = _read(() =>
+            _library(context).catalog.where((plan) => !plan.archived).toList());
+        final records = _read(() => _library(context).recordings);
+        final drafts = _read(() => _library(context).drafts);
         final now = DateTime.now();
         final today = trainingDay(now);
         final scheduled = plans
@@ -191,10 +202,8 @@ class _TrainingPageState extends State<TrainingPage> {
         final thisWeek = records
             ?.where((r) => !r.date.isBefore(week) && r.date.isBefore(end))
             .toList();
-        final links = records == null
-            ? null
-            : _read(() => _store(context).readWarmupLinks(
-                executions: records.map((r) => r.execution).toList()));
+        final links =
+            records == null ? null : _read(() => _library(context).links);
         final linked = links?.values.toSet();
         final independent = linked == null
             ? null
@@ -228,7 +237,7 @@ class _TrainingPageState extends State<TrainingPage> {
                     () => _navigate(TrainingPlanPage(next.id)),
                     subtitle:
                         '${_date(context, DateTime.parse(next.scheduledDay!))} · ${_duration(l, _planDuration(next.plan))}\n'
-                        '${trainingPlanPreview(next.plan)}\n${_prep(context, next.id)}'))
+                        '${trainingPlanPreview(next.plan)}\n${_prep(context, next)}'))
           else
             _info(plans == null ? l.trainLocalError : l.trainNoNext),
           _entry(Icons.folder_copy_outlined, l.trainPlans,
@@ -317,12 +326,9 @@ class _TrainingPlansPageState extends State<TrainingPlansPage> {
     return Scaffold(
         appBar: AppBar(title: Text(l.trainPlans)),
         body: _refreshing(context, () {
-          final catalog = _read(() => _store(context).readCatalog());
-          final records = _read(() => _recordings(_store(context)));
-          final byPlan = <String, List<TrainingRecording>>{};
-          for (final record in records ?? <TrainingRecording>[]) {
-            (byPlan[record.planId] ??= []).add(record);
-          }
+          final catalog = _read(() => _library(context).catalog);
+          final byPlan = _read(() => _library(context).byPlan);
+          final durations = _read(() => _library(context).durations);
           final plans = catalog
               ?.where((plan) =>
                   (_archived || !plan.archived) &&
@@ -334,10 +340,10 @@ class _TrainingPlansPageState extends State<TrainingPlansPage> {
             final name = a.name.toLowerCase().compareTo(b.name.toLowerCase());
             return switch (_sort) {
               1 => name,
-              2 => (_planDuration(a.plan) ?? double.infinity)
-                  .compareTo(_planDuration(b.plan) ?? double.infinity),
-              _ => (byPlan[b.id]?.first.start ?? -1)
-                  .compareTo(byPlan[a.id]?.first.start ?? -1),
+              2 => (durations?[a.id] ?? double.infinity)
+                  .compareTo(durations?[b.id] ?? double.infinity),
+              _ => (byPlan?[b.id]?.first.start ?? -1)
+                  .compareTo(byPlan?[a.id]?.first.start ?? -1),
             };
           });
           return _body([
@@ -377,11 +383,11 @@ class _TrainingPlansPageState extends State<TrainingPlansPage> {
                     child: _entry(Icons.fitness_center, plan.name,
                         () => _navigate(TrainingPlanPage(plan.id)),
                         subtitle:
-                            '${trainingCategoryLabel(l, plan.category)} · ${_duration(l, _planDuration(plan.plan))}\n'
+                            '${trainingCategoryLabel(l, plan.category)} · ${_duration(l, durations?[plan.id])}\n'
                             '${trainingPlanPreview(plan.plan)}\n'
-                            '${l.trainExecutions} ${records == null ? l.dataUnavailable : byPlan[plan.id]?.length ?? 0}'
-                            '${byPlan[plan.id]?.firstOrNull != null ? ' · ${_date(context, byPlan[plan.id]!.first.date)}' : ''}\n'
-                            '${plan.archived ? l.trainArchived : _prep(context, plan.id)}')),
+                            '${l.trainExecutions} ${byPlan == null ? l.dataUnavailable : byPlan[plan.id]?.length ?? 0}'
+                            '${byPlan?[plan.id]?.firstOrNull != null ? ' · ${_date(context, byPlan![plan.id]!.first.date)}' : ''}\n'
+                            '${plan.archived ? l.trainArchived : _prep(context, plan)}')),
           ]);
         }));
   }
@@ -452,12 +458,12 @@ class _TrainingPlanPageState extends State<TrainingPlanPage> {
     return Scaffold(
         appBar: AppBar(title: Text(l.trainPlanDetails)),
         body: _refreshing(context, () {
-          final plan = _read(() => _store(context).savedPlan(widget.id));
-          final executions = _read(() => _recordings(_store(context))
-              .where((r) => r.planId == widget.id)
-              .toList());
+          final plan = _read(() => _library(context).plans[widget.id]);
+          final executions = _read(() =>
+              _library(context).byPlan[widget.id] ??
+              const <TrainingRecording>[]);
           if (plan == null) return _body([_info(l.trainLocalError)]);
-          final state = _prep(context, plan.id);
+          final state = _prep(context, plan);
           return _body([
             _heading(context, plan.name),
             _info(
@@ -580,7 +586,7 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
                   Navigator.of(context).pushNamed(AppRouter.devicesSyncPath)),
         ]),
         body: _refreshing(context, () {
-          final saved = _read(() => _store(context).savedPlan(widget.planId));
+          final saved = _read(() => _library(context).plans[widget.planId]);
           if (saved == null) return _body([_info(l.trainLocalError)]);
           final sync = AppScope.of(context).sync;
           final target = sync.trainingWatchTarget;
@@ -598,7 +604,7 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
                 : sync.endpoint.isEmpty
                     ? l.trainListenerOffline
                     : l.trainListenerReady),
-            _info(_prep(context, saved.id)),
+            _info(_prep(context, saved)),
             if (saved.archived) _info(l.trainArchived),
             if (changed) _info(l.trainWarmupRevision),
             OutlinedButton(
@@ -635,7 +641,7 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
                 _ => l.trainingNotSaved,
               }),
           ]);
-        }));
+        }, history: false));
   }
 }
 

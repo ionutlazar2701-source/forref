@@ -59,16 +59,8 @@ extension MatchDocumentStorage on LocalMatchDatabase {
   Future<CompetitionRulesEvidence?> readDocumentRules(String matchId) =>
       transaction(() async {
         final origin = await _documentOrigin(matchId);
-        if (origin != null) {
-          final rules = _documentRules(origin);
-          return rules == null
-              ? const CompetitionRulesUncertain('document-rules')
-              : CompetitionRulesFound(rules);
-        }
-        // Never consult the legacy file when surviving evidence owns the ID.
-        return await _issuedPayload(matchId) == null
-            ? null
-            : const CompetitionRulesUncertain('document-origin');
+        return _rulesEvidence(
+            origin, origin == null ? await _issuedPayload(matchId) : null);
       });
 
   /// Returns false only for legacy scope; the caller must keep legacy
@@ -195,7 +187,7 @@ extension MatchDocumentStorage on LocalMatchDatabase {
             final rules = _documentRules(origin);
             if (match == null ||
                 match.matchId != matchId ||
-                !_preparedSportingBaseline(match) ||
+                !LocalMatchDatabase._preparedSportingBaseline(match) ||
                 (await readPreparation(matchId))?.confirmed == false ||
                 rules == null) {
               throw ConfigurationFrozen('document-configuration');
@@ -272,6 +264,20 @@ extension MatchDocumentStorage on LocalMatchDatabase {
 }
 
 final _rulesetId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]*$');
+
+CompetitionRulesEvidence? _rulesEvidence(
+    StoredDocumentOrigin? origin, StoredIssuedDocument? payload) {
+  // Never consult the legacy file when surviving evidence owns the ID.
+  if (origin == null) {
+    return payload == null
+        ? null
+        : const CompetitionRulesUncertain('document-origin');
+  }
+  final rules = _documentRules(origin);
+  return rules == null
+      ? const CompetitionRulesUncertain('document-rules')
+      : CompetitionRulesFound(rules);
+}
 
 bool _hasEmptyOrigin(StoredDocumentOrigin origin) =>
     isMatchDocumentUuid(origin.matchId) &&
