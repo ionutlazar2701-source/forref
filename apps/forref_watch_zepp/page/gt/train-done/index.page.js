@@ -1,3 +1,4 @@
+import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
 import { GESTURE_LEFT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
 import { back } from "@zos/router";
@@ -31,7 +32,6 @@ Page({
     screenMark("train-done.init");
     const selection = readSelection(params);
     this._executionId = selection?.executionId;
-    this._name = typeof selection?.name === "string" ? selection.name : "";
   },
   build() {
     screenMark("train-done.build");
@@ -44,7 +44,7 @@ Page({
     this._hidden = false;
     const visit = this._loading = {};
     clear();
-    trainingStatus(this._metrics, t("trainSyncTitle"), t("trainLoading"), this._name);
+    paintLoading(this, this._metrics, true);
     afterPaint(() => {
       if (this._loading !== visit) return;
       this._loading = null;
@@ -62,6 +62,7 @@ Page({
   },
   onShow() { if (this._metrics && this._hidden) this.scheduleResult(); },
   onHide() {
+    dismissLoading(this);
     this._loading = null;
     this._hidden = true;
     this._ticket = null;
@@ -75,6 +76,7 @@ Page({
     this._job = null;
   },
   paint(prepared) {
+    dismissLoading(this);
     clear();
     const m = this._metrics;
     const title = t("trainSyncTitle");

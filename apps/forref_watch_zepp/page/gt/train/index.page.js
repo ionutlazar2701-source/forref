@@ -1,5 +1,5 @@
 import { screenMark } from "../../../utils/screen_trace";
-import { beginLoading, dismissLoading } from "../../../utils/navigation_loading";
+import { beginLoading, dismissLoading, paintLoading } from "../../../utils/navigation_loading";
 import { push } from "@zos/router";
 import { bindBack, clear, logDevice, ownsScreenWidget, setWidgetText, stack } from "../../../utils/chrome";
 import { afterPaint, readInSlices } from "../../../utils/screen_yield";
@@ -16,7 +16,7 @@ Page({
     this._metrics = logDevice("train");
     bindBack(false);
     clear();
-    stack(this._metrics, t("trainListTitle"), [{ label: t("trainLoading") }]);
+    paintLoading(this, this._metrics, true);
     this.load();
   },
   onShow() {
@@ -38,6 +38,7 @@ Page({
     });
   },
   paint({ plans, executions }) {
+    dismissLoading(this);
     if (!plans.ok || !executions.ok || plans.unreadable || executions.unreadable) {
       this._summaries = this._rows = null;
       clear();
@@ -58,11 +59,11 @@ Page({
         }) && setWidgetText(this._heading, t("trainListTitle"))) return;
     clear();
     const visit = this._rows = {};
-    const route = (page, params, label) => () => {
+    const route = (page, params) => () => {
       if (this._rows !== visit || this._opening || this._needsRefresh) return;
       screenMark("train.tap");
       this._loading = null;
-      beginLoading(this, this._metrics, label, () => {
+      beginLoading(this, this._metrics, true, () => {
         push({
           url: "page/gt/" + page + "/index.page", params: JSON.stringify(params),
         });
@@ -78,13 +79,13 @@ Page({
     const rows = executionsNewest.map((item) => ({
       label: item.planName,
       detail: t(!item.end ? "trainInProgress" : item.end.reason === "completed" ? "trainComplete" : "trainEndedEarly"),
-      action: route(item.end ? "train-done" : "train-live", { executionId: item.executionId, name: item.planName }, item.planName),
+      action: route(item.end ? "train-done" : "train-live", { executionId: item.executionId, name: item.planName }),
     }));
     const recorded = new Set(executionsNewest.map((item) => item.planId));
     for (const plan of plans.items) {
       if (recorded.has(plan.planId)) continue;
       rows.push({ label: plan.name, detail: plan.duration + " · " + t("trainPlanned"),
-        action: route("train-warm", { planId: plan.planId, name: plan.name, duration: plan.duration }, plan.name) });
+        action: route("train-warm", { planId: plan.planId, name: plan.name, duration: plan.duration }) });
     }
     if (!rows.length) {
       trainingStatus(this._metrics, t("trainListTitle"), t("trainNoPlans"), t("trainPrepareOnPhone"));

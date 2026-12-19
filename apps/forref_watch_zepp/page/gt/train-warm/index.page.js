@@ -1,3 +1,4 @@
+import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
 import { replace } from "@zos/router";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
@@ -32,14 +33,12 @@ Page({
     screenMark("train-warm.init");
     const plan = readPlan(params);
     this._planId = plan.planId || "";
-    this._label = typeof plan.name === "string" ? plan.name : "";
-    this._duration = typeof plan.duration === "string" ? plan.duration : "";
     this._notice = "";
     this._hidden = false;
     this._starting = false;
   },
-  onHide() { this._hidden = true; this._ticket = null; },
-  onDestroy() { this._ticket = null; },
+  onHide() { dismissLoading(this); this._hidden = true; this._ticket = null; },
+  onDestroy() { this.onHide(); },
   onShow() {
     if (!this._hidden) return;
     this._hidden = false;
@@ -52,9 +51,7 @@ Page({
     bindBack(false);
     clear();
     const ticket = this._ticket = {};
-    const preview = this._label ? [{ label: this._label, fitText: true }] : [];
-    if (this._duration) preview.push({ label: this._duration });
-    stack(metrics, t("trainTitle"), [...preview, { label: t("trainLoading") }]);
+    paintLoading(this, metrics, true);
     afterPaint(() => {
       if (this._ticket === ticket) this.preview(metrics, ticket);
     });
@@ -62,6 +59,7 @@ Page({
   preview(metrics, ticket) {
     const plan = trainingPlan(this._planId);
     screenMark("train-warm.plan");
+    dismissLoading(this);
     clear();
     const rows = [];
     if (!plan) {
@@ -78,7 +76,7 @@ Page({
     // Show the plan before inspecting unrelated sessions. No command is
     // exposed while the active-session check is outstanding.
     const duration = trainingPlanDuration(plan);
-    paintPlanPreview(metrics, plan.name, duration, rows, { label: t("trainLoading") });
+    paintPlanPreview(metrics, plan.name, duration, rows, { pending: true });
     screenMark("train-warm.preview");
     const current = () => this._ticket === ticket;
     afterPaint(() => {

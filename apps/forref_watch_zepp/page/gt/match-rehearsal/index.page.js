@@ -1,3 +1,4 @@
+import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
 import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
@@ -144,6 +145,7 @@ Page({
   onHide() { this.release(); },
   onDestroy() { this.release(); },
   release() {
+    dismissLoading(this);
     this.opening = null;
     this.archived = null;
     this.voiceWait = 0;
@@ -349,6 +351,7 @@ Page({
         view = { ok: false, reason: "stale-index" };
         archived = null;
       }
+      dismissLoading(this);
       this.opening = null;
       this.archived = archived;
       this.view = view;
@@ -373,8 +376,7 @@ Page({
         return ready(view, null);
       }
     }
-    const rows = preview ? [{ label: preview.homeName + " – " + preview.awayName, fitText: true }] : [];
-    stack(this.metrics, t("rehearsalTitle"), [...rows, { label: t("listLoading") }]);
+    paintLoading(this, this.metrics, false);
     this.exit = () => { this.release(); back(); };
     screenMark("match-rehearsal.preview");
     afterPaint(() => {

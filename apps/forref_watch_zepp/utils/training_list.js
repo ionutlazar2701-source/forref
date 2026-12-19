@@ -97,7 +97,7 @@ export function paintPlanPreview(m, title, duration, rows, start) {
   trainingLabel(m, top + 40, 68, duration, 65, TEXT_PRIMARY, trainingMono);
   const footer = m.height - (m.round ? 116 : 87);
   paintRows(m, top + 110, start ? footer : m.height - 65, rows, true);
-  if (start) {
+  if (start?.action) {
     trainingAction(m, footer, 62, start.label, start.action, { fontSize: m.round ? 22 : 20, color: ACCENT });
   }
 }

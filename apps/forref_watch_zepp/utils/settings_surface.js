@@ -36,7 +36,7 @@ function linesFor(text, width, size, font) {
   return lines.concat(line);
 }
 
-function layout(row, width, last) {
+function layout(row, width, last, rootMenu) {
   const kind = row.kind || (row.action ? "option" : "status");
   const option = kind === "option";
   const command = kind === "command";
@@ -44,14 +44,15 @@ function layout(row, width, last) {
   const choice = row.selected != null;
   const x = note ? 23 : command ? 19 : 8;
   const w = width - x - (command ? 19 : choice ? 41 : 8);
-  const size = option ? 24 : command ? 18 : note ? 16 : kind === "id" ? 24 : 23;
+  // Figma W06 uses 33.12/17.94 for primary/secondary menu copy.
+  const size = option ? (rootMenu ? 33 : 29) : command ? 22 : note ? 19 : kind === "id" ? 29 : 28;
   const font = note ? regular : kind === "id" ? MONO : semibold;
   const lines = linesFor(row.label, w, size, font);
-  const details = row.detail ? linesFor(row.detail, w, 15, regular) : [];
-  const step = option ? 33 : command ? 22 : note ? 23 : kind === "id" ? 30 : 27;
+  const details = row.detail ? linesFor(row.detail, w, 18, regular) : [];
+  const step = option ? (rootMenu ? 40 : 35) : command ? 27 : note ? 28 : kind === "id" ? 36 : 34;
   const labelH = lines.length * step;
-  const contentH = labelH + (details.length ? 4 + details.length * 19 : 0);
-  const h = option ? Math.max(last ? 69 : 72, contentH + 16) + (last ? 0 : 1)
+  const contentH = labelH + (details.length ? 3 + details.length * 23 : 0);
+  const h = option ? Math.max(76, contentH + 10) + (last ? 0 : 1)
     : command ? contentH + 22 : note || kind === "id" ? contentH : contentH + 12;
   const margin = command || note ? 10 : 0;
   return { row, kind, choice, lines, details, x, w, size, font, step, h, margin, last };
@@ -69,7 +70,7 @@ function drawRow(body, width, y, item, px) {
   if (kind === "option" && !last) body.divider(0, y + h - 1, width, RULE);
   const color = row.selected ? ACCENT : row.disabled || kind === "note" ? TEXT_SECONDARY
     : command ? COMMAND_TEXT : TEXT_PRIMARY;
-  let top = y + (details.length ? 8 : Math.floor((h - lines.length * step) / 2));
+  let top = y + (details.length ? 5 : Math.floor((h - lines.length * step) / 2));
   const labels = lines.map(text => {
     const label = body.line({ x, y: top, w, h: step }, text, size, {
       font, color, fit: false, align: command ? ui.align.CENTER_H : ui.align.LEFT,
@@ -77,10 +78,10 @@ function drawRow(body, width, y, item, px) {
     top += step;
     return label;
   });
-  top += 4;
+  top += 3;
   for (const text of details) {
-    body.line({ x, y: top, w, h: 19 }, text, 15, { color: TEXT_SECONDARY, align: ui.align.LEFT, fit: false });
-    top += 19;
+    body.line({ x, y: top, w, h: 23 }, text, 18, { color: TEXT_SECONDARY, align: ui.align.LEFT, fit: false });
+    top += 23;
   }
   if (choice) {
     const left = width - 30;
@@ -103,7 +104,7 @@ function drawRow(body, width, y, item, px) {
   button.addEventListener(ui.event.MOVE_OUT, () => tint(color));
 }
 
-export function settingsWindow(m, title, rows) {
+export function settingsWindow(m, title, rows, { rootMenu = false } = {}) {
   const surface = watchSurface(m);
   const width = m.round ? 318 : 326;
   const left = (surface.width - width) / 2;
@@ -112,7 +113,7 @@ export function settingsWindow(m, title, rows) {
   const header = title.toUpperCase();
   const size = textWidth(header, 25, semibold) > width ? 19 : 25;
   surface.line({ x: left, y: m.round ? y - 2 : y, w: width, h: 33 }, header, size, { font: semibold });
-  const items = rows.map((row, i) => layout(row, width, i === rows.length - 1 || rows[i + 1].kind === "note"));
+  const items = rows.map((row, i) => layout(row, width, i === rows.length - 1 || rows[i + 1].kind === "note", rootMenu));
   // Keep the first and last scroll positions on whole rows. This also keeps
   // both halves of an installation ID together at the leading edge.
   const available = (m.round ? 415 : 423) - y - 35;

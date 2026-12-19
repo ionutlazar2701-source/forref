@@ -1,7 +1,7 @@
 import { screenMark } from "../../../utils/screen_trace";
 import { Geolocation, HeartRate } from "@zos/sensor";
 import { GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
-import { replace } from "@zos/router";
+import { back, replace } from "@zos/router";
 import { clear, logDevice, paintBase, setWidgetText, textAt } from "../../../utils/chrome";
 import { deviceNow } from "../../../utils/clock_device";
 import { t } from "../../../utils/text";
@@ -14,7 +14,7 @@ import {
   emptyTrainingBody, metricsRecord, observeHeart, observePosition, bodyFromRecord, restoreAnchor,
 } from "../../../utils/training_metrics";
 import { createTrainingSensors } from "../../../utils/training_sensors";
-import { liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
+import { discardUnfinishedTraining, unfinishedSnapshot, liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
 import { trainingAction, trainingCaption, trainingDots, trainingLabel, trainingMono, trainingStageLine, trainingStatus } from "../../../utils/training_surface";
 import { TEXT_SECONDARY } from "../../../utils/theme";
 
@@ -77,7 +77,9 @@ Page({
     if (this._left) return;
     this._metrics = logDevice("train-live");
     onKey({ callback: (key, event) => {
-      if (key !== KEY_BACK || event !== KEY_EVENT_CLICK || this._left || !this._view) return false;
+      if (key !== KEY_BACK || event !== KEY_EVENT_CLICK || this._left) return false;
+      if (this._reviewDiscard) { this.cancelDiscard(); return true; }
+      if (!this._view) return false;
       if (this._confirmEnd) this.selectSheet(0);
       return true;
     } });
@@ -124,6 +126,7 @@ Page({
     if (refresh) clearInterval(refresh.timer);
   },
   onHide() {
+    this._blocked = this._reviewDiscard = null;
     this.stopRefresh();
     this._prior = null;
     this._paint = null;
@@ -187,7 +190,19 @@ Page({
     const now = this.observation(session, deviceNow());
     const view = now === null ? null : projectTraining(session, now);
     this._view = view?.ok ? view : null;
-    if (!this._view) { this._prior = null; this._body.held = true; this.paint(); return; }
+    if (!this._view) {
+      this._prior = null;
+      this._body.held = true;
+      // Do not replace confirmation buttons every second. A changed record
+      // invalidates both the review and the old touch callbacks.
+      const blocked = session && now === null ? session : null;
+      if (blocked && this._blocked === blocked) return;
+      this._blocked = blocked;
+      this._reviewDiscard = null;
+      this.paint();
+      return;
+    }
+    this._blocked = this._reviewDiscard = null;
     const timely = deliverCues && this._prior && now - this._prior.at <= cueWindowMs;
     if (view.finished) {
       const completed = endTraining(this.persist(session), now, "completed");
@@ -241,7 +256,21 @@ Page({
     const ticket = this._paint = {};
     const action = (act) => () => { if (!this._left && this._paint === ticket) act(); };
     if (!view) {
-      trainingStatus(this._metrics, t("trainTitle"), t(error || "trainTimeUncertain"), t("trainRecoveryRequired"));
+      const actions = [];
+      if (this._reviewDiscard) {
+        trainingStatus(this._metrics, t("trainTitle"), t("trainDiscardQuestion"), t("trainNoResult"), [
+          { label: t("trainCancel"), action: action(() => this.cancelDiscard()) },
+          { label: t("trainDiscard"), action: action(() => this.discard()) },
+        ]);
+        return;
+      }
+      if (this._blocked) actions.push({
+        label: t("trainDiscardOffer"), action: action(() => {
+          this._reviewDiscard = unfinishedSnapshot(this._blocked);
+          this.paint(this._reviewDiscard ? null : "trainDiscardFailed");
+        }),
+      });
+      trainingStatus(this._metrics, t("trainTitle"), t(error || "trainTimeUncertain"), t("trainRecoveryRequired"), actions);
       return;
     }
     const m = this._metrics;
@@ -271,6 +300,28 @@ Page({
     trainingDots(m, this._sheet, (index) => action(() => this.selectSheet(index))());
   },
 
+  cancelDiscard() {
+    this._reviewDiscard = null;
+    this.paint();
+  },
+  discard() {
+    const approval = this._reviewDiscard;
+    this._reviewDiscard = null;
+    const item = this._blocked;
+    if (!item || this.observation(item, deviceNow()) !== null) {
+      this._blocked = null;
+      this.tick(false);
+      return;
+    }
+    if (!discardUnfinishedTraining(item, approval)) {
+      this.paint("trainDiscardFailed");
+      return;
+    }
+    this._left = true;
+    this.release();
+    endTrainingTiming(item.executionId);
+    back();
+  },
   apply(change, cue) {
     const session = trainingExecution(this._executionId);
     if (!session || session.end) return;

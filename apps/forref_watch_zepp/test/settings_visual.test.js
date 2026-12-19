@@ -78,7 +78,8 @@ for (const round of [false, true]) for (const lang of ["en-US", "ro-RO"]) {
     assert.ok(texts().includes("FORREF " + BUILD_VERSION));
     assert.ok(texts().includes(lang === "ro-RO" ? "Limbă" : "Language"));
     assert.ok(texts().includes(t("activationGateClosed")));
-    assert.equal(widgets("text")[1].props.text_size, 24);
+    assert.equal(widgets("text")[1].props.text_size, 33);
+    assert.equal(widgets("text")[2].props.text_size, 18);
     const label = widgets("text")[1];
     const hit = widgets("button")[0];
     const positions = JSON.stringify(liveWidgets().map(({ props: { x, y, w, h } }) => [x,y,w,h]));
@@ -95,6 +96,7 @@ for (const round of [false, true]) for (const lang of ["en-US", "ro-RO"]) {
     }
     visit("display", pushes.at(-1).params);
     checkWindow();
+    assert.equal(widgets("text")[1].props.text_size, 29);
     const [selected, other] = widgets("button");
     selected.emit("down");
     assert.equal(widgets("text")[1].props.color, ACCENT);

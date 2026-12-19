@@ -86,8 +86,7 @@ test("the matches list paints before the directory read and the first show reads
     assert.equal(globalThis.forrefTimerCalls, 1);
     assert.equal(directoryReadCount(), before);
     const shell = texts();
-    assert.equal(shell.includes("OFFICIATE"), true);
-    assert.equal(shell.includes("LOADING MATCHES"), true);
+    assert.deepEqual(shell, ["Loading match…"]);
     assert.equal(shell.some((label) => label.includes("East")), false);
     globalThis.forrefDeferredTimer();
     const loaded = directoryReadCount();
@@ -138,10 +137,10 @@ test("assigned match shows Loading before checking admission and clears it on re
     globalThis.forrefDeferredTimer = null;
   });
   select.openMatch(matchB.matchId);
-  assert.deepEqual(texts().slice(-2), ["LOADING", "East – West"]);
+  assert.equal(texts().at(-1), "Loading match…");
   assert.ok(!texts().includes("OPEN MATCH"));
   globalThis.forrefDeferredTimer();
-  assert.ok(!texts().includes("LOADING"));
+  assert.ok(!texts().includes("Loading match…"));
   assert.ok(texts().includes("OPEN MATCH"));
   select.showList();
   assert.ok(texts().includes("E"));

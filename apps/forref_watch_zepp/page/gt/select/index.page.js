@@ -1,6 +1,6 @@
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
-import { beginLoading, dismissLoading } from "../../../utils/navigation_loading";
+import { beginLoading, dismissLoading, paintLoading } from "../../../utils/navigation_loading";
 import { push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
@@ -166,7 +166,12 @@ Page({
       this._heading = matchListSurface(this._metrics, t("officiateTitle"), rows, state);
     };
     const cached = recallMatchList();
-    if (!cached) return show([], "loading");
+    if (!cached) {
+      clear();
+      paintLoading(this, this._metrics, false);
+      return;
+    }
+    dismissLoading(this);
     const assigned = cached.assigned;
     const received = cached.received;
     const matches = (assigned.ok ? assigned.matches : []).map((entry) => ({ entry, received: false }));
@@ -213,7 +218,7 @@ Page({
     screenMark("officiate.tap");
     const entry = recallMatchList()?.received.matches.find((item) => item.matchId === matchId);
     this._loadQueued = null;
-    beginLoading(this, this._metrics, entry && entry.homeName + " – " + entry.awayName, () => {
+    beginLoading(this, this._metrics, false, () => {
       previewSelection(entry);
       screenMark("officiate.route");
       push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
@@ -223,12 +228,11 @@ Page({
   openMatch(matchId) {
     if (this._opening || this._hidden || this._closed) return;
     this._loadQueued = null;
-    const entry = recallMatchList()?.assigned.matches.find(item => item.matchId === matchId);
-    beginLoading(this, this._metrics, entry && entry.homeName + " – " + entry.awayName, () => {
+    beginLoading(this, this._metrics, false, () => {
       this._matchId = matchId;
       this._notice = "";
       this._code = "";
-      this._opening = null; // paint() clears the panel together with the list.
+      dismissLoading(this);
       this.paint();
     });
   },

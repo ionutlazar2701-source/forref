@@ -70,6 +70,7 @@ export function createWidget(type, props) {
     props: props,
     children: [],
     setProperty(property, value) {
+      if (prop.SRC && property === prop.SRC) this.props.src = value;
       if (property === prop.TEXT) this.props.text = value;
       if (property === prop.COLOR) this.props.color = value;
       return true;

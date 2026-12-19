@@ -4,7 +4,7 @@ import { register } from "node:module";
 import { fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
 import {
   emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
-  liveWidgets, pushes, replaces, resetWidgets,
+  backs, liveWidgets, pushes, replaces, resetWidgets,
 } from "./platform/zos_bundle.js";
 import { inside } from "../utils/geometry.js";
 import { endTraining, parseTrainingPlan, projectTraining, startTraining, trainingHash } from "../utils/training_session.js";
@@ -515,19 +515,20 @@ test("long lists route once, show the selected structure and cancel pending Star
   click("Run 12");
   click("Run 1");
   assert.equal(pushes.length, 0);
-  assert.equal(labels().filter((text) => text === "Run 12").length, 2);
-  assert.deepEqual(labels().slice(-2), ["LOADING", "Run 12"]);
+  assert.equal(labels().filter((text) => text === "Run 12").length, 1);
+  assert.equal(labels().at(-1), "Loading workout…");
   globalThis.forrefDeferredTimer();
   assert.equal(pushes.length, 1);
   const params = JSON.parse(pushes[0].params);
   assert.equal(params.planId, id(112));
   list.onHide();
   open(preview, params);
-  assert.ok(labels().includes("Run 12"));
-  assert.ok(labels().includes("27:00"));
+  assert.deepEqual(labels(), ["Loading workout…"]);
   assert.ok(!action("START"));
   globalThis.forrefDeferredTimer();
   assert.ok(labels().includes("Warm-up"));
+  assert.ok(labels().includes("27:00"));
+  assert.ok(!labels().some(text => /loading/i.test(text)));
   assert.ok(!action("START"));
   preview.onHide();
   globalThis.forrefDeferredTimer();
@@ -556,4 +557,104 @@ test("an unchanged GPS checkpoint verifies bytes and restores damaged or changed
   assert.ok(store.saveTrainingTrack(executionId, moved, true));
   assert.deepEqual(store.trainingTrack(executionId).points, moved);
   assert.equal(fileWriteCount(), before + 3);
+});
+
+test("time uncertainty can be discarded after review without a result or losing the plan", async t => {
+  const { pages: [list, warm, live], store, timing, app, refreshes } = await setup(t);
+  const item = startTraining(plan, id(512), start);
+  const prior = endTraining(startTraining({ ...plan, planId: id(517) }, id(513), start), start + 3000, "ended-early");
+  assert.ok(store.saveTrainingPlan(plan));
+  assert.ok(store.saveTrainingExecution(prior));
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(store.saveTrainingTrack(item.executionId, [[10, 40, 25]]));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  app.globalData.clockEpoch = "e-new-process";
+  open(live, { executionId: item.executionId });
+  click("Stop session");
+  const stale = action("Discard");
+  assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), true);
+  stale();
+  assert.ok(store.trainingExecution(item.executionId));
+  click("Stop session");
+  click("Cancel");
+  click("Stop session");
+  live.tick();
+  assert.ok(labels().includes("No result will be saved"));
+  const confirm = action("Discard");
+  confirm();
+  confirm();
+  assert.equal(backs.length, 1);
+  assert.equal(refreshes.size, 0);
+  assert.equal(store.trainingExecution(item.executionId), null);
+  assert.equal(store.trainingTrack(item.executionId), null);
+  assert.deepEqual(store.trainingExecution(prior.executionId), prior);
+  assert.ok(store.trainingPlan(plan.planId));
+  assert.equal(replaces.length, 0);
+  open(list);
+  open(warm, { planId: plan.planId });
+  click("START");
+  assert.equal(store.trainingExecutions().items.filter(v => !v.end).length, 1);
+});
+
+test("discard refuses changed or completed sessions and can retry a failed removal", async t => {
+  const { pages: [, , live], store } = await setup(t, true);
+  const item = startTraining(plan, id(518), start);
+  assert.ok(store.saveTrainingExecution(item));
+  open(live, { executionId: item.executionId });
+  click("Stop session");
+  assert.ok(store.saveTrainingTrack(item.executionId, [[10, 40, 25]]));
+  click("Discard");
+  assert.ok(store.trainingExecution(item.executionId));
+  assert.ok(labels().includes("Could not remove"));
+  setRemoveFailure("data://forref_training_track." + item.executionId + ".json");
+  click("Stop session");
+  click("Discard");
+  assert.ok(store.trainingExecution(item.executionId));
+  assert.ok(store.trainingTrack(item.executionId));
+  setRemoveFailure(null);
+  click("Stop session");
+  const done = endTraining(item, start + 1000, "ended-early");
+  assert.ok(store.saveTrainingExecution(done));
+  click("Discard");
+  assert.deepEqual(store.trainingExecution(item.executionId), done);
+  assert.ok(store.trainingTrack(item.executionId));
+  assert.equal(backs.length, 0);
+  live.onDestroy();
+});
+
+test("Train opens one localized workout loader below the status bar and publishes the plan directly", async t => {
+  const { pages: [list], store, app } = await setup(t);
+  app.globalData.localeTest = "ro-RO";
+  app.globalData.display = "A";
+  assert.ok(store.saveTrainingPlan(plan));
+  globalThis.forrefDeferTimers = true;
+  t.after(() => {
+    list.onDestroy();
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  open(list);
+  assert.deepEqual(labels(), ["Se încarcă", "antrenamentul…"]);
+  const panel = liveWidgets().find(n => n.type === "view-container");
+  assert.equal(panel.props.y, 64);
+  assert.deepEqual(panel.children.slice(1).map(n => n.props.y + panel.props.y), [165, 205, 243]);
+  globalThis.forrefDeferredTimer();
+  assert.ok(labels().includes(plan.name));
+  assert.ok(!labels().some(text => /încarcă/i.test(text)));
+});
+
+test("a stale recovery action cannot discard an active or delivered workout", async t => {
+  const { pages: [, , live], store, timing } = await setup(t);
+  const item = startTraining(plan, id(601), start);
+  assert.ok(store.saveTrainingExecution(item));
+  open(live, { executionId: item.executionId });
+  click("Stop session");
+  const stale = action("Discard");
+  assert.ok(timing.beginTrainingTiming(item, start));
+  stale();
+  assert.ok(live._view);
+  assert.ok(store.trainingExecution(item.executionId));
+  live.onDestroy();
+  writeFileSync({ path: "data://forref_training_delivered." + item.executionId + ".json", data: "{torn" });
+  assert.equal(store.unfinishedSnapshot(item), null);
 });

@@ -62,7 +62,7 @@ function paint() {
     { label: t("cautions"), action: () => push({ url: "page/gt/cautions/index.page" }), name: "settings-g1" },
     { label: t("neutral"), action: () => push({ url: "page/gt/neutral/index.page" }), name: "settings-g2" },
     { label: "FORREF " + BUILD_VERSION, kind: "note" },
-  ]);
+  ], { rootMenu: true });
 }
 
 function refreshGate() {

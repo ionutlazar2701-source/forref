@@ -42,7 +42,7 @@ Page({
         () => {
           if (this._opening) return;
           const navigate = () => push({ url: "page/gt/" + route + "/index.page" });
-          if (route === "train" || route === "select") beginLoading(this, m, t(labelKey), navigate);
+          if (route === "train" || route === "select") beginLoading(this, m, route === "train", navigate);
           else navigate();
         }, color);
     }

@@ -352,6 +352,40 @@ export function retainTrainingDelivery(result) {
       receiptText({ executionId, hashes: result.hashes }), receiptLimit));
 }
 
+// This approval is local to the confirmation screen. It is never a Sync
+// receipt. Only the exact unfinished execution and track may be discarded.
+export function unfinishedSnapshot(expected) {
+  const id = expected?.executionId;
+  if (!UUID.test(id) || expected.end || expected.pauses[expected.pauses.length - 1]?.resumedAtUtc === null ||
+      readTrainingReceipt(id).status !== "absent" ||
+      readTrainingReceipt(id, RETAINED_RECEIPT_PREFIX).status !== "absent") return null;
+  const [base, track] = resultFiles(id).map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
+  if (base.status !== "read" || (track.status !== "read" && track.status !== "absent")) return null;
+  const current = decodeExecution(id, base.text);
+  if (!current || current.end || trainingHash(current) !== trainingHash(expected)) return null;
+  if (track.status === "read") {
+    try { if (!parseTrack(id, JSON.parse(track.text))) return null; }
+    catch { return null; }
+  }
+  return { execution: digest(base), track: digest(track) };
+}
+
+export function discardUnfinishedTraining(expected, approval) {
+  const fresh = approval && unfinishedSnapshot(expected);
+  if (!fresh || fresh.execution !== approval.execution || fresh.track !== approval.track) return false;
+  // Remove the execution last so an interrupted cleanup remains retryable.
+  const [base, track] = resultFiles(expected.executionId);
+  try {
+    for (const [{ path, limit, utf8 }, hash] of [[track, fresh.track], [base, fresh.execution]]) {
+      if (hash === null) continue;
+      if (digest(readExchangeFile(fs, path, limit, utf8)) !== hash) return false;
+      rmSync({ path });
+      if (readExchangeFile(fs, path, limit, utf8).status !== "absent") return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
 export function deleteDeliveredTraining(result) {
   if (retainedTrainingDelivery(result) !== "verified" || !confirmTrainingCleanup(result)) return false;
   removeRetainedReceipt(result.payload.executionId);

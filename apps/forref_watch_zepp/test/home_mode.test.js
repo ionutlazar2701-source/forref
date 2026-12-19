@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import { register } from "node:module";
 import { inside } from "../utils/geometry.js";
 import { ACCENT, CANVAS, TEXT_PRIMARY, TEXT_SECONDARY } from "../utils/theme.js";
-import { emitKey, KEY_BACK, KEY_EVENT_CLICK, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { emitKey, KEY_BACK, KEY_EVENT_CLICK, liveWidgets, pushes, resetWidgets, prop } from "./platform/zos_bundle.js";
 
 register("./platform/zos_hooks.js", import.meta.url);
 let page;
@@ -87,14 +87,18 @@ test("Home shows localized Loading before navigation even without the native tim
   rows[2].click_func();
   rows[1].click_func();
   assert.equal(queued.length, 1);
-  assert.ok(queued[0].delay >= 50 && queued[0].delay < 100);
+  assert.ok(queued[0].delay > 0 && queued[0].delay < 50);
   assert.deepEqual(pushes, []);
-  assert.deepEqual(widgets("text").slice(-2).map(node => node.text), ["SE ÎNCARCĂ", "Arbitrează"]);
+  assert.equal(widgets("text").at(-1).text, "Se încarcă meciul…");
+  assert.equal(widgets("view-container")[0].y, 64);
+  assert.equal(widgets("fill")[0].y, 64);
+  assert.equal(widgets("image")[0].y + 64, 184);
   page.onHide();
   queued[0].run();
   assert.deepEqual(pushes, []);
   assert.equal(widgets("view-container").length, 0);
   rows[1].click_func();
+  assert.deepEqual(widgets("text").slice(-2).map(node => node.text), ["Se încarcă", "antrenamentul…"]);
   queued[1].run();
   queued[1].run();
   assert.deepEqual(pushes, [{ url: "page/gt/train/index.page" }]);
@@ -111,12 +115,41 @@ test("round Home centers the same destinations and keeps targets out of the curv
   const rows = widgets("button");
   rows[2].click_func();
   const panel = liveWidgets().find(node => node.type === "view-container");
-  assert.equal(panel.children[1].props.text, "LOADING");
-  for (const { props } of panel.children.slice(1)) assert.ok(inside(view, props.x, props.y, props.w, props.h));
+  assert.equal(panel.children[1].props.src, "ui/loading-0.png");
+  assert.equal(panel.children[2].props.text, "Loading match…");
+  assert.equal(panel.children[2].props.y, 239);
+  const dots = panel.children[1].props;
+  assert.deepEqual([dots.x, dots.y, dots.w, dots.h], [205, 199, 70, 14]);
+  const label = panel.children[2].props;
+  assert.ok(inside(view, label.x, label.y, label.w, label.h));
   page.onHide();
   assert.deepEqual(widgets("text").map(({ text }) => text), ["SYNC", "TRAIN", "OFFICIATE", "SETTINGS"]);
   assert.deepEqual(widgets("text").map(({ text_size }) => text_size), [22, 42.5, 42.5, 22]);
   rows.forEach(({ x, y, w, h }) => assert.ok(inside(view, x, y, w, h)));
   assert.deepEqual(widgets("image"), []);
   assert.deepEqual(rows.slice(1).map((row, i) => row.y - rows[i].y - rows[i].h), [3, 0, 3]);
+});
+
+test("Loading uses the three Figma frames and cancels animation on exit", t => {
+  const timers = [];
+  prop.SRC = "src";
+  t.after(() => { delete prop.SRC; });
+  t.mock.method(globalThis, "setTimeout", (run, delay) => timers.push({ run, delay }));
+  t.mock.method(globalThis, "clearTimeout", () => {});
+  const widgets = render(t);
+  widgets("button")[1].click_func();
+  const dots = widgets("image")[0];
+  const label = widgets("text").at(-1);
+  assert.deepEqual([dots.x, dots.y + 64, dots.w, dots.h], [160, 184, 70, 14]);
+  assert.deepEqual([label.text, label.y + 64, label.text_size, label.font],
+    ["Loading workout…", 224, 32, "fonts/inter-semibold.ttf"]);
+  for (const [i, phase] of [0, 1, 2, 0].entries()) {
+    assert.equal(dots.src, "ui/loading-" + phase + ".png");
+    assert.equal(timers[i].delay, 480);
+    if (i < 3) timers[i].run();
+  }
+  page.onHide();
+  timers[3].run();
+  assert.equal(timers.length, 4);
+  assert.equal(widgets("image").length, 0);
 });
