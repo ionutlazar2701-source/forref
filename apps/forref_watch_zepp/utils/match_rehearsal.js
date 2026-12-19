@@ -4,6 +4,7 @@ import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath } from "./installation_continuity.js";
 import { applyIntent, displayText, formatElapsed, freshSession, gateSegment, isRunning, Phase, present, Trust } from "./match_clock.js";
 import { readRehearsalReceipt, rehearsalPrefix, rehearsalStepName as name } from "./rehearsal_archive.js";
+import { readSegment, segmentName, SEGMENT_PREFIX, SEGMENT_SIZE, STEP_LIMIT, storeSegment } from "./rehearsal_segments.js";
 import { validateDiscipline } from "./rehearsal_discipline.js";
 import { MAX_RETURN_STEPS as MAX_STEPS } from "./rehearsal_return_wire.js";
 import { sha256Hex } from "./sha256_hex.js";
@@ -13,8 +14,7 @@ const SCHEMA = "forref.rehearsal-step.v1";
 // Header team and participant IDs each permit up to 768 escaped ASCII bytes.
 const STANDARD_LIMIT = 1280;
 const REPLAY_CACHE_BYTES = 32 * 1024;
-const FILE_LIMIT = 2304;
-const stepLimit = (action) => action === "DISCIPLINE" ? FILE_LIMIT : STANDARD_LIMIT;
+const stepLimit = (action) => action === "DISCIPLINE" ? STEP_LIMIT : STANDARD_LIMIT;
 // A device guard for the rehearsal display, not a Laws of the Game limit.
 export const MAX_ADDED_TIME_MS = 30 * 60 * 1000;
 const EMERGENCY = "EMERGENCY_FINISH";
@@ -131,40 +131,67 @@ function encode(binding, seq, previous, action, at, team, discipline) {
   return body.slice(0, -1) + ',"digest":"' + sha256Hex(body) + '"}';
 }
 
-function enumerate(fs, matchId) {
+function enumerate(fs, matchId, segments) {
   const files = fs.readdirSync({ path: "data://" });
   if (!Array.isArray(files)) return null;
   const selected = [];
+  const prefix = rehearsalPrefix(matchId);
+  const packed = SEGMENT_PREFIX + matchId + ".";
+  let minimum = 0;
   for (const entry of files) {
     if (typeof entry !== "string") return null;
-    const leaf = entry.split("/").pop();
-    if (leaf.startsWith(rehearsalPrefix(matchId))) selected.push(leaf);
+    const leaf = entry.slice(entry.lastIndexOf("/") + 1);
+    if (leaf.startsWith(prefix)) selected.push(leaf);
+    if (leaf.startsWith(packed)) {
+      const end = Number(leaf.slice(packed.length, -4));
+      if (!Number.isInteger(end) || end < SEGMENT_SIZE || end > MAX_STEPS ||
+          end % SEGMENT_SIZE || leaf !== segmentName(matchId, end)) return null;
+      minimum = Math.max(minimum, end);
+      if (segments) segments.add(end);
+    }
   }
-  if (selected.length > MAX_STEPS) return null;
+  if (selected.length < minimum || selected.length > MAX_STEPS) return null;
   return selected.sort();
 }
 
+// A display projection never supplies a record. Freeze nested event,
+// discipline and clock data too, since the view is returned to the UI.
+function freezeProjection(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const key of Object.keys(value)) freezeProjection(value[key]);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 export function createMatchRehearsal({ fs, documents, installation }) {
-  // A bounded memo of byte comparisons. Always re-read and replay every step,
-  // and only reuse hashes when the current bytes and their predecessor match.
+  // One bounded, disposable prefix. Only the screen can skip reductions,
+  // and only after checking every original byte in sequence. Writers and
+  // exports still perform a full synchronous replay against current storage.
   let checked = null;
-  // Only screen reads yield. The writer and exporter still run a complete
-  // synchronous validation against current storage before taking any action.
-  function* replay(matchId, includeSteps = false, archived = false, progressive = false) {
+  function* replay(matchId, { includeSteps, archived, progressive, preGameOnly, rebuild, tail } = {}) {
+    let packed = null;
     try {
       const identity = installation();
       if (!validVisualId(matchId) || !identity?.ok || !validVisualId(identity.id)) return refused("scope");
       const receiptState = readRehearsalReceipt(fs, matchId);
       if (receiptState.status !== (archived ? "verified" : "absent")) return refused("archived");
-      const { header, document, status, phoneInstallationId } = documents.read(identity.id, matchId);
+      const { header, document, status, phoneInstallationId } = preGameOnly
+        ? documents.readCached(identity.id, matchId) : documents.read(identity.id, matchId);
+      if (status === "miss") return refused("defer");
       if (status !== "read" || !header || !hash(document?.documentHash)) return refused("document");
       const binding = { matchId, watchId: identity.id, documentHash: document.documentHash };
       if (progressive) screenMark("match-rehearsal.document");
-      const matches = enumerate(fs, matchId);
+      const segments = progressive && !rebuild ? new Set() : null;
+      const matches = enumerate(fs, matchId, segments);
       if (progressive) screenMark("match-rehearsal.directory");
       if (!matches) return refused("storage");
-      const scope = matchId + ":" + identity.id + ":" + binding.documentHash;
-      const cached = checked?.scope === scope ? checked.entries : [];
+      if (preGameOnly && matches.length) return refused("defer");
+      const scope = matchId + ":" + identity.id + ":" + phoneInstallationId + ":" + binding.documentHash;
+      const memo = checked?.scope === scope ? checked : null;
+      const cached = memo ? memo.entries : [];
+      const reuse = progressive && !rebuild && memo?.projection && matches.length >= cached.length;
+      let prefix = null;
       const entries = [];
       let resumed = false;
       let memoBytes = 0;
@@ -178,19 +205,44 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       for (let index = 0; index < matches.length; index++) {
         const seq = index + 1;
         if (matches[index] !== name(matchId, seq)) return refused("storage");
-        const raw = readExchangeFile(fs, durablePath(matches[index]), FILE_LIMIT);
+        const slot = index % SEGMENT_SIZE;
+        if (slot === 0) {
+          const end = index + SEGMENT_SIZE;
+          packed = segments?.has(end) ? readSegment(fs, matchId, end) : null;
+          if (packed) screenMark("match-rehearsal.segment");
+        }
+        // Never synthesize the anchor, and require every original name.
+        const raw = packed && slot < packed.length ? { status: "read", text: packed[slot] } :
+          readExchangeFile(fs, durablePath(matches[index]), STEP_LIMIT);
         if (raw.status !== "read") return refused("storage");
-        const step = JSON.parse(raw.text);
-        current = reduce(current, step, header, true);
-        if (!current || raw.text.length > stepLimit(step.action)) return refused("storage");
+        if (tail && index > matches.length - SEGMENT_SIZE) tail.push(raw.text);
         let entry = cached[index];
-        if (entry?.before !== previous || entry?.text !== raw.text) {
-          const discipline = step.action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
-          if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team, discipline)) return refused("storage");
-          entry = { before: previous, text: raw.text, head: sha256Hex(raw.text) };
+        const same = entry && entry.before === previous && entry.text === raw.text;
+        if (reuse && index < cached.length) {
+          if (!same) {
+            // Restart once without the projection. A replaced prefix must
+            // pass the full decoder and hash chain, even at the same size.
+            return yield* replay(matchId, { archived, progressive, rebuild: true });
+          }
+          if (seq === cached.length) {
+            current = memo.projection;
+            screenMark("match-rehearsal.prefix");
+          }
+        } else {
+          const step = JSON.parse(raw.text);
+          current = reduce(current, step, header, true);
+          if (!current || raw.text.length > stepLimit(step.action)) return refused(packed ? "segment" : "storage");
+          if (!same) {
+            const discipline = step.action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
+            if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team, discipline)) return refused(packed ? "segment" : "storage");
+            entry = { before: previous, text: raw.text, head: sha256Hex(raw.text) };
+          }
         }
         memoBytes += raw.text.length;
-        if (memoBytes <= REPLAY_CACHE_BYTES) entries.push(entry);
+        if (memoBytes <= REPLAY_CACHE_BYTES) {
+          entries.push(entry);
+          prefix = current;
+        }
         previous = entry.head;
         if (steps) steps.push(raw.text);
         if (progressive && index + 1 < matches.length) {
@@ -218,18 +270,27 @@ export function createMatchRehearsal({ fs, documents, installation }) {
             receipt.phoneInstallationId !== phoneInstallationId) return refused("archived");
       }
       if (progressive) screenMark("match-rehearsal.replayed");
-      checked = { scope, entries };
+      checked = { scope, entries, memoBytes, projection: progressive ? freezeProjection(prefix) : null };
       return { ...good(current, previous, matches.length), binding, header, phoneInstallationId, steps };
     } catch {
-      return refused("storage");
+      return refused(packed ? "segment" : "storage");
     }
   }
-  function load(matchId, includeSteps, archived) {
-    const result = replay(matchId, includeSteps, archived).next();
+  function* display(matchId, archived = false) {
+    const result = yield* replay(matchId, { progressive: true, archived });
+    if (result.reason !== "segment") return result;
+    // A bad cache cannot block good originals or supply a partial score.
+    return yield* replay(matchId, { progressive: true, archived, rebuild: true });
+  }
+  function load(matchId, includeSteps, archived, tail) {
+    const result = replay(matchId, { includeSteps, archived, tail }).next();
     return result.done ? result.value : refused("storage");
   }
   return {
-    display: (matchId, archived = false) => replay(matchId, false, archived, true),
+    // After the tap has yielded, an unchanged document with no history
+    // can finish in the first frame. Never hash a roster or replay here.
+    preGame: (matchId) => replay(matchId, { progressive: true, preGameOnly: true }).next().value,
+    display,
     load: (matchId, includeSteps) => load(matchId, includeSteps),
     inspectArchived: (matchId) => load(matchId, false, true),
     exportFinished(matchId) {
@@ -239,7 +300,8 @@ export function createMatchRehearsal({ fs, documents, installation }) {
         documentHash: actual.binding.documentHash, count: actual.seq, head: actual.key, steps: actual.steps };
     },
     perform(matchId, expected, action, at, team = null, discipline) {
-      const actual = load(matchId);
+      const tail = expected?.seq % SEGMENT_SIZE === SEGMENT_SIZE - 1 ? [] : null;
+      const actual = load(matchId, false, false, tail);
       if (!actual.ok) return actual;
       if (actual.seq !== expected?.seq || actual.key !== expected?.key ||
           expected.binding?.matchId !== matchId) return refused("stale");
@@ -254,7 +316,15 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       const encoded = encode(actual.binding, seq, actual.key, action, at, team, normalized);
       if (readExchangeFile(fs, path, stepLimit(action)).status !== "absent" ||
           !writeExchangeFile(fs, path, encoded, stepLimit(action))) return refused("storage");
-      return { ...actual, ...good(current, sha256Hex(encoded), seq) };
+      const head = sha256Hex(encoded);
+      if (tail) storeSegment(fs, matchId, seq, tail);
+      // Reuse the hash of the exact read-back on the next replay. Do not
+      // build or freeze a display snapshot on the live write path.
+      if (checked.memoBytes + encoded.length <= REPLAY_CACHE_BYTES) {
+        checked.entries.push({ before: actual.key, text: encoded, head });
+        checked.memoBytes += encoded.length;
+      }
+      return { ...actual, ...good(current, head, seq) };
     },
   };
 }

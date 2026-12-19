@@ -22,7 +22,8 @@ const t0 = 1700000000000;
 const systemLog = console.log;
 console.log = () => {};
 Date.now = () => t0 + 30 * 60000;
-globalThis.getApp = () => ({ globalData: {} });
+const app = { globalData: {} };
+globalThis.getApp = () => app;
 fs.writeFileSync({ path: "data://forref_watch_installation_v1.txt", data: watch });
 for (let i = 1; i <= 20; i++) {
   const matchId = id(i);

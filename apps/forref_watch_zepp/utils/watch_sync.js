@@ -1,3 +1,4 @@
+import { indexSegments, SEGMENT_PREFIX } from "./rehearsal_segments.js";
 import { createControlledDocumentFetch } from "./controlled_document_fetch.js";
 import { createDeviceAssociation } from "./device_association.js";
 import { readDurableInstallation } from "./installation_continuity.js";
@@ -18,7 +19,7 @@ export function sameSyncPeer(left, right) {
 export function createWatchSync(fs) {
   const installation = () => readDurableInstallation(fs);
   const associations = createDeviceAssociation(fs);
-  const documents = createReceivedMatchDocuments(fs);
+  const documents = createReceivedMatchDocuments(fs, { indexOnSync: true });
   const rehearsals = createMatchRehearsal({ fs, documents, installation });
   function association(watchId) {
     const identity = installation();
@@ -61,6 +62,9 @@ export function createWatchSync(fs) {
       const withSteps = new Set();
       for (const name of ids ? names : []) {
         const leaf = name.split("/").pop();
+        if (leaf.startsWith(SEGMENT_PREFIX)) {
+          withSteps.add(leaf.slice(SEGMENT_PREFIX.length).split(".")[0]);
+        }
         if (leaf.startsWith(REHEARSAL_PREFIX)) withSteps.add(leaf.slice(REHEARSAL_PREFIX.length).split(".")[0]);
       }
       let ok = ids != null;
@@ -76,6 +80,7 @@ export function createWatchSync(fs) {
         }
         const actual = rehearsals.load(id, true);
         if (!actual.ok) { ok = false; continue; }
+        indexSegments(fs, id, actual.steps);
         if (!actual.current.finished) continue;
         const info = {
           matchId: id, watchInstallationId: actual.binding.watchId, phoneInstallationId: actual.phoneInstallationId,

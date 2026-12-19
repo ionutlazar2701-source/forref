@@ -6,6 +6,8 @@ import { createInterface } from "node:readline";
 import { createControlledDocumentFetch } from "../utils/controlled_document_fetch.js";
 import { checkDevice, connectDevice, createDeviceAssociation } from "../utils/device_association.js";
 import { nextLinkVisit, requestWithLinkRecovery } from "../utils/device_messaging.js";
+import { matchIndexName, readIndexRow } from "../utils/match_index.js";
+import { segmentName } from "../utils/rehearsal_segments.js";
 import { createMatchRehearsal } from "../utils/match_rehearsal.js";
 import { dispatchSideRequest, newProvisionRequestId } from "../utils/provision_bridge.js";
 import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } from "../utils/rehearsal_archive.js";
@@ -31,6 +33,7 @@ if (endpoint === "offline") {
   assert.deepEqual(received.ids(), [matchIdOnRestart]);
   const result = received.read(watchId, matchIdOnRestart);
   assert.equal(result.document.documentHash, hashOnRestart);
+  assert.equal(readIndexRow(fs, watchId, matchIdOnRestart).documentHash, hashOnRestart);
   assert.match(result.header.homeName, /Știința/);
   assert.equal(createDeviceAssociation(fs).read(watchId).status, mode === "keep" ? "paired" : "revoked");
   console.log("VERIFIED: fresh Watch JS process opened the exact stored draft offline");
@@ -68,6 +71,14 @@ if (endpoint === "offline") {
   };
   const rehearsal = createMatchRehearsal({ fs, documents, installation: () => ({ ok: true, id: watchId }) });
   const info = rehearsal.exportFinished(matchIdOnRestart);
+  if (mode !== "revoke") {
+    const display = rehearsal.display(matchIdOnRestart);
+    let frame = display.next();
+    while (!frame.done) frame = display.next(true);
+    assert.ok(frame.value.ok && frame.value.current.finished);
+    assert.ok(host.existsSync(join(directory, segmentName(matchIdOnRestart, 8))));
+    assert.equal(frame.value.key, info.head);
+  }
   const base = { fs, documents, association, allocate: newProvisionRequestId, isCurrent: () => true, request };
   const direct = (changes) => request({ method: REHEARSAL_RETURN, route: "rehearsal", protocolVersion: 1, params: {
     ...association(), requestId: newProvisionRequestId(), matchId: matchIdOnRestart,
@@ -125,6 +136,8 @@ if (endpoint === "offline") {
     assert.equal(await removeRehearsalFromWatch({ ...base, fs: unreliable, receipt }), false);
     assert.equal(documents.read(watchId, matchIdOnRestart).status, "read");
     assert.equal(await removeRehearsalFromWatch({ ...base, receipt }), true);
+    assert.ok(!host.existsSync(join(directory, matchIndexName(matchIdOnRestart))));
+    for (const end of [8, 16, 24]) assert.ok(!host.existsSync(join(directory, segmentName(matchIdOnRestart, end))));
     assert.equal(documents.read(watchId, matchIdOnRestart).status, "absent");
     assert.equal(readRehearsalReceipt(fs, matchIdOnRestart).status, "verified");
     assert.equal(documents.retain({ ...receipt, document: copied }), false);
@@ -213,7 +226,7 @@ if (endpoint === "offline") {
     const listed = await client.list(documentOptions);
     assert.equal(listed.ok, true, JSON.stringify(listed));
     const [{ matchId }] = listed.catalogue.matches;
-    const copied = createReceivedMatchDocuments(fs);
+    const copied = createReceivedMatchDocuments(fs, { indexOnSync: true });
     let first;
     for (let i = 0; i < 2; i++) {
       const received = await client.fetch({ ...documentOptions, matchId, offers: listed.catalogue });

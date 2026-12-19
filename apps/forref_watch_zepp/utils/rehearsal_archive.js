@@ -1,3 +1,5 @@
+import { matchIndexName } from "./match_index.js";
+import { segmentName, SEGMENT_SIZE } from "./rehearsal_segments.js";
 import { presentationName, readMatchPresentation } from "./match_presentation.js";
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath, RECEIVED_DOCUMENT_PREFIX } from "./installation_continuity.js";
@@ -5,7 +7,8 @@ import { MAX_RETURN_BATCH, MAX_RETURN_STEPS, REHEARSAL_RETURN, rehearsalDigest, 
 import { sha256Hex } from "./sha256_hex.js";
 import { validVisualId } from "./visual_pair_wire.js";
 
-const marker = (id) => durablePath("forref_rehearsal_receipt_v1." + id + ".json");
+export const receiptName = id => "forref_rehearsal_receipt_v1." + id + ".json";
+const marker = id => durablePath(receiptName(id));
 const limit = 640;
 export const REHEARSAL_PREFIX = "forref_rehearsal_v1.";
 export const rehearsalPrefix = (id) => REHEARSAL_PREFIX + id + ".";
@@ -127,6 +130,17 @@ export async function removeRehearsalFromWatch({ fs, documents, receipt, ...exch
     if (before.status !== "read" || before.text !== reads[i].text) return false;
     fs.rmSync({ path });
     if (readExchangeFile(fs, path, 2304).status !== "absent") return false;
+  }
+  // Remove derived copies only inside confirmed cleanup. A failed
+  // removal keeps the document reachable for a retry.
+  const caches = [matchIndexName(matchId)];
+  for (let end = SEGMENT_SIZE; end <= count; end += SEGMENT_SIZE) caches.push(segmentName(matchId, end));
+  const listed = new Set(files.map(file => file.split("/").pop()));
+  for (const file of caches) {
+    if (!listed.has(file)) continue;
+    const path = durablePath(file);
+    fs.rmSync({ path });
+    if (readExchangeFile(fs, path, 1).status !== "absent") return false;
   }
   const beforeRemoval = documents.read(watchInstallationId, matchId);
   if (beforeRemoval.status !== "read" || beforeRemoval.document.canonical !== stored.document.canonical ||

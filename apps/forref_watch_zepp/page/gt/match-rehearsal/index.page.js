@@ -9,7 +9,8 @@ import { clear, logDevice, scrollList, setWidgetText, stack } from "../../../uti
 import { createDeviceAssociation } from "../../../utils/device_association";
 import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { readDurableInstallation } from "../../../utils/installation_continuity";
-import { recallMatchList } from "../../../utils/match_list_view";
+import { indexRow, storeIndexRow } from "../../../utils/match_index";
+import { takeSelection } from "../../../utils/match_list_view";
 import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
 import { formatTelemetryLine, gpsStatusKey, hrStatusKey, noteClockCommit, pulseTelemetry } from "../../../utils/telemetry";
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
@@ -332,21 +333,50 @@ Page({
     this.warmupElapsed = 0;
     const opening = this.opening = {};
     clear();
-    const preview = recallMatchList()?.received.matches.find((row) => row.matchId === this.matchId);
-    const rows = preview ? [{ label: preview.homeName + " – " + preview.awayName, fitText: true }] : [];
-    stack(this.metrics, t("rehearsalTitle"), [...rows, { label: t("listLoading") }]);
-    this.exit = () => { this.release(); back(); };
-    screenMark("match-rehearsal.preview");
+    const preview = takeSelection(this.matchId);
     const current = () => this.opening === opening;
     const ready = (view, archived) => {
+      const loaded = view.ok ? view : archived;
+      // A stale row cannot route a tap to another configuration or issuer.
+      if (preview?.documentHash && loaded?.ok && (
+        preview.documentHash !== loaded.binding.documentHash || preview.watchId !== loaded.binding.watchId ||
+        preview.phoneInstallationId !== loaded.phoneInstallationId || preview.homeName !== loaded.header.homeName ||
+        preview.awayName !== loaded.header.awayName || preview.halfDurationMs !== loaded.header.halfDurationMs ||
+        preview.assignmentHash !== loaded.header.contentHash)) {
+        storeIndexRow(fs, indexRow(loaded.binding.watchId, this.matchId, {
+          header: loaded.header, document: loaded.binding, phoneInstallationId: loaded.phoneInstallationId,
+        }));
+        view = { ok: false, reason: "stale-index" };
+        archived = null;
+      }
       this.opening = null;
       this.archived = archived;
       this.view = view;
-      this.presentation = view.ok ? readMatchPresentation(fs, this.matchId, view.header.contentHash) : null;
+      // Reuse the already verified display metadata only on the originating
+      // tap and only after checking the exact configuration above.
+      this.presentation = null;
+      if (view.ok) {
+        const kit = preview?.presentation;
+        this.presentation = preview?.documentHash && (kit === null ||
+          (kit?.matchId === this.matchId && kit.assignmentHash === view.header.contentHash))
+          ? kit : readMatchPresentation(fs, this.matchId, view.header.contentHash);
+      }
+      screenMark("match-rehearsal.presentation");
       if (view.ok) this.updatePeriodAlert(view.current, Date.now(), false);
       this.paint();
       screenMark(view.ok || archived?.ok ? "match-rehearsal.ready" : "match-rehearsal.blocked");
     };
+    if (preview?.unstarted && documents.hasRecent(this.matchId)) {
+      const view = rehearsal.preGame(this.matchId);
+      if (view.reason !== "defer" && view.reason !== "archived") {
+        if (view.ok) screenMark("match-rehearsal.pregame");
+        return ready(view, null);
+      }
+    }
+    const rows = preview ? [{ label: preview.homeName + " – " + preview.awayName, fitText: true }] : [];
+    stack(this.metrics, t("rehearsalTitle"), [...rows, { label: t("listLoading") }]);
+    this.exit = () => { this.release(); back(); };
+    screenMark("match-rehearsal.preview");
     afterPaint(() => {
       if (!current()) return;
       readInSlices(rehearsal.display(this.matchId), current, (view) => {
@@ -634,7 +664,7 @@ Page({
     }
     // The local receipt outlives removal, including a partially removed
     // rehearsal whose action chain can no longer be replayed.
-    if (!shown?.ok || shown.current.finished) {
+    if (shown?.reason !== "stale-index" && (!shown?.ok || shown.current.finished)) {
       const { receipt } = readRehearsalReceipt(fs, this.matchId);
       if (receipt) return this.paintReceipt(receipt, warning, exit);
     }

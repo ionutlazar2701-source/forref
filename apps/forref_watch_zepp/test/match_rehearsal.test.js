@@ -7,6 +7,8 @@ import { createDeviceAssociation } from "../utils/device_association.js";
 import { durablePath, PAIR_VISUAL_STAGE_FILE, readDurableInstallation } from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
+import { matchIndexName, readIndexRow, storeIndexRow } from "../utils/match_index.js";
+import { segmentName, SEGMENT_SIZE } from "../utils/rehearsal_segments.js";
 import { storeMatchPresentation } from "../utils/match_presentation.js";
 import { createMatchRehearsal, rehearsalBreakFace, rehearsalFace } from "../utils/match_rehearsal.js";
 import { installMatchTelemetry } from "../utils/telemetry.js";
@@ -991,6 +993,7 @@ test("the Home sync page sends finished match and training results and receives 
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(labels().includes("Sync complete"), labels().join(" | "));
   assert.equal(methods.length, 7);
+  assert.equal(readIndexRow(fs, watch, incoming).documentHash, document.documentHash);
   assert.equal(docs.read(watch, incoming).status, "read");
   assert.ok(store().inspectArchived(id).current.finished);
   assert.equal(trainingPlan(plan.planId).name, plan.name);
@@ -1185,4 +1188,256 @@ test("sync groups unstarted journals and checks cancellation before the next sta
   const cancelled = await sync.run({ ...options, isCurrent: () => current, progress: () => { current = false; } });
   assert.equal(cancelled.ok, false);
   assert.equal(requests.length, 2);
+});
+
+test("the first verified rows open directly after navigation even after a long list scan", async (t) => {
+  const matchId = start();
+  const second = received("b");
+  const assignmentHash = docs.read(watch, matchId).header.contentHash;
+  assert.ok(storeMatchPresentation(fs, matchId, assignmentHash, {
+    matchId, assignmentHash, home: { abbreviation: "HOM", primary: "FA0000" },
+    away: { abbreviation: "AWY" }, kickoffMinutes: 0,
+  }));
+  for (const digit of "cdef") received(digit);
+  const [select, match] = (await loadPages()).map(spec => Object.create(spec));
+  t.after(() => {
+    match.onDestroy();
+    select.onDestroy();
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  select.onInit();
+  select.build();
+  assert.equal(docs.readCached(watch, second).status, "read");
+  globalThis.forrefDeferTimers = true;
+  const scans = fs.directoryReadCount();
+  const writes = fs.fileWriteCount();
+  select.openReceived(matchId);
+  assert.equal(fs.directoryReadCount(), scans);
+  globalThis.forrefDeferredTimer();
+  globalThis.forrefDeferredTimer = null;
+  select.onHide();
+  match.onInit(pushes.at(-1).params);
+  match.build();
+  assert.equal(globalThis.forrefDeferredTimer, null);
+  assert.equal(match.view.seq, 0);
+  assert.equal(match.presentation.home.abbreviation, "HOM");
+  assert.equal(match.presentation.kickoffMinutes, 0);
+  assert.equal(match.view.ok, true);
+  assert.ok(labels().includes("KICK-OFF"));
+  assert.equal(fs.directoryReadCount(), scans + 1);
+  assert.equal(fs.fileWriteCount(), writes);
+});
+
+test("a list hint never overrides new history, an archive marker, identity or mismatched bytes", () => {
+  const id = start();
+  const s = store();
+  const path = durablePath("forref_received_document_v1." + id + ".json");
+  const raw = fs.platformFile(path);
+  const fresh = s.preGame(id);
+  assert.equal(fresh.ok, true, "Sync read-back populated the bounded memo");
+  write(path, raw.replace("Oaspe", "Xaspe"));
+  assert.equal(s.preGame(id).reason, "defer");
+  assert.equal(s.load(id).ok, false);
+  write(path, raw);
+  write(durablePath(INSTALLATION_FILE), phone);
+  assert.equal(s.preGame(id).ok, false);
+  write(durablePath(INSTALLATION_FILE), watch);
+  const receipt = durablePath("forref_rehearsal_receipt_v1." + id + ".json");
+  write(receipt, "{");
+  assert.equal(s.preGame(id).reason, "archived");
+  fs.rmSync({ path: receipt });
+  assert.ok(s.perform(id, fresh, "SELECT_KICKOFF", t0, awayTeamId).ok);
+  assert.equal(s.preGame(id).reason, "defer");
+  assert.equal(s.load(id).current.kickoffTeamId, awayTeamId);
+  write(file(id, 3), "corrupt");
+  fs.rmSync({ path: file(id, 1) });
+  assert.equal(s.preGame(id).reason, "defer", "even an orphan step blocks a new game");
+  assert.equal(s.load(id).reason, "storage");
+});
+
+test("display reuses only an exact frozen prefix, then projects new steps and rejects changed bytes", () => {
+  const id = start();
+  const writer = store();
+  const reader = store();
+  const display = () => {
+    const run = reader.display(id);
+    let next = run.next();
+    while (!next.done) next = run.next(true);
+    return next.value;
+  };
+  let view = writer.perform(id, writer.load(id), "SELECT_KICKOFF", t0, homeTeamId);
+  view = writer.perform(id, view, "START_GAME", t0 + 1);
+  view = writer.perform(id, view, "GOAL", t0 + 2, homeTeamId);
+  const first = display();
+  assert.deepEqual(first, view);
+  assert.throws(() => { first.current.events[0].teamId = awayTeamId; });
+  assert.throws(() => { first.current.clock.journal[0].seq = 4; });
+  assert.equal(display().current, first.current);
+  view = writer.perform(id, view, "GOAL", t0 + 3, awayTeamId);
+  assert.deepEqual(display(), view);
+  assert.equal(first.current.away, 0);
+  const path = file(id, 2);
+  const raw = fs.platformFile(path);
+  const changed = raw.replace(String(t0 + 1), String(t0 + 2));
+  assert.notEqual(raw, changed);
+  assert.equal(raw.length, changed.length);
+  write(path, changed);
+  assert.equal(display().reason, "storage");
+  assert.equal(reader.perform(id, view, "GOAL", t0 + 4, homeTeamId).reason, "storage");
+  assert.equal(fs.platformFile(file(id, 5)), null);
+  write(path, raw);
+  assert.deepEqual(display(), view);
+});
+
+test("the list backfills old documents and reads a small row without opening the roster", () => {
+  start();
+  const id = received("c", 30, "Brașov", "Sibiu", [player("p1", homeTeamId, "Private Player")]);
+  const name = matchIndexName(id);
+  const files = new Set([name]);
+  const original = docs.readForList(watch, id, 0, new Set());
+  const raw = fs.platformFile(durablePath(name));
+  assert.ok(raw && !raw.includes("Private Player") && !raw.includes("participants"));
+  assert.equal(readIndexRow(fs, phone, id), null);
+  const reads = [];
+  const indexed = createReceivedMatchDocuments({ ...fs, readFileSync(request) {
+    reads.push(request.path);
+    return fs.readFileSync(request);
+  } });
+  assert.deepEqual(indexed.readForList(watch, id, 0, files), original);
+  assert.deepEqual(reads, [durablePath(name)]);
+  write(durablePath(name), raw.slice(0, -5));
+  assert.deepEqual(indexed.readForList(watch, id, 0, files), original);
+  assert.equal(fs.platformFile(durablePath(name)), raw);
+  fs.rmSync({ path: durablePath("forref_received_document_v1." + id + ".json") });
+  assert.ok(!docs.ids().includes(id), "an orphan index is never a match");
+  assert.equal(store().load(id).ok, false);
+});
+
+test("a stale list row cannot enable controls and is repaired from the selected document", async (t) => {
+  const id = start();
+  const original = docs.readForList(watch, id, 0, new Set());
+  assert.ok(storeIndexRow(fs, { ...original, homeName: "Wrong team" }));
+  const [list, page] = (await loadPages()).map(spec => Object.create(spec));
+  t.after(() => { page.onDestroy(); list.onDestroy(); });
+  list.onInit();
+  list.build();
+  list.openReceived(id);
+  page.onInit(pushes.at(-1).params);
+  page.build();
+  assert.equal(page.view.reason, "stale-index");
+  assert.ok(!labels().includes("KICK-OFF"));
+  assert.deepEqual(readIndexRow(fs, watch, id), original);
+  assert.equal(store().load(id).seq, 0);
+});
+
+function journal(id, length, writer = store()) {
+  let view = writer.perform(id, writer.load(id), "SELECT_KICKOFF", t0, homeTeamId);
+  view = writer.perform(id, view, "START_GAME", t0 + 1);
+  while (view.ok && view.seq < length) {
+    view = writer.perform(id, view, "GOAL", t0 + view.seq, view.seq % 2 ? homeTeamId : awayTeamId);
+  }
+  assert.ok(view.ok);
+  return view;
+}
+
+function readScreen(reader, id) {
+  const it = reader.display(id);
+  let result = it.next();
+  while (!result.done) result = it.next(true);
+  return result.value;
+}
+
+test("26 steps use three anchored segments and a two-step tail, with full replay on writes", () => {
+  const id = start();
+  const view = journal(id, 26);
+  const reads = [];
+  const reader = store({ ...fs, readFileSync(request) {
+    if (request.path.includes("forref_rehearsal_v1")) reads.push(request.path);
+    return fs.readFileSync(request);
+  } });
+  assert.deepEqual(readScreen(reader, id), view);
+  assert.deepEqual(reads, [8, 16, 24].flatMap(n => [durablePath(segmentName(id, n)), file(id, n)])
+    .concat([file(id, 25), file(id, 26)]));
+  reads.length = 0;
+  assert.ok(reader.perform(id, view, "GOAL", t0 + 26, homeTeamId).ok);
+  assert.deepEqual(reads.slice(0, 26), Array.from({ length: 26 }, (_, i) => file(id, i + 1)));
+  assert.equal(readScreen(reader, id).current.home, 13);
+});
+
+test("torn segment, altered segment, old journal and a failed cache write all recover from originals", () => {
+  const id = start();
+  const path = durablePath(segmentName(id, SEGMENT_SIZE));
+  const view = journal(id, SEGMENT_SIZE);
+  const raw = fs.platformFile(path);
+  const changed = raw.replace(String(t0), String(t0 + 1));
+  assert.notEqual(changed, raw);
+  for (const partial of ["", raw.slice(0, 10), raw.slice(0, -1), changed, raw + "\nextra"]) {
+    write(path, partial);
+    assert.deepEqual(readScreen(store(), id), view);
+  }
+  fs.rmSync({ path });
+  assert.deepEqual(readScreen(store(), id), view);
+  const other = received("f");
+  const failed = store({ ...fs, writeFileSync(request) {
+    if (request.path === durablePath(segmentName(other, SEGMENT_SIZE))) throw Error("full");
+    fs.writeFileSync(request);
+  } });
+  const result = journal(other, SEGMENT_SIZE, failed);
+  assert.deepEqual(readScreen(store(), other), result);
+  write(durablePath(segmentName(other, SEGMENT_SIZE)), raw);
+  assert.deepEqual(readScreen(store(), other), result, "another match's cache cannot supply events");
+});
+
+test("an anchor or sequence gap cannot be masked by a segment, even on a warm reopen", () => {
+  const id = start();
+  const view = journal(id, SEGMENT_SIZE);
+  const reader = store();
+  assert.deepEqual(readScreen(reader, id), view);
+  const anchor = file(id, SEGMENT_SIZE);
+  const raw = fs.platformFile(anchor);
+  write(anchor, raw.slice(0, -1));
+  assert.equal(readScreen(reader, id).ok, false);
+  write(anchor, raw);
+  const earlier = file(id, 3);
+  const original = fs.platformFile(earlier);
+  write(earlier, original.slice(0, -1));
+  assert.equal(reader.perform(id, view, "EMERGENCY_FINISH", null).reason, "storage");
+  assert.equal(reader.exportFinished(id), null);
+  fs.rmSync({ path: earlier });
+  assert.equal(readScreen(reader, id).ok, false);
+  for (let seq = 1; seq <= SEGMENT_SIZE; seq++) fs.rmSync({ path: file(id, seq) });
+  assert.equal(reader.preGame(id).ok, false);
+  assert.equal(readScreen(reader, id).ok, false);
+});
+
+test("Sync repairs a torn segment on an unfinished legacy copy without exporting or rewriting steps", async () => {
+  const { createWatchSync } = await import("../utils/watch_sync.js");
+  const id = start();
+  const view = journal(id, 17);
+  const a = durablePath(segmentName(id, 8));
+  const b = durablePath(segmentName(id, 16));
+  const exact = [fs.platformFile(a), fs.platformFile(b)];
+  const steps = store().load(id, true).steps;
+  fs.rmSync({ path: a });
+  write(b, "{");
+  const sessionId = "99999999-9999-4999-8999-999999999999";
+  assert.ok(createDeviceAssociation(fs).commit(watch, { sessionId, phoneInstallationId: phone, watchInstallationId: watch }));
+  const sync = createWatchSync(fs);
+  const { peer } = sync.association();
+  const requests = [];
+  const outcome = await sync.run({
+    peer, allocate: () => sessionId, isCurrent: () => true,
+    request: async ({ method, params }) => {
+      requests.push(method);
+      if (method.includes("CONFIGURATION_LIST")) return { ...params, ok: true, disposition: "prepared", matches: [] };
+      if (method.includes("TRAINING_PULL")) return { ok: true, requestId: params.requestId, plans: [], hashes: [], remaining: 0 };
+      throw Error(method);
+    },
+  });
+  assert.ok(outcome.ok);
+  assert.equal(requests.length, 2);
+  assert.deepEqual([fs.platformFile(a), fs.platformFile(b)], exact);
+  assert.deepEqual(store().load(id, true).steps, steps);
+  assert.deepEqual(readScreen(store(), id), view);
 });
