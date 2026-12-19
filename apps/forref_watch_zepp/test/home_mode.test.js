@@ -62,6 +62,8 @@ test("Bip 6 paints four rows in the chosen order and each full touch target open
     for (const [tapX, tapY] of [[x, y], [x + w / 2, y + h / 2], [x + w - 1, y + h - 1]]) {
       tap(tapX, tapY);
       assert.deepEqual(pushes.splice(0), [{ url: targets[i] }]);
+      page.onHide(); // Simulate leaving Home before testing the next touch.
+      assert.equal(widgets("view-container").length, 0);
     }
   });
   assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), false);
@@ -75,6 +77,29 @@ test("Bip 6 paints four rows in the chosen order and each full touch target open
   assert.equal(liveWidgets().length, count, "returning home does not stack input widgets");
 });
 
+test("Home shows localized Loading before navigation even without the native timer", (t) => {
+  const widgets = render(t, { locale: "ro-RO" });
+  globalThis.forrefTimerUnavailable = true;
+  t.after(() => { delete globalThis.forrefTimerUnavailable; page.onDestroy(); });
+  const queued = [];
+  t.mock.method(globalThis, "setTimeout", (run, delay) => queued.push({ run, delay }));
+  const rows = widgets("button");
+  rows[2].click_func();
+  rows[1].click_func();
+  assert.equal(queued.length, 1);
+  assert.ok(queued[0].delay >= 50 && queued[0].delay < 100);
+  assert.deepEqual(pushes, []);
+  assert.deepEqual(widgets("text").slice(-2).map(node => node.text), ["SE ÎNCARCĂ", "Arbitrează"]);
+  page.onHide();
+  queued[0].run();
+  assert.deepEqual(pushes, []);
+  assert.equal(widgets("view-container").length, 0);
+  rows[1].click_func();
+  queued[1].run();
+  queued[1].run();
+  assert.deepEqual(pushes, [{ url: "page/gt/train/index.page" }]);
+});
+
 test("rectangular home has Romanian labels", (t) => {
   const widgets = render(t, { locale: "ro-RO" });
   assert.deepEqual(widgets("text").map(({ text }) => text), ["SYNC", "ANTRENAMENT", "ARBITREAZĂ", "SETĂRI"]);
@@ -84,6 +109,11 @@ test("round Home centers the same destinations and keeps targets out of the curv
   const view = { width: 480, height: 480, screenShape: 1, round: true };
   const widgets = render(t, { device: view });
   const rows = widgets("button");
+  rows[2].click_func();
+  const panel = liveWidgets().find(node => node.type === "view-container");
+  assert.equal(panel.children[1].props.text, "LOADING");
+  for (const { props } of panel.children.slice(1)) assert.ok(inside(view, props.x, props.y, props.w, props.h));
+  page.onHide();
   assert.deepEqual(widgets("text").map(({ text }) => text), ["SYNC", "TRAIN", "OFFICIATE", "SETTINGS"]);
   assert.deepEqual(widgets("text").map(({ text_size }) => text_size), [22, 42.5, 42.5, 22]);
   rows.forEach(({ x, y, w, h }) => assert.ok(inside(view, x, y, w, h)));

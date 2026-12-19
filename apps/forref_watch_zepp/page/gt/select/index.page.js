@@ -1,5 +1,6 @@
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
+import { beginLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
@@ -74,7 +75,8 @@ Page({
   },
   onHide() {
     this._hidden = true;
-    this._opening = this._loadQueued = null;
+    dismissLoading(this);
+    this._loadQueued = null;
   },
   onDestroy() { this.onHide(); this._closed = true; },
   onShow() {
@@ -211,23 +213,24 @@ Page({
     screenMark("officiate.tap");
     const entry = recallMatchList()?.received.matches.find((item) => item.matchId === matchId);
     this._loadQueued = null;
-    const ticket = this._opening = {};
-    if (entry) setWidgetText(this._heading, entry.homeName + " – " + entry.awayName);
-    screenMark("officiate.label");
-    afterPaint(() => {
-      if (this._opening !== ticket) return;
+    beginLoading(this, this._metrics, entry && entry.homeName + " – " + entry.awayName, () => {
       previewSelection(entry);
       screenMark("officiate.route");
       push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
     });
+    screenMark("officiate.label");
   },
   openMatch(matchId) {
     if (this._opening || this._hidden || this._closed) return;
     this._loadQueued = null;
-    this._matchId = matchId;
-    this._notice = "";
-    this._code = "";
-    this.paint();
+    const entry = recallMatchList()?.assigned.matches.find(item => item.matchId === matchId);
+    beginLoading(this, this._metrics, entry && entry.homeName + " – " + entry.awayName, () => {
+      this._matchId = matchId;
+      this._notice = "";
+      this._code = "";
+      this._opening = null; // paint() clears the panel together with the list.
+      this.paint();
+    });
   },
   showList() {
     this._matchId = "";

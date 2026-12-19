@@ -125,6 +125,28 @@ test("a shown matches list does not read the directory again", async () => {
   assert.equal(texts().includes("E") && texts().includes("W"), true);
 });
 
+test("assigned match shows Loading before checking admission and clears it on return", async (t) => {
+  const [select] = await openPages();
+  put(INSTALLATION_FILE, installation);
+  seed(matchB);
+  select.onInit();
+  select.build();
+  globalThis.forrefDeferTimers = true;
+  t.after(() => {
+    select.onDestroy();
+    globalThis.forrefDeferTimers = false;
+    globalThis.forrefDeferredTimer = null;
+  });
+  select.openMatch(matchB.matchId);
+  assert.deepEqual(texts().slice(-2), ["LOADING", "East – West"]);
+  assert.ok(!texts().includes("OPEN MATCH"));
+  globalThis.forrefDeferredTimer();
+  assert.ok(!texts().includes("LOADING"));
+  assert.ok(texts().includes("OPEN MATCH"));
+  select.showList();
+  assert.ok(texts().includes("E"));
+});
+
 test("settings paints the menu before the activation file is read", async () => {
   const pages = await openPages();
   const settings = pages[1];

@@ -516,6 +516,7 @@ test("long lists route once, show the selected structure and cancel pending Star
   click("Run 1");
   assert.equal(pushes.length, 0);
   assert.equal(labels().filter((text) => text === "Run 12").length, 2);
+  assert.deepEqual(labels().slice(-2), ["LOADING", "Run 12"]);
   globalThis.forrefDeferredTimer();
   assert.equal(pushes.length, 1);
   const params = JSON.parse(pushes[0].params);

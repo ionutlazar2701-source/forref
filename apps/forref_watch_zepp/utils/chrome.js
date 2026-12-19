@@ -98,6 +98,14 @@ export function drawScreenWidget(kind, properties) {
   return node;
 }
 
+// A child route may already have cleared the shared shell.
+export function removeScreenWidget(node) {
+  const index = shellOwned.indexOf(node);
+  if (index < 0) return;
+  shellOwned.splice(index, 1);
+  hmUI.deleteWidget(node);
+}
+
 export function paintBase(m) {
   shellOwned.push(
     hmUI.createWidget(hmUI.widget.FILL_RECT, {

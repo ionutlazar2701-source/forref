@@ -28,6 +28,7 @@ export function liveWidgets() {
 
 export function createTimer(delay, repeat, callback) {
   globalThis.forrefTimerCalls = (globalThis.forrefTimerCalls || 0) + 1;
+  if (globalThis.forrefTimerUnavailable) throw new Error("No native timer");
   if (globalThis.forrefDeferTimers === true) {
     globalThis.forrefDeferredTimer = callback;
     return 7;

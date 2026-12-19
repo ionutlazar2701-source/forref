@@ -101,6 +101,7 @@ function measure(spec, expected, fromList, label) {
       select();
       painted = performance.now();
       assert.equal(pushes.length, 0);
+      assert.ok(liveWidgets().some(node => node.props.text === "LOADING"));
       assert.equal(fs.directoryReadCount(), before);
       drain();
       assert.equal(pushes.length, 1);

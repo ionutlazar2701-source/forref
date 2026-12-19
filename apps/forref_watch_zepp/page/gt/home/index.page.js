@@ -1,3 +1,4 @@
+import { beginLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { push } from "@zos/router";
 import { logDevice, bindBack, clear, paintBase, drawScreenWidget, textAt } from "../../../utils/chrome";
 import { labelTarget } from "../../../utils/watch_surface";
@@ -18,7 +19,10 @@ Page({
   onInit() {
     console.log("FORREF_PAGE home language=" + language());
   },
+  onHide() { dismissLoading(this); },
+  onDestroy() { dismissLoading(this); },
   build() {
+    dismissLoading(this);
     const m = logDevice("home");
     bindBack(true);
     clear();
@@ -35,7 +39,12 @@ Page({
       const label = textAt(x, top, w, labelHeight, t(labelKey).toUpperCase(), size * scale, color, false,
         secondary ? secondaryFont : primaryFont);
       labelTarget(drawScreenWidget, { x, y, w, h }, label,
-        () => push({ url: "page/gt/" + route + "/index.page" }), color);
+        () => {
+          if (this._opening) return;
+          const navigate = () => push({ url: "page/gt/" + route + "/index.page" });
+          if (route === "train" || route === "select") beginLoading(this, m, t(labelKey), navigate);
+          else navigate();
+        }, color);
     }
   },
 });

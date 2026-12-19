@@ -1117,6 +1117,7 @@ test("selection paints immediately and a hidden or superseded read cannot enable
   const navigate = globalThis.forrefDeferredTimer;
   select.openReceived(matchId);
   assert.equal(globalThis.forrefDeferredTimer, navigate);
+  assert.ok(labels().includes("LOADING"));
   assert.ok(labels().includes("Știința – Oaspeți"));
   assert.equal(fs.directoryReadCount(), before);
   select.onHide();
@@ -1213,6 +1214,8 @@ test("the first verified rows open directly after navigation even after a long l
   const scans = fs.directoryReadCount();
   const writes = fs.fileWriteCount();
   select.openReceived(matchId);
+  assert.equal(pushes.length, 0);
+  assert.deepEqual(labels().slice(-2), ["LOADING", "Știința – Oaspeți"]);
   assert.equal(fs.directoryReadCount(), scans);
   globalThis.forrefDeferredTimer();
   globalThis.forrefDeferredTimer = null;
@@ -1221,6 +1224,7 @@ test("the first verified rows open directly after navigation even after a long l
   match.build();
   assert.equal(globalThis.forrefDeferredTimer, null);
   assert.equal(match.view.seq, 0);
+  assert.ok(!labels().includes("LOADING"));
   assert.equal(match.presentation.home.abbreviation, "HOM");
   assert.equal(match.presentation.kickoffMinutes, 0);
   assert.equal(match.view.ok, true);

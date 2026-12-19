@@ -1,4 +1,5 @@
 import { screenMark } from "../../../utils/screen_trace";
+import { beginLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { push } from "@zos/router";
 import { bindBack, clear, logDevice, ownsScreenWidget, setWidgetText, stack } from "../../../utils/chrome";
 import { afterPaint, readInSlices } from "../../../utils/screen_yield";
@@ -24,7 +25,7 @@ Page({
     if (this._summaries) this.paint(this._summaries);
     this.load();
   },
-  onHide() { this._loading = this._opening = null; this._needsRefresh = true; },
+  onHide() { this._loading = null; dismissLoading(this); this._needsRefresh = true; },
   onDestroy() { this.onHide(); this._summaries = this._rows = null; },
   load() {
     const ticket = this._loading = {};
@@ -61,14 +62,12 @@ Page({
       if (this._rows !== visit || this._opening || this._needsRefresh) return;
       screenMark("train.tap");
       this._loading = null;
-      const ticket = this._opening = {};
-      setWidgetText(this._heading, label);
-      screenMark("train.label");
-      afterPaint(() => {
-        if (this._opening === ticket) push({
+      beginLoading(this, this._metrics, label, () => {
+        push({
           url: "page/gt/" + page + "/index.page", params: JSON.stringify(params),
         });
       });
+      screenMark("train.label");
     };
     const executionsNewest = executions.items.slice().sort((a, b) => b.startedAtUtc - a.startedAtUtc);
     const open = executionsNewest.filter((item) => !item.end);

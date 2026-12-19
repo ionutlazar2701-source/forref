@@ -1,3 +1,4 @@
+import { BUILD_VERSION } from "../utils/build_stamp.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
@@ -74,6 +75,7 @@ for (const round of [false, true]) for (const lang of ["en-US", "ro-RO"]) {
     const root = visit("settings");
     checkWindow();
     assert.equal(widgets("button").length, 7);
+    assert.ok(texts().includes("FORREF " + BUILD_VERSION));
     assert.ok(texts().includes(lang === "ro-RO" ? "Limbă" : "Language"));
     assert.ok(texts().includes(t("activationGateClosed")));
     assert.equal(widgets("text")[1].props.text_size, 24);

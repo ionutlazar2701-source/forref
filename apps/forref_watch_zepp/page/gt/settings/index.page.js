@@ -1,3 +1,4 @@
+import { BUILD_VERSION } from "../../../utils/build_stamp";
 import { readFileSync, writeFileSync } from "@zos/fs";
 import { push } from "@zos/router";
 import { logDevice, bindBack, clear, paintBase } from "../../../utils/chrome";
@@ -60,6 +61,7 @@ function paint() {
     { label: t(gateMessage || "activationGateReading"), kind: "command", name: "settings-activation-gate", action: enableGate },
     { label: t("cautions"), action: () => push({ url: "page/gt/cautions/index.page" }), name: "settings-g1" },
     { label: t("neutral"), action: () => push({ url: "page/gt/neutral/index.page" }), name: "settings-g2" },
+    { label: "FORREF " + BUILD_VERSION, kind: "note" },
   ]);
 }
 
