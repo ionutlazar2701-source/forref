@@ -17,21 +17,21 @@ export function dismissLoading(page) {
   removeScreenWidget(panel.root);
 }
 
-export function paintLoading(page, m, workout) {
+export function paintLoading(page, m, workout, top = m.originY) {
   dismissLoading(page);
   // Positions in Figma are relative to the whole display. Child positions
   // are relative to a viewport that excludes the Zepp status bar.
-  const h = m.height - m.originY;
+  const h = m.height - top;
   const scale = Math.min(m.width / (m.round ? 480 : 390), m.height / (m.round ? 480 : 450));
   const px = n => Math.round(n * scale);
   const x = w => Math.round((m.width - px(w)) / 2);
   const root = drawScreenWidget(ui.widget.VIEW_CONTAINER, {
-    x: 0, y: m.originY, w: m.width, h, scroll_enable: 0, bounce: 0, modal: 1,
+    x: 0, y: top, w: m.width, h, scroll_enable: 0, bounce: 0, modal: 1,
   });
   const panel = page._loadingPanel = { root };
   root.createWidget(ui.widget.FILL_RECT, { x: 0, y: 0, w: m.width, h, color: CANVAS });
   const lines = t(workout ? "loadingWorkout" : "loadingMatch").split("\n");
-  const y = Math.round(m.height / 2) - m.originY - px(lines.length === 2 ? 60 : 41);
+  const y = Math.round(m.height / 2) - top - px(lines.length === 2 ? 60 : 41);
   const img = root.createWidget(ui.widget.IMG, {
     x: x(70), y, w: px(70), h: px(14), auto_scale: true, src: "ui/loading-0.png",
   });
@@ -43,7 +43,7 @@ export function paintLoading(page, m, workout) {
   }));
   let phase = 0;
   const advance = () => {
-    if (page._loadingPanel !== panel || !ownsScreenWidget(root)) return;
+    if (panel.stopped || page._loadingPanel !== panel || !ownsScreenWidget(root)) return;
     phase = (phase + 1) % 3;
     try {
       img.setProperty(ui.prop.SRC, "ui/loading-" + phase + ".png");
@@ -57,9 +57,9 @@ export function paintLoading(page, m, workout) {
   return panel;
 }
 
-export function beginLoading(page, m, workout, open) {
+export function beginLoading(page, m, workout, open, top) {
   if (page._opening) return;
-  const ticket = page._opening = paintLoading(page, m, workout);
+  const ticket = page._opening = paintLoading(page, m, workout, top);
   afterPaint(() => {
     if (page._opening !== ticket) return;
     try {

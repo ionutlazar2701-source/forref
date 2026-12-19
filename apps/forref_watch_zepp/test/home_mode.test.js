@@ -61,8 +61,9 @@ test("Bip 6 paints four rows in the chosen order and each full touch target open
     assert.ok(statSync(new URL("../assets/gt.s/" + font, import.meta.url)).size > 0);
     for (const [tapX, tapY] of [[x, y], [x + w / 2, y + h / 2], [x + w - 1, y + h - 1]]) {
       tap(tapX, tapY);
-      assert.deepEqual(pushes.splice(0), [{ url: targets[i] }]);
+      assert.deepEqual(pushes.splice(0).map(p => p.url), [targets[i]]);
       page.onHide(); // Simulate leaving Home before testing the next touch.
+      page.onShow();
       assert.equal(widgets("view-container").length, 0);
     }
   });
@@ -101,7 +102,7 @@ test("Home shows localized Loading before navigation even without the native tim
   assert.deepEqual(widgets("text").slice(-2).map(node => node.text), ["Se încarcă", "antrenamentul…"]);
   queued[1].run();
   queued[1].run();
-  assert.deepEqual(pushes, [{ url: "page/gt/train/index.page" }]);
+  assert.deepEqual(pushes.map(p => p.url), ["page/gt/train/index.page"]);
 });
 
 test("rectangular home has Romanian labels", (t) => {
@@ -151,5 +152,36 @@ test("Loading uses the three Figma frames and cancels animation on exit", t => {
   page.onHide();
   timers[3].run();
   assert.equal(timers.length, 4);
+  assert.equal(widgets("image").length, 1);
+  page.onShow();
   assert.equal(widgets("image").length, 0);
+});
+
+test("Home keeps one workout panel until Train can paint its first list without another timer", async (t) => {
+  const widgets = render(t);
+  let train;
+  globalThis.Page = spec => { train = Object.create(spec); };
+  t.after(() => {
+    delete globalThis.Page;
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  await import("../page/gt/train/index.page.js");
+  globalThis.forrefDeferTimers = true;
+  widgets("button")[1].click_func();
+  const panel = widgets("image")[0];
+  assert.ok(panel);
+  assert.equal(pushes.length, 0);
+  globalThis.forrefDeferredTimer();
+  assert.equal(pushes.length, 1);
+  page.onHide();
+  assert.deepEqual(widgets("image"), [panel]);
+  globalThis.forrefDeferredTimer = null;
+  train.onInit(pushes[0].params);
+  train.build();
+  assert.equal(globalThis.getApp().globalData.trainPending, null);
+  assert.equal(globalThis.forrefDeferredTimer, null);
+  assert.equal(widgets("image").length, 0);
+  assert.ok(widgets("text").some(p => p.text === "TRAIN"));
+  page.onShow();
 });

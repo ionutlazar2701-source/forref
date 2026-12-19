@@ -1,7 +1,8 @@
 import * as ui from "@zos/ui";
-import { drawScreenWidget, paintBase } from "./chrome.js";
+import { drawScreenWidget, paintBase, zoneButton } from "./chrome.js";
 import { place } from "./geometry.js";
 import { formatTrainingClock } from "./training_session.js";
+import { medium } from "./watch_surface.js";
 import { trainingAction, trainingLabel, trainingMono } from "./training_surface.js";
 import { ACCENT, CANVAS, TEXT_PRIMARY, TEXT_SECONDARY } from "./theme.js";
 
@@ -59,15 +60,16 @@ function paintRows(m, y, bottom, rows, preview) {
       press_src: "ui/row-touch.png", click_func: action });
     top += h;
   });
+  return viewport;
 }
 
 export function paintPreparedPlans(m, title, rows) {
   paintBase(m);
   const top = m.round ? 54 : m.originY;
-  const heading = trainingLabel(m, top, 36, title, m.round ? 22 : 20, TEXT_SECONDARY, "fonts/inter-semibold.ttf");
+  trainingLabel(m, top, 36, title, m.round ? 22 : 20, TEXT_SECONDARY, "fonts/inter-semibold.ttf");
   const bottom = m.height - (m.round ? 63 : 18);
   if (rows.length <= 8) {
-    paintRows(m, top + 43, bottom, rows, false);
+    return paintRows(m, top + 43, bottom, rows, false);
   } else {
     // Let the same native list as Officiate recycle offscreen cells.
     const box = place(m, top + 43, bottom - top - 43, m.width - (m.round ? 104 : 48));
@@ -75,7 +77,7 @@ export function paintPreparedPlans(m, title, rows) {
       key, x: 4, y, w: box.w - 8, h, text_size: size, color,
       align_h: ui.align.CENTER_H, align_v: ui.align.CENTER_V, action: true,
     });
-    drawScreenWidget(ui.widget.SCROLL_LIST, {
+    return drawScreenWidget(ui.widget.SCROLL_LIST, {
       x: box.x, y: top + 43, w: box.w, h: box.h, item_space: 3,
       item_config: [{ type_id: 1, item_height: 108, item_bg_color: CANVAS,
         text_view_count: 2, text_view: [text("text", 0, 68, 28, TEXT_PRIMARY),
@@ -87,7 +89,6 @@ export function paintPreparedPlans(m, title, rows) {
       item_click_func: (_, index) => rows[index]?.action(),
     });
   }
-  return heading;
 }
 
 export function paintPlanPreview(m, title, duration, rows, start) {
@@ -95,9 +96,17 @@ export function paintPlanPreview(m, title, duration, rows, start) {
   const top = m.round ? 60 : m.originY;
   trainingLabel(m, top, 37, title.toUpperCase(), m.round ? 22 : 20, TEXT_SECONDARY, "fonts/inter-semibold.ttf");
   trainingLabel(m, top + 40, 68, duration, 65, TEXT_PRIMARY, trainingMono);
-  const footer = m.height - (m.round ? 116 : 87);
+  // W03 positions the START label at y=377 with a 44 px line on both
+  // reference displays. Keep a wider touch target inside the curved edge.
+  const scale = Math.min(m.width / (m.round ? 480 : 390), m.height / (m.round ? 480 : 450));
+  const footer = Math.round(368 * scale);
   paintRows(m, top + 110, start ? footer : m.height - 65, rows, true);
-  if (start?.action) {
+  if (start?.action && start.primary) {
+    const h = Math.round(62 * scale);
+    const box = place(m, footer, h, m.width - 48);
+    zoneButton(box.x, footer, box.w, h, start.action, "", m,
+      { text: start.label, size: Math.round(40 * scale), color: ACCENT, font: medium });
+  } else if (start?.action) {
     trainingAction(m, footer, 62, start.label, start.action, { fontSize: m.round ? 22 : 20, color: ACCENT });
   }
 }

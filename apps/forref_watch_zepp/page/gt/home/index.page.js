@@ -1,4 +1,7 @@
-import { beginLoading, dismissLoading } from "../../../utils/navigation_loading";
+import { hideTrainingOpen, openTraining, resetTrainingOpen } from "../../../utils/training_open";
+import { trainingListRows } from "../../../utils/training_store";
+import { trainingPlanDuration } from "../../../utils/training_list";
+import { beginLoading } from "../../../utils/navigation_loading";
 import { push } from "@zos/router";
 import { logDevice, bindBack, clear, paintBase, drawScreenWidget, textAt } from "../../../utils/chrome";
 import { labelTarget } from "../../../utils/watch_surface";
@@ -19,10 +22,11 @@ Page({
   onInit() {
     console.log("FORREF_PAGE home language=" + language());
   },
-  onHide() { dismissLoading(this); },
-  onDestroy() { dismissLoading(this); },
+  onHide() { hideTrainingOpen(this); },
+  onShow() { if (this._departing) resetTrainingOpen(this); },
+  onDestroy() { hideTrainingOpen(this); },
   build() {
-    dismissLoading(this);
+    resetTrainingOpen(this);
     const m = logDevice("home");
     bindBack(true);
     clear();
@@ -42,7 +46,8 @@ Page({
         () => {
           if (this._opening) return;
           const navigate = () => push({ url: "page/gt/" + route + "/index.page" });
-          if (route === "train" || route === "select") beginLoading(this, m, route === "train", navigate);
+          if (route === "train") openTraining(this, m, route, {}, () => trainingListRows(trainingPlanDuration));
+          else if (route === "select") beginLoading(this, m, false, navigate);
           else navigate();
         }, color);
     }

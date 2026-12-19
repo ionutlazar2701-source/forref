@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
-import { fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
+import { directoryReadCount, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
 import {
   emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
   backs, liveWidgets, pushes, replaces, resetWidgets,
@@ -408,6 +408,7 @@ test("failed, duplicate and confirmed W04A transfers preserve exact results unti
   const { pages: [, , , done], store, sequence } = await setup(t);
   const { syncTraining, syncTrainingResult } = await import("../utils/training_sync.js");
   pair();
+  assert.ok(store.saveTrainingPlan(plan));
   const end = endTraining(startTraining(plan, id(41), start), start + 1000, "ended-early");
   assert.ok(store.saveTrainingExecution(end));
   let request = async () => ({ ok: false, reason: "conflict" });
@@ -455,10 +456,13 @@ test("failed, duplicate and confirmed W04A transfers preserve exact results unti
   assert.ok(store.trainingExecution(end.executionId), "Home Sync leaves a W04A result for deliberate Delete");
   click("Delete");
   click("Cancel");
+  assert.ok(store.trainingPlan(plan.planId));
   assert.ok(store.trainingExecution(end.executionId));
   click("Delete");
   click("Delete");
   assert.equal(store.trainingExecution(end.executionId), null);
+  assert.equal(store.trainingPlan(plan.planId), null);
+  assert.ok(!platformPaths().some(path => path.includes(end.executionId)));
   assert.deepEqual(sequence(), [[400, 400], [400, 400], [200]]);
   assert.ok(labels().includes("DELETED FROM WATCH"));
 });
@@ -512,30 +516,41 @@ test("long lists route once, show the selected structure and cancel pending Star
     delete globalThis.forrefDeferTimers;
     delete globalThis.forrefDeferredTimer;
   });
+  const stale = action("Run 1");
+  const heading = liveWidgets().find(n => n.props.text === "TRAIN");
   click("Run 12");
-  click("Run 1");
+  stale();
   assert.equal(pushes.length, 0);
-  assert.equal(labels().filter((text) => text === "Run 12").length, 1);
-  assert.equal(labels().at(-1), "Loading workout…");
+  assert.deepEqual(labels(), ["TRAIN", "Loading workout…"]);
+  assert.ok(liveWidgets().includes(heading));
+  const panel = liveWidgets().find(n => n.type === "view-container");
+  assert.ok(panel.props.y >= heading.props.y + heading.props.h);
   globalThis.forrefDeferredTimer();
   assert.equal(pushes.length, 1);
   const params = JSON.parse(pushes[0].params);
   assert.equal(params.planId, id(112));
   list.onHide();
+  assert.ok(liveWidgets().includes(panel));
+  const reads = directoryReadCount();
+  globalThis.forrefDeferredTimer = null;
   open(preview, params);
-  assert.deepEqual(labels(), ["Loading workout…"]);
-  assert.ok(!action("START"));
-  globalThis.forrefDeferredTimer();
+  assert.equal(globalThis.forrefDeferredTimer, null);
+  assert.equal(directoryReadCount(), reads);
   assert.ok(labels().includes("Warm-up"));
   assert.ok(labels().includes("27:00"));
   assert.ok(!labels().some(text => /loading/i.test(text)));
-  assert.ok(!action("START"));
+  const oldStart = action("START");
+  assert.ok(oldStart);
   preview.onHide();
-  globalThis.forrefDeferredTimer();
-  assert.ok(!action("START"));
+  oldStart();
   assert.deepEqual(store.trainingExecutions().items, []);
   preview.onShow();
-  globalThis.forrefDeferredTimer();
+  assert.deepEqual(labels(), ["Loading workout…"]);
+  const late = globalThis.forrefDeferredTimer;
+  preview.onHide();
+  late();
+  assert.ok(!action("START"));
+  preview.onShow();
   globalThis.forrefDeferredTimer();
   assert.ok(action("START"));
   preview.onDestroy();
@@ -657,4 +672,95 @@ test("a stale recovery action cannot discard an active or delivered workout", as
   live.onDestroy();
   writeFileSync({ path: "data://forref_training_delivered." + item.executionId + ".json", data: "{torn" });
   assert.equal(store.unfinishedSnapshot(item), null);
+});
+
+test("returning after verified Delete never republishes a finished workout as PLANNED", async t => {
+  const { pages: [list, , , done], store, app } = await setup(t);
+  const item = endTraining(startTraining(plan, id(701), start), start + 1000, "ended-early");
+  assert.ok(store.saveTrainingPlan(plan));
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(store.saveTrainingTrack(item.executionId, [[10, 40, 25]]));
+  writeFileSync({ path: "data://forref_training_utc." + item.executionId + ".json", data: "remaining clock" });
+  assert.ok(store.retainTrainingDelivery(store.prepareTrainingResult(item)));
+  open(list);
+  click(plan.name);
+  list.onHide();
+  open(done, JSON.parse(pushes[0].params));
+  assert.equal(app.globalData.trainPending, null);
+  click("Delete");
+  click("Delete");
+  assert.ok(labels().includes("DELETED FROM WATCH"));
+  done.onHide();
+  list.onShow();
+  assert.ok(labels().includes("TRAIN"));
+  assert.ok(!labels().some(text => text.includes(plan.name) || text.includes("PLANNED")));
+  assert.ok(!platformPaths().some(path => path.includes(plan.planId) || path.includes(item.executionId)));
+});
+
+test("plan removal failure keeps the authorized execution for cleanup on retry", async t => {
+  const { store } = await setup(t);
+  const item = endTraining(startTraining(plan, id(702), start), start + 1000, "ended-early");
+  assert.ok(store.saveTrainingPlan(plan));
+  assert.ok(store.saveTrainingExecution(item));
+  const result = store.prepareTrainingResult(item);
+  assert.equal(store.deleteDeliveredTraining(result), false);
+  assert.ok(store.trainingPlan(plan.planId));
+  assert.ok(store.retainTrainingDelivery(result));
+  setRemoveFailure("data://forref_training_plan." + plan.planId + ".json");
+  assert.equal(store.deleteDeliveredTraining(result), false);
+  assert.ok(store.trainingExecution(item.executionId));
+  setRemoveFailure(null);
+  assert.equal(store.recoverTrainingCleanup(), true);
+  assert.ok(!platformPaths().some(path => path.includes(plan.planId) || path.includes(item.executionId)));
+});
+
+test("deleting an acknowledged result preserves a newer plan revision", async t => {
+  const { store } = await setup(t);
+  const item = endTraining(startTraining(plan, id(703), start), start + 1000, "ended-early");
+  const next = { ...plan, revision: 2, name: "Next workout" };
+  assert.ok(store.saveTrainingPlan(next));
+  assert.ok(store.saveTrainingExecution(item));
+  const result = store.prepareTrainingResult(item);
+  assert.ok(store.retainTrainingDelivery(result));
+  assert.ok(store.deleteDeliveredTraining(result));
+  assert.deepEqual(store.trainingPlan(plan.planId), parseTrainingPlan(next));
+});
+
+for (const round of [true, false]) {
+  test("START uses the W03 label and a safe touch area, round=" + round, async t => {
+    const { pages: [, warm], store } = await setup(t, round);
+    assert.ok(store.saveTrainingPlan(plan));
+    open(warm, { planId: plan.planId });
+    const { props: p } = liveWidgets().find(n => n.props.text === "START");
+    assert.equal(p.font, "fonts/watch-medium.ttf");
+    assert.equal(p.text_size, 40);
+    assert.equal(p.y + p.h / 2, 399);
+    assert.ok(inside(globalThis.testDeviceInfo, p.x, p.y, p.w, p.h));
+  });
+}
+
+test("leaving Train during a sliced preview cancels navigation and retires the panel", async t => {
+  const { pages: [list], store, app } = await setup(t);
+  assert.ok(store.saveTrainingPlan(plan));
+  for (let n = 0; n < 10; n++) {
+    const run = startTraining({ ...plan, planId: id(800 + n), name: "History" }, id(900 + n), start);
+    assert.ok(store.saveTrainingExecution(endTraining(run, start + 1000, "ended-early")));
+  }
+  open(list);
+  globalThis.forrefDeferTimers = true;
+  t.after(() => {
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  click(plan.name);
+  const first = globalThis.forrefDeferredTimer;
+  first();
+  const next = globalThis.forrefDeferredTimer;
+  assert.notEqual(first, next);
+  assert.deepEqual(labels(), ["TRAIN", "Loading workout…"]);
+  list.onHide();
+  next();
+  assert.equal(pushes.length, 0);
+  assert.ok(!app.globalData.trainPending);
+  assert.ok(!list._loadingPanel);
 });

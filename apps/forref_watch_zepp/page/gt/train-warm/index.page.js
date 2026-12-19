@@ -1,3 +1,4 @@
+import { takeTrainingOpen, trainingPreview } from "../../../utils/training_open";
 import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
 import { replace } from "@zos/router";
@@ -9,7 +10,7 @@ import { paintPlanPreview, trainingPlanDuration } from "../../../utils/training_
 import { startTraining, trainingHash } from "../../../utils/training_session";
 import { beginTrainingTiming } from "../../../utils/training_runtime";
 import { trainingPulse } from "../../../utils/training_haptic";
-import { previewExecutions, saveTrainingExecution, trainingExecutions, trainingPlan, trainingRequestId } from "../../../utils/training_store";
+import { saveTrainingExecution, trainingExecutions, trainingPlan, trainingRequestId } from "../../../utils/training_store";
 import { TEXT_WARNING } from "../../../utils/theme";
 
 function describe(block, inset = false) {
@@ -33,6 +34,7 @@ Page({
     screenMark("train-warm.init");
     const plan = readPlan(params);
     this._planId = plan.planId || "";
+    this._initial = takeTrainingOpen("train-warm", plan);
     this._notice = "";
     this._hidden = false;
     this._starting = false;
@@ -49,15 +51,21 @@ Page({
     screenMark("train-warm.build");
     const metrics = logDevice("train-warm");
     bindBack(false);
-    clear();
     const ticket = this._ticket = {};
+    if (this._initial) {
+      const initial = this._initial;
+      this._initial = null;
+      this.preview(metrics, ticket, initial);
+      return;
+    }
+    clear();
     paintLoading(this, metrics, true);
+    const current = () => this._ticket === ticket;
     afterPaint(() => {
-      if (this._ticket === ticket) this.preview(metrics, ticket);
+      if (current()) readInSlices(trainingPreview(this._planId), current, data => this.preview(metrics, ticket, data));
     });
   },
-  preview(metrics, ticket) {
-    const plan = trainingPlan(this._planId);
+  preview(metrics, ticket, { plan, inventory }) {
     screenMark("train-warm.plan");
     dismissLoading(this);
     clear();
@@ -73,19 +81,8 @@ Page({
       rows.push(...group.blocks.map((child) => describe(child, true)));
     }
     if (this._notice) rows.push({ label: this._notice, color: TEXT_WARNING });
-    // Show the plan before inspecting unrelated sessions. No command is
-    // exposed while the active-session check is outstanding.
     const duration = trainingPlanDuration(plan);
-    paintPlanPreview(metrics, plan.name, duration, rows, { pending: true });
     screenMark("train-warm.preview");
-    const current = () => this._ticket === ticket;
-    afterPaint(() => {
-      if (!current()) return;
-      readInSlices(previewExecutions(), current, (inventory) =>
-        this.showActions(metrics, ticket, plan, duration, rows, inventory));
-    });
-  },
-  showActions(metrics, ticket, plan, duration, rows, inventory) {
     let start;
     const open = inventory.items.filter((item) => !item.end);
     const navigate = (id) => {
@@ -101,7 +98,7 @@ Page({
       rows.push({ label: t("trainOtherActive"), color: TEXT_WARNING });
     } else {
       start = {
-        label: t("trainStartShort"),
+        label: t("trainStartShort"), primary: true,
         action: () => {
           if (this._ticket !== ticket || this._starting) return;
           this._starting = true;
@@ -128,7 +125,6 @@ Page({
         },
       };
     }
-    clear();
     paintPlanPreview(metrics, plan.name, duration, rows, start);
     screenMark(start ? "train-warm.ready" : "train-warm.blocked");
   },

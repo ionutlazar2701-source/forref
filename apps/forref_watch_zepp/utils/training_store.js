@@ -299,20 +299,52 @@ function readTrainingReceipt(id, prefix = SYNC_RECEIPT_PREFIX) {
   return { status: "uncertain" };
 }
 
+function removeChecked(path, limit, utf8 = false) {
+  rmSync({ path });
+  return readExchangeFile(fs, path, limit, utf8).status === "absent";
+}
+
+// Consume only the exact revision that produced this acknowledged result.
+// Do this while the execution still exists, so recovery after a failed
+// removal can recompute the binding without extending the receipt format.
+function removeCompletedPlan(id, raw) {
+  if (raw.status === "absent") return true; // Older cleanup, no safe plan identity.
+  const execution = decodeExecution(id, raw.text);
+  if (!execution?.end) return false;
+  const path = resultPath(PLAN_PREFIX, execution.planId);
+  const saved = readExchangeFile(fs, path, 64000, true);
+  if (saved.status === "absent") return true;
+  if (saved.status !== "read") return false;
+  const plan = parseTrainingPlan(JSON.parse(saved.text));
+  if (!plan || plan.planId !== execution.planId) return false;
+  if (plan.revision !== execution.planRevision || trainingHash(plan) !== execution.planHash) return true;
+  const others = readItems(EXEC_PREFIX, parseTrainingExecution, names(), false,
+    item => item.executionId !== id && item.planId === plan.planId && item.planHash === execution.planHash).next().value;
+  if (!others.ok || others.unreadable) return false;
+  if (others.items.some(Boolean)) return true;
+  return readExchangeFile(fs, path, 64000, true).text === saved.text && removeChecked(path, 64000, true);
+}
+
 function finishTrainingCleanup(id, hashes) {
   const files = resultFiles(id);
   const snapshot = files.map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
   if (!snapshot.every((raw, index) => raw.status === "absent" ||
       (raw.status === "read" && digest(raw) === hashes[index]))) return false;
   try {
+    const delivery = readTrainingReceipt(id, RETAINED_RECEIPT_PREFIX);
+    if (delivery.status !== "absent" && (delivery.status !== "verified" ||
+        JSON.stringify(delivery.hashes) !== JSON.stringify(hashes))) return false;
+    if (!removeCompletedPlan(id, snapshot[0])) return false;
+    // Normally removed by endTrainingTiming. Recover a missed cleanup after restart.
+    const clock = resultPath("forref_training_utc.", id);
+    const timing = readExchangeFile(fs, clock, 384);
+    if (timing.status !== "absent" && (timing.status !== "read" || !removeChecked(clock, 384))) return false;
     for (const [index, { path, limit, utf8 }] of files.entries()) {
-      if (snapshot[index].status === "absent") continue;
-      rmSync({ path });
-      if (readExchangeFile(fs, path, limit, utf8).status !== "absent") return false;
+      if (snapshot[index].status !== "absent" && !removeChecked(path, limit, utf8)) return false;
     }
-    const marker = resultPath(SYNC_RECEIPT_PREFIX, id);
-    rmSync({ path: marker });
-    return readExchangeFile(fs, marker, receiptLimit).status === "absent";
+    if (delivery.status === "verified" && !removeChecked(resultPath(RETAINED_RECEIPT_PREFIX, id), receiptLimit)) return false;
+    // Keep the durable cleanup intent until every removal is verified.
+    return removeChecked(resultPath(SYNC_RECEIPT_PREFIX, id), receiptLimit);
   } catch { return false; }
 }
 
@@ -387,13 +419,7 @@ export function discardUnfinishedTraining(expected, approval) {
 }
 
 export function deleteDeliveredTraining(result) {
-  if (retainedTrainingDelivery(result) !== "verified" || !confirmTrainingCleanup(result)) return false;
-  removeRetainedReceipt(result.payload.executionId);
-  return true;
-}
-
-function removeRetainedReceipt(id) {
-  try { rmSync({ path: resultPath(RETAINED_RECEIPT_PREFIX, id) }); } catch { /* The result removal is already verified. */ }
+  return retainedTrainingDelivery(result) === "verified" && confirmTrainingCleanup(result);
 }
 
 export function retainedTrainingDeletion(id) {
@@ -401,15 +427,15 @@ export function retainedTrainingDeletion(id) {
   const approval = readTrainingReceipt(id);
   if (approval.status !== "verified") return null;
   const delivery = readTrainingReceipt(id, RETAINED_RECEIPT_PREFIX);
+  if (delivery.status === "absent" && resultFiles(id).every(({ path, limit, utf8 }) =>
+    readExchangeFile(fs, path, limit, utf8).status === "absent")) return approval;
   if (delivery.status !== "verified" || JSON.stringify(delivery.hashes) !== JSON.stringify(approval.hashes)) return null;
   return approval;
 }
 
 export function retryDeliveredTrainingDeletion(id) {
   const approval = retainedTrainingDeletion(id);
-  if (!approval || !finishTrainingCleanup(id, approval.hashes)) return false;
-  removeRetainedReceipt(id);
-  return true;
+  return !!approval && finishTrainingCleanup(id, approval.hashes);
 }
 
 export function recoverTrainingCleanup() {

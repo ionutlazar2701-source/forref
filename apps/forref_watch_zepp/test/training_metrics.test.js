@@ -236,7 +236,8 @@ test("training cleanup requires exact acknowledgement and resumes after interrup
     phoneInstallationId: "22222222-2222-4222-8222-222222222222",
   }) });
   const start = 1700000000000;
-  const begun = session.startTraining({ ...plan, name: "Ședință" }, executionId, start);
+  const scheduled = store.saveTrainingPlan({ ...plan, name: "Ședință" });
+  const begun = session.startTraining(scheduled, executionId, start);
   assert.ok(store.saveTrainingExecution(session.endTraining(begun, start + 30000, "ended-early")));
   assert.ok(store.saveTrainingTrack(executionId, [[0, 44.4268, 26.1025]]));
   let pushes = 0;
@@ -251,6 +252,7 @@ test("training cleanup requires exact acknowledgement and resumes after interrup
   assert.ok(store.trainingExecution(executionId));
   assert.ok(store.trainingTrack(executionId));
 
+  assert.deepEqual(store.trainingPlan(plan.planId), scheduled);
   exact = true;
   fs.setRemoveFailure("data://forref_training_track." + executionId + ".json");
   assert.equal((await sync.syncTraining(reply)).ok, false);
@@ -260,5 +262,6 @@ test("training cleanup requires exact acknowledgement and resumes after interrup
   fs.setRemoveFailure(null);
   assert.equal((await sync.syncTraining(reply)).ok, true);
   assert.equal(store.trainingTrack(executionId), null);
+  assert.equal(store.trainingPlan(plan.planId), null);
   assert.equal(pushes, 2, "verified cleanup resumes without uploading an incomplete copy");
 });

@@ -1,3 +1,4 @@
+import { takeTrainingOpen } from "../../../utils/training_open";
 import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
 import { GESTURE_LEFT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
@@ -32,12 +33,20 @@ Page({
     screenMark("train-done.init");
     const selection = readSelection(params);
     this._executionId = selection?.executionId;
+    this._initial = takeTrainingOpen("train-done", selection);
   },
   build() {
     screenMark("train-done.build");
     this._metrics = logDevice("train-done");
     onKey({ callback: (key, event) => key === KEY_BACK && event === KEY_EVENT_CLICK && this.leave() });
     onGesture({ callback: (gesture) => gesture === GESTURE_LEFT && this.leave() });
+    if (this._initial) {
+      const initial = this._initial;
+      this._initial = null;
+      this.paint(initial.result);
+      screenMark("train-done.result");
+      return;
+    }
     this.scheduleResult();
   },
   scheduleResult() {
@@ -80,7 +89,7 @@ Page({
     clear();
     const m = this._metrics;
     const title = t("trainSyncTitle");
-    const result = prepared || readResult(this._executionId);
+    const result = prepared === undefined ? readResult(this._executionId) : prepared;
     const delivered = result && retainedTrainingDelivery(result);
     const ticket = this._ticket = {};
     const guard = (act) => () => { if (this._ticket === ticket && !this._job) act(); };
