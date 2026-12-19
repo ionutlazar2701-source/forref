@@ -1,7 +1,9 @@
 import * as ui from "@zos/ui";
-import { drawScreenWidget, paintBase, rule, textAt, zoneButton } from "./chrome.js";
+import { drawScreenWidget, paintBase, rule, textAt } from "./chrome.js";
+import { bindTrainingPress, pressedInk, trainingButton, TRAIN_PRESS } from "./training_press.js";
+import { medium } from "./watch_surface.js";
 import { place } from "./geometry.js";
-import { TEXT_PRIMARY, TEXT_SECONDARY } from "./theme.js";
+import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY } from "./theme.js";
 
 export const trainingMono = "fonts/training-mono.ttf";
 const inter = "fonts/inter-regular.ttf";
@@ -37,29 +39,35 @@ export function trainingStageLine(m, y, h, value, preferred, { prominent = false
   });
 }
 
-export function trainingAction(m, y, h, value, action, { split = false, fontSize = 34, color = TEXT_PRIMARY } = {}) {
-  const box = place(m, y, h, m.width - (m.round ? 132 : 48));
-  if (split) rule(box.x, y - 1, box.w, 1, 0x26363b);
-  if (!action) return trainingLabel(m, y, h, value, fontSize, 0x777777, semi);
-  return zoneButton(box.x, y, box.w, h, action, "", m, {
-    text: value, size: Math.min(fontSize, Math.floor((box.w - 24) / Math.max(1, value.length) / 0.55)),
-    color, font: semi,
-  });
+export function trainingAction(m, y, h, value, action,
+  { split = false, fontSize = 34, color = TEXT_PRIMARY, width = m.round ? 300 : 342 } = {}) {
+  const { x, w } = place(m, y, h, Math.min(m.width - 24, width));
+  if (split) rule(x, y - 1, w, 1, 0x26363b);
+  if (!action) return trainingLabel(m, y, h, value, fontSize, 0x969696, medium);
+  const size = Math.min(fontSize, Math.floor((w - 16) / Math.max(1, value.length) / 0.55));
+  return trainingButton({ x, y, w, h }, value, size, medium, color, action);
 }
 
 export function trainingDots(m, selected, select) {
-  const y = m.round ? 396 : 392;
+  const y = m.round ? 425 : 411;
   for (const index of [0, 1]) {
-    const x = Math.floor(m.width / 2) - 40 + index * 40;
-    const active = selected === index;
-    const size = active ? 10 : 8;
-    drawScreenWidget(ui.widget.IMG, {
-      x: x + (40 - size) / 2, y: y + (32 - size) / 2, w: size, h: size,
-      src: active ? "ui/training-dot-current.png" : "ui/training-dot-previous.png",
+    const center = Math.floor(m.width / 2);
+    const x = center + (index ? 11 : -11);
+    const color = selected === index ? ACCENT : 0x64748b;
+    const square = drawScreenWidget(ui.widget.FILL_RECT, {
+      x: x - 5, y: y - 5, w: 10, h: 10, color: 0,
     });
-    drawScreenWidget(ui.widget.BUTTON, {
-      x, y, w: 40, h: 32, normal_src: "ui/row-touch.png", press_src: "ui/row-touch.png",
-      click_func: () => select(index),
+    const dot = drawScreenWidget(ui.widget.FILL_RECT, {
+      x: x - 5, y: y - 5, w: 10, h: 10, radius: 5, color,
+    });
+    const target = drawScreenWidget(ui.widget.BUTTON, {
+      x: center - 40 + index * 40, y: y - 16, w: 40, h: 32,
+      normal_src: "ui/row-touch.png", press_src: "ui/row-touch.png", click_func: () => select(index),
+    });
+    const held = pressedInk(color);
+    bindTrainingPress(target, down => {
+      square.setProperty(ui.prop.COLOR, down ? TRAIN_PRESS : 0);
+      dot.setProperty(ui.prop.COLOR, down ? held : color);
     });
   }
 }
@@ -70,5 +78,9 @@ export function trainingStatus(m, title, status, detail, actions = []) {
   const y = actions.length ? 128 : 165;
   trainingLabel(m, y, 62, status, 31, TEXT_PRIMARY, semi);
   trainingLabel(m, y + 54, 38, detail, 21, TEXT_SECONDARY);
-  actions.forEach(({ label, action }, index) => trainingAction(m, 253 + index * 72, 72, label, action, { split: index > 0 }));
+  actions.forEach(({ label, action }, index) => {
+    const y = m.round ? 252 : 256;
+    trainingAction(m, index ? y + 80 : y, index ? 62 : 72, label, action,
+      { split: index > 0, width: m.round ? (index ? 300 : 320) : 342 });
+  });
 }

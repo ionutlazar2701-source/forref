@@ -1,3 +1,4 @@
+import { cancelTrainingPress } from "../../../utils/training_press";
 import { takeTrainingOpen } from "../../../utils/training_open";
 import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
@@ -71,6 +72,7 @@ Page({
   },
   onShow() { if (this._metrics && this._hidden) this.scheduleResult(); },
   onHide() {
+    cancelTrainingPress();
     dismissLoading(this);
     this._loading = null;
     this._hidden = true;

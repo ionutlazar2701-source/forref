@@ -1,10 +1,10 @@
 // Identity logged at boot so a simulator trace can be matched to a commit.
-// For this uncommitted preview BUILD_REV identifies the last committed base before the 1.0.136 and Train patches.
+// For this uncommitted preview BUILD_REV identifies the last committed base before the Train pressed states.
 // Device App and Side Service both import this module, so one package has one id.
-export const BUILD_NAME = "watch-operational-137";
-export const BUILD_REV = "0da17e113b4983e2332bd0dd1b4eb6a9e051070b";
-export const BUILD_VERSION = "1.0.137";
-export const BUILD_CODE = 137;
+export const BUILD_NAME = "watch-operational-138";
+export const BUILD_REV = "c14dd2ef002797753031bfe00f725d18ec74ee7b";
+export const BUILD_VERSION = "1.0.138";
+export const BUILD_CODE = 138;
 
 export function bootLine() {
   return "FORREF_LIVE002_BOOT build=" + BUILD_NAME + " rev=" + BUILD_REV + " version=" + BUILD_VERSION + " code=" + BUILD_CODE + "!";

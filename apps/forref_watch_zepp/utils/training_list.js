@@ -1,5 +1,6 @@
 import * as ui from "@zos/ui";
-import { drawScreenWidget, paintBase, zoneButton } from "./chrome.js";
+import { bindTrainingPress, cancelTrainingPress, pressedInk, trainingButton, TRAIN_PRESS } from "./training_press.js";
+import { drawScreenWidget, paintBase } from "./chrome.js";
 import { place } from "./geometry.js";
 import { formatTrainingClock } from "./training_session.js";
 import { medium } from "./watch_surface.js";
@@ -24,13 +25,92 @@ export function trainingPlanDuration(plan) {
   return formatTrainingClock(total);
 }
 
-function paintRows(m, y, bottom, rows, preview) {
+// SCROLL_LIST only reports a completed selection. Use the same native
+// scrolling viewport as short lists, recycling one small set of row widgets.
+// A row that moves while the finger is down must not open its new workout.
+function workoutRows(m, y, bottom, rows) {
+  const long = rows.length > 8;
+  const { x, w, h } = place(m, y, bottom - y, m.round ? 320 : 342);
+  const size = long ? 28 : m.round ? 36 : 34;
+  const capacity = Math.max(1, Math.floor((w - 10) / (size * 0.62)));
+  let height = 0;
+  const layout = rows.map(row => {
+    const rowHeight = long ? 111 : Math.max(112, Math.ceil(row.label.length / capacity) * (size + 8) + 40);
+    const box = { x: 0, y: height, w, h: rowHeight };
+    height += rowHeight;
+    return box;
+  });
+  const count = long ? Math.min(rows.length, Math.ceil(h / layout[0].h) + 3) : rows.length;
+  const cells = [];
+  let first = 0;
+  let cancelRow;
+  function scroll(info) {
+    if (cancelRow) cancelRow();
+    if (count === rows.length || cells.length !== count || !Number.isFinite(info?.yoffset)) return;
+    const start = Math.max(0, Math.min(rows.length - count, Math.floor(Math.abs(info.yoffset) / layout[0].h) - 1));
+    if (start === first) return;
+    first = start;
+    for (let i = first; i < first + count; i++) cells[i % count](i);
+  }
+  const viewport = drawScreenWidget(ui.widget.VIEW_CONTAINER, {
+    x, y, w, h, scroll_enable: height > h ? 1 : 0, bounce: 0, modal: 0,
+    scroll_frame_func: scroll, scroll_complete_func: scroll,
+  });
+  const put = (type, props) => viewport.createWidget(type, props);
+  put(ui.widget.FILL_RECT, { x: 0, y: 0, w, h: Math.max(h, height), color: CANVAS });
+  const heldDetail = pressedInk(TEXT_SECONDARY);
+  for (let index = 0; index < count; index++) {
+    let current = index;
+    let touched;
+    const content = (i, detail) => ({
+      x: 5, y: layout[i].y + (detail ? layout[i].h - 34 : 2),
+      w: w - 10, h: detail ? 30 : layout[i].h - 36,
+      text: detail ? rows[i].detail : rows[i].label,
+    });
+    const text = (detail, color, text_size) => put(ui.widget.TEXT, {
+      ...content(index, detail), color, text_size, font: "fonts/inter-regular.ttf",
+      align_h: m.round || long ? ui.align.CENTER_H : ui.align.LEFT, align_v: ui.align.CENTER_V,
+      text_style: ui.text_style.WRAP,
+    });
+    const bg = put(ui.widget.FILL_RECT, { ...layout[index], color: CANVAS });
+    const name = text(false, TEXT_PRIMARY, size);
+    const detail = text(true, TEXT_SECONDARY, long ? 18 : 20);
+    if (!long && index < count - 1) put(ui.widget.FILL_RECT, {
+      x: 0, y: layout[index].y + layout[index].h - 1, w, h: 1, color: 0x26363b,
+    });
+    const button = put(ui.widget.BUTTON, {
+      ...layout[index], normal_src: "ui/row-touch.png", press_src: "ui/row-touch.png",
+      click_func: () => { if (touched == null || touched === current) rows[current].action(); },
+    });
+    bindTrainingPress(button, down => {
+      if (down) touched = current;
+      cancelRow = down ? () => {
+        touched = -1;
+        cancelTrainingPress();
+      } : null;
+      bg.setProperty(ui.prop.COLOR, down ? TRAIN_PRESS : CANVAS);
+      name.setProperty(ui.prop.COLOR, down ? pressedInk(TEXT_PRIMARY) : TEXT_PRIMARY);
+      detail.setProperty(ui.prop.COLOR, down ? heldDetail : TEXT_SECONDARY);
+    });
+    cells.push(i => {
+      if (i === current) return;
+      bg.setProperty(ui.prop.MORE, layout[i]);
+      name.setProperty(ui.prop.MORE, content(i, false));
+      detail.setProperty(ui.prop.MORE, content(i, true));
+      button.setProperty(ui.prop.MORE, layout[i]);
+      current = i;
+    });
+  }
+  return viewport;
+}
+
+function previewRows(m, y, bottom, rows) {
   const box = place(m, y, bottom - y, m.width - (m.round ? 152 : 48));
-  const size = preview ? 25 : m.round ? 36 : 34;
+  const size = 25;
   const lineHeight = size + 8;
   const labelCapacity = (width) => Math.max(1, Math.floor(width / (size * 0.62)));
-  const heights = rows.map(({ label, detail, duration }) => Math.max(preview ? 43 : 112,
-    Math.ceil(label.length / labelCapacity(duration ? box.w - 118 : box.w)) * lineHeight + (detail ? 30 : 0) + 10));
+  const heights = rows.map(({ label, duration }) => Math.max(43,
+    Math.ceil(label.length / labelCapacity(duration ? box.w - 118 : box.w)) * lineHeight + 10));
   const contentH = heights.reduce((total, h) => total + h, 0);
   const viewport = drawScreenWidget(ui.widget.VIEW_CONTAINER, {
     x: box.x, y, w: box.w, h: box.h, scroll_enable: contentH > box.h ? 1 : 0, bounce: 0, modal: 0,
@@ -44,7 +124,7 @@ function paintRows(m, y, bottom, rows, preview) {
     font: "fonts/inter-regular.ttf", ...props,
   });
   let top = 0;
-  rows.forEach(({ label, detail, action, duration, inset }, index) => {
+  rows.forEach(({ label, duration, inset }, index) => {
     const h = heights[index];
     if (duration) {
       text(label, top + 2, h - 4, size, TEXT_PRIMARY, { x: inset ? 20 : 5, w: box.w - 114, align_h: ui.align.LEFT });
@@ -52,12 +132,9 @@ function paintRows(m, y, bottom, rows, preview) {
         x: box.w - 104, w: 99, font: trainingMono, align_h: ui.align.RIGHT,
       });
     } else {
-      text(label, top + 2, h - (detail ? 34 : 4), size, TEXT_PRIMARY);
+      text(label, top + 2, h - 4, size, TEXT_PRIMARY);
     }
-    if (detail) text(detail, top + h - 34, 30, 20, TEXT_SECONDARY);
     if (index < rows.length - 1) put(ui.widget.FILL_RECT, { x: 0, y: top + h - 1, w: box.w, h: 1, color: 0x26363b });
-    if (action) put(ui.widget.BUTTON, { x: 0, y: top, w: box.w, h, normal_src: "ui/row-touch.png",
-      press_src: "ui/row-touch.png", click_func: action });
     top += h;
   });
   return viewport;
@@ -68,27 +145,7 @@ export function paintPreparedPlans(m, title, rows) {
   const top = m.round ? 54 : m.originY;
   trainingLabel(m, top, 36, title, m.round ? 22 : 20, TEXT_SECONDARY, "fonts/inter-semibold.ttf");
   const bottom = m.height - (m.round ? 63 : 18);
-  if (rows.length <= 8) {
-    return paintRows(m, top + 43, bottom, rows, false);
-  } else {
-    // Let the same native list as Officiate recycle offscreen cells.
-    const box = place(m, top + 43, bottom - top - 43, m.width - (m.round ? 104 : 48));
-    const text = (key, y, h, size, color) => ({
-      key, x: 4, y, w: box.w - 8, h, text_size: size, color,
-      align_h: ui.align.CENTER_H, align_v: ui.align.CENTER_V, action: true,
-    });
-    return drawScreenWidget(ui.widget.SCROLL_LIST, {
-      x: box.x, y: top + 43, w: box.w, h: box.h, item_space: 3,
-      item_config: [{ type_id: 1, item_height: 108, item_bg_color: CANVAS,
-        text_view_count: 2, text_view: [text("text", 0, 68, 28, TEXT_PRIMARY),
-          text("detail", 68, 36, 18, TEXT_SECONDARY)] }],
-      item_config_count: 1,
-      data_array: rows.map((row) => ({ text: row.label, detail: row.detail, press: "1" })),
-      data_count: rows.length, data_type_config_count: 1,
-      data_type_config: [{ start: 0, end: rows.length - 1, type_id: 1 }],
-      item_click_func: (_, index) => rows[index]?.action(),
-    });
-  }
+  return workoutRows(m, top + 43, bottom, rows);
 }
 
 export function paintPlanPreview(m, title, duration, rows, start) {
@@ -100,12 +157,11 @@ export function paintPlanPreview(m, title, duration, rows, start) {
   // reference displays. Keep a wider touch target inside the curved edge.
   const scale = Math.min(m.width / (m.round ? 480 : 390), m.height / (m.round ? 480 : 450));
   const footer = Math.round(368 * scale);
-  paintRows(m, top + 110, start ? footer : m.height - 65, rows, true);
+  previewRows(m, top + 110, start ? footer : m.height - 65, rows);
   if (start?.action && start.primary) {
     const h = Math.round(62 * scale);
-    const box = place(m, footer, h, m.width - 48);
-    zoneButton(box.x, footer, box.w, h, start.action, "", m,
-      { text: start.label, size: Math.round(40 * scale), color: ACCENT, font: medium });
+    const { x, w } = place(m, footer, h, Math.round((m.round ? 270 : 354) * scale));
+    trainingButton({ x, y: footer, w, h }, start.label, Math.round(40 * scale), medium, ACCENT, start.action);
   } else if (start?.action) {
     trainingAction(m, footer, 62, start.label, start.action, { fontSize: m.round ? 22 : 20, color: ACCENT });
   }

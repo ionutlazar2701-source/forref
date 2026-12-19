@@ -1,4 +1,5 @@
 import test from "node:test";
+import { writeFileSync as writeSnapshot } from "node:fs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { directoryReadCount, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
@@ -134,7 +135,7 @@ test("reference 27 minute session advances offline through all 12 repetitions wi
   assert.equal(live._sheet, 1);
   const measurements = labels().filter((label) => ["—", "bpm", "km"].includes(label));
   assert.deepEqual(measurements, ["—", "bpm", "—", "km"]);
-  assert.equal(action("Pause"), undefined);
+  assert.equal(action("PAUSE"), undefined);
   const phases = [];
   const [refresh] = refreshes.values();
   for (let second = 1; second <= 1620; second++) {
@@ -185,7 +186,7 @@ test("carousel controls pause during effort and recovery, resume on Live, and st
     assert.ok(inside(globalThis.testDeviceInfo, props.x, props.y, props.w, props.h));
   }
   for (let second = 1; second <= 5; second++) { time.now = start + second * 1000; live.tick(); }
-  click("Pause");
+  click("PAUSE");
   const remaining = live._view.remainingMs;
   const pauseCues = sequence().length;
   live.onHide();
@@ -195,22 +196,22 @@ test("carousel controls pause during effort and recovery, resume on Live, and st
   assert.equal(live._view.activeMs, 5000);
   assert.equal(live._view.paused, true);
   assert.equal(sequence().length, pauseCues);
-  click("Resume");
+  click("RESUME");
   assert.equal(live._sheet, 1);
   for (let second = 1; second <= 25; second++) { time.now = start + (120 + second) * 1000; live.tick(); }
   assert.equal(live._view.step.role, "recovery");
   assert.equal(emitGesture(GESTURE_RIGHT), true);
-  click("Pause");
+  click("PAUSE");
   const recovery = live._view.remainingMs;
   time.now += 40000;
   live.tick();
   assert.equal(live._view.remainingMs, recovery);
-  click("Resume");
+  click("RESUME");
   assert.equal(emitGesture(GESTURE_RIGHT), true);
-  click("Stop");
+  click("STOP");
   assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), true);
   assert.equal(store.trainingExecution(session.executionId).end, null);
-  click("Stop");
+  click("STOP");
   click("Stop");
   assert.equal(replaces.length, 1);
   const stopped = store.trainingExecution(session.executionId);
@@ -313,9 +314,9 @@ test("the visible countdown advances between taps and after Resume even if Zepp 
   assert.ok(labels().includes("09:59"));
   time.now = start + 13000;
   emitGesture(GESTURE_RIGHT);
-  click("Pause");
+  click("PAUSE");
   time.now += 5000;
-  click("Resume");
+  click("RESUME");
   const digits = liveWidgets().find(({ props }) => props.text === "09:47");
   assert.ok(digits);
   digits.setProperty = () => false;
@@ -509,14 +510,27 @@ test("long lists route once, show the selected structure and cancel pending Star
     assert.ok(store.saveTrainingPlan({ ...plan, planId: id(100 + i), name: "Run " + i }));
   }
   open(list);
-  const native = liveWidgets().find(({ type }) => type === "scroll-list");
-  assert.equal(native.props.data_count, 12);
+  const native = liveWidgets().find(({ type }) => type === "view-container");
+  assert.ok(native.children.filter(n => n.type === "button").length < 12);
   globalThis.forrefDeferTimers = true;
   t.after(() => {
     delete globalThis.forrefDeferTimers;
     delete globalThis.forrefDeferredTimer;
   });
   const stale = action("Run 1");
+  const first = native.children.find(n => n.props.click_func === stale);
+  const initialCount = native.children.length;
+  first.emit("down");
+  assert.ok(native.children.some(n => n.props.color === 0x0b2322));
+  native.props.scroll_frame_func({ yoffset: -1007 });
+  first.emit("up");
+  stale();
+  assert.ok(!list._opening);
+  assert.equal(native.children.length, initialCount);
+  assert.ok(!native.children.some(n => n.props.color === 0x0b2322));
+  native.props.scroll_complete_func({ yoffset: 0 });
+  assert.ok(action("Run 1"));
+  native.props.scroll_frame_func({ yoffset: 1007 });
   const heading = liveWidgets().find(n => n.props.text === "TRAIN");
   click("Run 12");
   stale();
@@ -747,6 +761,7 @@ test("leaving Train during a sliced preview cancels navigation and retires the p
     assert.ok(store.saveTrainingExecution(endTraining(run, start + 1000, "ended-early")));
   }
   open(list);
+  liveWidgets().find(n => n.type === "view-container").props.scroll_frame_func({ yoffset: 950 });
   globalThis.forrefDeferTimers = true;
   t.after(() => {
     delete globalThis.forrefDeferTimers;
@@ -764,3 +779,135 @@ test("leaving Train during a sliced preview cancels navigation and retires the p
   assert.ok(!app.globalData.trainPending);
   assert.ok(!list._loadingPanel);
 });
+
+// Capture the actual widget trees at each event. No wall-clock delays,
+// mocked domain commands, or writes to watch storage should occur on hold.
+function trainFrame() {
+  const children = new Set(liveWidgets().flatMap(n => n.children));
+  const read = n => ({
+    type: n.type, ...n.props,
+    ...(n.type === "button" ? { background: n.pressed ? n.props.press_color : n.props.normal_color } : {}),
+    ...(n.children.length ? { children: n.children.map(read) } : {}),
+  });
+  return JSON.parse(JSON.stringify(liveWidgets().filter(n => !children.has(n)).map(read)));
+}
+
+for (const round of [false, true]) for (const ro of [false, true]) {
+  const variant = (round ? "round" : "rect") + "-" + (ro ? "RO" : "EN");
+  test("Train pressed, release, cancellation and unavailable actions " + variant, async t => {
+    const { pages: [list, warm, live, results], app, store, timing, time } = await setup(t, round);
+    Object.assign(app.globalData, { display: "A", localeTest: ro ? "ro-RO" : "en-US" });
+    const shots = {};
+    const button = name => liveWidgets().find(n => n.type === "button" && n.props.text === name);
+    const hold = (key, node, whileHeld) => {
+      assert.ok(node, key);
+      const writes = fileWriteCount();
+      const routed = [pushes.length, replaces.length, backs.length];
+      const before = trainFrame();
+      node.emit("down");
+      const held = trainFrame();
+      assert.notDeepEqual(held, before, key);
+      if (node.props.text) {
+        const { x, y, w, h, color, press_color, normal_color } = node.props;
+        assert.ok(inside(globalThis.testDeviceInfo, x, y, w, h), key);
+        assert.equal(press_color, 0x0b2322);
+        assert.equal(normal_color, 0);
+        assert.equal(color, key === "start" || key === "preview-resume" ? 0x3fc3be : 0xdcf4f3);
+        assert.equal(held.filter(n => n.background === 0x0b2322).length, 1);
+      }
+      whileHeld?.();
+      assert.deepEqual(trainFrame(), held);
+      node.emit("up");
+      const released = trainFrame();
+      assert.deepEqual(released, before);
+      node.emit("down");
+      node.emit("out");
+      assert.deepEqual(trainFrame(), before);
+      assert.equal(fileWriteCount(), writes);
+      assert.deepEqual([pushes.length, replaces.length, backs.length], routed);
+      shots[key] = { before, held, released };
+    };
+    assert.ok(store.saveTrainingPlan(plan));
+    open(list);
+    const viewport = liveWidgets().find(n => n.type === "view-container");
+    const row = viewport.children.find(n => n.type === "button");
+    hold("row", row);
+    row.emit("down");
+    viewport.props.scroll_frame_func({ yoffset: 1 });
+    assert.deepEqual(trainFrame(), shots.row.before);
+    row.emit("up");
+    list.onHide();
+    open(warm, { planId: plan.planId });
+    hold("start", button("START"));
+    warm.onHide();
+    const item = startTraining(plan, id(710), start);
+    assert.ok(store.saveTrainingExecution(item));
+    assert.ok(timing.beginTrainingTiming(item, start));
+    open(warm, { planId: plan.planId });
+    hold("preview-resume", button(ro ? "Continuă" : "Resume"));
+    warm.onHide();
+    open(live, { executionId: item.executionId });
+    const dots = liveWidgets().filter(n => n.type === "button" && n.props.w === 40);
+    hold("dot", dots[0]);
+    hold("current-dot", dots[1]);
+    emitGesture(GESTURE_RIGHT);
+    const pause = button(ro ? "PAUZĂ" : "PAUSE");
+    const stop = ro ? "OPREȘTE" : "STOP";
+    hold("pause", pause, () => { time.now += 1000; live.tick(); });
+    hold("stop", button(stop));
+    pause.props.click_func();
+    hold("resume", button(ro ? "CONTINUĂ" : "RESUME"));
+    hold("paused-stop", button(stop));
+    click(stop);
+    hold("confirm", button(ro ? "Oprește" : "Stop"));
+    hold("continue", button(ro ? "Continuă antrenamentul" : "Continue training"));
+    live.onHide();
+    const completed = endTraining(item, start + 1620000, "completed");
+    assert.ok(store.saveTrainingExecution(completed));
+    open(results, { executionId: item.executionId });
+    const del = ro ? "Șterge" : "Delete";
+    const sync = ro ? "Sincronizează" : "Sync";
+    assert.equal(button(del), undefined);
+    assert.ok(labels().includes(del));
+    hold("sync", button(sync));
+    click(sync);
+    hold("retry", button(ro ? "Reîncearcă" : "Retry sync"));
+    assert.ok(store.retainTrainingDelivery(store.prepareTrainingResult(completed)));
+    results.onHide();
+    const done = open(Object.create(Object.getPrototypeOf(results)), { executionId: item.executionId });
+    assert.equal(button(sync), undefined);
+    assert.ok(!button(ro ? "Sincronizat" : "Synced"));
+    hold("delete", button(del));
+    click(del);
+    hold("delete-confirm", button(del));
+    hold("cancel", button(ro ? "Anulează" : "Cancel"));
+    assert.ok(store.trainingExecution(item.executionId));
+    setRemoveFailure("data://forref_training_exec." + item.executionId + ".json");
+    click(del);
+    hold("check", button(ro ? "Verifică starea" : "Check status"));
+    setRemoveFailure(null);
+    click(ro ? "Verifică starea" : "Check status");
+    hold("done", button(ro ? "Gata" : "Done"));
+    done.onHide();
+
+    const manual = startTraining({ ...plan, blocks: [{ id: id(716), name: "Run", role: "work" }] }, id(717), time.now);
+    assert.ok(store.saveTrainingExecution(manual));
+    assert.ok(timing.beginTrainingTiming(manual, time.now));
+    const freshLive = () => open(Object.create(Object.getPrototypeOf(live)), { executionId: manual.executionId });
+    const blocks = freshLive();
+    emitGesture(GESTURE_RIGHT);
+    hold("block", button(ro ? "BLOC GATA" : "BLOCK DONE"));
+    blocks.onDestroy();
+    app.globalData.clockEpoch = "e-new-process";
+    const recovery = freshLive();
+    const offer = ro ? "Oprește sesiunea" : "Stop session";
+    hold("discard-offer", button(offer));
+    click(offer);
+    hold("discard", button(ro ? "Șterge" : "Discard"));
+    hold("discard-cancel", button(ro ? "Anulează" : "Cancel"));
+    recovery.onHide();
+    if (process.env.FORREF_TRAIN_PROOF_DIR) {
+      writeSnapshot(process.env.FORREF_TRAIN_PROOF_DIR + "/" + variant + ".json", JSON.stringify(shots));
+    }
+  });
+}

@@ -89,9 +89,14 @@ function measure(spec, expected, fromList, label) {
       source.onInit();
       source.build();
       drain();
-      select = source && fromList === matches
-        ? liveWidgets().filter(node => node.type === "button" && node.props.click_func)[label]?.props.click_func
-        : liveWidgets().find(({ props }) => props?.text?.includes(label) && props.click_func)?.props.click_func;
+      if (fromList === matches) {
+        select = liveWidgets().filter(node => node.type === "button" && node.props.click_func)[label]?.props.click_func;
+      } else {
+        const list = liveWidgets().find(n => n.type === "view-container");
+        list.props.scroll_frame_func({ yoffset: 10 * 111 });
+        const row = list.children.find(n => n.props.text === label);
+        select = list.children.find(n => n.type === "button" && n.props.y === row.props.y - 2)?.props.click_func;
+      }
       assert.equal(typeof select, "function");
     }
     const before = fs.directoryReadCount();

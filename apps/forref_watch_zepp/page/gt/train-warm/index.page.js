@@ -1,3 +1,4 @@
+import { cancelTrainingPress } from "../../../utils/training_press";
 import { takeTrainingOpen, trainingPreview } from "../../../utils/training_open";
 import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
@@ -39,7 +40,12 @@ Page({
     this._hidden = false;
     this._starting = false;
   },
-  onHide() { dismissLoading(this); this._hidden = true; this._ticket = null; },
+  onHide() {
+    cancelTrainingPress();
+    dismissLoading(this);
+    this._hidden = true;
+    this._ticket = null;
+  },
   onDestroy() { this.onHide(); },
   onShow() {
     if (!this._hidden) return;

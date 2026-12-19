@@ -65,11 +65,19 @@ export function createWidget(type, props) {
   const listeners = new Map();
   const node = {
     addEventListener(type, handler) { listeners.set(type, handler); },
-    emit(type) { listeners.get(type)?.(); },
+    emit(type) {
+      // Model Zepp's built-in BUTTON paint independently from click_func.
+      if (this.type === "button" && this.props.press_color != null) {
+        if (type === event.CLICK_DOWN) this.pressed = true;
+        if (type === event.CLICK_UP || type === event.MOVE_OUT) delete this.pressed;
+      }
+      listeners.get(type)?.();
+    },
     type: type,
     props: props,
     children: [],
     setProperty(property, value) {
+      if (property === prop.MORE) Object.assign(this.props, value);
       if (prop.SRC && property === prop.SRC) this.props.src = value;
       if (property === prop.TEXT) this.props.text = value;
       if (property === prop.COLOR) this.props.color = value;
@@ -125,7 +133,7 @@ export const widget = {
 
 export const align = { LEFT: "left", RIGHT: "right", CENTER_H: "center-h", CENTER_V: "center-v" };
 export const text_style = { WRAP: "wrap", ELLIPSIS: "ellipsis" };
-export const prop = { TEXT: "text", COLOR: "color" };
+export const prop = { TEXT: "text", COLOR: "color", MORE: "more" };
 export const event = { CLICK_DOWN: "down", CLICK_UP: "up", MOVE_OUT: "out" };
 
 export const SCREEN_SHAPE_ROUND = 1;

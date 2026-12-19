@@ -1,3 +1,4 @@
+import { cancelTrainingPress } from "../../../utils/training_press";
 import { screenMark } from "../../../utils/screen_trace";
 import { dismissLoading, paintLoading } from "../../../utils/navigation_loading";
 import { hideTrainingOpen, openTraining, resetTrainingOpen, takeTrainingOpen, trainingPreview } from "../../../utils/training_open";
@@ -39,6 +40,7 @@ Page({
     this.load();
   },
   onHide() {
+    cancelTrainingPress();
     this._loading = this._rows = this._body = null;
     hideTrainingOpen(this);
     this._needsRefresh = true;

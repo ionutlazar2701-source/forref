@@ -1,3 +1,4 @@
+import { cancelTrainingPress } from "../../../utils/training_press";
 import { screenMark } from "../../../utils/screen_trace";
 import { Geolocation, HeartRate } from "@zos/sensor";
 import { GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
@@ -126,6 +127,7 @@ Page({
     if (refresh) clearInterval(refresh.timer);
   },
   onHide() {
+    cancelTrainingPress();
     this._blocked = this._reviewDiscard = null;
     this.stopRefresh();
     this._prior = null;
@@ -251,6 +253,7 @@ Page({
     const controls = !showLive && view && [this._confirmEnd, view.paused, view.step?.key].join("/");
     if (controls && this._controls === controls) return;
     this._controls = controls;
+    cancelTrainingPress();
     clear();
     this._livePaint = null;
     const ticket = this._paint = {};
@@ -286,11 +289,11 @@ Page({
       this._livePaint = { key, nodes: live(m, view, values) };
     } else {
       paintBase(m);
-      trainingCaption(m, t("trainTitle"));
-      const y = m.round ? 152 : 146;
-      trainingAction(m, y, 86, t(view.paused ? "trainResume" : "trainPause"),
-        action(() => this.apply(view.paused ? resumeTraining : pauseTraining, view.paused ? "resume" : "pause")));
-      trainingAction(m, y + 96, 86, t("trainStop"), action(() => { this._confirmEnd = true; this.paint(); }), { split: true });
+      trainingCaption(m, t("trainControls"));
+      const y = 138;
+      trainingAction(m, y, 64, t(view.paused ? "trainResume" : "trainPause").toUpperCase(),
+        action(() => this.apply(view.paused ? resumeTraining : pauseTraining, view.paused ? "resume" : "pause")), { fontSize: 32 });
+      trainingAction(m, y + 108, 64, t("trainStop").toUpperCase(), action(() => { this._confirmEnd = true; this.paint(); }), { fontSize: 32 });
       if (!view.paused && view.step?.durationMs == null) {
         trainingAction(m, y + 182, 48, t("trainBlockDone"), action(() => this.apply(confirmTrainingStep)));
       } else if (view.paused) {
