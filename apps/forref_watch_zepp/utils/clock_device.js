@@ -68,23 +68,41 @@ export function deviceScreen() {
   }
 }
 
+// Zepp specifies milliseconds. Older devices can return Unix seconds.
+// An uninitialized RTC (0, a small boot counter or a sentinel) is a missing
+// sample, never a timestamp to persist as the end of a running interval.
+export function normalizeDeviceUtc(raw) {
+  if (!Number.isFinite(raw)) return null;
+  const ms = raw < 1e11 ? Math.round(raw * 1000) : Math.round(raw);
+  return Number.isSafeInteger(ms) && ms >= 1e12 && ms < 1e13 ? ms : null;
+}
+
+let reader = time;
 export function deviceNow() {
-  try {
-    const raw = time.getTime();
-    if (typeof raw !== "number" || !isFinite(raw)) {
-      return null;
-    }
-    if (!loggedSource) {
-      loggedSource = true;
-      console.log("FORREF_CLOCK001 SRC|" + raw + "!");
-    }
-    if (raw < 1e11) {
-      return Math.round(raw * 1000);
-    }
-    return Math.round(raw);
-  } catch (err) {
-    return null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      // Replace a stale sensor once. Keep the notification sensor alive.
+      if (attempt) reader = new Time();
+      const raw = reader.getTime();
+      const ms = normalizeDeviceUtc(raw);
+      if (ms == null) continue;
+      if (!loggedSource) {
+        loggedSource = true;
+        console.log("FORREF_CLOCK001 SRC|" + raw + "!");
+      }
+      return ms;
+    } catch { /* Retry once, then wait for the next foreground observation. */ }
   }
+  return null;
+}
+
+// A fresh process must listen for adjustments before pages restore an
+// earlier segment. An epoch change alone is not evidence of elapsed time.
+export function startClockWatch(data) {
+  const watch = { epoch: data.clockEpoch, changed: false };
+  data.clockWatch = watch;
+  data.clockChangeListeners = null;
+  watch.armed = watchPhoneTime(() => { watch.changed = true; }, data);
 }
 
 export function segmentAdapter() {
@@ -110,8 +128,7 @@ export function segmentAdapter() {
   };
 }
 
-export function watchPhoneTime(onChange) {
-  const state = appGlobalData();
+export function watchPhoneTime(onChange, state = appGlobalData()) {
   const listeners = state?.clockChangeListeners;
   if (listeners) {
     listeners.push(onChange);

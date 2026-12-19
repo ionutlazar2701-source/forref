@@ -92,15 +92,6 @@ Page({
     if (!this._ready) {
       this._ready = true;
       const session = this._readLive();
-      this._body = bodyFromRecord(session?.metrics);
-      const track = trainingTrack(this._executionId);
-      this._points = track?.points.slice() ?? [];
-      restoreAnchor(this._body, this._points);
-      // A reopened recording always starts a separate spatial segment.
-      this._body.held = true;
-      screenMark("train-live.restored");
-      if (session && !session.end) this._sensors.start();
-      screenMark("train-live.sensors");
       this.startRefresh(session);
       screenMark(this._view ? "train-live.ready" : "train-live.blocked");
       return;
@@ -108,7 +99,9 @@ Page({
     this.onShow();
   },
   onShow() {
-    if (!this._refresh) this.startRefresh();
+    // A surviving JS handle need not mean Zepp retained the native timer.
+    // Replace it and invalidate any pending callback from the previous visit.
+    this.startRefresh();
   },
   startRefresh(initial) {
     if (this._left || !this._ready) return;
@@ -130,6 +123,7 @@ Page({
     cancelTrainingPress();
     this._blocked = this._reviewDiscard = null;
     this.stopRefresh();
+    if (!this._left && this._view?.status === "running") saveTrainingCheckpoint(this._readLive());
     this._prior = null;
     this._paint = null;
     this._controls = null;
@@ -145,7 +139,9 @@ Page({
     this._sensors.stop();
   },
   onDestroy() {
-    if (!this._left && this._view?.status === "running") this.persist(trainingExecution(this._executionId));
+    if (!this._left && this._view?.status === "running") {
+      saveTrainingCheckpoint(this.persist(trainingExecution(this._executionId)));
+    }
     this._left = true;
     this.release();
   },
@@ -189,7 +185,22 @@ Page({
     if (this._left) return;
     const session = initial === undefined ? this._readLive() : initial;
     if (session?.end) { this.finish(session); return; }
-    const now = this.observation(session, deviceNow());
+    // A wake can precede the first readable execution. Restore metrics
+    // and sensors once, when the execution actually becomes available.
+    if (session && !this._restored) {
+      this._restored = true;
+      this._body = bodyFromRecord(session.metrics);
+      const track = trainingTrack(this._executionId);
+      this._points = track?.points.slice() ?? [];
+      restoreAnchor(this._body, this._points);
+      // A reopened recording always starts a separate spatial segment.
+      this._body.held = true;
+      screenMark("train-live.restored");
+      this._sensors.start();
+      screenMark("train-live.sensors");
+    }
+    const utc = deviceNow();
+    const now = this.observation(session, utc);
     const view = now === null ? null : projectTraining(session, now);
     this._view = view?.ok ? view : null;
     if (!this._view) {
@@ -197,13 +208,17 @@ Page({
       this._body.held = true;
       // Do not replace confirmation buttons every second. A changed record
       // invalidates both the review and the old touch callbacks.
-      const blocked = session && now === null ? session : null;
-      if (blocked && this._blocked === blocked) return;
+      const waiting = !!session && utc == null;
+      // Give a waking RTC one refresh before offering deliberate discard.
+      const blocked = session && now === null && (!waiting || this._waiting) ? session : null;
+      if (blocked && this._blocked === blocked && waiting === this._waiting) return;
+      this._waiting = waiting;
       this._blocked = blocked;
       this._reviewDiscard = null;
       this.paint();
       return;
     }
+    this._waiting = false;
     this._blocked = this._reviewDiscard = null;
     const timely = deliverCues && this._prior && now - this._prior.at <= cueWindowMs;
     if (view.finished) {
@@ -273,7 +288,9 @@ Page({
           this.paint(this._reviewDiscard ? null : "trainDiscardFailed");
         }),
       });
-      trainingStatus(this._metrics, t("trainTitle"), t(error || "trainTimeUncertain"), t("trainRecoveryRequired"), actions);
+      const retrying = !error && this._waiting;
+      trainingStatus(this._metrics, t("trainTitle"), t(retrying ? "clockRetry" : error || "trainTimeUncertain"),
+        retrying ? "" : t("trainRecoveryRequired"), actions);
       return;
     }
     const m = this._metrics;

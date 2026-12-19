@@ -2,7 +2,7 @@ import test from "node:test";
 import { writeFileSync as writeSnapshot } from "node:fs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
-import { directoryReadCount, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
+import { directoryReadCount, platformFile, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
 import {
   emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
   backs, liveWidgets, pushes, replaces, resetWidgets,
@@ -350,7 +350,13 @@ test("lost, changed, backward, or corrupt timing evidence withholds digits witho
     time.now = start;
     invalidate(item);
     const other = open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
-    assert.ok(labels().includes("Time uncertain"));
+    if (time.now == null) {
+      assert.ok(labels().includes("Checking clock…"));
+      assert.equal(action("Stop session"), undefined);
+      other.tick(false);
+    }
+    assert.ok(labels().includes(time.now == null ? "Checking clock…" : "Time uncertain"));
+    assert.equal(other._view, null);
     assert.equal(action("Resume"), undefined);
     assert.deepEqual(store.trainingExecution(item.executionId), item);
     other.onDestroy();
@@ -911,3 +917,177 @@ for (const round of [false, true]) for (const ro of [false, true]) {
     }
   });
 }
+
+test("Zepp UTC accepts seconds or milliseconds, retries an unready sensor and never manufactures a tick", async t => {
+  await setup(t);
+  const { deviceNow, normalizeDeviceUtc } = await import("../utils/clock_device.js");
+  for (const raw of [0, -1, 123, null, NaN, undefined, "1730000000", Infinity, 1730000000000000]) {
+    assert.equal(normalizeDeviceUtc(raw), null);
+  }
+  const readings = [null, start / 1000, 0, start + 101, undefined, NaN];
+  globalThis.forrefDeviceNow = () => readings.shift();
+  assert.equal(deviceNow(), start);
+  assert.equal(deviceNow(), start + 101);
+  assert.equal(deviceNow(), null);
+  assert.equal(readings.length, 0);
+});
+
+test("cold Train wake restores the exact active block, including repeated relaunch and completion in sleep", async t => {
+  const { app, store, timing, time, pages: [, , live], sequence, refreshes } = await setup(t);
+  const { startClockWatch } = await import("../utils/clock_device.js");
+  const item = startTraining(plan, id(910), start);
+  const path = "data://forref_training_utc." + item.executionId + ".json";
+  const reopen = () => {
+    app.globalData = { clockEpoch: "e" + time.now };
+    startClockWatch(app.globalData);
+    return open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
+  };
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  open(live, { executionId: item.executionId });
+  time.now = start + 2200;
+  live.tick();
+  live.onDestroy();
+  assert.equal(JSON.parse(platformFile(path)).at, time.now, "hide saves the last accepted reading between regular flushes");
+  for (const [second, phase, index] of [[645, "recovery", 1], [964, "work", 7], [1315, "recovery", 12], [1615, "cooldown", null]]) {
+    time.now = start + second * 1000;
+    const wake = reopen();
+    assert.equal(wake._view.activeMs, second * 1000);
+    assert.deepEqual([wake._view.step.role, wake._view.step.repeatIndex], [phase, index]);
+    assert.equal(JSON.parse(platformFile(path)).epoch, app.globalData.clockEpoch);
+    assert.deepEqual(store.trainingExecution(item.executionId).pauses, []);
+    assert.equal(refreshes.size, 1);
+    wake.onDestroy();
+  }
+  time.now = start + 1800000;
+  reopen();
+  assert.deepEqual(store.trainingExecution(item.executionId).end, { atUtc: start + 1620000, reason: "completed" });
+  assert.equal(refreshes.size, 0);
+  assert.equal(replaces.length, 1);
+  assert.deepEqual(sequence(), []);
+  assert.equal(platformFile(path), null);
+});
+
+test("cold wake with transient RTC failures retries without discarding, re-anchoring or replaying cues", async t => {
+  const { app, store, timing, time, pages: [, , live], sequence, refreshes } = await setup(t);
+  const { startClockWatch } = await import("../utils/clock_device.js");
+  const item = startTraining(plan, id(911), start);
+  const path = "data://forref_training_utc." + item.executionId + ".json";
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  const evidence = platformFile(path);
+  app.globalData = { clockEpoch: "e-wake" };
+  startClockWatch(app.globalData);
+  globalThis.forrefDeviceNow = () => { throw new Error("sensor waking"); };
+  open(live, { executionId: item.executionId });
+  assert.ok(labels().includes("Checking clock…"));
+  assert.equal(live._view, null);
+  assert.equal(platformFile(path), evidence);
+  globalThis.forrefDeviceNow = () => 0;
+  live.tick();
+  click("Stop session");
+  const stale = action("Discard");
+  assert.equal(platformFile(path), evidence);
+  time.now = start + 75000;
+  globalThis.forrefDeviceNow = () => time.now;
+  const old = [...refreshes.values()][0];
+  live.onShow();
+  assert.notEqual(old, [...refreshes.values()][0]);
+  stale();
+  assert.equal(live._view.remainingMs, 525000);
+  time.now++;
+  old.callback();
+  assert.equal(live._view.activeMs, 75000);
+  assert.equal(refreshes.size, 1);
+  assert.deepEqual(sequence(), []);
+  assert.ok(store.trainingExecution(item.executionId));
+  live.onHide();
+  live.onShow();
+  live.onDestroy();
+});
+
+test("a confirmed Pause stays frozen on relaunch and is excluded from subsequent sleep", async t => {
+  const { app, store, timing, time, pages: [, , live] } = await setup(t);
+  const { startClockWatch } = await import("../utils/clock_device.js");
+  const item = startTraining(plan, id(912), start);
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  const reopen = () => {
+    app.globalData = { clockEpoch: "e" + time.now };
+    startClockWatch(app.globalData);
+    return open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
+  };
+  open(live, { executionId: item.executionId });
+  time.now += 12000;
+  emitGesture(GESTURE_RIGHT);
+  click("PAUSE");
+  live.onDestroy();
+  time.now += 80000;
+  const paused = reopen();
+  assert.equal(paused._view.activeMs, 12000);
+  assert.ok(paused._view.paused);
+  emitGesture(GESTURE_RIGHT);
+  click("RESUME");
+  paused.onDestroy();
+  time.now += 42000;
+  const resumed = reopen();
+  assert.equal(resumed._view.activeMs, 54000);
+  assert.equal(resumed._view.remainingMs, 546000);
+  assert.equal(store.trainingExecution(item.executionId).pauses.length, 1);
+  resumed.onDestroy();
+});
+
+test("relaunch cannot clear a backward jump, out-of-window gap, changed phone clock or mismatched evidence", async t => {
+  const { app, store, timing } = await setup(t);
+  const { startClockWatch } = await import("../utils/clock_device.js");
+  const boot = epoch => {
+    app.globalData = { clockEpoch: epoch };
+    startClockWatch(app.globalData);
+  };
+  for (const [n, reason] of ["rollback", "gap", "phone", "scope", "corrupt", "missing"].entries()) {
+    boot("e-before-" + n);
+    const item = startTraining(plan, id(930 + n), start);
+    const path = "data://forref_training_utc." + item.executionId + ".json";
+    assert.ok(store.saveTrainingExecution(item));
+    assert.ok(timing.beginTrainingTiming(item, start));
+    boot("e-after-" + n);
+    if (reason === "phone") globalThis.forrefPhoneTimeCallback();
+    if (reason === "corrupt") writeFileSync({ path, data: "{bad" });
+    if (reason === "missing") rmSync({ path });
+    const check = reason === "scope" ? startTraining(plan, item.executionId, start + 100) : item;
+    const at = start + (reason === "rollback" ? -1 : reason === "gap" ? 21600001 : 5000);
+    assert.equal(timing.observeTrainingTiming(check, at), null, reason);
+    boot("e-repeat-" + n);
+    assert.equal(timing.observeTrainingTiming(check, start + 7000), null, reason);
+    assert.deepEqual(store.trainingExecution(item.executionId), item);
+  }
+});
+
+test("100 successive Train relaunches with intermittent RTC outages do not accumulate drift or timers", async t => {
+  const { app, store, timing, time, pages: [, , live], sequence, refreshes } = await setup(t, true);
+  const { startClockWatch } = await import("../utils/clock_device.js");
+  const item = startTraining(plan, id(914), start);
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  for (let cycle = 1; cycle <= 100; cycle++) {
+    time.now = start + cycle * 15123;
+    app.globalData = { clockEpoch: "e" + time.now };
+    startClockWatch(app.globalData);
+    let unavailable = cycle % 2 === 0;
+    globalThis.forrefDeviceNow = () => unavailable ? 0 : time.now;
+    const wake = open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
+    assert.equal(refreshes.size, 1);
+    if (unavailable) {
+      assert.equal(wake._view, null);
+      unavailable = false;
+      [...refreshes.values()][0].callback();
+    }
+    assert.equal(wake._view.activeMs, cycle * 15123);
+    assert.deepEqual(wake._view.step, projectTraining(item, time.now).step);
+    if (cycle % 3 === 0) wake.onHide();
+    wake.onDestroy();
+    assert.equal(refreshes.size, 0);
+  }
+  assert.deepEqual(store.trainingExecution(item.executionId), item);
+  assert.deepEqual(sequence(), []);
+});

@@ -730,6 +730,16 @@ export function sampleControlledClock(fs, matchId, utc, ticket) {
   if (!opened.ok) return opened;
   const record = opened.record;
   const frame = liveFrame(record.clock, utc, record.epoch);
+  if (isUtcSegment(record.clock) && !Number.isSafeInteger(utc) && !frame.admitted &&
+      frame.reason === "CLOCK_UNAVAILABLE" && Number.isSafeInteger(record.clock.openStartUtc)) {
+    // The failed observation is a display state, not a phase transition.
+    // Keep the original ticket and anchor for the next legitimate sample.
+    const view = viewOf({ ...record, clock: frame.session });
+    view.actions = [];
+    view.seq = record.clock.seq;
+    view.openStartUtc = record.clock.openStartUtc;
+    return accepted(record, { view, displayOnly: true, retryClock: true });
+  }
   const failed = !frame.admitted || frame.session.trust === Trust.UNVERIFIED;
   const samplerTick = !isUtcSegment(record.clock) && frame.admitted && frame.session.lastUtc !== record.clock.lastUtc;
   if (failed || samplerTick) {

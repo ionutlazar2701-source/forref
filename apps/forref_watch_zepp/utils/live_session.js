@@ -30,7 +30,7 @@ export const BUILD = BUILD_NAME;
 
 let bootLogged = false;
 let lastScreen = "";
-let phoneArmed = false;
+let phoneEpoch = null;
 
 function bag() {
   const data = state();
@@ -114,11 +114,9 @@ function armClockService(session) {
 }
 
 function armPhone() {
-  if (phoneArmed) {
-    return;
-  }
-  phoneArmed = true;
-  watchPhoneTime(function () {
+  const epoch = bag().clockEpoch;
+  if (phoneEpoch === epoch) return;
+  const armed = watchPhoneTime(function () {
     const before = currentSession();
     if (!before || before.engine !== "utc_segment") {
       return;
@@ -131,6 +129,7 @@ function armPhone() {
     const saved = commitSegment(segmentAdapter(), result.session);
     console.log("FORREF_CLOCK004 phone-time reason=" + result.reason + " persist=" + saved.reason);
   });
+  if (armed) phoneEpoch = epoch;
 }
 
 function persistClock(session) {
@@ -147,10 +146,21 @@ function observedBase(memory, utc) {
   return preferObserved(memory, readStoredSession(deviceAdapter()), utc) || memory;
 }
 
+// Do not persist a missing foreground sample as a clock discontinuity.
+// Suppress digits and commands for this frame only. Real discontinuities
+// still use the durable fail-closed path. The legacy sampler stays separate.
+function unavailableFrame(session) {
+  const view = liveFrame(session, null, bag().clockEpoch).view;
+  if (view.unverified) view.actions = [];
+  return view;
+}
+
 export function viewNow() {
   const session = currentSession();
   if (session && isUtcSegment(session)) {
-    const frame = liveFrame(session, deviceNow(), bag().clockEpoch);
+    const utc = deviceNow();
+    if (utc == null) return unavailableFrame(session);
+    const frame = liveFrame(session, utc, bag().clockEpoch);
     if (!frame.admitted && frame.session && frame.session.trust === Trust.UNVERIFIED) {
       rememberSession(frame.session);
       commitSegment(segmentAdapter(), frame.session);
@@ -246,6 +256,7 @@ export function prepareFrame() {
     return null;
   }
   if (utc == null) {
+    if (isUtcSegment(before)) return unavailableFrame(before);
     const failed = sample(before, { utcMillis: null, epoch: epoch, discontinuity: "CLOCK_UNAVAILABLE" });
     rememberSession(failed.session);
     persistClock(failed.session);
@@ -266,6 +277,7 @@ export function sampleFromScheduler(source) {
     return null;
   }
   if (utc == null) {
+    if (isUtcSegment(before)) return unavailableFrame(before);
     const failed = sample(before, { utcMillis: null, epoch: epoch, discontinuity: "CLOCK_UNAVAILABLE" });
     rememberSession(failed.session);
     persistClock(failed.session);
@@ -276,11 +288,11 @@ export function sampleFromScheduler(source) {
   return admitObserved(before, utc, epoch, source).view;
 }
 
-function observation(intent, session, extra) {
+function observation(intent, session, extra, utc) {
   return {
-    utcMillis: deviceNow(),
+    utcMillis: utc,
     epoch: bag().clockEpoch,
-    intentId: intent + "-" + deviceNow() + "-" + session.seq,
+    intentId: intent + "-" + utc + "-" + session.seq,
     confirmed: !!(extra && extra.confirmed),
   };
 }
@@ -289,13 +301,14 @@ export function performIntent(intent, extra) {
   const before = currentSession();
   const utc = deviceNow();
   if (utc == null) {
+    if (isUtcSegment(before)) return { ok: false, reason: "CLOCK_UNAVAILABLE", session: before, before };
     const failed = sample(before, { utcMillis: null, epoch: bag().clockEpoch, discontinuity: "CLOCK_UNAVAILABLE" });
     rememberSession(failed.session);
     console.log(trace("CLOCK_UNAVAILABLE", before.phase, failed.session, 0));
     return { ok: false, reason: "CLOCK_UNAVAILABLE", session: failed.session, before: before };
   }
   const chosen = observedBase(before, utc);
-  const result = applyIntent(chosen, intent, observation(intent, chosen, extra));
+  const result = applyIntent(chosen, intent, observation(intent, chosen, extra, utc));
   console.log(trace(result.ok ? result.reason : "REJECT", before.phase, result.session, utc));
   if (!result.ok) {
     if (result.session !== before && result.session.trust === Trust.UNVERIFIED) {

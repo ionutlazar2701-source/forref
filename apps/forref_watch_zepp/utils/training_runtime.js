@@ -29,13 +29,14 @@ function write(id, body) {
   return writeExchangeFile(fs, pathFor(id), encode(body), limit);
 }
 
-function read(item, epoch, binding) {
+function read(item, binding) {
   const raw = readExchangeFile(fs, pathFor(item.executionId), limit);
   if (raw.status !== "read") return null;
   try {
     const { scope, epoch: savedEpoch, at, fault } = JSON.parse(raw.text);
     const body = { scope, epoch: savedEpoch, at, fault };
-    if (scope === binding && savedEpoch === epoch && Number.isSafeInteger(at) && at >= segmentStart(item) &&
+    if (scope === binding && typeof savedEpoch === "string" && /^[a-zA-Z0-9._-]{1,48}$/.test(savedEpoch) &&
+        Number.isSafeInteger(at) && at >= segmentStart(item) &&
         (fault === null || typeof fault === "string") && encode(body) === raw.text) return body;
   } catch { /* Missing or unverifiable evidence never licenses a new anchor. */ }
   return null;
@@ -43,6 +44,7 @@ function read(item, epoch, binding) {
 
 function faultClock(state, fault) {
   if (!state.evidence || state.evidence.fault) return;
+  console.log("FORREF_TRAIN_CLOCK fault=" + fault);
   state.evidence.fault = fault;
   write(state.id, state.evidence);
 }
@@ -65,6 +67,7 @@ export function beginTrainingTiming(item, at) {
   if (!write(item.executionId, evidence)) return false;
   state.evidence = evidence;
   state.id = item.executionId;
+  state.savedAt = at;
   return true;
 }
 
@@ -73,25 +76,52 @@ export function observeTrainingTiming(item, utc) {
   if (!state) return null;
   const binding = scope(item);
   if (state.evidence?.scope !== binding) {
-    state.evidence = read(item, state.epoch, binding);
+    state.evidence = read(item, binding);
     state.id = item.executionId;
+    state.savedAt = state.evidence?.at;
   }
-  if (!state.evidence || state.evidence.fault) return null;
+  const evidence = state.evidence;
+  if (!evidence || evidence.fault !== null) return null;
   watchAdjustment(state);
+  const relaunch = evidence.epoch !== state.epoch;
+  if (relaunch) {
+    const watch = appGlobalData()?.clockWatch;
+    if (!watch?.armed || watch.epoch !== state.epoch || !state.watching) return null;
+    if (watch.changed) {
+      faultClock(state, "PHONE_TIME_SETTING");
+      return null;
+    }
+  }
+  // Missing RTC is retryable. Never increment from callback cadence or
+  // replace a previously verified anchor with the time of a failed read.
+  if (!Number.isSafeInteger(utc)) return null;
   // Long Training plans can cross the Match segment limit with fresh
   // observations. The same bound applies to each unobserved UTC interval.
-  const reason = utcSegmentFault(state.evidence.at, state.evidence.at, utc);
+  const confirmed = item.confirms[item.confirms.length - 1]?.atUtc;
+  const reason = confirmed != null && utc < confirmed ? "BACKWARD" : utcSegmentFault(evidence.at, evidence.at, utc);
   if (reason) {
     faultClock(state, reason);
     return null;
   }
-  state.evidence.at = utc;
+  if (relaunch) {
+    // Rebind only the verified checkpoint, never the start or pause chain.
+    const rebound = { ...evidence, epoch: state.epoch, at: utc };
+    if (!write(item.executionId, rebound)) return null;
+    state.evidence = rebound;
+    state.savedAt = utc;
+    console.log("FORREF_TRAIN_CLOCK relaunch=UTC_ASSUMED gapMs=" + (utc - evidence.at));
+  } else evidence.at = utc;
   return utc;
 }
 
 export function saveTrainingCheckpoint(item) {
   const state = clockState();
-  return state?.evidence?.scope === scope(item) && !state.evidence.fault && write(item.executionId, state.evidence);
+  if (!item || item.end || state?.evidence?.scope !== scope(item) || state.evidence.fault !== null ||
+      state.evidence.epoch !== state.epoch) return false;
+  if (state.savedAt === state.evidence.at) return true;
+  if (!write(item.executionId, state.evidence)) return false;
+  state.savedAt = state.evidence.at;
+  return true;
 }
 
 export function endTrainingTiming(id) {
