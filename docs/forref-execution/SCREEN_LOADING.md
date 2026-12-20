@@ -17,6 +17,14 @@ Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and re
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
 
+### Live Training countdown in 1.0.144
+
+During the last 5.5 seconds of a timed phase the live page arms a separate timer for the countdown. On a delayed refresh or wake it recalculates the remaining taps. A normal 3–2–1 is one finite native sequence of three 250 ms pulses, a second apart. If the device rejects a custom sequence, the page or continuous service retries with a finite preset at each remaining second. A pause replaces the sequence with pause feedback. Manual steps have no predicted end.
+
+The continuous service schedules a check five seconds before the first boundary, then validates the current execution and clock before signaling. The page reserves up to eight native boundary alarms first and then up to eight countdown alarms, subject to the device quota. Single-execution alarms can request the remaining sequence if a service timer misses a deadline. Page, service and alarm share a marker for the sequence. A preset records only its own second. These alerts never advance training or turn on the display.
+
+LOCAL GATE REQUIRED. On Bip 6 compare two consecutive 30-second steps with the screen on, then repeat with the screen off and the wrist still. Check three distinct taps before each change and the transition or finish pattern. Pause during the countdown, resume and wake at a boundary to check cancellation and duplicates. Automated tests verify the commands sent to Zepp OS. Physical vibration and firmware behavior require a watch.
+
 ### Live Training controls in 1.0.143
 
 1.0.142 deferred navigation and silently returned to Live if Controls failed to render. Both the dot and the swipe could appear unresponsive. Train now prepares Controls in a native [Zepp GROUP](https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/widget/GROUP/) above Live. Horizontal swipes and the dots switch visibility in place without scheduling a callback, clearing the page or changing the route. The two targets and status bar remain outside the overlay. Only the visible controls can act. Hide invalidates the callbacks and show restores the input handlers. Timekeeping, background cues and recording continue on the same execution.

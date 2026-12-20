@@ -8,6 +8,7 @@ let directoryReads = 0;
 let fileWrites = 0;
 export function fileWriteCount() { return fileWrites; }
 let removeFailure = null;
+let writeFailure = null;
 
 export function resetPlatformFiles() {
   files.clear();
@@ -19,6 +20,7 @@ export function resetPlatformFiles() {
   directoryReads = 0;
   fileWrites = 0;
   removeFailure = null;
+  writeFailure = null;
 }
 
 export function directoryReadCount() {
@@ -66,7 +68,12 @@ export function readFileSync(request) {
   return files.get(path);
 }
 
+export function setWriteFailure(path) {
+  writeFailure = path;
+}
+
 export function writeFileSync(request) {
+  if (writeFailure && request.path === writeFailure) throw new Error("write denied");
   fileWrites++;
   if (failSettled && String(request.data).indexOf("\"admission\":\"settled\"") >= 0) throw new Error("lost-ack");
   files.set(request.path, String(request.data));

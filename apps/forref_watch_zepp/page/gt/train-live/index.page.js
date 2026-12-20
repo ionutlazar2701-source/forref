@@ -8,9 +8,9 @@ import { clear, logDevice, paintBase, setWidgetText } from "../../../utils/chrom
 import { liveUtc } from "../../../utils/utc_segment";
 import { t } from "../../../utils/text";
 import { createCueHost } from "../../../utils/training_cue_host";
-import { cueAt, phaseCue } from "../../../utils/training_cues";
+import { countdownLead, cueAt, cueGeneration, phaseCue } from "../../../utils/training_cues";
 import { deliverCue } from "../../../utils/training_cue_store";
-import { trainingPulse } from "../../../utils/training_haptic";
+import { stopCountdown, trainingPulse } from "../../../utils/training_haptic";
 import { beginTrainingTiming, endTrainingTiming, observeTrainingTiming, saveTrainingCheckpoint } from "../../../utils/training_runtime";
 import {
   confirmTrainingStep, endTraining, formatTrainingClock, pauseTraining, projectTraining, resumeTraining,
@@ -22,9 +22,8 @@ import { createTrainingSensors } from "../../../utils/training_sensors";
 import { flushTrainingPulse, trainingPulseSeries, discardUnfinishedTraining, unfinishedSnapshot, liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
 import { trainingControls, trainingDots, trainingLive, trainingStatus } from "../../../utils/training_surface";
 
-// Drop cues that cannot be observed near their boundary. This window
-// has no effect on elapsed time, session state, or result admission.
-const cueWindowMs = 1800;
+// Do not connect samples across a suspended refresh.
+const sampleGapMs = 1800;
 
 function readId(params) {
   try { return (typeof params === "string" ? JSON.parse(params) : params)?.executionId; }
@@ -95,7 +94,7 @@ Page({
   startRefresh(initial) {
     if (this._left || !this._ready) return;
     this.stopRefresh();
-    this.tick(false, initial);
+    this.tick(initial);
     if (this._left) return;
     // Same foreground refresh as Match Live. Each tick reads the UTC anchor.
     const refresh = this._refresh = {};
@@ -104,6 +103,7 @@ Page({
     }, 1000);
   },
   stopRefresh() {
+    this.cancelAlertTimer();
     const refresh = this._refresh;
     this._refresh = null;
     if (refresh) clearInterval(refresh.timer);
@@ -194,7 +194,7 @@ Page({
     const tail = session.pauses[session.pauses.length - 1];
     return tail?.resumedAtUtc === null ? tail.atUtc : observeTrainingTiming(session, now);
   },
-  tick(deliverCues = true, initial) {
+  tick(initial) {
     if (this._left) return;
     const session = initial === undefined ? this._readLive() : initial;
     if (session?.end) { this.finish(session); return; }
@@ -227,6 +227,8 @@ Page({
     const view = now === null ? null : projectTraining(session, now);
     this._view = view?.ok ? view : null;
     if (!this._view) {
+      this.cancelAlertTimer();
+      stopCountdown();
       this._prior = null;
       this._body.held = true;
       // Do not replace confirmation buttons every second. A changed record
@@ -248,8 +250,8 @@ Page({
     this._blocked = this._reviewDiscard = null;
     this._observedAt = now;
     this._waiting = false;
-    const timely = deliverCues && this._prior && now - this._prior.at <= cueWindowMs;
     if (view.finished) {
+      this.cancelAlertTimer();
       const completed = endTraining(this.persist(session), now, "completed");
       const saved = completed && !this._series?.dirty && saveTrainingExecution(completed);
       if (saved) {
@@ -262,10 +264,10 @@ Page({
       }
       return;
     }
-    this.alert(view, now, timely);
+    this.alert(view, now);
     this._cues.arm(session, view, now);
     if (!view.paused) {
-      if (!this._prior || now - this._prior.at > cueWindowMs) this._body.held = true;
+      if (!this._prior || now - this._prior.at > sampleGapMs) this._body.held = true;
       this.sample(session, now);
       if (now - this._lastFlush >= 5000) {
         this._lastFlush = now;
@@ -278,19 +280,45 @@ Page({
     }
     this.paint();
   },
-  alert(view, now, timely) {
-    const seconds = view.remainingMs == null ? null : Math.ceil(view.remainingMs / 1000);
+  cancelAlertTimer() {
+    const job = this._countdown;
+    this._countdown = null;
+    if (job) clearTimeout(job.timer);
+  },
+  // The display can lose a refresh, especially on wake. Arm one independent
+  // deadline in the last five seconds. This callback never advances a step.
+  armAlertTimer(view, now) {
+    const end = now + view.remainingMs;
+    if (this._countdown && this._countdown.end !== end) this.cancelAlertTimer();
+    if (this._countdown || view.remainingMs == null || view.remainingMs > 5500) return;
+    const lead = countdownLead(view.step.durationMs);
+    const at = end - lead * 1000;
+    if (lead < 1 || at <= now) return;
+    const job = this._countdown = { end, generation: cueGeneration(this._active) };
+    try {
+      job.timer = setTimeout(() => {
+        if (this._left || this._countdown !== job) return;
+        this._countdown = null;
+        const item = this._readLive();
+        if (!item || item.end || job.generation !== cueGeneration(item)) return;
+        const utc = this.observation(item, liveUtc());
+        if (utc == null) return;
+        const event = cueAt(item, projectTraining(item, utc), utc);
+        if (event?.cue === "approaching" && event.end === job.end) deliverCue(item, event, utc, "timer");
+      }, Math.max(1, at - (liveUtc() ?? now)));
+    } catch { this._countdown = null; } // The refresh still handles the current window.
+  },
+  alert(view, now) {
     const prior = this._prior;
-    this._prior = view.paused ? null : { step: view.step?.key, index: view.stepIndex, seconds, at: now };
-    if (!this._prior) return;
+    this._prior = view.paused ? null : { step: view.step?.key, index: view.stepIndex, at: now };
+    if (view.paused) { this.cancelAlertTimer(); return; }
+    this.armAlertTimer(view, now);
     if (prior && prior.step !== view.step.key && this._active.steps[prior.index]?.durationMs == null) {
       trainingPulse(phaseCue(view.step.role));
       return;
     }
     const event = cueAt(this._active, view, now);
-    if (event && (event.cue === "approaching" ? timely && prior?.seconds > seconds : prior?.step !== view.step.key)) {
-      deliverCue(this._active, event, now, "page");
-    }
+    if (event) deliverCue(this._active, event, now, "page");
   },
   paint(error) {
     const view = this._view;
@@ -381,7 +409,7 @@ Page({
     const item = this._blocked;
     if (!item || this.observation(item, liveUtc()) !== null) {
       this._blocked = null;
-      this.tick(false);
+      this.tick();
       return;
     }
     if (!discardUnfinishedTraining(item, approval)) {
@@ -400,7 +428,7 @@ Page({
     const utc = liveUtc();
     const paused = session.pauses[session.pauses.length - 1]?.resumedAtUtc === null;
     const observed = this.observation(session, utc);
-    if (observed === null) { this.tick(false); return; }
+    if (observed === null) { this.tick(); return; }
     const at = paused && cue === "stop" ? Math.max(observed, utc ?? observed) : cue === "resume" ? utc : observed;
     const next = change(this.persist(session), at);
     if (next?.end && this._series?.dirty) {
@@ -419,6 +447,6 @@ Page({
       this._prior = null;
       trainingPulse(cue);
     }
-    this.tick(!cue);
+    this.tick();
   },
 });

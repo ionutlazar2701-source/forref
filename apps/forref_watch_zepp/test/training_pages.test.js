@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { directoryReadCount, platformFile, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
 import {
-  Geolocation, HeartRate, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
+  Geolocation, HeartRate, Vibrator, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
   backs, liveWidgets, pushes, replaces, resetWidgets,
 } from "./platform/zos_bundle.js";
 import { inside } from "../utils/geometry.js";
@@ -155,10 +155,10 @@ test("reference 27 minute session advances offline through all 12 repetitions wi
   assert.equal(replaces.length, 2);
   const cues = sequence();
   assert.deepEqual(cues[0], [400]);
-  assert.deepEqual(cues.slice(1, 5), [[100], [100], [100], [250, 250]]);
+  assert.deepEqual(cues.slice(1, 3), [[250, 250, 250], [250, 250]]);
   assert.equal(cues.filter((cue) => cue.join() === "500").length, 12);
-  assert.equal(cues.filter((cue) => cue.join() === "100").length, 26 * 3);
-  assert.deepEqual(cues.slice(-4), [[100], [100], [100], [300, 300, 300]]);
+  assert.equal(cues.filter((cue) => cue.join() === "250,250,250").length, 26);
+  assert.deepEqual(cues.slice(-2), [[250, 250, 250], [300, 300, 300]]);
   open(done, JSON.parse(replaces[1].params));
   assert.ok(labels().includes("Training ended"));
   assert.equal(action("Delete"), undefined);
@@ -1104,11 +1104,11 @@ test("Train page can be destroyed, then reopened on the same boundary without a 
   assert.ok(store.saveTrainingExecution(session));
   assert.ok(timing.beginTrainingTiming(session, start));
   open(live, { executionId: session.executionId });
-  assert.equal(alarms.size, 8);
+  assert.equal(alarms.size, 16);
   live.onHide();
   live.onDestroy();
   assert.equal(refreshes.size, 0);
-  assert.equal(readSchedule().alarms.length, 8);
+  assert.equal(readSchedule().alarms.length, 16);
   globalThis.forrefScreenStatus = 2;
   time.now = start + 600000;
   checkSleepingTraining("alarm");
@@ -1119,7 +1119,7 @@ test("Train page can be destroyed, then reopened on the same boundary without a 
   const wake = open(Object.create(Object.getPrototypeOf(live)), { executionId: session.executionId });
   assert.equal(wake._view.step.role, "work");
   assert.deepEqual(sequence(), [[250, 250]]);
-  assert.equal(readSchedule().alarms.length, 8);
+  assert.equal(readSchedule().alarms.length, 16);
   emitGesture(GESTURE_LEFT);
   assert.ok(labels().includes("Limited screen-off alerts"));
   click("PAUSE");
@@ -1313,4 +1313,65 @@ test("Controls works without a group or the optional alert label, including manu
   assert.equal(live._sheet, 1);
   assert.equal(store.trainingExecution(item.executionId).end, null);
   assert.deepEqual([backs.length, replaces.length, pushes.length], [0, 0, 0]);
+});
+
+async function openCountdown(t) {
+  const { pages: [, , live], store, timing, time, sequence } = await setup(t);
+  const item = startTraining({ ...plan, blocks: [timed(2, "work", "Run", 10000)] }, id(948), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  open(live, { executionId: item.executionId });
+  let job;
+  t.mock.method(globalThis, "setTimeout", (callback, delay) => {
+    job = { callback, delay };
+    return 81;
+  });
+  t.mock.method(globalThis, "clearTimeout", id => { if (id === 81) job.cancelled = true; });
+  time.now = start + 5000;
+  live.tick();
+  assert.equal(job.delay, 2000);
+  return { live, time, sequence, job };
+}
+
+test("Train starts one native 3-2-1 sequence without waiting for the next screen refresh", async t => {
+  const { live, time, sequence, job } = await openCountdown(t);
+  time.now = start + 7000;
+  job.callback();
+  assert.deepEqual(sequence(), [[250, 250, 250]]);
+  assert.deepEqual(globalThis.forrefVibrationPatterns[0].map(a => a.duration), [250, 750, 250, 750, 250]);
+  for (const ms of [8100, 9200, 10000]) {
+    time.now = start + ms;
+    live.tick();
+  }
+  assert.deepEqual(sequence(), [[250, 250, 250], [300, 300, 300]]);
+});
+
+test("reopening Train recovers the countdown and Pause stops the motor", async t => {
+  const { live, time, sequence, job } = await openCountdown(t);
+  live.onHide();
+  assert.ok(job.cancelled);
+  time.now = start + 7200;
+  job.callback();
+  assert.deepEqual(sequence(), []);
+  live.onShow();
+  assert.deepEqual(sequence(), [[250, 250, 250]]);
+  const stop = t.mock.method(Vibrator.prototype, "stop");
+  emitGesture(GESTURE_LEFT);
+  click("PAUSE");
+  assert.equal(stop.mock.callCount(), 1);
+  time.now += 2000;
+  live.tick();
+  assert.deepEqual(sequence(), [[250, 250, 250], [150]]);
+  live.onDestroy();
+});
+
+test("pausing before 3-2-1 invalidates even a queued callback", async t => {
+  const { live, time, sequence, job } = await openCountdown(t);
+  emitGesture(GESTURE_LEFT);
+  click("PAUSE");
+  assert.ok(job.cancelled);
+  time.now = start + 7000;
+  job.callback();
+  assert.deepEqual(sequence(), [[150]]);
+  live.onDestroy();
 });

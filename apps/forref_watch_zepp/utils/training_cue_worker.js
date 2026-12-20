@@ -3,7 +3,7 @@ import { trainingExecution } from "./training_store.js";
 import { projectTraining } from "./training_session.js";
 import { readCheckpoint } from "./training_checkpoint.js";
 import { liveUtc, utcSegmentFault } from "./utc_segment.js";
-import { cueAt, cueGeneration, nextCheck } from "./training_cues.js";
+import { cueAt, cueGeneration, nextCheck, phaseWindowMs } from "./training_cues.js";
 import { readSchedule, deliverCue } from "./training_cue_store.js";
 
 // The service is a read-only observer of the workout and clock. Do not
@@ -22,10 +22,11 @@ export function checkSleepingTraining(source, generation, previousUtc) {
   if (!view.ok || view.paused) return null;
   const event = cueAt(item, view, now);
   let emitted = false;
-  // The page owns screen-on delivery. A native alarm only backs up
-  // transitions, never countdown pulses or a manually advanced phase.
-  if (event && (source !== "alarm" || (event.cue !== "approaching" &&
-      plan.alarms.some(a => a.at === event.at)))) {
+  // An alarm may enter the service part-way through the countdown because
+  // Zepp rounds to seconds. Only the remaining taps of that window qualify.
+  if (event && (source !== "alarm" || plan.alarms.some(a =>
+    a.at === event.at || (event.cue === "approaching" && a.at >= event.end - 3000 &&
+      a.at <= event.at && now - a.at < phaseWindowMs)))) {
     let screen;
     try { screen = getSettings()?.screen?.status; } catch { /* No page state. */ }
     if (screen !== 1) emitted = deliverCue(item, event, now, source);
@@ -61,9 +62,20 @@ export function createCueWorker({ createSysTimer, stopTimer, exit }, check = che
     console.log("FORREF_TRAIN_ALERT timer=failed");
     finish();
   }
+  // The host can supply a first wake time, never an instruction to vibrate.
+  // Avoid reading the execution during page startup and checkpoint writes.
+  function start(param) {
+    const wake = Number(param);
+    const now = liveUtc();
+    if (now && Number.isSafeInteger(wake) && wake > now && wake - now <= 3 * 3600000) {
+      schedule(wake - now, run);
+    } else run();
+  }
   function run() {
     if (closed) return;
-    const result = check("service", generation, previousUtc);
+    let result;
+    try { result = check("service", generation, previousUtc); }
+    catch { console.log("FORREF_TRAIN_ALERT check=unavailable"); }
     // A concurrent checkpoint write or an unavailable clock can be transient.
     if (!result || result.retry) {
       if (++failures <= 2) schedule(150, run);
@@ -77,5 +89,5 @@ export function createCueWorker({ createSysTimer, stopTimer, exit }, check = che
     else if (result.emitted) schedule(1400, finish); // let the last vibration finish
     else finish();
   }
-  return { run, close, finish };
+  return { start, run, close, finish };
 }

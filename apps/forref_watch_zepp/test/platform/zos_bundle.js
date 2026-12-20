@@ -44,6 +44,10 @@ export function createTimer(delay, repeat, callback) {
   return 1;
 }
 
+export function createSysTimer(periodic, delay, callback) {
+  return globalThis.forrefSysTimer?.(periodic, delay, callback);
+}
+export function exit() { globalThis.forrefServiceExit?.(); }
 export function stopTimer() {}
 export function set(option) { return globalThis.forrefAlarm?.set(option) ?? 0; }
 export function cancel(id) { return globalThis.forrefAlarm?.cancel(id) ?? 0; }

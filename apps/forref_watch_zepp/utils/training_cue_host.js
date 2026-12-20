@@ -28,25 +28,30 @@ export function createCueHost(sdk = { start, stop, queryPermission, requestPermi
       // Never displace the Match clock or another running service.
       started = false;
       if (running?.length) return;
+      const active = current.generation;
+      let replied = false;
       const code = sdk.start({
-        file: service, param: "", reload: false,
+        file: service, param: String(current.end - 5000), reload: false,
         complete_func: result => {
+          replied = true;
+          if (current?.generation !== active) return;
           started = result?.result === true;
           console.log("FORREF_TRAIN_ALERT started=" + started);
         },
       });
+      if (replied) return;
       if (code === 0 || code === true) started = true;
       else console.log("FORREF_TRAIN_ALERT startCode=" + code);
     } catch { console.log("FORREF_TRAIN_ALERT service=unavailable"); }
   }
 
   function ensureService(now) {
-    if (pending || now - lastAttempt < 15000) return;
+    if (pending || now - lastAttempt < (now >= current.end - 5000 ? 3000 : 15000)) return;
     lastAttempt = now;
     try {
       const grant = sdk.queryPermission({ permissions })?.[0];
-      if (grant === 2) return launch();
       started = false;
+      if (grant === 2) return launch();
       if (grant !== 0 || requested) return;
       requested = pending = true;
       const code = sdk.requestPermission({
