@@ -20,8 +20,7 @@ import {
 } from "../../../utils/training_metrics";
 import { createTrainingSensors } from "../../../utils/training_sensors";
 import { flushTrainingPulse, trainingPulseSeries, discardUnfinishedTraining, unfinishedSnapshot, liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
-import { trainingAction, trainingCaption, trainingDots, trainingLabel, trainingLive, trainingStatus } from "../../../utils/training_surface";
-import { TEXT_SECONDARY } from "../../../utils/theme";
+import { trainingControls, trainingDots, trainingLive, trainingStatus } from "../../../utils/training_surface";
 
 // Drop cues that cannot be observed near their boundary. This window
 // has no effect on elapsed time, session state, or result admission.
@@ -57,18 +56,7 @@ Page({
     screenMark("train-live.build");
     if (this._left) return;
     this._metrics = logDevice("train-live");
-    onKey({ callback: (key, event) => {
-      if (key !== KEY_BACK || event !== KEY_EVENT_CLICK || this._left) return false;
-      if (this._reviewDiscard) { this.cancelDiscard(); return true; }
-      if (!this._view) return false;
-      if (this._confirmEnd) this.selectSheet(0);
-      return true;
-    } });
-    onGesture({ callback: (gesture) => {
-      if (this._left || !this._view || (gesture !== GESTURE_LEFT && gesture !== GESTURE_RIGHT)) return false;
-      this.selectSheet(this._confirmEnd || this._sheet === 1 ? 0 : 1);
-      return true;
-    } });
+    this.bindInputs();
     if (!this._ready) {
       this._ready = true;
       const session = this._readLive();
@@ -78,7 +66,30 @@ Page({
     }
     this.onShow();
   },
+  bindInputs() {
+    this._bindOnWake = false;
+    onKey({ callback: (key, event) => {
+      if (key !== KEY_BACK || event !== KEY_EVENT_CLICK || this._left) return false;
+      if (this._reviewDiscard) { this.cancelDiscard(); return true; }
+      if (!this._view) return !!this._waiting && !this._blocked;
+      if (this._confirmEnd) this.selectSheet(0);
+      return true;
+    } });
+    onGesture({ callback: (gesture) => {
+      if (this._left || (gesture !== GESTURE_LEFT && gesture !== GESTURE_RIGHT)) return false;
+      // Bip 6 maps a horizontal swipe to Back. Keep the route during a
+      // transient clock read, but allow Back on the recovery screen.
+      if (!this._view) return !!this._waiting && !this._blocked;
+      const at = Date.now();
+      const last = this._lastSwipe;
+      if (last && last.gesture === gesture && at >= last.at && at - last.at < 120) return true;
+      this._lastSwipe = { gesture, at };
+      this.selectSheet(this._confirmEnd || this._sheet === 1 ? 0 : 1);
+      return true;
+    } });
+  },
   onShow() {
+    if (!this._left && this._bindOnWake) this.bindInputs();
     this.startRefresh();
   },
   startRefresh(initial) {
@@ -98,6 +109,8 @@ Page({
     if (refresh) clearInterval(refresh.timer);
   },
   onHide() {
+    this._bindOnWake = true;
+    this._lastSwipe = this._panel = this._selectDot = null;
     cancelTrainingPress();
     this._blocked = this._reviewDiscard = null;
     this.stopRefresh();
@@ -109,8 +122,23 @@ Page({
     this._livePaint = null;
   },
   selectSheet(index) {
+    if (this._left || !this._paint || !this._view || (!this._confirmEnd && index === this._sheet)) return;
+    cancelTrainingPress();
     this._sheet = index;
     this._confirmEnd = false;
+    // The gesture and the dots only change visibility. Never wait for
+    // a timer or tear down the current touch target on this path.
+    if (this._panel) {
+      try {
+        this._panel(index === 0);
+        this._selectDot(index);
+        return;
+      } catch {
+        this._standalone = true;
+        console.log("FORREF_TRAIN controls=visibility-unavailable");
+      }
+    }
+    this._controls = null;
     this.paint();
   },
   release() {
@@ -266,20 +294,27 @@ Page({
   },
   paint(error) {
     const view = this._view;
-    const showLive = view && this._sheet === 1 && !this._confirmEnd;
-    const values = showLive && liveValues(view, this._bpm, metricsRecord(this._body));
-    const key = showLive ? [view.step.key, view.paused, values.timer.length, values.distance.length, this._gps].join("/") : null;
-    if (showLive && this._livePaint?.key === key &&
-        Object.keys(values).every((name) => setWidgetText(this._livePaint.nodes[name], values[name]))) return;
-    const warning = !showLive && !this._confirmEnd && view && this._cues.warning();
-    const controls = !showLive && view && [this._confirmEnd, view.paused, view.step?.key, warning].join("/");
-    if (controls && this._controls === controls) return;
-    this._controls = controls;
+    const browsing = view && !this._confirmEnd;
+    const warning = browsing && this._cues.warning();
+    const controls = view && [this._confirmEnd, view.paused, view.step?.key, warning].join("/");
+    const values = browsing && liveValues(view, this._bpm, metricsRecord(this._body));
+    const key = browsing && [view.step.key, view.paused, values.timer.length, values.distance.length, this._gps].join("/");
+    if (controls && this._controls === controls) {
+      if (!this._livePaint) return;
+      if (this._livePaint.key === key &&
+          Object.keys(values).every(name => setWidgetText(this._livePaint.nodes[name], values[name]))) return;
+    }
     cancelTrainingPress();
+    this._panel = this._selectDot = this._livePaint = null;
+    this._paint = null;
     clear();
-    this._livePaint = null;
+    this._controls = controls;
     const ticket = this._paint = {};
-    const action = (act) => () => { if (!this._left && this._paint === ticket) act(); };
+    const action = act => () => {
+      if (this._left || this._paint !== ticket) return;
+      this._lastSwipe = null;
+      act();
+    };
     if (!view) {
       const actions = [];
       if (this._reviewDiscard) {
@@ -307,23 +342,33 @@ Page({
       ]);
       return;
     }
-    if (this._sheet === 1) {
+    const control = act => action(() => {
+      if (this._sheet === 0 && !this._confirmEnd) act();
+    });
+    const commands = {
+      toggle: control(() => this.apply(view.paused ? resumeTraining : pauseTraining, view.paused ? "resume" : "pause")),
+      stop: control(() => { this._confirmEnd = true; this.paint(); }),
+      advance: control(() => this.apply(confirmTrainingStep)),
+    };
+    if (!this._standalone || this._sheet === 1) {
       this._livePaint = { key, nodes: trainingLive(m, view, values, this._gps) };
-    } else {
-      paintBase(m);
-      trainingCaption(m, t("trainControls"));
-      if (warning) trainingLabel(m, 103, 28, t(warning), 16, TEXT_SECONDARY);
-      const y = 138;
-      trainingAction(m, y, 64, t(view.paused ? "trainResume" : "trainPause").toUpperCase(),
-        action(() => this.apply(view.paused ? resumeTraining : pauseTraining, view.paused ? "resume" : "pause")), { fontSize: 32 });
-      trainingAction(m, y + 108, 64, t("trainStop").toUpperCase(), action(() => { this._confirmEnd = true; this.paint(); }), { fontSize: 32 });
-      if (!view.paused && view.step?.durationMs == null) {
-        trainingAction(m, y + 182, 48, t("trainBlockDone"), action(() => this.apply(confirmTrainingStep)));
-      } else if (view.paused) {
-        trainingLabel(m, m.round ? 352 : 346, 35, t("trainPaused"), 18, TEXT_SECONDARY);
-      }
     }
-    trainingDots(m, this._sheet, (index) => action(() => this.selectSheet(index))());
+    if (!this._standalone) {
+      this._panel = trainingControls(m, view, warning, commands, { visible: this._sheet === 0 });
+      if (!this._panel) this._standalone = true;
+    }
+    if (this._standalone && this._sheet === 0) {
+      if (this._livePaint) {
+        clear();
+        this._livePaint = null;
+      }
+      trainingControls(m, view, warning, commands, { standalone: true });
+    }
+    this._selectDot = trainingDots(m, this._sheet, index => {
+      if (this._paint !== ticket) return;
+      this._lastSwipe = null;
+      this.selectSheet(index);
+    });
   },
 
   cancelDiscard() {

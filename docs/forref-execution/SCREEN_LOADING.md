@@ -17,6 +17,16 @@ Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and re
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
 
+### Live Training controls in 1.0.143
+
+1.0.142 deferred navigation and silently returned to Live if Controls failed to render. Both the dot and the swipe could appear unresponsive. Train now prepares Controls in a native [Zepp GROUP](https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/widget/GROUP/) above Live. Horizontal swipes and the dots switch visibility in place without scheduling a callback, clearing the page or changing the route. The two targets and status bar remain outside the overlay. Only the visible controls can act. Hide invalidates the callbacks and show restores the input handlers. Timekeeping, background cues and recording continue on the same execution.
+
+When grouping or visibility fails, Train draws the selected sheet directly. If a native text button fails, a label and a transparent touch target retain the same action and bounds. These failures are simulated in Node. The underlying device exception has not been captured.
+
+For a running session that begins with a manual block, the persisted record is checked at the most recent block confirmation. A projection before the confirmation cannot advance that block. Open pauses and finished sessions retain their own validation timestamps.
+
+LOCAL GATE REQUIRED. On Bip 6 open Controls by swiping left and by tapping the left dot. Repeat after sleep. Wait through a phase change on Controls, pause, let the screen sleep, wake and resume. Check the right dot, reverse swipe and Stop cancellation. The workout should stay active without a list visit, duplicate vibration or unintended pause.
+
 ### Screen-off training cues in 1.0.141
 
 Train requests background service permission on the first timed step. Accept the Zepp OS prompt for continuous coverage. The separate training service survives page destruction, uses one non-periodic system timer at a time and does not request reboot persistence. It checks the stored workout and UTC evidence at five seconds remaining, then targets the last three seconds and the phase boundary. It does not force the display on. The page owns foreground cues. The service never writes an execution, advances a step or stops the Match service.

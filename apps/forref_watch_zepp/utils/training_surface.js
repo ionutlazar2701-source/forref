@@ -1,11 +1,11 @@
 import { formatTrainingClock } from "./training_session.js";
 import { t } from "./text.js";
 import * as ui from "@zos/ui";
-import { drawScreenWidget, paintBase, rule, textAt } from "./chrome.js";
+import { drawScreenWidget, paintBase, removeScreenWidget, rule, textAt } from "./chrome.js";
 import { bindTrainingPress, trainingButton } from "./training_press.js";
 import { medium, textWidth } from "./watch_surface.js";
 import { place } from "./geometry.js";
-import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY } from "./theme.js";
+import { ACCENT, CANVAS, TEXT_PRIMARY, TEXT_SECONDARY } from "./theme.js";
 
 export const trainingMono = "fonts/training-mono.ttf";
 const inter = "fonts/inter-regular.ttf";
@@ -51,16 +51,19 @@ export function trainingStageLine(m, y, h, value, preferred, { prominent = false
 }
 
 export function trainingAction(m, y, h, value, action,
-  { split = false, fontSize = 34, color = TEXT_PRIMARY, width = m.round ? 300 : 342 } = {}) {
-  const { x, w } = place(m, y, h, Math.min(m.width - 24, width));
+  { split = false, fontSize = 34, color = TEXT_PRIMARY, width, offset = 0, put = drawScreenWidget } = {}) {
+  const { x, w } = place(m, y, h, Math.min(m.width - 24, width ?? (m.round ? 300 : 342)));
   if (split) rule(x, y - 1, w, 1, 0x26363b);
   if (!action) return trainingLabel(m, y, h, value, fontSize, 0x969696, medium);
   const size = Math.min(fontSize, Math.floor((w - 16) / Math.max(1, value.length) / 0.55));
-  return trainingButton({ x, y, w, h }, value, size, medium, color, action);
+  return trainingButton({ x, y: y - offset, w, h }, value, size, medium, color, action, put);
 }
 
+function dotsY(m) { return m.round ? 425 : 411; }
+
 export function trainingDots(m, selected, select) {
-  const y = m.round ? 425 : 411;
+  const y = dotsY(m);
+  const dots = [];
   for (const index of [0, 1]) {
     const center = Math.floor(m.width / 2);
     const x = center + (index ? 11 : -11);
@@ -68,11 +71,72 @@ export function trainingDots(m, selected, select) {
     const dot = drawScreenWidget(ui.widget.FILL_RECT, {
       x: x - 5, y: y - 5, w: 10, h: 10, radius: 5, color,
     });
+    dots.push(dot);
+    let pressedOn;
     const target = drawScreenWidget(ui.widget.BUTTON, {
       x: center - 40 + index * 40, y: y - 16, w: 40, h: 32,
-      normal_src: "ui/row-touch.png", press_src: "ui/row-touch.png", click_func: () => select(index),
+      normal_src: "ui/row-touch.png", press_src: "ui/row-touch.png", click_func: () => {
+        const admitted = pressedOn == null || pressedOn === selected;
+        pressedOn = null;
+        if (admitted) select(index);
+      },
     });
-    bindTrainingPress(target, down => dot.setProperty(ui.prop.COLOR, down ? ACCENT : color));
+    bindTrainingPress(target, down => {
+      if (down) pressedOn = selected;
+      dot.setProperty(ui.prop.COLOR, down || selected === index ? ACCENT : 0x64748b);
+    });
+  }
+  return index => {
+    selected = index;
+    dots.forEach((dot, i) => dot.setProperty(ui.prop.COLOR, i === index ? ACCENT : 0x64748b));
+  };
+}
+
+// The opaque group covers Live only above the two persistent page targets.
+// Group children use local coordinates. Standalone widgets use screen coordinates.
+function controlsContent(m, view, warning, actions, group) {
+  const offset = group ? m.originY : 0;
+  const put = group ? (kind, props) => group.createWidget(kind, props) : drawScreenWidget;
+  const label = (y, h, text, size, font = inter) => {
+    const { x, w } = place(m, y, h, m.width - (m.round ? 132 : 48));
+    put(ui.widget.TEXT, { x, y: y - offset, w, h, text, text_size: size, font, color: TEXT_SECONDARY,
+      align_h: ui.align.CENTER_H, align_v: ui.align.CENTER_V, text_style: ui.text_style.ELLIPSIS });
+  };
+  const button = (y, h, text, callback) =>
+    trainingAction(m, y, h, text, callback, { fontSize: h === 64 ? 32 : 34, offset, put });
+  if (group) put(ui.widget.FILL_RECT, { x: 0, y: 0, w: m.width, h: dotsY(m) - 16 - offset, color: CANVAS });
+  else paintBase(m);
+  label(m.round ? 62 : m.originY, 34, t("trainControls"), m.round ? 22 : 20, semi);
+  button(138, 64, t(view.paused ? "trainResume" : "trainPause").toUpperCase(), actions.toggle);
+  button(246, 64, t("trainStop").toUpperCase(), actions.stop);
+  if (view.paused) label(m.round ? 352 : 346, 35, t("trainPaused"), 18);
+  else if (view.step.durationMs == null) button(320, 48, t("trainBlockDone"), actions.advance);
+  if (warning) {
+    try { label(103, 28, t(warning), 16); }
+    catch { console.log("FORREF_TRAIN controls=notice-unavailable"); }
+  }
+}
+
+export function trainingControls(m, view, warning, actions, { visible, standalone }) {
+  if (standalone) {
+    controlsContent(m, view, warning, actions);
+    return null;
+  }
+  if (ui.widget.GROUP == null || ui.prop.VISIBLE == null) return null;
+  let group;
+  try {
+    group = drawScreenWidget(ui.widget.GROUP, { x: 0, y: m.originY, w: m.width, h: dotsY(m) - 16 - m.originY });
+    if (!group) return null;
+    const display = show => {
+      if (group.setProperty(ui.prop.VISIBLE, show) === false) throw new Error("visibility");
+    };
+    controlsContent(m, view, warning, actions, group);
+    display(visible);
+    return display;
+  } catch (err) {
+    if (group) removeScreenWidget(group);
+    console.log("FORREF_TRAIN controls=standalone type=" + err?.name);
+    return null;
   }
 }
 

@@ -789,7 +789,14 @@ function trainFrame() {
     ...(n.type === "button" ? { background: n.pressed ? n.props.press_color : n.props.normal_color } : {}),
     ...(n.children.length ? { children: n.children.map(read) } : {}),
   });
-  return JSON.parse(JSON.stringify(liveWidgets().filter(n => !children.has(n)).map(read)));
+  const roots = liveWidgets().filter(n => !children.has(n));
+  const panel = roots.find(n => n.type === "group");
+  // The Controls background covers Live. Its children have local coordinates.
+  const frame = panel ? [
+    ...panel.children.map(n => ({ ...read(n), x: n.props.x + panel.props.x, y: n.props.y + panel.props.y })),
+    ...roots.slice(roots.indexOf(panel) + 1).map(read),
+  ] : roots.map(read);
+  return JSON.parse(JSON.stringify(frame));
 }
 
 for (const round of [false, true]) for (const ro of [false, true]) {
@@ -1128,4 +1135,182 @@ test("Train page can be destroyed, then reopened on the same boundary without a 
   time.now += 30000;
   assert.equal(checkSleepingTraining("alarm"), null);
   assert.deepEqual(sequence().at(-1), [600]);
+});
+
+test("Bip 6 consumes Back without deleting the touch target, even on a duplicate swipe and trailing tap", async t => {
+  const { pages: [, , live], store, timing, time, refreshes } = await setup(t);
+  const item = startTraining(plan, id(942), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  open(live, { executionId: item.executionId });
+  const original = liveWidgets();
+  const dot = original.filter(n => n.type === "button" && n.props.w === 40)[1];
+  dot.emit("down");
+  assert.ok(emitGesture(GESTURE_LEFT));
+  assert.ok(original.every(node => liveWidgets().includes(node)));
+  assert.ok(emitGesture(GESTURE_LEFT));
+  dot.emit("up");
+  dot.props.click_func();
+  assert.ok(action("PAUSE"));
+  const stale = action("PAUSE");
+  time.now = start + 600000;
+  live.tick();
+  assert.ok(action("PAUSE"));
+  assert.equal(live._view.step.role, "work");
+  stale();
+  assert.ok(emitGesture(GESTURE_RIGHT));
+  dot.props.click_func();
+  assert.equal(live._sheet, 1);
+  assert.equal(store.trainingExecution(item.executionId).pauses.length, 0);
+  assert.equal(refreshes.size, 1);
+  assert.deepEqual([backs.length, replaces.length, pushes.length], [0, 0, 0]);
+});
+
+test("Controls restores swipe after Zepp drops input on hide, consumes transient Back and ignores retired actions", async t => {
+  const { pages: [, , live], store, timing, time } = await setup(t);
+  const item = startTraining(plan, id(943), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  open(live, { executionId: item.executionId });
+  const dot = liveWidgets().find(n => n.type === "button" && n.props.w === 40);
+  live.onHide();
+  resetWidgets();
+  time.now = 0;
+  live.onShow();
+  assert.ok(labels().includes("Checking clock…"));
+  assert.ok(emitKey(KEY_BACK, KEY_EVENT_CLICK));
+  assert.ok(emitGesture(GESTURE_LEFT));
+  time.now = start + 2000;
+  live.tick();
+  dot.props.click_func();
+  assert.equal(live._sheet, 1);
+  assert.ok(emitGesture(GESTURE_LEFT));
+  assert.ok(action("PAUSE"));
+  live.onHide();
+  live.onShow();
+  click("PAUSE");
+  click("RESUME");
+  assert.ok(emitGesture(GESTURE_LEFT));
+  const retired = action("STOP");
+  live.onDestroy();
+  retired();
+  assert.equal(live._confirmEnd, false);
+  assert.equal(store.trainingExecution(item.executionId).end, null);
+  assert.deepEqual([backs.length, replaces.length, pushes.length], [0, 0, 0]);
+});
+
+test("if native group visibility fails, Controls still opens and Stop still requires review", async t => {
+  const { pages: [, , live], store, timing } = await setup(t);
+  const item = startTraining(plan, id(944), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  open(live, { executionId: item.executionId });
+  assert.ok(emitGesture(GESTURE_LEFT));
+  const stale = action("PAUSE");
+  const group = liveWidgets().find(n => n.type === "group");
+  group.setProperty = () => false;
+  assert.ok(emitGesture(GESTURE_RIGHT));
+  assert.ok(labels().includes("10:00"));
+  assert.equal(action("PAUSE"), undefined);
+  assert.ok(emitGesture(GESTURE_LEFT));
+  stale();
+  assert.ok(action("PAUSE"));
+  click("STOP");
+  assert.ok(action("Stop"));
+  assert.ok(emitKey(KEY_BACK, KEY_EVENT_CLICK));
+  assert.ok(action("PAUSE"));
+  assert.deepEqual(store.trainingExecution(item.executionId).pauses, []);
+  assert.equal(store.trainingExecution(item.executionId).end, null);
+  assert.deepEqual([backs.length, replaces.length, pushes.length], [0, 0, 0]);
+});
+
+test("Live swipe and left dot open Controls without a timer or new native widgets", async t => {
+  const { pages: [, , live], store, timing, time, app, refreshes } = await setup(t);
+  Object.assign(app.globalData, { localeTest: "ro-RO", display: "A" });
+  const item = startTraining(plan, id(945), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  open(live, { executionId: item.executionId });
+  const dots = () => liveWidgets().filter(n => n.type === "button" && n.props.w === 40);
+  const initial = dots();
+  const digits = liveWidgets().find(n => n.props.text === "10:00");
+  const timerCalls = globalThis.forrefTimerCalls;
+  let creations = 0;
+  globalThis.forrefRejectWidget = () => { creations++; return true; };
+  t.after(() => { delete globalThis.forrefRejectWidget; });
+  for (let n = 0; n < 100; n++) {
+    time.now += 500;
+    if (n % 2) dots()[0].props.click_func();
+    else assert.ok(emitGesture(GESTURE_LEFT));
+    assert.ok(action("PAUZĂ"));
+    assert.ok(action("OPREȘTE"));
+    assert.equal(live._sheet, 0);
+    const stalePause = action("PAUZĂ");
+    time.now += 500;
+    if (n % 2) dots()[1].props.click_func();
+    else assert.ok(emitGesture(GESTURE_RIGHT));
+    assert.equal(live._sheet, 1);
+    stalePause();
+    assert.equal(action("PAUZĂ"), undefined);
+    assert.ok(liveWidgets().includes(digits));
+    assert.equal(dots()[0], initial[0]);
+    live.tick();
+  }
+  assert.equal(creations, 0);
+  assert.equal(globalThis.forrefTimerCalls, timerCalls);
+  assert.equal(refreshes.size, 1);
+  assert.equal(digits.props.text, "08:20");
+  assert.deepEqual(store.trainingExecution(item.executionId).pauses, []);
+  assert.deepEqual([backs.length, replaces.length, pushes.length], [0, 0, 0]);
+});
+
+test("Controls remains reachable if native text buttons fail every time", async t => {
+  const { pages: [, , live], store, timing } = await setup(t);
+  const item = startTraining(plan, id(946), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  globalThis.forrefRejectWidget = (type, props) => type === "button" && !!props.text;
+  t.after(() => { delete globalThis.forrefRejectWidget; });
+  open(live, { executionId: item.executionId });
+  assert.ok(emitGesture(GESTURE_LEFT));
+  assert.ok(labels().includes("PAUSE"));
+  assert.ok(labels().includes("STOP"));
+  const tap = y => liveWidgets().find(n => n.type === "button" && n.props.h === 64 && n.props.y === y).props.click_func();
+  tap(74);
+  assert.ok(live._view.paused);
+  tap(74);
+  assert.equal(live._sheet, 1);
+  assert.equal(live._view.paused, false);
+  assert.ok(emitGesture(GESTURE_LEFT));
+  tap(246 - 64);
+  assert.ok(labels().includes("Stop"));
+  assert.ok(emitKey(KEY_BACK, KEY_EVENT_CLICK));
+  assert.ok(labels().includes("PAUSE"));
+  assert.equal(store.trainingExecution(item.executionId).end, null);
+});
+
+test("Controls works without a group or the optional alert label, including manual steps", async t => {
+  const { pages: [, , live], store, timing, time } = await setup(t);
+  const item = startTraining({ ...plan, blocks: [
+    { id: id(2), name: "Run", role: "work" }, timed(3, "recovery", "Walk", 30000),
+  ] }, id(947), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  globalThis.forrefRejectWidget = (type, props) => type === "group" || props.text === "Alerts only with screen on";
+  t.after(() => { delete globalThis.forrefRejectWidget; });
+  open(live, { executionId: item.executionId });
+  liveWidgets().find(n => n.type === "button" && n.props.w === 40).props.click_func();
+  time.now += 4000;
+  click("BLOCK DONE");
+  assert.equal(live._view.step.role, "recovery");
+  assert.ok(action("PAUSE"));
+  assert.ok(action("STOP"));
+  assert.ok(emitGesture(GESTURE_RIGHT));
+  assert.ok(labels().includes("00:30"));
+  assert.ok(emitGesture(GESTURE_LEFT));
+  click("PAUSE");
+  click("RESUME");
+  assert.equal(live._sheet, 1);
+  assert.equal(store.trainingExecution(item.executionId).end, null);
+  assert.deepEqual([backs.length, replaces.length, pushes.length], [0, 0, 0]);
 });

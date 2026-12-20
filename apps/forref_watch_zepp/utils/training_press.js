@@ -30,11 +30,22 @@ export function bindTrainingPress(button, paint) {
   button.addEventListener(ui.event.MOVE_OUT, restore);
 }
 
-export function trainingButton(box, label, size, font, color, action) {
-  const button = drawScreenWidget(ui.widget.BUTTON, {
-    ...box, radius: 0, normal_color: CANVAS, press_color: CANVAS,
-    text: label, color, text_size: size, font, text_w: box.w - 16, click_func: action,
-  });
+export function trainingButton(box, label, size, font, color, action, put = drawScreenWidget) {
+  let button;
+  try {
+    button = put(ui.widget.BUTTON, {
+      ...box, radius: 0, normal_color: CANVAS, press_color: CANVAS,
+      text: label, color, text_size: size, font, text_w: box.w - 16, click_func: action,
+    });
+  } catch { /* Retry with a transparent hit target, including on Stop review. */ }
+  if (!button) {
+    const line = put(ui.widget.TEXT, { ...box, text: label, text_size: size, font, color,
+      align_h: ui.align.CENTER_H, align_v: ui.align.CENTER_V });
+    const hit = put(ui.widget.BUTTON, { ...box, normal_src: "ui/row-touch.png",
+      press_src: "ui/row-touch.png", click_func: action });
+    bindTrainingPress(hit, down => line.setProperty(ui.prop.COLOR, down ? ACCENT : color));
+    return hit;
+  }
   if (ui.prop.MORE != null) {
     bindTrainingPress(button, down => button.setProperty(ui.prop.MORE, { ...box, color: down ? ACCENT : color }));
   }

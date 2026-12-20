@@ -204,7 +204,7 @@ export function projectTraining(execution, now) {
         if (elapsed == null) return uncertain;
         return present(execution, progress, step, i, null, elapsed, completed, repeatDone, repeatSeen, false, null);
       }
-      if (confirmed < cursor) return uncertain;
+      if (confirmed < cursor || confirmed > progress.at) return uncertain;
       const waited = activeBetween(execution.pauses, cursor, confirmed);
       if (waited == null) return uncertain;
       cursor = confirmed;
@@ -430,7 +430,10 @@ export function parseTrainingExecution(value) {
   const openPause = !end && pauses.length && pauses[pauses.length - 1].resumedAtUtc == null
     ? pauses[pauses.length - 1].atUtc
     : null;
-  const projected = projectTraining(execution, end ? end.atUtc : openPause || value.startedAtUtc);
+  // A manual first step may have advanced the cursor beyond session start.
+  // Validate an open record at its last confirmation, never at wall time.
+  const projected = projectTraining(execution,
+    end?.atUtc ?? openPause ?? confirms[confirms.length - 1]?.atUtc ?? value.startedAtUtc);
   if (!projected.ok) return null;
   if (end && end.reason === "completed" && !projected.finished) return null;
   if (end && end.reason === "ended-early" && projected.finished) return null;

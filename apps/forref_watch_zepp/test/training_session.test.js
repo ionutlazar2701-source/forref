@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   TRAINING_PLAN,
+  confirmTrainingStep,
   endTraining,
   expandTrainingPlan,
   formatTrainingClock,
@@ -100,4 +101,17 @@ test("two executions of one plan stay independent when the plan changes", () => 
   assert.equal(first.planName, "Interval");
   assert.equal(parseTrainingExecution(JSON.parse(JSON.stringify(first))).executionId, first.executionId);
   assert.equal(parseTrainingExecution({ ...first, planName: "" }), null);
+});
+
+test("an open manual first step reloads at its confirmation and rejects future or backdated marks", () => {
+  const { durationMs, ...manual } = plan.blocks[0];
+  const session = startTraining({ ...plan, blocks: [manual, plan.blocks[2]] },
+    "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", T0);
+  const confirmed = confirmTrainingStep(session, T0 + 4000);
+  const reopened = parseTrainingExecution(JSON.parse(JSON.stringify(confirmed)));
+  assert.ok(reopened);
+  assert.equal(projectTraining(reopened, T0 + 7000).remainingMs, 297000);
+  assert.equal(projectTraining(reopened, T0 + 3999).ok, false);
+  assert.equal(parseTrainingExecution({ ...confirmed, end: { reason: "ended-early", atUtc: T0 + 3000 } }), null);
+  assert.equal(parseTrainingExecution({ ...confirmed, confirms: [{ key: manual.id, atUtc: T0 - 1 }] }), null);
 });

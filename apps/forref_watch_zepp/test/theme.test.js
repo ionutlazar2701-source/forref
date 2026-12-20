@@ -170,8 +170,8 @@ test("the launcher icon is the official mark for each screen shape", () => {
 test("the manifest still has the current routes and each one paints through the shared shell", () => {
   assert.deepEqual(appJson.targets.gt.module.page.pages, ROUTES);
   assert.equal(appJson.app.appId, 29566);
-  assert.equal(appJson.app.version.name, "1.0.141");
-  assert.equal(appJson.app.version.code, 141);
+  assert.equal(appJson.app.version.name, "1.0.143");
+  assert.equal(appJson.app.version.code, 143);
   for (const route of ROUTES) {
     const source = readFileSync(new URL("../" + route + ".js", import.meta.url), "utf8");
     assert.equal(["stack(", "scrollList(", "paintBase(", "trainingStatus("].some((helper) => source.includes(helper)), true, route);

@@ -23,7 +23,14 @@ export function resetWidgets() {
 }
 
 export function liveWidgets() {
-  return live.slice();
+  const hidden = new Set();
+  for (const node of live) {
+    if (node.type === "group" && node.visible === false) {
+      hidden.add(node);
+      for (const child of node.children) hidden.add(child);
+    }
+  }
+  return live.filter(node => !hidden.has(node));
 }
 
 export function createTimer(delay, repeat, callback) {
@@ -64,6 +71,7 @@ export const VIBRATOR_SCENE_NOTIFICATION = 3;
 export const VIBRATOR_SCENE_DURATION = 4;
 
 export function createWidget(type, props) {
+  if (globalThis.forrefRejectWidget?.(type, props)) throw new Error("Native widget unavailable");
   const listeners = new Map();
   const node = {
     addEventListener(type, handler) { listeners.set(type, handler); },
@@ -79,6 +87,7 @@ export function createWidget(type, props) {
     props: props,
     children: [],
     setProperty(property, value) {
+      if (property === prop.VISIBLE) this.visible = value;
       if (property === prop.MORE) Object.assign(this.props, value);
       if (prop.SRC && property === prop.SRC) this.props.src = value;
       if (property === prop.TEXT) this.props.text = value;
@@ -123,6 +132,7 @@ export function deleteWidget(node) {
 }
 
 export const widget = {
+  GROUP: "group",
   FILL_RECT: "fill",
   TEXT: "text",
   BUTTON: "button",
@@ -135,7 +145,7 @@ export const widget = {
 
 export const align = { LEFT: "left", RIGHT: "right", CENTER_H: "center-h", CENTER_V: "center-v" };
 export const text_style = { WRAP: "wrap", ELLIPSIS: "ellipsis" };
-export const prop = { TEXT: "text", COLOR: "color", MORE: "more" };
+export const prop = { VISIBLE: "visible", TEXT: "text", COLOR: "color", MORE: "more" };
 export const event = { CLICK_DOWN: "down", CLICK_UP: "up", MOVE_OUT: "out" };
 
 export const SCREEN_SHAPE_ROUND = 1;
