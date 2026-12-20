@@ -1,4 +1,3 @@
-import { deviceNow } from "../../../utils/clock_device";
 import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
@@ -51,7 +50,8 @@ const phases = {
   SECOND_HALF_PAUSED: "paused", SECOND_HALF_SUSPENDED: "matchSuspended", FULL_TIME: "fullTimeState",
 };
 
-function line(current, now) {
+function line(current) {
+  const now = Date.now();
   const stage = rehearsalClockStage(current, now);
   const phase = t(current.clock.phase === "ABANDONED" ? "emergencyEnded" : current.finished ? "rehearsalComplete" :
     stage === "limit" ? "addedTimeLimit" : phases[current.clock.phase]);
@@ -110,7 +110,7 @@ function currentPeer() {
 Page({
   onInit(params) {
     screenMark("match-rehearsal.init");
-    try { this.matchId = (typeof params === "string" ? JSON.parse(params) : params)?.matchId; } catch { this.matchId = null; }
+    try { this.matchId = JSON.parse(params)?.matchId; } catch { this.matchId = null; }
     this.conditionBooted = false;
     this.timeAlerts = new Set();
     this.sheet = 1;
@@ -141,12 +141,6 @@ Page({
   },
   onShow() {
     if (this.metrics && !this.opening && !this.view) this.open();
-    else if (this.view?.ok && !this.choice && this.tick != null) {
-      // Some Zepp wake paths retain the page but suspend its interval.
-      const now = deviceNow();
-      if (now != null) this.updatePeriodAlert(this.view.current, now, false);
-      this.paint(null, now);
-    }
   },
   onHide() { this.release(); },
   onDestroy() { this.release(); },
@@ -232,7 +226,7 @@ Page({
   },
   voiceReady() {
     if (!this.carousel || this.choice || !this.view?.ok) return false;
-    return rehearsalActions(this.view.current, deviceNow(), this.view.seq).includes("DISCIPLINE");
+    return rehearsalActions(this.view.current, Date.now(), this.view.seq).includes("DISCIPLINE");
   },
   beginVoice() {
     this.voice = createVoiceSession();
@@ -371,9 +365,8 @@ Page({
           ? kit : readMatchPresentation(fs, this.matchId, view.header.contentHash);
       }
       screenMark("match-rehearsal.presentation");
-      const now = deviceNow();
-      if (view.ok && now != null) this.updatePeriodAlert(view.current, now, false);
-      this.paint(null, now);
+      if (view.ok) this.updatePeriodAlert(view.current, Date.now(), false);
+      this.paint();
       screenMark(view.ok || archived?.ok ? "match-rehearsal.ready" : "match-rehearsal.blocked");
     };
     if (preview?.unstarted && documents.hasRecent(this.matchId)) {
@@ -399,11 +392,10 @@ Page({
     if (expected !== this.view) return;
     this.choice = null;
     this.event = null;
-    const now = deviceNow();
-    const outcome = rehearsal.perform(this.matchId, expected, action, now, team, discipline);
+    const outcome = rehearsal.perform(this.matchId, expected, action, Date.now(), team, discipline);
     this.view = outcome.ok ? outcome : rehearsal.load(this.matchId);
     if (outcome.ok) {
-      this.updatePeriodAlert(outcome.current, now, false);
+      this.updatePeriodAlert(outcome.current, Date.now(), false);
       if (["START_GAME", "END_FIRST_HALF", "END_FIRST_HALF_AT_LIMIT", "START_SECOND_HALF",
         "FULL_TIME", "FULL_TIME_AT_LIMIT"].includes(action)) this.sheet = 1;
       if (action === "GOAL" || action === "DISCIPLINE") activityPulse("recorded");
@@ -419,32 +411,16 @@ Page({
     this.timeAlerts.add(mark);
     if (stage === "limit") this.timeAlerts.add(current.clock.periodSlot + ":added");
   },
-  watchActive(shown, active, warning, actions, update) {
+  watchActive(shown, active, warning, update) {
     const { current, seq } = shown;
     if (current.finished || !rehearsalRunning(current)) return;
-    const signature = actions.join("|");
+    const signature = rehearsalActions(current, Date.now(), seq).join("|");
     this.tick = setInterval(() => {
       if (!active()) return;
-      const now = deviceNow();
-      if (now == null) return this.paint(warning, null);
+      const now = Date.now();
       this.updatePeriodAlert(current, now, true);
-      if (signature !== rehearsalActions(current, now, seq).join("|")) this.paint(warning, now);
+      if (signature !== rehearsalActions(current, now, seq).join("|")) this.paint(warning);
       else if (update) update(now);
-    }, 500);
-  },
-  watchBreak(current, active, warning, node, initial, format) {
-    if (initial === "00:00") return;
-    let previous = initial;
-    this.tick = setInterval(() => {
-      if (!active()) return;
-      const now = deviceNow();
-      const face = rehearsalBreakFace(current, now);
-      // Rebuild controls and the correct clock font on either side of an
-      // unavailable observation. Do not lose the original whistle or add time.
-      if (now == null || (previous == null) !== (face == null)) return this.paint(warning, now);
-      if (face !== previous && !setWidgetText(node, format(face))) return this.paint(warning, now);
-      previous = face;
-      if (face === "00:00") this.stopTick();
     }, 500);
   },
   async syncFinished(remove) {
@@ -557,10 +533,11 @@ Page({
     button(t("unlistedPlayer"), () => select(PARTICIPANT), "rehearsal-unlisted-player");
     return t("cardRecipient");
   },
-  paintCarousel(shown, rows, button, warning, lineText, halfTime, actions, breakText) {
+  paintCarousel(shown, rows, button, warning, lineText, halfTime) {
     const { header, current } = shown;
+    const actions = rehearsalActions(current, Date.now(), shown.seq);
     const sheet = this.sheet;
-    if (halfTime) rows.push({ label: breakText,
+    if (halfTime) rows.push({ label: t("breakRemaining") + " · " + (rehearsalBreakFace(current, Date.now()) || t("timeUnverified")),
       onText: (widget) => { this.breakNode = widget; } });
     if (sheet === 0) {
       if (current.clock.phase !== "READY") rows.push({ label: lineText, onText: (widget) => { this.clockNode = widget; } });
@@ -613,7 +590,7 @@ Page({
     rows.push({ label: t(warning || "rehearsalOnly"), color: TEXT_WARNING, fitText: true });
     return halfTime ? t("halfTime") : t("liveMatch");
   },
-  paint(warning, now = deviceNow()) {
+  paint(warning) {
     this.stopTick();
     this.carousel = false;
     this.breakNode = null;
@@ -703,20 +680,7 @@ Page({
     const { current } = shown;
     const header = this.visualHeader(shown.header);
     followRehearsal(this, shown);
-    // One UTC sample drives the digits, phase and available commands.
-    // Retry a missing sample without recording an emergency or a journal step.
-    if (now == null && !current.finished && !choice) {
-      stack(this.metrics, t("clockRetry"), [{ label: t("back"), action: exit }]);
-      this.tick = setInterval(() => {
-        if (!active()) return;
-        const recovered = deviceNow();
-        if (recovered == null) return;
-        this.updatePeriodAlert(current, recovered, false);
-        this.paint(warning, recovered);
-      }, 500);
-      return;
-    }
-    const actions = rehearsalActions(current, now, shown.seq);
+    const actions = rehearsalActions(current, Date.now(), shown.seq);
     const halfTime = current.clock.phase === "HALF_TIME";
     const preGame = current.clock.phase === "READY" && !current.kickoffTeamId;
     const guarded = (act) => (...args) => { if (active()) act(...args); };
@@ -783,15 +747,20 @@ Page({
       }
       if (halfTime && this.sheet === 1) {
         this.carousel = true;
-        const face = rehearsalBreakFace(current, now);
-        const node = paintHalfTime(this.metrics, face || t("timeUnverified"), {
+        const face = () => rehearsalBreakFace(current, Date.now());
+        const node = paintHalfTime(this.metrics, face() || t("timeUnverified"), {
           start: actions.includes("START_SECOND_HALF") ? guarded(() => this.commit(shown, "START_SECOND_HALF")) : null,
           events: guarded(() => this.openMatchEvents()),
           summary: result(header, current),
           clock: t("breakMatchClock") + " · " + (rehearsalFace(current, current.at) || t("timeUnverified")),
           warning,
         });
-        this.watchBreak(current, active, warning, node, face, value => value);
+        if (face() !== "00:00") this.tick = setInterval(() => {
+          if (!active()) return;
+          const next = face();
+          setWidgetText(node, next || t("timeUnverified"));
+          if (next === "00:00") this.stopTick();
+        }, 500);
         return;
       }
       if (current.clock.phase === "FULL_TIME") {
@@ -804,7 +773,7 @@ Page({
         if (this.sheet === 1) return paintMatchDecision(this.metrics, header, current,
           actions.includes("FINISH") ? guarded(() => choose("FINISH")) : null, warning);
       }
-      const stage = rehearsalClockStage(current, now);
+      const stage = rehearsalClockStage(current, Date.now());
       if (this.sheet === 2 && !current.finished && !halfTime && !["limit", "unverified"].includes(stage)) {
         this.carousel = true;
         const recent = current.lastDiscipline?.discipline;
@@ -814,16 +783,16 @@ Page({
           swipeTo: guarded((index) => this.showSheet(index)),
           recent: recent ? t("lastCard") + ": " + cardLabel(recent.sanction) + " · " + t(recent.code) : null,
         });
-        this.watchActive(shown, active, warning, actions);
+        this.watchActive(shown, active, warning);
         return;
       }
       if (this.sheet === 1 && current.clock.phase !== "ABANDONED" && !preGame &&
           !["unverified", "limit"].includes(stage)) {
         this.carousel = true;
-        const face = at => rehearsalFace(current, at) || t("timeUnverified");
+        const face = () => rehearsalFace(current, Date.now()) || t("timeUnverified");
         const canRecord = actions.includes("GOAL") || actions.includes("DISCIPLINE");
         const nodes = paintMatchRun(this.metrics, header, current, {
-          phase: t(phases[current.clock.phase]), face: face(now), condition: conditionLine(), warning,
+          phase: t(phases[current.clock.phase]), face: face(), condition: conditionLine(), warning,
           select: canRecord ? [header.homeTeamId, header.awayTeamId].map((team) =>
             guarded(() => this.teamEvent({ team, page: 0 }))) : [],
           swipeTo: guarded((index) => this.showSheet(index)),
@@ -831,9 +800,9 @@ Page({
         this.conditionNode = nodes.metrics;
         this.conditionText = conditionLine;
         this.startCondition();
-        this.watchActive(shown, active, warning, actions, sample => {
-          const next = liveDigits(face(sample));
-          if (nodes.mark !== next.mark || !setWidgetText(nodes.clock, next.digits)) this.paint(warning, sample);
+        this.watchActive(shown, active, warning, () => {
+          const next = liveDigits(face());
+          if (nodes.mark !== next.mark || !setWidgetText(nodes.clock, next.digits)) this.paint(warning);
         });
         return;
       }
@@ -845,10 +814,10 @@ Page({
     });
     let node = null;
     let breakNode = null;
-    let previous = line(current, now);
+    let previous = line(current);
     const breakLine = (face) => t("breakRemaining") + " · " + (face || t("timeUnverified"));
-    const breakFace = halfTime ? rehearsalBreakFace(current, now) : null;
-    const previousBreak = halfTime ? breakLine(breakFace) : null;
+    const breakFace = halfTime ? rehearsalBreakFace(current, Date.now()) : null;
+    let previousBreak = halfTime ? breakLine(breakFace) : null;
     if (this.listening) {
       title = t("voiceListening");
       rows.push({ label: t("voiceSpeak"), fitText: true });
@@ -886,7 +855,7 @@ Page({
       button(t(labels[choice]), () => this.commit(shown, choice), "rehearsal-confirm-" + choice, "red");
     } else if (!current.finished) {
       this.carousel = true;
-      title = this.paintCarousel(shown, rows, button, warning, previous, halfTime, actions, previousBreak);
+      title = this.paintCarousel(shown, rows, button, warning, previous, halfTime);
     } else {
       rows.push({ label: header.homeName + " " + current.home + " – " + current.away + " " + header.awayName, fitText: true });
       rows.push({ label: previous, onText: (widget) => { node = widget; } });
@@ -899,11 +868,11 @@ Page({
     if (this.carousel && this.sheet === 0 && !halfTime) {
       const m = this.metrics;
       const showStatus = current.clock.phase.includes("PAUSED") || current.clock.phase.includes("SUSPENDED") ||
-        rehearsalClockStage(current, now) === "unverified";
+        rehearsalClockStage(current, Date.now()) === "unverified";
       const controls = rows.filter(row => row.action && row.name !== "rehearsal-back");
-      paintControls(m, showStatus ? line(current, now) : null, controls);
+      paintControls(m, showStatus ? line(current) : null, controls);
       matchDots(this.metrics, 0, guarded((index) => this.showSheet(index)));
-      this.watchActive(shown, active, warning, actions);
+      this.watchActive(shown, active, warning);
       return;
     }
     if (choice === "TEAM_EVENT" || (this.carousel && this.sheet === 2)) {
@@ -915,12 +884,21 @@ Page({
       breakNode = this.breakNode;
       node = this.clockNode;
     }
-    if (breakNode) {
-      this.watchBreak(current, active, warning, breakNode, breakFace, breakLine);
+    if (breakNode && breakFace !== "00:00") {
+      this.tick = setInterval(() => {
+        if (!active()) return;
+        const face = rehearsalBreakFace(current, Date.now());
+        const next = breakLine(face);
+        if (next !== previousBreak && setWidgetText(breakNode, next)) previousBreak = next;
+        if (face === "00:00") {
+          clearInterval(this.tick);
+          this.tick = null;
+        }
+      }, 500);
     } else {
-      this.watchActive(shown, active, warning, actions, sample => {
+      this.watchActive(shown, active, warning, () => {
         if (choice || !node) return;
-        const next = line(current, sample);
+        const next = line(current);
         if (next !== previous && setWidgetText(node, next)) previous = next;
       });
     }

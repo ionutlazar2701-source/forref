@@ -1,5 +1,4 @@
 import { setWakeUpRelaunch } from "@zos/display";
-import { startClockWatch } from "./utils/clock_device";
 import { bootLine } from "./utils/build_stamp";
 import { startForegroundClock, stopForegroundClock } from "./utils/clock_foreground_bind";
 import { attachMatchTelemetry, releaseMatchTelemetry } from "./utils/telemetry_bind";
@@ -12,7 +11,6 @@ App({
   onCreate() {
     this.globalData = this.globalData || {};
     this.globalData.clockEpoch = "e" + Date.now();
-    startClockWatch(this.globalData);
     console.log("FORREF_APP onCreate epoch=" + this.globalData.clockEpoch);
     console.log(bootLine());
     console.log("FORREF_CAPTURE_BOOT namespace=forref_capture_bridge_001 schema=1 d1=UNCERTIFIED");

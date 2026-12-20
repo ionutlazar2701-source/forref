@@ -92,7 +92,10 @@ function paint(view, line, designated, session) {
   const banner = designated && view.phase !== "READY" ? t("notOfficial") + " · " + t("timeUnassessed") : t("notOfficial");
   const key = shellOf(view) + "|" + scoreText + "|" + banner;
   const face = faceOf(view);
-  if (digitNode && shellKey === key && setWidgetText(digitNode, face)) return;
+  if (digitNode && shellKey === key) {
+    setWidgetText(digitNode, face);
+    return;
+  }
   clear();
   paintBase(metrics);
   const lay = layoutLive(metrics, "A");
@@ -166,24 +169,14 @@ function show() {
   }
   const designated = !!(marked && marked.matchId === resumed.view.matchId);
   const line = designated ? readDeviceControlledScore(resumed.view.matchId).score : null;
+  paint(resumed.view, line, designated, session);
   stopTimer();
   const ticket = resumed.ticket;
-  const refresh = () => {
-    if (!opened || !ticket || !pageSessionCurrent(session)) return;
+  timer = setInterval(() => {
+    if (!opened || !ticket) return;
     const before = lifecycleStorageWrites();
     const sampled = sampleDeviceClock(ticket.matchId, deviceNow(), ticket);
     if (!sampled.ok || sampled.reason === "stale-callback" || sampled.reason === "stale-page" || sampled.reason === "stale-phase" || sampled.reason === "stale-command") {
-      return;
-    }
-    if (sampled.retryClock) {
-      if (shellKey !== "retry") {
-        clear();
-        paintBase(metrics);
-        shellKey = "retry";
-        digitNode = null;
-        textAt(12, 100, metrics.width - 24, 48, t("clockRetry"), 22, TEXT_WARNING);
-        button(12, metrics.height - 70, metrics.width - 24, 44, t("back"), () => back(), "navigation", "match-live-back", metrics);
-      }
       return;
     }
     if (sampled.uncertain || sampled.view.unverified) {
@@ -195,11 +188,7 @@ function show() {
     if (sampled.displayOnly && lifecycleStorageWrites() !== before) {
       console.log("FORREF_LIFECYCLE display-write=unexpected");
     }
-  };
-  timer = setInterval(refresh, 1000);
-  // Project immediately after wake instead of painting the last saved instant.
-  if (resumed.view.running) refresh();
-  else paint(resumed.view, line, designated, session);
+  }, 1000);
 }
 
 Page({
@@ -211,7 +200,6 @@ Page({
   onShow() {
     if (metrics) show();
   },
-  onHide() { stopTimer(); closePageSession(sessionId); },
   onDestroy() {
     stopTimer();
     closePageSession(sessionId);

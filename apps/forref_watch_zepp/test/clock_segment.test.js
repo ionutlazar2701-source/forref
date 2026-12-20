@@ -365,34 +365,3 @@ test("process B recovers process A's running match after 30 seconds, 2 minutes, 
     assert.equal(store.box.A, rawA);
   }
 });
-
-test("a missing RTC hides UTC digits without committing a discontinuity or allowing an intent", async t => {
-  const { register } = await import("node:module");
-  register("./platform/zos_hooks.js", import.meta.url);
-  const fs = await import("./platform/fs_backend.js");
-  fs.resetPlatformFiles();
-  const app = { globalData: { clockEpoch: EPOCH } };
-  globalThis.getApp = () => app;
-  let utc = null;
-  globalThis.forrefDeviceNow = () => utc;
-  t.after(() => {
-    delete globalThis.getApp;
-    delete globalThis.forrefDeviceNow;
-    fs.resetPlatformFiles();
-  });
-  const live = await import("../utils/live_session.js");
-  const session = kick(T0);
-  live.rememberSession(session);
-  const snapshot = JSON.stringify(session);
-  const count = fs.fileWriteCount();
-  for (const blocked of [live.viewNow(), live.prepareFrame(), live.sampleFromScheduler("wake")]) {
-    assert.equal(blocked.digits, null);
-    assert.deepEqual(blocked.actions, []);
-  }
-  assert.equal(live.performIntent("PAUSE").ok, false);
-  assert.equal(fs.fileWriteCount(), count);
-  assert.equal(JSON.stringify(live.currentSession()), snapshot);
-  utc = T0 + 16 * 60000;
-  assert.equal(live.sampleFromScheduler("retry").digits, "16:00");
-  assert.equal(live.currentSession().openStartUtc, T0);
-});

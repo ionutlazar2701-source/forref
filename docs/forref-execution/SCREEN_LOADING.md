@@ -17,14 +17,6 @@ Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and re
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
 
-### Sleep and wake in 1.0.139
-
-Train and the received match screen re-read the device clock on wake. They replace suspended refresh timers and wait for a usable reading if the sensor is still starting. Missed timer callbacks never add elapsed time. Half-time counts down from the recorded whistle and stays at zero until the referee starts the second half.
-
-Train saves the latest accepted time when leaving the page. A new process can recover a verified checkpoint for the same execution, plan, start and pause chain when its phone time listener is armed, no change was reported and the unobserved gap is at most six hours. The original start, pauses and confirmed steps still govern the projection. A backward jump, damaged evidence or a saved fault remains blocked. Zepp civil time is UTC_ASSUMED. A silent clock change while the process was absent may be indistinguishable from elapsed time.
-
-On the device compare a new timed workout and both match periods against a separate stopwatch through repeated screen-off intervals. Check a manually paused workout, an interval boundary, the end of the workout, and half-time before and after expiry. Verify that wake does not replay missed cues or start play.
-
 ### Train touch feedback in 1.0.138
 
 Enabled targets use the FWATCH 150:82 press overlay (18% of #3FC3BE over black). Native buttons control selection. Touch-down changes the appearance only. Release, moving out, scrolling or leaving the page clears the visual state. Disabled actions remain plain text. The existing two-choice stop confirmation retains its original recording semantics.

@@ -562,13 +562,6 @@ test("UTC segment continuity keeps assumed time and fails closed on broken obser
   assert.equal(missing.uncertain, true);
   assert.equal(missing.view.digits, null);
   assert.equal(missing.view.phase === "READY", false);
-  assert.equal(missing.retryClock, true);
-  assert.deepEqual(missing.view.actions, []);
-  assert.equal(fresh.fs.files[fileOf(matchB)], saved);
-  const retry = sampleControlledClock(fresh.fs, matchB.matchId, t0 + 9 * MINUTE_MS, restored.ticket);
-  assert.equal(retry.view.face, "09:00");
-  assert.equal(retry.displayOnly, true);
-  assert.equal(fresh.fs.files[fileOf(matchB)], saved);
 });
 
 test("commands recheck admission, and abandon is a confirmed terminal preview", () => {
