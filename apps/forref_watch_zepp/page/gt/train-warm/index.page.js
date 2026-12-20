@@ -4,7 +4,7 @@ import { paintLoading, dismissLoading } from "../../../utils/navigation_loading"
 import { screenMark } from "../../../utils/screen_trace";
 import { replace } from "@zos/router";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
-import { deviceNow } from "../../../utils/clock_device";
+import { liveUtc } from "../../../utils/utc_segment";
 import { afterPaint, readInSlices } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
 import { paintPlanPreview, trainingPlanDuration } from "../../../utils/training_list";
@@ -116,7 +116,7 @@ Page({
             this.build();
             return;
           }
-          const now = deviceNow();
+          const now = liveUtc();
           const executionId = trainingRequestId();
           const session = all.items.some((item) => item.executionId === executionId) ? null : startTraining(current, executionId, now);
           const saved = session && beginTrainingTiming(session, now) && saveTrainingExecution(session);

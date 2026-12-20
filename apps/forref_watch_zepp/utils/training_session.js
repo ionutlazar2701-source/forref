@@ -1,3 +1,4 @@
+import { liveElapsedMs } from "./utc_segment.js";
 import { sha256Hex } from "./sha256_hex.js";
 
 export const TRAINING_PLAN = "forref.training.plan.v1";
@@ -133,7 +134,7 @@ export function plannedDurationMs(plan) {
 
 function activeBetween(pauses, from, to) {
   if (!Number.isInteger(from) || !Number.isInteger(to) || to < from) return null;
-  let time = to - from;
+  let time = liveElapsedMs(0, from, to);
   for (let i = 0; i < pauses.length; i += 1) {
     const pause = pauses[i];
     const resume = pause.resumedAtUtc == null ? to : pause.resumedAtUtc;

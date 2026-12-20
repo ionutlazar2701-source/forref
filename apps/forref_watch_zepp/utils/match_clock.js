@@ -2,7 +2,7 @@
 // Elapsed comes from injected UTC observations. A UI callback must not add one second.
 // 45:00 and 90:00 are display marks. They never end a period.
 
-import { SEGMENT_MAX_MS, utcSegmentFault } from "./utc_segment.js";
+import { liveElapsedMs, SEGMENT_MAX_MS, utcSegmentFault } from "./utc_segment.js";
 export { SEGMENT_MAX_MS } from "./utc_segment.js";
 
 export const REGULATION_HALF_MS = 45 * 60 * 1000;
@@ -525,11 +525,7 @@ export function livePeriodMs(session, utc) {
   if (!isRunning(session.phase) || session.trust === Trust.UNVERIFIED || session.openStartUtc == null || utc == null) {
     return base;
   }
-  const delta = utc - session.openStartUtc;
-  if (delta < 0) {
-    return base;
-  }
-  return base + delta;
+  return liveElapsedMs(base, session.openStartUtc, utc);
 }
 
 export function actionsFor(session) {

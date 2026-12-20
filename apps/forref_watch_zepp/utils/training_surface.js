@@ -1,7 +1,9 @@
+import { formatTrainingClock } from "./training_session.js";
+import { t } from "./text.js";
 import * as ui from "@zos/ui";
 import { drawScreenWidget, paintBase, rule, textAt } from "./chrome.js";
-import { bindTrainingPress, pressedInk, trainingButton, TRAIN_PRESS } from "./training_press.js";
-import { medium } from "./watch_surface.js";
+import { bindTrainingPress, trainingButton } from "./training_press.js";
+import { medium, textWidth } from "./watch_surface.js";
 import { place } from "./geometry.js";
 import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY } from "./theme.js";
 
@@ -14,15 +16,24 @@ export function trainingLabel(m, y, h, value, size, color = TEXT_PRIMARY, font =
   return textAt(box.x, y, box.w, h, value, size, color, false, font);
 }
 
+function fitLabel(m, y, h, value, preferred) {
+  const box = place(m, y, h, m.width - (m.round ? 132 : 48));
+  // Uppercase captions need a wider fallback on firmware without font measurement.
+  const estimate = value === value.toUpperCase() ? Array.from(value).length * preferred * 0.69 : 0;
+  const measured = Math.max(estimate, textWidth(value, preferred, semi));
+  return Math.min(preferred, Math.floor(preferred * (box.w - 8) / measured));
+}
+
 export function trainingCaption(m, value) {
-  return trainingLabel(m, m.round ? 62 : m.originY, 34, value, m.round ? 22 : 20, TEXT_SECONDARY, semi);
+  const y = m.round ? 62 : m.originY;
+  return trainingLabel(m, y, 34, value, fitLabel(m, y, 34, value, m.round ? 22 : 20), TEXT_SECONDARY, semi);
 }
 
 // Training stages have fixed single-line lanes. Long plan-supplied names
 // shrink within the lane, with ellipsis reserved for names that still do not fit.
 export function trainingStageLine(m, y, h, value, preferred, { prominent = false, secondary = false, mono = false } = {}) {
   const box = place(m, y, h, m.width - (m.round ? 132 : 48));
-  const font = mono ? trainingMono : prominent ? semi : inter;
+  const font = mono ? trainingMono : prominent ? medium : inter;
   const widthAt = (size) => {
     try {
       const bounds = ui.getTextLayout(value, { text_size: size, font_name: font, wrapped: 0 });
@@ -54,9 +65,6 @@ export function trainingDots(m, selected, select) {
     const center = Math.floor(m.width / 2);
     const x = center + (index ? 11 : -11);
     const color = selected === index ? ACCENT : 0x64748b;
-    const square = drawScreenWidget(ui.widget.FILL_RECT, {
-      x: x - 5, y: y - 5, w: 10, h: 10, color: 0,
-    });
     const dot = drawScreenWidget(ui.widget.FILL_RECT, {
       x: x - 5, y: y - 5, w: 10, h: 10, radius: 5, color,
     });
@@ -64,11 +72,7 @@ export function trainingDots(m, selected, select) {
       x: center - 40 + index * 40, y: y - 16, w: 40, h: 32,
       normal_src: "ui/row-touch.png", press_src: "ui/row-touch.png", click_func: () => select(index),
     });
-    const held = pressedInk(color);
-    bindTrainingPress(target, down => {
-      square.setProperty(ui.prop.COLOR, down ? TRAIN_PRESS : 0);
-      dot.setProperty(ui.prop.COLOR, down ? held : color);
-    });
+    bindTrainingPress(target, down => dot.setProperty(ui.prop.COLOR, down ? ACCENT : color));
   }
 }
 
@@ -76,11 +80,61 @@ export function trainingStatus(m, title, status, detail, actions = []) {
   paintBase(m);
   trainingCaption(m, title);
   const y = actions.length ? 128 : 165;
-  trainingLabel(m, y, 62, status, 31, TEXT_PRIMARY, semi);
+  trainingLabel(m, y, 62, status, fitLabel(m, y, 62, status, 31), TEXT_PRIMARY, semi);
   trainingLabel(m, y + 54, 38, detail, 21, TEXT_SECONDARY);
   actions.forEach(({ label, action }, index) => {
     const y = m.round ? 252 : 256;
     trainingAction(m, index ? y + 80 : y, index ? 62 : 72, label, action,
       { split: index > 0, width: m.round ? (index ? 300 : 320) : 342 });
   });
+}
+
+// FWATCH 181:362. Two 140px groups, 36px gap. Keep the image and
+// values in separate widgets so ordinary ticks update only the text.
+export function trainingLive(m, view, values, gps) {
+  paintBase(m);
+  const round = m.round;
+  trainingStageLine(m, round ? 93 : 69, 38, view.step.name.toUpperCase(),
+    32, { prominent: true, secondary: true });
+  const timer = trainingStageLine(m, round ? 143 : 121, 90, values.timer,
+    values.timer.length > 5 ? 66 : 80, { mono: true });
+  const center = Math.floor(m.width / 2);
+  const y = round ? 247 : 227;
+  const icon = (src, x, size) => drawScreenWidget(ui.widget.IMG, {
+    src: "ui/train-" + src + ".png", x, y: y + (28 - size) / 2, w: size, h: size,
+  });
+  const value = (x, w, text) => textAt(x, y, w, 28, text, 24, TEXT_PRIMARY, true, medium);
+  const unit = (x, w, text) => textAt(x, y, w, 28, text, 17, TEXT_SECONDARY, false, medium);
+  const hr = center - 143;
+  icon("heart", hr, 20);
+  const heart = value(hr + 23, 48, values.heart);
+  unit(hr + 73, 39, "bpm");
+  const extra = Math.max(0, values.distance.length - 3) * 14;
+  const km = center + 46 - extra / 2;
+  icon(gps ? "gps-ok" : "gps-lost", km, 12);
+  const distance = value(km + 15, 42 + extra, values.distance);
+  unit(km + 59 + extra, 28, "km");
+
+  // Group long plans so the number of Zepp widgets stays bounded.
+  const count = Math.min(view.totalSteps, 24);
+  const current = Math.floor(view.stepIndex * count / view.totalSteps);
+  const width = round ? 292 : 272;
+  const pitch = (width + 5) / count;
+  for (let i = 0; i < count; i++) {
+    drawScreenWidget(ui.widget.FILL_RECT, {
+      x: center - width / 2 + Math.round(i * pitch), y: round ? 300 : 282,
+      w: Math.round(pitch - 5), h: 7, radius: 4,
+      color: i === current ? ACCENT : i < current ? 0x969696 : 0x2e383b,
+    });
+  }
+  const stage = t("trainStage") + " " + (view.stepIndex + 1) + " / " + view.totalSteps;
+  const repeat = view.step.repeatTotal ? " · " + t("trainRound") + " " + view.step.repeatIndex + " / " + view.step.repeatTotal : "";
+  trainingStageLine(m, round ? 309 : 291, 28, view.paused ? t("trainPaused") : stage + repeat, 18, { secondary: true });
+  trainingStageLine(m, round ? 347 : 331, 28, t(view.next ? "trainNext" : "trainFinalPhase"), 17,
+    { secondary: true, prominent: true });
+  if (view.next) {
+    const duration = view.next.durationMs == null ? "" : " · " + formatTrainingClock(view.next.durationMs);
+    trainingStageLine(m, round ? 375 : 359, 28, view.next.name.toUpperCase() + duration, 24);
+  }
+  return { timer, heart, distance };
 }

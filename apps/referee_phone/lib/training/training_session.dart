@@ -629,6 +629,27 @@ Map<String, Object?>? endTraining(
 
 /// Validates the existing Watch training snapshot before storing or displaying
 /// it. Missing optional sensors do not invalidate the execution.
+// Mirrors training_pulse.js. Each change includes elapsed wall milliseconds
+// from the workout start, so a chart can show gaps without inventing beats.
+Iterable<({int elapsedMs, int bpm})> trainingPulseChanges(String data) sync* {
+  if (data.length > 46000) throw const FormatException('Pulse limit');
+  var elapsed = 0;
+  final digits = RegExp(r'^[0-9a-z]+$');
+  for (var i = 0; i < data.length;) {
+    final wide = data[i] == '!';
+    if (wide) i++;
+    final end = i + (wide ? 10 : 4);
+    if (end > data.length) throw const FormatException('Incomplete pulse');
+    final word = data.substring(i, end);
+    if (!digits.hasMatch(word)) throw const FormatException('Invalid pulse');
+    final n = int.parse(word, radix: 36);
+    if (wide && n < 1679616) throw const FormatException('Invalid gap');
+    elapsed += n ~/ 201;
+    yield (elapsedMs: elapsed, bpm: n % 201 + 30);
+    i = end;
+  }
+}
+
 bool validRecordedTraining(Map<String, Object?> execution) {
   final id = execution['executionId'];
   final planId = execution['planId'];
@@ -667,6 +688,17 @@ bool validRecordedTraining(Map<String, Object?> execution) {
       at > 8640000000000000 ||
       (reason != 'completed' && reason != 'ended-early')) {
     return false;
+  }
+  if (execution.containsKey('pulseV1') || execution.containsKey('pulsePartial')) {
+    final data = execution['pulseV1'];
+    if (data is! String || execution['pulsePartial'] is! bool) return false;
+    try {
+      if (trainingPulseChanges(data).any((p) => p.elapsedMs > at - start)) {
+        return false;
+      }
+    } on FormatException {
+      return false;
+    }
   }
   final stepKeys = <String>{};
   final manualKeys = <String>{};

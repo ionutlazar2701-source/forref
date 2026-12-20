@@ -2,9 +2,9 @@ import test from "node:test";
 import { writeFileSync as writeSnapshot } from "node:fs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
-import { directoryReadCount, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
+import { directoryReadCount, platformFile, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
 import {
-  emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
+  Geolocation, HeartRate, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
   backs, liveWidgets, pushes, replaces, resetWidgets,
 } from "./platform/zos_bundle.js";
 import { inside } from "../utils/geometry.js";
@@ -350,12 +350,12 @@ test("lost, changed, backward, or corrupt timing evidence withholds digits witho
     time.now = start;
     invalidate(item);
     const other = open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
-    assert.ok(labels().includes("Time uncertain"));
+    assert.ok(labels().includes(n === 65 ? "Checking clock…" : "Time uncertain"));
     assert.equal(action("Resume"), undefined);
     assert.deepEqual(store.trainingExecution(item.executionId), item);
     other.onDestroy();
   };
-  probe(61, () => { app.globalData.clockEpoch = "e-new-process"; });
+  probe(61, item => { delete app.globalData.trainingClock; rmSync({ path: "data://forref_training_utc." + item.executionId + ".json" }); });
   probe(62, () => globalThis.forrefPhoneTimeCallback());
   probe(63, () => { time.now += 6 * 60 * 60 * 1000 + 1; });
   probe(64, (item) => {
@@ -389,8 +389,8 @@ test("W04 stage lanes preserve the timer and fit Romanian labels on both form fa
       const read = (label) => liveWidgets().find(({ type, props }) => type === "text" && props.text === label)?.props;
       const phase = read(title.toUpperCase());
       const timer = read("00:10");
-      const repetition = read("Repetarea 1 / 12");
-      const next = read("URMĂTORUL");
+      const repetition = read("Etapa " + (index + 1) + " / 60 · Repetarea 1 / 12");
+      const next = read("URMEAZĂ");
       assert.equal(phase.text_size, 32);
       assert.equal(timer.text_size, 80);
       assert.ok(phase.y + phase.h <= timer.y);
@@ -521,13 +521,13 @@ test("long lists route once, show the selected structure and cancel pending Star
   const first = native.children.find(n => n.props.click_func === stale);
   const initialCount = native.children.length;
   first.emit("down");
-  assert.ok(native.children.some(n => n.props.color === 0x0b2322));
+  assert.ok(native.children.some(n => n.props.color === 0x3fc3be));
   native.props.scroll_frame_func({ yoffset: -1007 });
   first.emit("up");
   stale();
   assert.ok(!list._opening);
   assert.equal(native.children.length, initialCount);
-  assert.ok(!native.children.some(n => n.props.color === 0x0b2322));
+  assert.ok(!native.children.some(n => n.props.color === 0x3fc3be));
   native.props.scroll_complete_func({ yoffset: 0 });
   assert.ok(action("Run 1"));
   native.props.scroll_frame_func({ yoffset: 1007 });
@@ -597,7 +597,7 @@ test("time uncertainty can be discarded after review without a result or losing 
   assert.ok(store.saveTrainingExecution(item));
   assert.ok(store.saveTrainingTrack(item.executionId, [[10, 40, 25]]));
   assert.ok(timing.beginTrainingTiming(item, start));
-  app.globalData.clockEpoch = "e-new-process";
+  globalThis.forrefPhoneTimeCallback();
   open(live, { executionId: item.executionId });
   click("Stop session");
   const stale = action("Discard");
@@ -806,14 +806,16 @@ for (const round of [false, true]) for (const ro of [false, true]) {
       const before = trainFrame();
       node.emit("down");
       const held = trainFrame();
-      assert.notDeepEqual(held, before, key);
+      if (key === "current-dot") assert.deepEqual(held, before, key);
+      else assert.notDeepEqual(held, before, key);
       if (node.props.text) {
         const { x, y, w, h, color, press_color, normal_color } = node.props;
         assert.ok(inside(globalThis.testDeviceInfo, x, y, w, h), key);
-        assert.equal(press_color, 0x0b2322);
+        assert.equal(press_color, 0);
         assert.equal(normal_color, 0);
-        assert.equal(color, key === "start" || key === "preview-resume" ? 0x3fc3be : 0xdcf4f3);
-        assert.equal(held.filter(n => n.background === 0x0b2322).length, 1);
+        assert.equal(color, 0x3fc3be);
+        assert.ok(held.every(n => !n.background));
+        assert.equal(before.find(n => n.text === node.props.text && n.type === "button").color, 0xffffff);
       }
       whileHeld?.();
       assert.deepEqual(trainFrame(), held);
@@ -898,7 +900,7 @@ for (const round of [false, true]) for (const ro of [false, true]) {
     emitGesture(GESTURE_RIGHT);
     hold("block", button(ro ? "BLOC GATA" : "BLOCK DONE"));
     blocks.onDestroy();
-    app.globalData.clockEpoch = "e-new-process";
+    globalThis.forrefPhoneTimeCallback();
     const recovery = freshLive();
     const offer = ro ? "Oprește sesiunea" : "Stop session";
     hold("discard-offer", button(offer));
@@ -911,3 +913,171 @@ for (const round of [false, true]) for (const ro of [false, true]) {
     }
   });
 }
+
+test("Train uses Live Match UTC through 100 process changes, missing sensor time and both swipes", async t => {
+  const { app, store, timing, time, pages: [, , live], sequence, refreshes } = await setup(t);
+  const item = startTraining(plan, id(914), start);
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  globalThis.forrefDeviceNow = () => { throw Error("Time sensor suspended"); };
+  for (let cycle = 1; cycle <= 100; cycle++) {
+    time.now = start + cycle * 15123;
+    app.globalData = { clockEpoch: "e" + time.now };
+    const wake = open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
+    assert.equal(refreshes.size, 1);
+    assert.equal(wake._view.activeMs, cycle * 15123);
+    assert.deepEqual(wake._view.step, projectTraining(item, time.now).step);
+    const stale = [...refreshes.values()][0];
+    wake.onShow();
+    assert.equal(refreshes.size, 1);
+    time.now++;
+    stale.callback();
+    assert.equal(wake._view.activeMs, cycle * 15123);
+    assert.ok(emitGesture(GESTURE_LEFT));
+    assert.ok(action("PAUSE"));
+    assert.ok(emitGesture(GESTURE_RIGHT));
+    assert.equal(wake._sheet, 1);
+    if (cycle % 3 === 0) wake.onHide();
+    wake.onDestroy();
+    assert.equal(refreshes.size, 0);
+  }
+  assert.deepEqual(store.trainingExecution(item.executionId), item);
+  assert.deepEqual(sequence(), []);
+});
+
+test("cold Train wake after Pause excludes held time and resets only the new step", async t => {
+  const { app, store, timing, time, pages: [, , live] } = await setup(t);
+  const item = startTraining(plan, id(915), start);
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  open(live, { executionId: item.executionId });
+  time.now += 590000;
+  emitGesture(GESTURE_LEFT);
+  click("PAUSE");
+  live.onDestroy();
+  app.globalData = { clockEpoch: "e-wake" };
+  time.now += 80000;
+  const wake = open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
+  assert.equal(wake._view.remainingMs, 10000);
+  emitGesture(GESTURE_LEFT);
+  click("RESUME");
+  wake.onHide();
+  time.now = 0;
+  wake.onShow();
+  assert.ok(labels().includes("Checking clock…"));
+  time.now = start + 680000;
+  wake.tick();
+  assert.equal(wake._view.activeMs, 600000);
+  assert.equal(wake._view.remainingMs, 30000);
+  assert.equal(wake._view.step.role, "work");
+  wake.onDestroy();
+});
+
+test("pulse callbacks between ticks, duplicates, restart, delivery proof and deletion", async t => {
+  const { app, store, timing, time, pages: [, , live] } = await setup(t);
+  let bpm = 148, notify;
+  t.mock.method(HeartRate.prototype, "getCurrent", () => bpm);
+  t.mock.method(HeartRate.prototype, "onCurrentChange", fn => { notify = fn; });
+  t.mock.method(HeartRate.prototype, "offCurrentChange", fn => { assert.equal(fn, notify); notify = null; });
+  const item = startTraining(plan, id(916), start);
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  open(live, { executionId: item.executionId });
+  const stale = notify;
+  const writes = fileWriteCount();
+  time.now += 250;
+  for (bpm of [0, NaN, 148, 150, 150, 235]) notify();
+  assert.equal(fileWriteCount(), writes);
+  live.onDestroy();
+  assert.equal(notify, null);
+  bpm = 151;
+  stale();
+  app.globalData = { clockEpoch: "e-wake" };
+  time.now += 12000;
+  const wake = open(Object.create(Object.getPrototypeOf(live)), { executionId: item.executionId });
+  emitGesture(GESTURE_LEFT);
+  click("PAUSE");
+  bpm = 179;
+  notify();
+  click("STOP");
+  click("Stop");
+  const result = store.prepareTrainingResult(store.trainingExecution(item.executionId));
+  assert.equal(result.payload.pulseV1, "003a12v6!000001fp7d");
+  assert.equal(result.payload.pulsePartial, false);
+  assert.equal(result.hashes.length, 3);
+  assert.equal(notify, null);
+  assert.ok(store.retainTrainingDelivery(result));
+  const path = "data://forref_training_pulse." + item.executionId + ".json";
+  const original = platformFile(path);
+  writeFileSync({ path, data: original.replace("003a", "003b") });
+  assert.equal(store.deleteDeliveredTraining(result), false);
+  writeFileSync({ path, data: original });
+  assert.ok(store.deleteDeliveredTraining(result));
+  assert.equal(platformFile(path), null);
+  wake.onDestroy();
+});
+
+for (const round of [false, true]) test("W04 GPS indicator retains distance on loss, round=" + round, async t => {
+  const { app, store, timing, time, pages: [, , live] } = await setup(t, round);
+  Object.assign(app.globalData, { localeTest: "ro-RO", display: "A" });
+  let signal = true;
+  t.mock.method(HeartRate.prototype, "getCurrent", () => 148);
+  t.mock.method(Geolocation.prototype, "getStatus", () => signal ? "A" : "V");
+  t.mock.method(Geolocation.prototype, "getLatitude", () => 44);
+  t.mock.method(Geolocation.prototype, "getLongitude", () => 26);
+  const blocks = Array.from({ length: 5 }, (_, i) => timed(500 + i, "work", i === 3 ? "Efort" : "Recuperare", 90000));
+  blocks.push({ id: id(520), role: "repeat", name: "Serii", repetitions: 9, blocks: [timed(521, "work", "Efort", 30000)] });
+  const item = startTraining({ ...plan, blocks }, id(917), start);
+  item.metrics = { hrSamples: 1, hrMax: 148, hrSum: 148, distanceMeters: 2400, trackPoints: 2, trackTruncated: false, maxSpeedMps: null };
+  assert.ok(store.saveTrainingTrack(item.executionId, [[10, 44, 26], [2000, 44, 26]]));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  time.now += 318000;
+  open(live, { executionId: item.executionId });
+  const frames = [];
+  for (signal of [true, false, true]) {
+    live.tick();
+    const frame = trainFrame();
+    const img = name => frame.find(n => n.src === "ui/train-" + name + ".png");
+    const heart = img("heart"), dot = img(signal ? "gps-ok" : "gps-lost");
+    assert.deepEqual([heart.w, heart.h, heart.y], [20, 20, round ? 251 : 231]);
+    assert.deepEqual([dot.w, dot.h, dot.y], [12, 12, round ? 255 : 235]);
+    for (const label of ["00:42", "148", "2.4", "Etapa 4 / 14", "RECUPERARE · 01:30"]) assert.ok(labels().includes(label), label);
+    frames.push(frame);
+  }
+  assert.deepEqual(frames[0], frames[2]);
+  if (process.env.FORREF_TRAIN_PROOF_DIR) writeSnapshot(process.env.FORREF_TRAIN_PROOF_DIR +
+    (round ? "/round-live.json" : "/rect-live.json"), JSON.stringify(frames));
+  live.onDestroy();
+});
+
+test("sleep cannot append heart changes after the planned finish", async t => {
+  const { store, timing, time, pages: [, , live] } = await setup(t);
+  let notify;
+  t.mock.method(HeartRate.prototype, "getCurrent", () => time.now === start ? 148 : 151);
+  t.mock.method(HeartRate.prototype, "onCurrentChange", fn => { notify = fn; });
+  const item = startTraining(plan, id(918), start);
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  open(live, { executionId: item.executionId });
+  live.onHide();
+  time.now += 1800000;
+  notify();
+  live.onShow();
+  const result = store.prepareTrainingResult(store.trainingExecution(item.executionId));
+  assert.equal(result.payload.pulseV1, "003a");
+});
+
+test("three hours of changing pulse at 1 Hz fit, capacity overflow is explicit", async () => {
+  const { decodePulse, recordPulse } = await import("../utils/training_pulse.js");
+  const execution = { executionId: id(919), startedAtUtc: start };
+  const series = decodePulse({ status: "absent" }, execution);
+  for (let i = 0; i < 10800; i++) recordPulse(series, i * 1000, 100 + i % 2);
+  assert.equal(series.partial, false);
+  assert.equal(series.data.length, 43200);
+  for (let i = 10800; i < 11600; i++) recordPulse(series, i * 1000, 100 + i % 2);
+  const restored = decodePulse({ status: "read", text: JSON.stringify({ ...execution, ...series }) }, execution);
+  assert.equal(restored.partial, true);
+  assert.equal(restored.last, 11499000);
+  assert.equal(restored.bpm, 101);
+});

@@ -29,13 +29,13 @@ function write(id, body) {
   return writeExchangeFile(fs, pathFor(id), encode(body), limit);
 }
 
-function read(item, epoch, binding) {
+function read(item, binding) {
   const raw = readExchangeFile(fs, pathFor(item.executionId), limit);
   if (raw.status !== "read") return null;
   try {
     const { scope, epoch: savedEpoch, at, fault } = JSON.parse(raw.text);
     const body = { scope, epoch: savedEpoch, at, fault };
-    if (scope === binding && savedEpoch === epoch && Number.isSafeInteger(at) && at >= segmentStart(item) &&
+    if (scope === binding && typeof savedEpoch === "string" && /^[a-zA-Z0-9._-]{1,48}$/.test(savedEpoch) && Number.isSafeInteger(at) && at >= segmentStart(item) &&
         (fault === null || typeof fault === "string") && encode(body) === raw.text) return body;
   } catch { /* Missing or unverifiable evidence never licenses a new anchor. */ }
   return null;
@@ -73,25 +73,29 @@ export function observeTrainingTiming(item, utc) {
   if (!state) return null;
   const binding = scope(item);
   if (state.evidence?.scope !== binding) {
-    state.evidence = read(item, state.epoch, binding);
+    state.evidence = read(item, binding);
     state.id = item.executionId;
   }
-  if (!state.evidence || state.evidence.fault) return null;
+  if (!state.evidence || state.evidence.fault !== null || !Number.isSafeInteger(utc) || utc <= 0) return null;
   watchAdjustment(state);
   // Long Training plans can cross the Match segment limit with fresh
   // observations. The same bound applies to each unobserved UTC interval.
-  const reason = utcSegmentFault(state.evidence.at, state.evidence.at, utc);
+  // Like Live Match, an app restart does not invalidate a saved UTC
+  // segment. The execution, plan, start and pause chain must still match.
+  const confirmed = item.confirms[item.confirms.length - 1]?.atUtc;
+  const reason = utcSegmentFault(state.evidence.at, Math.max(state.evidence.at, confirmed ?? 0), utc);
   if (reason) {
     faultClock(state, reason);
     return null;
   }
+  state.evidence.epoch = state.epoch;
   state.evidence.at = utc;
   return utc;
 }
 
 export function saveTrainingCheckpoint(item) {
   const state = clockState();
-  return state?.evidence?.scope === scope(item) && !state.evidence.fault && write(item.executionId, state.evidence);
+  return !!item && !item.end && state?.evidence?.scope === scope(item) && !state.evidence.fault && write(item.executionId, state.evidence);
 }
 
 export function endTrainingTiming(id) {

@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { parseTrainingExecution, parseTrainingPlan, trainingHash } from "./training_session.js";
 
+import { decodePulse, PULSE_FILE_LIMIT } from "./training_pulse.js";
 import { sha256Hex } from "./sha256_hex.js";
 
 const fs = { readFileSync: readFileSync, statSync: statSync, writeFileSync: writeFileSync };
@@ -259,17 +260,34 @@ const RETAINED_RECEIPT_PREFIX = "forref_training_delivered.";
 const resultPath = (prefix, id) => "data://" + prefix + id + ".json";
 const digest = (raw) => raw.status === "read" ? sha256Hex(raw.text) : null;
 
+const pulsePath = id => resultPath("forref_training_pulse.", id);
+
+export function trainingPulseSeries(execution) {
+  return decodePulse(readExchangeFile(fs, pulsePath(execution.executionId), PULSE_FILE_LIMIT), execution);
+}
+
+export function flushTrainingPulse(execution, series) {
+  if (!series) return false;
+  if (!series.dirty) return true;
+  const { executionId, startedAtUtc } = execution;
+  const raw = JSON.stringify({ executionId, startedAtUtc, data: series.data, partial: series.partial });
+  if (!writeExchangeFile(fs, pulsePath(executionId), raw, PULSE_FILE_LIMIT)) return false;
+  series.dirty = false;
+  return true;
+}
+
 function resultFiles(id) {
   return [
     { path: resultPath(EXEC_PREFIX, id), limit: 64000, utf8: true },
     { path: resultPath(TRACK_PREFIX, id), limit: TRACK_LIMIT },
+    { path: pulsePath(id), limit: PULSE_FILE_LIMIT },
   ];
 }
 
 export function prepareTrainingResult(execution) {
   const id = execution.executionId;
   if (!execution.end || !UUID.test(id)) return null;
-  const [base, track] = resultFiles(id).map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
+  const [base, track, pulse] = resultFiles(id).map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
   if (base.status !== "read" || (track.status !== "read" && track.status !== "absent")) return null;
   try {
     if (trainingHash(JSON.parse(base.text)) !== trainingHash(execution)) return null;
@@ -278,7 +296,12 @@ export function prepareTrainingResult(execution) {
     const recordedPoints = parsedTrack?.points.filter((point) => point !== null).length ?? 0;
     if (recordedPoints < (execution.metrics?.trackPoints || 0)) return null;
     const payload = parsedTrack?.points.length ? { ...execution, track: parsedTrack.points } : execution;
-    return { payload, hashes: [digest(base), digest(track)] };
+    const hashes = [digest(base), digest(track)];
+    if (pulse.status === "absent") return { payload, hashes };
+    const series = decodePulse(pulse, execution);
+    if (!series) return null;
+    hashes.push(digest(pulse));
+    return { payload: { ...payload, pulseV1: series.data, pulsePartial: series.partial }, hashes };
   } catch { return null; }
 }
 
@@ -292,7 +315,7 @@ function readTrainingReceipt(id, prefix = SYNC_RECEIPT_PREFIX) {
     const { executionId, hashes } = JSON.parse(raw.text);
     const validHash = (value) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
     const body = { executionId, hashes };
-    if (executionId === id && Array.isArray(hashes) && hashes.length === 2 &&
+    if (executionId === id && Array.isArray(hashes) && (hashes.length === 2 || (hashes.length === 3 && validHash(hashes[2]))) &&
         validHash(hashes[0]) && (hashes[1] === null || validHash(hashes[1])) &&
         receiptText(body) === raw.text) return { status: "verified", hashes };
   } catch { /* Preserve uncertain evidence. */ }
@@ -391,7 +414,7 @@ export function unfinishedSnapshot(expected) {
   if (!UUID.test(id) || expected.end || expected.pauses[expected.pauses.length - 1]?.resumedAtUtc === null ||
       readTrainingReceipt(id).status !== "absent" ||
       readTrainingReceipt(id, RETAINED_RECEIPT_PREFIX).status !== "absent") return null;
-  const [base, track] = resultFiles(id).map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
+  const [base, track, pulse] = resultFiles(id).map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
   if (base.status !== "read" || (track.status !== "read" && track.status !== "absent")) return null;
   const current = decodeExecution(id, base.text);
   if (!current || current.end || trainingHash(current) !== trainingHash(expected)) return null;
@@ -399,16 +422,17 @@ export function unfinishedSnapshot(expected) {
     try { if (!parseTrack(id, JSON.parse(track.text))) return null; }
     catch { return null; }
   }
-  return { execution: digest(base), track: digest(track) };
+  if (!decodePulse(pulse, current)) return null;
+  return { execution: digest(base), track: digest(track), pulse: digest(pulse) };
 }
 
 export function discardUnfinishedTraining(expected, approval) {
   const fresh = approval && unfinishedSnapshot(expected);
-  if (!fresh || fresh.execution !== approval.execution || fresh.track !== approval.track) return false;
+  if (!fresh || fresh.execution !== approval.execution || fresh.track !== approval.track || fresh.pulse !== approval.pulse) return false;
   // Remove the execution last so an interrupted cleanup remains retryable.
-  const [base, track] = resultFiles(expected.executionId);
+  const [base, track, pulse] = resultFiles(expected.executionId);
   try {
-    for (const [{ path, limit, utf8 }, hash] of [[track, fresh.track], [base, fresh.execution]]) {
+    for (const [{ path, limit, utf8 }, hash] of [[track, fresh.track], [pulse, fresh.pulse], [base, fresh.execution]]) {
       if (hash === null) continue;
       if (digest(readExchangeFile(fs, path, limit, utf8)) !== hash) return false;
       rmSync({ path });

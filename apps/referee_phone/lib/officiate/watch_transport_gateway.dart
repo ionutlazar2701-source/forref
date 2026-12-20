@@ -304,7 +304,7 @@ Map<String, Object?> _refused(String reason) => {
 
 const maxSportingBody = 16384;
 // Watch training_store.js bounds the UTF-8 execution and GPS file separately.
-// Allow both in a single result plus its request envelope.
+// Optional pulseV1 adds up to 46,000 ASCII bytes within the 160k read cap.
 const maxTrainingResultBody = 64000 + 48000 + 1024;
 const maxVoiceBody = 160000;
 
@@ -318,9 +318,12 @@ Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
   try {
     final decoded = jsonDecode(utf8.decode(chunks));
     if (decoded is! Map) return null;
+    final execution = decoded['execution'];
+    final pulse = execution is Map ? execution['pulseV1'] : null;
+    final pulseBytes = pulse is String && pulse.length <= 46000 ? pulse.length : 0;
     final limit = switch (decoded['operation']) {
       'voice.transcribe' => maxVoiceBody,
-      'training.result.push' => maxTrainingResultBody,
+      'training.result.push' => maxTrainingResultBody + pulseBytes,
       _ => maxSportingBody,
     };
     if (chunks.length > limit) return null;

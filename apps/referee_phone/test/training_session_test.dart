@@ -205,7 +205,17 @@ void main() {
     final ended = endTraining(session, _t0 + 30 * 60 * 1000, 'completed')!;
     final other = startTraining(plan, _executionB, _t0 + 100)!;
     final otherEnded = endTraining(other, _t0 + 100 + 14 * 60 * 1000, 'ended-early')!;
+    ended['pulseV1'] = '003a12v6!000001fp7d';
+    ended['pulsePartial'] = false;
+    expect(validRecordedTraining({...ended, 'pulseV1': '12?'}), isFalse);
+    expect(validRecordedTraining({...ended, 'pulseV1': '!zzzzzzzzzz'}), isFalse);
     final received = exchange.handle({...scope, 'operation': 'training.result.push', 'execution': ended});
+    final pulse = store.readExecutions().single['pulseV1'] as String;
+    expect(trainingPulseChanges(pulse).toList(), [
+      (elapsedMs: 0, bpm: 148),
+      (elapsedMs: 250, bpm: 150),
+      (elapsedMs: 12250, bpm: 151),
+    ]);
     expect(received['disposition'], 'received');
     expect(received['synced'], isTrue);
     expect(received['planName'], 'Interval');

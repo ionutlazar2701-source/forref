@@ -432,6 +432,8 @@ void main() {
       'operation': 'training.result.push',
       'execution': {
         ...execution,
+        'pulseV1': '12v612v7' * 5750,
+        'pulsePartial': false,
         'metrics': {'trackPoints': 1200, 'trackTruncated': true},
         'track': track,
       },
@@ -441,6 +443,8 @@ void main() {
     expect((await post(request))['disposition'], 'received');
     expect((await post(request))['disposition'], 'duplicate');
     expect(sync.trainingStore!.readExecutions().single['track'], track);
+    expect(sync.trainingStore!.readExecutions().single['pulseV1'],
+        '12v612v7' * 5750);
     expect((await post({...request, 'operation': 'training.plan.pull'}))['ok'],
         isNot(true));
     expect(

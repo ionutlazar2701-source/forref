@@ -1,10 +1,11 @@
+import { recordPulse } from "../../../utils/training_pulse";
 import { cancelTrainingPress } from "../../../utils/training_press";
 import { screenMark } from "../../../utils/screen_trace";
 import { Geolocation, HeartRate } from "@zos/sensor";
 import { GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
 import { back, replace } from "@zos/router";
-import { clear, logDevice, paintBase, setWidgetText, textAt } from "../../../utils/chrome";
-import { deviceNow } from "../../../utils/clock_device";
+import { clear, logDevice, paintBase, setWidgetText } from "../../../utils/chrome";
+import { liveUtc } from "../../../utils/utc_segment";
 import { t } from "../../../utils/text";
 import { trainingPulse } from "../../../utils/training_haptic";
 import { beginTrainingTiming, endTrainingTiming, observeTrainingTiming, saveTrainingCheckpoint } from "../../../utils/training_runtime";
@@ -15,8 +16,8 @@ import {
   emptyTrainingBody, metricsRecord, observeHeart, observePosition, bodyFromRecord, restoreAnchor,
 } from "../../../utils/training_metrics";
 import { createTrainingSensors } from "../../../utils/training_sensors";
-import { discardUnfinishedTraining, unfinishedSnapshot, liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
-import { trainingAction, trainingCaption, trainingDots, trainingLabel, trainingMono, trainingStageLine, trainingStatus } from "../../../utils/training_surface";
+import { flushTrainingPulse, trainingPulseSeries, discardUnfinishedTraining, unfinishedSnapshot, liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
+import { trainingAction, trainingCaption, trainingDots, trainingLabel, trainingLive, trainingStatus } from "../../../utils/training_surface";
 import { TEXT_SECONDARY } from "../../../utils/theme";
 
 // Drop cues that cannot be observed near their boundary. This window
@@ -32,33 +33,8 @@ function liveValues(view, bpm, record) {
   return {
     timer: formatTrainingClock(view.remainingMs == null ? view.elapsedMs : Math.ceil(view.remainingMs / 1000) * 1000),
     heart: String(bpm ?? "—"),
-    distance: record?.trackPoints >= 2 ? (record.distanceMeters / 1000).toFixed(2) : "—",
+    distance: record?.trackPoints >= 2 ? (record.distanceMeters / 1000).toFixed(1) : "—",
   };
-}
-
-function live(m, view, values) {
-  paintBase(m);
-  trainingStageLine(m, m.round ? 62 : m.originY, 38, view.step.name.toUpperCase(),
-    32, { prominent: true });
-  const y = 104;
-  const timerSize = values.timer.length > 5 ? 66 : 80;
-  const timer = trainingStageLine(m, y, 91, values.timer, timerSize, { mono: true });
-  const center = Math.floor(m.width / 2);
-  const heart = textAt(center - 116, y + 94, 63, 32, values.heart, 25, TEXT_SECONDARY, true, trainingMono);
-  textAt(center - 55, y + 98, 36, 27, "bpm", 17, TEXT_SECONDARY);
-  const distance = textAt(center - 4, y + 94, 100, 32, values.distance, 25, TEXT_SECONDARY, true, trainingMono);
-  textAt(center + 96, y + 98, 30, 27, "km", 17, TEXT_SECONDARY);
-  const context = view.paused ? t("trainPaused") : view.step?.repeatTotal ?
-    t("trainRound") + " " + view.step.repeatIndex + " / " + view.step.repeatTotal : "";
-  if (context) trainingStageLine(m, y + 130, 34, context, 21, { secondary: true });
-  trainingStageLine(m, y + 172, 28, t(view.next ? "trainNext" : "trainFinalPhase"), 18, { secondary: true });
-  if (view.next) {
-    trainingStageLine(m, y + 200, 44, view.next.name, 32);
-    if (view.next.durationMs != null) {
-      trainingStageLine(m, y + 244, 38, formatTrainingClock(view.next.durationMs), 32, { mono: true });
-    }
-  }
-  return { timer, heart, distance };
 }
 
 Page({
@@ -86,21 +62,12 @@ Page({
     } });
     onGesture({ callback: (gesture) => {
       if (this._left || !this._view || (gesture !== GESTURE_LEFT && gesture !== GESTURE_RIGHT)) return false;
-      this.selectSheet(this._confirmEnd || gesture === GESTURE_RIGHT ? 0 : 1);
+      this.selectSheet(this._confirmEnd || this._sheet === 1 ? 0 : 1);
       return true;
     } });
     if (!this._ready) {
       this._ready = true;
       const session = this._readLive();
-      this._body = bodyFromRecord(session?.metrics);
-      const track = trainingTrack(this._executionId);
-      this._points = track?.points.slice() ?? [];
-      restoreAnchor(this._body, this._points);
-      // A reopened recording always starts a separate spatial segment.
-      this._body.held = true;
-      screenMark("train-live.restored");
-      if (session && !session.end) this._sensors.start();
-      screenMark("train-live.sensors");
       this.startRefresh(session);
       screenMark(this._view ? "train-live.ready" : "train-live.blocked");
       return;
@@ -108,7 +75,7 @@ Page({
     this.onShow();
   },
   onShow() {
-    if (!this._refresh) this.startRefresh();
+    this.startRefresh();
   },
   startRefresh(initial) {
     if (this._left || !this._ready) return;
@@ -130,6 +97,8 @@ Page({
     cancelTrainingPress();
     this._blocked = this._reviewDiscard = null;
     this.stopRefresh();
+    if (!this._left && this._active) flushTrainingPulse(this._active, this._series);
+    if (!this._left && this._view?.status === "running") saveTrainingCheckpoint(this._readLive());
     this._prior = null;
     this._paint = null;
     this._controls = null;
@@ -145,7 +114,10 @@ Page({
     this._sensors.stop();
   },
   onDestroy() {
-    if (!this._left && this._view?.status === "running") this.persist(trainingExecution(this._executionId));
+    if (!this._left && this._active) {
+      flushTrainingPulse(this._active, this._series);
+      if (this._view?.status === "running") saveTrainingCheckpoint(this.persist(trainingExecution(this._executionId)));
+    }
     this._left = true;
     this.release();
   },
@@ -159,10 +131,13 @@ Page({
   },
   sample(session, now) {
     const reading = this._sensors.sample();
-    const bpm = typeof reading.bpm === "number" ? Math.round(reading.bpm) : null;
-    this._bpm = bpm >= 30 && bpm <= 230 ? bpm : null;
+    const bpm = reading.bpm;
+    this._bpm = Number.isFinite(bpm) && bpm >= 30 && bpm <= 230 ? Math.round(bpm) : null;
+    recordPulse(this._series, now - session.startedAtUtc, this._bpm);
     this._body = observeHeart(this._body, reading.bpm);
-    if (!reading.fix) return;
+    this._gps = !!reading.fix && Number.isFinite(reading.fix.lat) && Math.abs(reading.fix.lat) <= 90 &&
+      Number.isFinite(reading.fix.lon) && Math.abs(reading.fix.lon) <= 180;
+    if (!this._gps) return;
     const observed = observePosition(this._body, {
       lat: reading.fix.lat, lon: reading.fix.lon, elapsedMs: now - session.startedAtUtc,
     }, true);
@@ -172,6 +147,7 @@ Page({
   },
   persist(session) {
     if (!session || session.end) return session;
+    flushTrainingPulse(session, this._series);
     const record = metricsRecord(this._body);
     if (!record) return session;
     if (this._points.length) {
@@ -189,7 +165,32 @@ Page({
     if (this._left) return;
     const session = initial === undefined ? this._readLive() : initial;
     if (session?.end) { this.finish(session); return; }
-    const now = this.observation(session, deviceNow());
+    this._active = session;
+    if (session && !this._restored) {
+      this._restored = true;
+      this._body = bodyFromRecord(session?.metrics);
+      const track = trainingTrack(this._executionId);
+      this._points = track?.points.slice() ?? [];
+      restoreAnchor(this._body, this._points);
+      // A reopened recording always starts a separate spatial segment.
+      this._body.held = true;
+      screenMark("train-live.restored");
+      this._series = trainingPulseSeries(session);
+      this._sensors.start(bpm => {
+        if (this._left || this._view?.status !== "running") return;
+        const now = liveUtc();
+        if (now == null || now < this._observedAt) return;
+        // A delayed callback can arrive after the planned finish.
+        if (this._view.remainingMs != null &&
+            now - this._observedAt >= this._view.remainingMs && projectTraining(this._active, now).finished) return;
+        if (Number.isFinite(bpm) && bpm >= 30 && bpm <= 230) {
+          recordPulse(this._series, now - session.startedAtUtc, Math.round(bpm));
+        }
+      });
+      screenMark("train-live.sensors");
+    }
+    const utc = liveUtc();
+    const now = this.observation(session, utc);
     const view = now === null ? null : projectTraining(session, now);
     this._view = view?.ok ? view : null;
     if (!this._view) {
@@ -197,6 +198,12 @@ Page({
       this._body.held = true;
       // Do not replace confirmation buttons every second. A changed record
       // invalidates both the review and the old touch callbacks.
+      if (session && utc == null && !this._waiting) {
+        this._waiting = true;
+        this._blocked = this._reviewDiscard = null;
+        this.paint("trainCheckTime");
+        return;
+      }
       const blocked = session && now === null ? session : null;
       if (blocked && this._blocked === blocked) return;
       this._blocked = blocked;
@@ -205,10 +212,12 @@ Page({
       return;
     }
     this._blocked = this._reviewDiscard = null;
+    this._observedAt = now;
+    this._waiting = false;
     const timely = deliverCues && this._prior && now - this._prior.at <= cueWindowMs;
     if (view.finished) {
       const completed = endTraining(this.persist(session), now, "completed");
-      const saved = completed && saveTrainingExecution(completed);
+      const saved = completed && !this._series?.dirty && saveTrainingExecution(completed);
       if (saved) this.finish(saved, timely && now - saved.end.atUtc < 1000 ? "complete" : null);
       else {
         this._view = null;
@@ -224,6 +233,7 @@ Page({
         saveTrainingCheckpoint(this.persist(session));
       }
     } else {
+      this._gps = false;
       this._bpm = null;
       this._body.held = true;
     }
@@ -247,7 +257,7 @@ Page({
     const view = this._view;
     const showLive = view && this._sheet === 1 && !this._confirmEnd;
     const values = showLive && liveValues(view, this._bpm, metricsRecord(this._body));
-    const key = showLive ? [view.step.key, view.paused, values.timer.length].join("/") : null;
+    const key = showLive ? [view.step.key, view.paused, values.timer.length, values.distance.length, this._gps].join("/") : null;
     if (showLive && this._livePaint?.key === key &&
         Object.keys(values).every((name) => setWidgetText(this._livePaint.nodes[name], values[name]))) return;
     const controls = !showLive && view && [this._confirmEnd, view.paused, view.step?.key].join("/");
@@ -273,20 +283,20 @@ Page({
           this.paint(this._reviewDiscard ? null : "trainDiscardFailed");
         }),
       });
-      trainingStatus(this._metrics, t("trainTitle"), t(error || "trainTimeUncertain"), t("trainRecoveryRequired"), actions);
+      trainingStatus(this._metrics, t("trainTitle"), t(error || "trainTimeUncertain"), error === "trainCheckTime" ? "" : t("trainRecoveryRequired"), actions);
       return;
     }
     const m = this._metrics;
     const stop = action(() => this.apply((item, now) => endTraining(item, now, "ended-early"), "stop"));
     if (this._confirmEnd) {
-      trainingStatus(m, t("trainStopTitle"), t("trainStopQuestion"), t("trainStoppedPartial"), [
+      trainingStatus(m, t("trainStopTitle"), t(error || "trainStopQuestion"), t("trainStoppedPartial"), [
         { label: t("trainStop"), action: stop },
         { label: t("trainContinue"), action: action(() => this.selectSheet(0)) },
       ]);
       return;
     }
     if (this._sheet === 1) {
-      this._livePaint = { key, nodes: live(m, view, values) };
+      this._livePaint = { key, nodes: trainingLive(m, view, values, this._gps) };
     } else {
       paintBase(m);
       trainingCaption(m, t("trainControls"));
@@ -311,7 +321,7 @@ Page({
     const approval = this._reviewDiscard;
     this._reviewDiscard = null;
     const item = this._blocked;
-    if (!item || this.observation(item, deviceNow()) !== null) {
+    if (!item || this.observation(item, liveUtc()) !== null) {
       this._blocked = null;
       this.tick(false);
       return;
@@ -328,12 +338,17 @@ Page({
   apply(change, cue) {
     const session = trainingExecution(this._executionId);
     if (!session || session.end) return;
-    const utc = deviceNow();
+    const utc = liveUtc();
     const paused = session.pauses[session.pauses.length - 1]?.resumedAtUtc === null;
     const observed = this.observation(session, utc);
     if (observed === null) { this.tick(false); return; }
     const at = paused && cue === "stop" ? Math.max(observed, utc ?? observed) : cue === "resume" ? utc : observed;
     const next = change(this.persist(session), at);
+    if (next?.end && this._series?.dirty) {
+      this._controls = null;
+      this.paint("trainNotSaved");
+      return;
+    }
     const saved = next && (cue !== "resume" || beginTrainingTiming(next, at)) && saveTrainingExecution(next);
     if (!saved) { this.tick(); return; }
     if (saved.end) { this.finish(saved, cue); return; }

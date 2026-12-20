@@ -17,6 +17,16 @@ Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and re
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
 
+### Live Training in 1.0.140
+
+Train uses the Live Match UTC source and elapsed projection. A step chooses a fresh anchor without resetting total active time. A matching, intact checkpoint survives a process change. Real rollback, a reported phone adjustment, missing evidence and gaps over six hours still fail closed. A suspended page refresh is replaced on show. Either horizontal swipe switches between Live and Controls on valid sessions.
+
+FWATCH 168:82 replaces the press overlay with white to turquoise text. The selected dot remains turquoise. FWATCH 181:362 shows heart rate and distance. Red indicates no valid GPS fix and does not erase the distance. Workout lists never load pulse histories.
+
+The watch records valid HeartRate changes via onCurrentChange with polling fallback. Missing hardware callbacks cannot be reconstructed. Changes are flushed at normal checkpoints, hide and transitions. The optional pulseV1 field uses four base36 characters per change, or ! and ten characters for large deltas. Each word encodes 201 times the delta in milliseconds plus bpm minus 30. Time starts at startedAtUtc, includes manual pause gaps and does not add samples during pauses. The 46,000 byte cap holds 11,500 short changes. pulsePartial marks overflow. Older results omit both fields. The phone validates and preserves the series for future charting. The extra file participates in delivery hashes, confirmed cleanup and deliberate unfinished discard.
+
+LOCAL GATE REQUIRED. Compare both swipe directions and timer recovery after screen-off, across a step and a manual pause, on physical Zepp hardware. Check GPS acquisition and loss outdoors, and verify a synchronized phone result before deletion.
+
 ### Train touch feedback in 1.0.138
 
 Enabled targets use the FWATCH 150:82 press overlay (18% of #3FC3BE over black). Native buttons control selection. Touch-down changes the appearance only. Release, moving out, scrolling or leaving the page clears the visual state. Disabled actions remain plain text. The existing two-choice stop confirmation retains its original recording semantics.

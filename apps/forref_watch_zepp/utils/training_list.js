@@ -1,5 +1,5 @@
 import * as ui from "@zos/ui";
-import { bindTrainingPress, cancelTrainingPress, pressedInk, trainingButton, TRAIN_PRESS } from "./training_press.js";
+import { bindTrainingPress, cancelTrainingPress, trainingButton } from "./training_press.js";
 import { drawScreenWidget, paintBase } from "./chrome.js";
 import { place } from "./geometry.js";
 import { formatTrainingClock } from "./training_session.js";
@@ -58,7 +58,6 @@ function workoutRows(m, y, bottom, rows) {
   });
   const put = (type, props) => viewport.createWidget(type, props);
   put(ui.widget.FILL_RECT, { x: 0, y: 0, w, h: Math.max(h, height), color: CANVAS });
-  const heldDetail = pressedInk(TEXT_SECONDARY);
   for (let index = 0; index < count; index++) {
     let current = index;
     let touched;
@@ -72,7 +71,6 @@ function workoutRows(m, y, bottom, rows) {
       align_h: m.round || long ? ui.align.CENTER_H : ui.align.LEFT, align_v: ui.align.CENTER_V,
       text_style: ui.text_style.WRAP,
     });
-    const bg = put(ui.widget.FILL_RECT, { ...layout[index], color: CANVAS });
     const name = text(false, TEXT_PRIMARY, size);
     const detail = text(true, TEXT_SECONDARY, long ? 18 : 20);
     if (!long && index < count - 1) put(ui.widget.FILL_RECT, {
@@ -88,13 +86,10 @@ function workoutRows(m, y, bottom, rows) {
         touched = -1;
         cancelTrainingPress();
       } : null;
-      bg.setProperty(ui.prop.COLOR, down ? TRAIN_PRESS : CANVAS);
-      name.setProperty(ui.prop.COLOR, down ? pressedInk(TEXT_PRIMARY) : TEXT_PRIMARY);
-      detail.setProperty(ui.prop.COLOR, down ? heldDetail : TEXT_SECONDARY);
+      name.setProperty(ui.prop.COLOR, down ? ACCENT : TEXT_PRIMARY);
     });
     cells.push(i => {
       if (i === current) return;
-      bg.setProperty(ui.prop.MORE, layout[i]);
       name.setProperty(ui.prop.MORE, content(i, false));
       detail.setProperty(ui.prop.MORE, content(i, true));
       button.setProperty(ui.prop.MORE, layout[i]);
@@ -161,8 +156,8 @@ export function paintPlanPreview(m, title, duration, rows, start) {
   if (start?.action && start.primary) {
     const h = Math.round(62 * scale);
     const { x, w } = place(m, footer, h, Math.round((m.round ? 270 : 354) * scale));
-    trainingButton({ x, y: footer, w, h }, start.label, Math.round(40 * scale), medium, ACCENT, start.action);
+    trainingButton({ x, y: footer, w, h }, start.label, Math.round(40 * scale), medium, TEXT_PRIMARY, start.action);
   } else if (start?.action) {
-    trainingAction(m, footer, 62, start.label, start.action, { fontSize: m.round ? 22 : 20, color: ACCENT });
+    trainingAction(m, footer, 62, start.label, start.action, { fontSize: m.round ? 22 : 20 });
   }
 }
