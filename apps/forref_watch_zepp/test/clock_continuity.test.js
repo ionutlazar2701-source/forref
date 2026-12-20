@@ -335,6 +335,6 @@ test("the device wiring does not treat relaunch, a phone-time callback, or reboo
   assert.equal(app.includes("setWakeUpRelaunch"), true);
   assert.equal(manifest.permissions.includes("device:os.bg_service"), true);
   assert.equal(manifest.permissions.includes("data:user.hd.workout"), false);
-  assert.deepEqual(manifest.targets.gt.module["app-service"].services, ["app-service/clock_service"]);
+  assert.deepEqual(manifest.targets.gt.module["app-service"].services, ["app-service/clock_service", "app-service/training_service", "app-service/training_alarm"]);
   assert.equal(manifest.app.appId, 29566);
 });

@@ -1081,3 +1081,51 @@ test("three hours of changing pulse at 1 Hz fit, capacity overflow is explicit",
   assert.equal(restored.last, 11499000);
   assert.equal(restored.bpm, 101);
 });
+
+test("Train page can be destroyed, then reopened on the same boundary without a second vibration", async t => {
+  const { app, store, timing, time, pages: [, , live], sequence, refreshes } = await setup(t);
+  const { checkSleepingTraining } = await import("../utils/training_cue_worker.js");
+  const { readSchedule } = await import("../utils/training_cue_store.js");
+  let next = 0;
+  const alarms = new Map();
+  globalThis.forrefAlarm = {
+    set(options) { alarms.set(++next, options); return next; },
+    cancel(id) { alarms.delete(id); },
+  };
+  t.after(() => { delete globalThis.forrefAlarm; delete globalThis.forrefScreenStatus; });
+  const session = startTraining(plan, id(941), start);
+  assert.ok(store.saveTrainingExecution(session));
+  assert.ok(timing.beginTrainingTiming(session, start));
+  open(live, { executionId: session.executionId });
+  assert.equal(alarms.size, 8);
+  live.onHide();
+  live.onDestroy();
+  assert.equal(refreshes.size, 0);
+  assert.equal(readSchedule().alarms.length, 8);
+  globalThis.forrefScreenStatus = 2;
+  time.now = start + 600000;
+  checkSleepingTraining("alarm");
+  assert.deepEqual(sequence(), [[250, 250]]);
+  app.globalData = { clockEpoch: "e-wake" };
+  globalThis.forrefScreenStatus = 1;
+  time.now += 100;
+  const wake = open(Object.create(Object.getPrototypeOf(live)), { executionId: session.executionId });
+  assert.equal(wake._view.step.role, "work");
+  assert.deepEqual(sequence(), [[250, 250]]);
+  assert.equal(readSchedule().alarms.length, 8);
+  emitGesture(GESTURE_LEFT);
+  assert.ok(labels().includes("Limited screen-off alerts"));
+  click("PAUSE");
+  assert.equal(readSchedule(), null);
+  click("RESUME");
+  assert.ok(readSchedule());
+  emitGesture(GESTURE_LEFT);
+  click("STOP");
+  click("Stop");
+  assert.equal(readSchedule(), null);
+  assert.equal(refreshes.size, 0);
+  globalThis.forrefScreenStatus = 2;
+  time.now += 30000;
+  assert.equal(checkSleepingTraining("alarm"), null);
+  assert.deepEqual(sequence().at(-1), [600]);
+});

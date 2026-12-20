@@ -1,0 +1,282 @@
+import { writeFileSync as writeTrace } from "node:fs";
+import { register } from "node:module";
+import assert from "node:assert/strict";
+import test from "node:test";
+import { resetPlatformFiles, writeFileSync, platformFile } from "./platform/fs_backend.js";
+import {
+  endTraining, pauseTraining, projectTraining, resumeTraining, startTraining,
+} from "../utils/training_session.js";
+import { backupDeadlines, cueAt, nextCheck } from "../utils/training_cues.js";
+
+register("./platform/zos_hooks.js", import.meta.url);
+const { createCueHost } = await import("../utils/training_cue_host.js");
+const { checkSleepingTraining, createCueWorker } = await import("../utils/training_cue_worker.js");
+const { deliverCue, readSchedule } = await import("../utils/training_cue_store.js");
+const { saveTrainingExecution, trainingExecution } = await import("../utils/training_store.js");
+const { beginTrainingTiming } = await import("../utils/training_runtime.js");
+const uuid = n => "10000000-0000-4000-8000-" + n.toString().padStart(12, "0");
+const start = 1730000000123;
+const service = "app-service/training_service";
+
+function setup(t, overrides = {}, durations = [10000, 8000, 9000, 7000]) {
+  resetPlatformFiles();
+  const app = { globalData: { clockEpoch: "e-test" } };
+  globalThis.getApp = () => app;
+  globalThis.forrefVibratorTypes = { CONTINUOUS: 21, PAUSE: 22 };
+  const patterns = globalThis.forrefVibrationPatterns = [];
+  globalThis.forrefScreenStatus = 2;
+  const time = { now: start };
+  t.mock.method(Date, "now", () => time.now);
+  const item = startTraining({
+    schema: "forref.training.plan.v1", planId: uuid(1), revision: 1, name: "Run",
+    blocks: durations.map((durationMs, i) => ({
+      id: uuid(10 + i), role: ["warmup", "work", "recovery", "cooldown"][i % 4],
+      name: "Stage " + i, ...(durationMs ? { durationMs } : {}),
+    })),
+  }, uuid(2), start);
+  assert.ok(saveTrainingExecution(item));
+  assert.ok(beginTrainingTiming(item, start));
+  const alarms = new Map(), started = [], stopped = [];
+  let serial = 0;
+  const host = createCueHost({
+    queryPermission: () => [2], getAllAppServices: () => [],
+    start(options) { started.push(options); options.complete_func({ result: true }); return 0; },
+    stop(options) { stopped.push(options.file); return 0; },
+    set(options) { alarms.set(++serial, options); return serial; },
+    cancel: id => alarms.delete(id),
+    ...overrides,
+  });
+  const arm = (session = item) => host.arm(session, projectTraining(session, time.now), time.now);
+  arm();
+  t.after(() => {
+    resetPlatformFiles();
+    for (const key of ["getApp", "forrefVibratorTypes", "forrefVibrationPatterns",
+      "forrefScreenStatus", "forrefPhoneTimeCallback", "forrefAlarm"]) delete globalThis[key];
+  });
+  const cues = () => patterns.map(row => row.filter(x => x.type === 21).map(x => x.duration));
+  return { arm, host, time, item, alarms, started, stopped, cues };
+}
+
+function timers(time) {
+  let pending, exited = 0, id = 0;
+  const worker = createCueWorker({
+    createSysTimer(periodic, delay, callback) {
+      assert.equal(periodic, false);
+      assert.equal(pending, undefined);
+      pending = { at: time.now + delay, callback };
+      return ++id;
+    },
+    stopTimer() { pending = undefined; },
+    exit() { exited++; },
+  });
+  worker.run();
+  return {
+    worker, next: () => pending?.at, exits: () => exited,
+    run(late = 0) {
+      const current = pending;
+      pending = undefined;
+      time.now = current.at + late;
+      current.callback();
+    },
+  };
+}
+
+test("screen off: preflight at -5s, 3-2-1, all phase cues and completion without page ticks", t => {
+  const { item, time, started, alarms, cues } = setup(t);
+  assert.equal(started.length, 1);
+  assert.equal(started[0].file, service);
+  assert.equal(started[0].reload, false);
+  assert.equal(alarms.size, 4);
+  const clock = timers(time);
+  const boundaries = [10000, 18000, 27000, 34000];
+  const expected = [[250, 250], [500], [150, 150], [300, 300, 300]];
+  for (const [i, elapsed] of boundaries.entries()) {
+    const end = start + elapsed;
+    assert.equal(clock.next(), end - 5000);
+    clock.run(128);
+    for (const n of [3, 2, 1]) {
+      assert.equal(clock.next(), end - n * 1000);
+      clock.run(90);
+      assert.deepEqual(cues().at(-1), [100]);
+    }
+    assert.equal(clock.next(), end);
+    clock.run(55);
+    assert.deepEqual(cues().at(-1), expected[i]);
+    time.now = Math.ceil(end / 1000) * 1000;
+    checkSleepingTraining("alarm");
+    assert.equal(cues().length, (i + 1) * 4);
+  }
+  assert.equal(clock.next(), start + 34000 + 55 + 1400);
+  clock.run();
+  assert.equal(clock.exits(), 1);
+  assert.deepEqual(trainingExecution(item.executionId), item);
+});
+
+test("alarm backup covers a silent timer once, no duplicate on wake or delayed callback", t => {
+  const { item, time, alarms, cues } = setup(t);
+  const first = [...alarms.values()][0];
+  assert.equal(first.url, "app-service/training_alarm");
+  assert.equal(first.store, false);
+  assert.equal(first.time, Math.ceil((start + 10000) / 1000));
+  time.now = first.time * 1000 + 230;
+  checkSleepingTraining("alarm");
+  checkSleepingTraining("service");
+  globalThis.forrefScreenStatus = 1;
+  deliverCue(item, cueAt(item, projectTraining(item, time.now), time.now), time.now, "page");
+  assert.deepEqual(cues(), [[250, 250]]);
+  globalThis.forrefScreenStatus = 2;
+  time.now = start + 20200;
+  checkSleepingTraining("alarm");
+  assert.equal(cues().length, 1);
+});
+
+test("pause clears deadlines, resume shifts them, stale generation and stop remain silent", t => {
+  const { host, time, item, stopped, alarms, cues, arm } = setup(t);
+  const old = readSchedule().generation;
+  time.now += 4000;
+  const paused = saveTrainingExecution(pauseTraining(item, time.now));
+  arm(paused);
+  assert.equal(alarms.size, 0);
+  assert.deepEqual(stopped, [service]);
+  time.now += 6000;
+  assert.equal(checkSleepingTraining("alarm"), null);
+  const resumed = resumeTraining(paused, time.now);
+  assert.ok(beginTrainingTiming(resumed, time.now));
+  assert.ok(saveTrainingExecution(resumed));
+  arm(resumed);
+  assert.equal(readSchedule().end, start + 16000);
+  time.now += 6000;
+  assert.equal(checkSleepingTraining("service", old), null);
+  checkSleepingTraining("service");
+  assert.deepEqual(cues(), [[250, 250]]);
+  assert.ok(saveTrainingExecution(endTraining(resumed, time.now, "ended-early")));
+  time.now += 8000;
+  assert.equal(checkSleepingTraining("alarm"), null);
+  host.disarm(item.executionId);
+  assert.equal(readSchedule(), null);
+  assert.equal(alarms.size, 0);
+});
+
+test("permission callback after stop cannot restart alerts", t => {
+  let reply;
+  const { host, item, started, stopped } = setup(t, {
+    queryPermission: () => [0], requestPermission(options) { reply = options.callback; return 0; },
+  });
+  host.disarm(item.executionId);
+  reply([2]);
+  assert.deepEqual(started, []);
+  assert.deepEqual(stopped, []);
+});
+
+test("an existing Match service leaves the independent native reserve armed", t => {
+  const { item, host, started, stopped, alarms } = setup(t, {
+    getAllAppServices: () => [{ file: "app-service/clock_service" }],
+  });
+  assert.equal(alarms.size, 4);
+  host.disarm(item.executionId);
+  assert.deepEqual([started, stopped], [[], []]);
+});
+
+test("screen-on stays page-owned, faulty timing, rollback and torn evidence suppress background alerts", t => {
+  const { time, cues, item } = setup(t);
+  globalThis.forrefScreenStatus = 1;
+  time.now += 10000;
+  checkSleepingTraining("service");
+  globalThis.forrefScreenStatus = 2;
+  assert.equal(checkSleepingTraining("service", null, time.now + 500), null);
+  globalThis.forrefPhoneTimeCallback();
+  assert.equal(checkSleepingTraining("alarm"), null);
+  const path = "data://forref_training_utc." + item.executionId + ".json";
+  assert.equal(JSON.parse(platformFile(path)).fault, "PHONE_TIME_SETTING");
+  writeFileSync({ path, data: "{bad" });
+  assert.equal(checkSleepingTraining("service"), null);
+  assert.deepEqual(cues(), []);
+});
+
+test("short phases retain priority over countdown, no deadline inferred past a manual step", t => {
+  const { time, cues, alarms, item } = setup(t, {}, [1000, 1000, null, 30000]);
+  assert.equal(alarms.size, 2);
+  const clock = timers(time);
+  clock.run();
+  clock.run();
+  assert.deepEqual(cues(), [[250, 250], [500]]);
+  const view = projectTraining(item, time.now);
+  assert.equal(nextCheck(view, time.now), null);
+  assert.deepEqual(backupDeadlines(item, view, time.now), []);
+  clock.run();
+  assert.equal(clock.exits(), 1);
+});
+
+test("denied permission or unavailable timer leaves one-shot fallback, failed creation exits", t => {
+  const { started, cues, time } = setup(t, { queryPermission: () => [0], requestPermission: () => 1 });
+  assert.equal(started.length, 0);
+  let exits = 0;
+  createCueWorker({ createSysTimer() { throw Error("offline"); }, exit() { exits++; } }).run();
+  assert.equal(exits, 1);
+  time.now += 10000;
+  checkSleepingTraining("alarm");
+  assert.equal(cues().length, 1);
+});
+
+test("the continuous worker covers 26 phases beyond the alarm reserve with no UI or alarm callbacks", t => {
+  const { item, time, cues, alarms } = setup(t, {}, [10000]);
+  const blocks = [
+    { id: uuid(70), role: "warmup", name: "Warmup", durationMs: 600000 },
+    { id: uuid(71), role: "repeat", name: "Intervals", repetitions: 12, blocks: [
+      { id: uuid(72), role: "work", name: "Work", durationMs: 30000 },
+      { id: uuid(73), role: "recovery", name: "Recovery", durationMs: 30000 },
+    ] },
+    { id: uuid(74), role: "cooldown", name: "Cooldown", durationMs: 300000 },
+  ];
+  const training = startTraining({ schema: "forref.training.plan.v1", planId: uuid(80),
+    name: "Repeated", revision: 1, blocks }, uuid(81), start);
+  assert.ok(saveTrainingExecution(endTraining(item, start + 1, "ended-early")));
+  assert.ok(saveTrainingExecution(training));
+  assert.ok(beginTrainingTiming(training, start));
+  const host = createCueHost({
+    set: option => { const id = alarms.size + 10; alarms.set(id, option); return id; },
+    cancel: id => alarms.delete(id), queryPermission: () => [2], getAllAppServices: () => [service],
+  });
+  host.arm(training, projectTraining(training, start), start);
+  assert.equal(alarms.size, 8);
+  const clock = timers(time);
+  const events = [];
+  for (let n = 0; n < 135 && clock.next(); n++) {
+    const count = cues().length;
+    clock.run(n % 4 * 50);
+    if (cues().length !== count) events.push([time.now - start, ...cues().at(-1)]);
+  }
+  assert.equal(clock.exits(), 1);
+  assert.equal(events.length, 26 * 4);
+  let elapsed = 0;
+  for (const [i, step] of training.steps.entries()) {
+    elapsed += step.durationMs;
+    const row = events.slice(i * 4, i * 4 + 4);
+    const expected = i === 25 ? [300, 300, 300] : i === 24 ? [150, 150] : i % 2 ? [500] : [250, 250];
+    assert.deepEqual(row.map(([, ...pattern]) => pattern), [[100], [100], [100], expected]);
+    for (const [j, [at]] of row.entries()) {
+      const lag = at - (elapsed - (3 - j) * 1000);
+      assert.ok(lag >= 0 && lag <= 150);
+    }
+  }
+  assert.deepEqual(trainingExecution(training.executionId), training);
+  if (process.env.FORREF_CUE_TRACE) {
+    writeTrace(process.env.FORREF_CUE_TRACE, JSON.stringify(events));
+  }
+});
+
+test("authorization and unavailable alarm paths expose the actual coverage", t => {
+  let allow;
+  const { host, started } = setup(t, {
+    queryPermission: () => [0], requestPermission(options) { allow = options.callback; return 0; },
+    set() { throw Error("alarm unsupported"); },
+  });
+  allow([2]);
+  assert.equal(started.length, 1);
+  assert.equal(host.warning(), null);
+});
+
+test("when both Zepp mechanisms refuse, Controls warns about screen-on only", t => {
+  const { host } = setup(t, { queryPermission: () => [1], set: () => 0 });
+  assert.equal(host.warning(), "trainScreenAlerts");
+});

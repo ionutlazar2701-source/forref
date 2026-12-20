@@ -1,13 +1,11 @@
+import { limit, pathFor, segmentStart, scope, encode, readCheckpoint } from "./training_checkpoint.js";
 import { readFileSync, rmSync, statSync, writeFileSync } from "@zos/fs";
 import { watchPhoneTime } from "./clock_device.js";
-import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
+import { writeExchangeFile } from "./exchange_file.js";
 import { appGlobalData } from "./state.js";
-import { trainingHash } from "./training_session.js";
 import { utcSegmentFault } from "./utc_segment.js";
 
 const fs = { readFileSync, statSync, writeFileSync };
-const limit = 384;
-const pathFor = (id) => "data://forref_training_utc." + id + ".json";
 
 function clockState() {
   const app = appGlobalData();
@@ -16,29 +14,8 @@ function clockState() {
   return app.trainingClock;
 }
 
-function segmentStart(item) {
-  return item.pauses[item.pauses.length - 1]?.resumedAtUtc ?? item.startedAtUtc;
-}
-
-const scope = (item) => trainingHash({
-  executionId: item.executionId, planHash: item.planHash, startedAtUtc: item.startedAtUtc, pauses: item.pauses,
-});
-const encode = (body) => JSON.stringify({ ...body, digest: trainingHash(body) });
-
 function write(id, body) {
   return writeExchangeFile(fs, pathFor(id), encode(body), limit);
-}
-
-function read(item, binding) {
-  const raw = readExchangeFile(fs, pathFor(item.executionId), limit);
-  if (raw.status !== "read") return null;
-  try {
-    const { scope, epoch: savedEpoch, at, fault } = JSON.parse(raw.text);
-    const body = { scope, epoch: savedEpoch, at, fault };
-    if (scope === binding && typeof savedEpoch === "string" && /^[a-zA-Z0-9._-]{1,48}$/.test(savedEpoch) && Number.isSafeInteger(at) && at >= segmentStart(item) &&
-        (fault === null || typeof fault === "string") && encode(body) === raw.text) return body;
-  } catch { /* Missing or unverifiable evidence never licenses a new anchor. */ }
-  return null;
 }
 
 function faultClock(state, fault) {
@@ -73,7 +50,7 @@ export function observeTrainingTiming(item, utc) {
   if (!state) return null;
   const binding = scope(item);
   if (state.evidence?.scope !== binding) {
-    state.evidence = read(item, binding);
+    state.evidence = readCheckpoint(item, binding);
     state.id = item.executionId;
   }
   if (!state.evidence || state.evidence.fault !== null || !Number.isSafeInteger(utc) || utc <= 0) return null;

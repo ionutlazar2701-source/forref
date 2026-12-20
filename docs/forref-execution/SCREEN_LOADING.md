@@ -17,6 +17,16 @@ Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and re
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
 
+### Screen-off training cues in 1.0.141
+
+Train requests background service permission on the first timed step. Accept the Zepp OS prompt for continuous coverage. The separate training service survives page destruction, uses one non-periodic system timer at a time and does not request reboot persistence. It checks the stored workout and UTC evidence at five seconds remaining, then targets the last three seconds and the phase boundary. It does not force the display on. The page owns foreground cues. The service never writes an execution, advances a step or stops the Match service.
+
+A second, single-execution service handles nonpersistent native alarms for up to eight upcoming timed transitions, refreshed by the active page. It backs up boundaries only. Manual steps stop prediction. Controls warns if background operation is limited or unavailable. Pause, stop, completion and discard retire the schedule. Resume recalculates deadlines. The services recheck pause, generation, end and timing evidence. A shared last-cue fingerprint suppresses repeat delivery across wake. Missed cues do not queue up.
+
+LOCAL GATE REQUIRED. On Bip 6 accept background access, start a workout with a 60-second warm-up, 30-second effort and 30-second recovery. Let the display go dark. Compare the three countdown taps and phase patterns against an external timer. Repeat with manual pause before the boundary, resume, stop, and wake at the boundary. Check FORREF_TRAIN_ALERT logs for service start, native reserve, cue source and latency. Logs confirm API dispatch only. Verify physical motor feedback, power saving behavior and notification settings on the watch.
+
+Zepp references: [App Service](https://docs.zepp.com/docs/guides/framework/device/app-service/), [System Timer](https://docs.zepp.com/docs/reference/device-app-api/newAPI/timer/createSysTimer/), [Alarm](https://docs.zepp.com/docs/reference/device-app-api/newAPI/alarm/set/), [Vibrator](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/Vibrator/).
+
 ### Live Training in 1.0.140
 
 Train uses the Live Match UTC source and elapsed projection. A step chooses a fresh anchor without resetting total active time. A matching, intact checkpoint survives a process change. Real rollback, a reported phone adjustment, missing evidence and gaps over six hours still fail closed. A suspended page refresh is replaced on show. Either horizontal swipe switches between Live and Controls on valid sessions.

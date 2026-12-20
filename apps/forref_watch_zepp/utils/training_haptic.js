@@ -3,6 +3,7 @@ import * as sensor from "@zos/sensor";
 const patterns = {
   start: [400],
   approaching: [100],
+  warmup: [250, 250],
   work: [250, 250],
   recovery: [500],
   cooldown: [150, 150],
@@ -18,9 +19,10 @@ let device;
 export function trainingPulse(cue) {
   if (!patterns[cue]) return;
   try {
-    device?.stop();
+    try { device?.stop(); } catch { /* A retired motor must not block the next cue. */ }
     device = new sensor.Vibrator();
-    const type = device.getType?.();
+    let type;
+    try { type = device.getType?.(); } catch { /* Fall back to the built-in scene. */ }
     if (Number.isInteger(type?.CONTINUOUS) && Number.isInteger(type?.PAUSE)) {
       const sequence = [];
       for (const duration of patterns[cue]) {
@@ -29,18 +31,19 @@ export function trainingPulse(cue) {
       }
       try {
         device.start(sequence);
-        return;
+        return true;
       } catch {
-        device.stop();
+        try { device.stop(); } catch { /* Retry with the built-in scene. */ }
       }
     }
     const scene = patterns[cue].length > 1 ? sensor.VIBRATOR_SCENE_NOTIFICATION :
       patterns[cue][0] >= 400 ? sensor.VIBRATOR_SCENE_DURATION : sensor.VIBRATOR_SCENE_SHORT_LIGHT;
     if (Number.isInteger(scene)) {
-      device.setMode(scene);
-      device.start();
+      device.start({ mode: scene });
+      return true;
     }
   } catch {
     // Training timing and storage never depend on vibration.
   }
+  return false;
 }

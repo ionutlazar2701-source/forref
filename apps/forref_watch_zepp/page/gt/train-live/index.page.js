@@ -7,6 +7,9 @@ import { back, replace } from "@zos/router";
 import { clear, logDevice, paintBase, setWidgetText } from "../../../utils/chrome";
 import { liveUtc } from "../../../utils/utc_segment";
 import { t } from "../../../utils/text";
+import { createCueHost } from "../../../utils/training_cue_host";
+import { cueAt, phaseCue } from "../../../utils/training_cues";
+import { deliverCue } from "../../../utils/training_cue_store";
 import { trainingPulse } from "../../../utils/training_haptic";
 import { beginTrainingTiming, endTrainingTiming, observeTrainingTiming, saveTrainingCheckpoint } from "../../../utils/training_runtime";
 import {
@@ -42,6 +45,7 @@ Page({
     screenMark("train-live.init");
     this._executionId = readId(params);
     this._readLive = liveTrainingReader(this._executionId);
+    this._cues = createCueHost();
     this._sheet = 1;
     this._confirmEnd = false;
     this._body = emptyTrainingBody();
@@ -124,6 +128,7 @@ Page({
   finish(session, cue) {
     if (this._left) return;
     this._left = true;
+    this._cues.disarm(session.executionId);
     endTrainingTiming(session.executionId);
     this.release();
     if (cue) trainingPulse(cue);
@@ -204,6 +209,7 @@ Page({
         this.paint("trainCheckTime");
         return;
       }
+      if (session && utc != null) this._cues.disarm(this._executionId);
       const blocked = session && now === null ? session : null;
       if (blocked && this._blocked === blocked) return;
       this._blocked = blocked;
@@ -218,13 +224,18 @@ Page({
     if (view.finished) {
       const completed = endTraining(this.persist(session), now, "completed");
       const saved = completed && !this._series?.dirty && saveTrainingExecution(completed);
-      if (saved) this.finish(saved, timely && now - saved.end.atUtc < 1000 ? "complete" : null);
+      if (saved) {
+        deliverCue(session, cueAt(session, view, now), now, "page");
+        this.finish(saved);
+      }
       else {
         this._view = null;
         this.paint("trainNotSaved");
       }
       return;
     }
+    this.alert(view, now, timely);
+    this._cues.arm(session, view, now);
     if (!view.paused) {
       if (!this._prior || now - this._prior.at > cueWindowMs) this._body.held = true;
       this.sample(session, now);
@@ -237,20 +248,20 @@ Page({
       this._bpm = null;
       this._body.held = true;
     }
-    this.alert(view, now, timely);
     this.paint();
   },
   alert(view, now, timely) {
     const seconds = view.remainingMs == null ? null : Math.ceil(view.remainingMs / 1000);
     const prior = this._prior;
     this._prior = view.paused ? null : { step: view.step?.key, index: view.stepIndex, seconds, at: now };
-    if (!timely || !prior || !this._prior) return;
-    const role = view.step?.role;
-    if (prior.step !== view.step?.key) {
-      if (view.stepIndex === prior.index + 1 && view.elapsedMs < 1000 &&
-          (role === "work" || role === "recovery" || role === "cooldown")) trainingPulse(role);
-    } else if (seconds >= 1 && seconds <= 3 && prior.seconds > seconds) {
-      trainingPulse("approaching");
+    if (!this._prior) return;
+    if (prior && prior.step !== view.step.key && this._active.steps[prior.index]?.durationMs == null) {
+      trainingPulse(phaseCue(view.step.role));
+      return;
+    }
+    const event = cueAt(this._active, view, now);
+    if (event && (event.cue === "approaching" ? timely && prior?.seconds > seconds : prior?.step !== view.step.key)) {
+      deliverCue(this._active, event, now, "page");
     }
   },
   paint(error) {
@@ -260,7 +271,8 @@ Page({
     const key = showLive ? [view.step.key, view.paused, values.timer.length, values.distance.length, this._gps].join("/") : null;
     if (showLive && this._livePaint?.key === key &&
         Object.keys(values).every((name) => setWidgetText(this._livePaint.nodes[name], values[name]))) return;
-    const controls = !showLive && view && [this._confirmEnd, view.paused, view.step?.key].join("/");
+    const warning = !showLive && !this._confirmEnd && view && this._cues.warning();
+    const controls = !showLive && view && [this._confirmEnd, view.paused, view.step?.key, warning].join("/");
     if (controls && this._controls === controls) return;
     this._controls = controls;
     cancelTrainingPress();
@@ -300,6 +312,7 @@ Page({
     } else {
       paintBase(m);
       trainingCaption(m, t("trainControls"));
+      if (warning) trainingLabel(m, 103, 28, t(warning), 16, TEXT_SECONDARY);
       const y = 138;
       trainingAction(m, y, 64, t(view.paused ? "trainResume" : "trainPause").toUpperCase(),
         action(() => this.apply(view.paused ? resumeTraining : pauseTraining, view.paused ? "resume" : "pause")), { fontSize: 32 });
@@ -332,6 +345,7 @@ Page({
     }
     this._left = true;
     this.release();
+    this._cues.disarm(item.executionId);
     endTrainingTiming(item.executionId);
     back();
   },

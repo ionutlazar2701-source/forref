@@ -38,6 +38,8 @@ export function createTimer(delay, repeat, callback) {
 }
 
 export function stopTimer() {}
+export function set(option) { return globalThis.forrefAlarm?.set(option) ?? 0; }
+export function cancel(id) { return globalThis.forrefAlarm?.cancel(id) ?? 0; }
 
 export function getAllAppServices() { return []; }
 export function queryPermission() { return [1]; }
@@ -188,7 +190,7 @@ export function getLanguage() {
 }
 
 export function getSettings() {
-  return { screen: { status: 1 } };
+  return { screen: { status: globalThis.forrefScreenStatus ?? 1 } };
 }
 
 export class Geolocation {

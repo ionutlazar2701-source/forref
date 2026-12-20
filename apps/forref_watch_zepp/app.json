@@ -5,8 +5,8 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 140,
-      "name": "1.0.140"
+      "code": 141,
+      "name": "1.0.141"
     },
     "icon": "icon.png",
     "vender": "zepp",
@@ -18,7 +18,8 @@
     "device:os.geolocation",
     "device:os.mic",
     "data:user.hd.heart_rate",
-    "device:os.bg_service"
+    "device:os.bg_service",
+    "device:os.alarm"
   ],
   "runtime": {
     "apiVersion": {
@@ -69,7 +70,7 @@
           "path": "app-side/index"
         },
         "app-service": {
-          "services": ["app-service/clock_service"]
+          "services": ["app-service/clock_service", "app-service/training_service", "app-service/training_alarm"]
         }
       },
       "platforms": [
