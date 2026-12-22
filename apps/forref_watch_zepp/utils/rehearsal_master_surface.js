@@ -1,7 +1,7 @@
 import * as ui from "@zos/ui";
 import { bindTrainingPress } from "./training_press.js";
 import { blue, bold, command, disabled, matchDots, matchRows, matchTarget, mono, muted, matchWarning, matchMetrics, result, ro, score,
-  screen, sides, stripe, teamLabel } from "./master_watch.js";
+  screen, sides, stripe, teamLabel, teamLine } from "./master_watch.js";
 import { teamParticipants, YELLOW } from "./rehearsal_discipline.js";
 import { t } from "./text.js";
 import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING } from "./theme.js";
@@ -28,9 +28,7 @@ export function paintPreMatch(m, header, actions, note) {
   const font = /^[A-Z0-9ĂÂÎȘȚ –]+ vs [A-Z0-9ĂÂÎȘȚ –]+$/.test(teamText) ? bold : semibold;
   const cy = r ? 194 : 177;
   const maxWidth = r ? 370 : 308;
-  const width = typeof ui.getTextLayout === "function" ?
-    Math.min(maxWidth, Math.ceil(textWidth(teamText, r ? 50 : 48, font)) + 3) : maxWidth;
-  s.line(s.lane(cy, 66, width), teamText, r ? 50 : 48, { font });
+  const { span: width } = teamLine(s, s.lane(cy, 66, maxWidth), teamText, r ? 50 : 48, font);
   if (header.presentation) {
     stripe(s, header, 0, (s.width - width) / 2 - 17, cy);
     stripe(s, header, 1, (s.width + width) / 2 + 5, cy);
@@ -149,8 +147,7 @@ export function paintReason(m, side, recipient, sanction, entries, save, skip) {
   const r = m.round;
   const y = r ? 94 : 80;
   const name = side + "  " + recipient;
-  const w = Math.min(256, Math.ceil(textWidth(name, 23, regular)) + 6);
-  s.line({ x: (s.width - w) / 2 + 11, y: y - 15, w, h: 30 }, name, 23);
+  const { span: w } = teamLine(s, { ...s.lane(y, 30, 256), x: s.width / 2 - 117 }, name, 23, regular);
   s.divider((s.width - w) / 2 - 10, y - 11, 15, sanction === YELLOW ? yellow : red, 22);
   s.line(s.lane(y + 31, 30), t("masterReason"), 22, { color: muted, font: semibold });
   const width = r ? 370 : 354;
@@ -192,8 +189,7 @@ export function paintMatchDecision(m, header, current, finish, warning) {
   const s = screen(m, t("masterSecondEnded"));
   const summary = result(header, current).replace(" – ", "–");
   const y = m.round ? 133 : 116;
-  const width = Math.min(304, Math.ceil(textWidth(summary, 24, regular)) + 16);
-  s.line(s.lane(y, 35, width), summary, 24);
+  const { span: width } = teamLine(s, s.lane(y, 35, 304), summary, 24, regular);
   if (header.presentation) {
     stripe(s, header, 0, (s.width - width) / 2 - 15, y);
     stripe(s, header, 1, (s.width + width) / 2 + 3, y);
@@ -208,8 +204,7 @@ export function paintFinalMatch(m, header, current, { events, sync, warning }) {
   const s = screen(m, t("masterFullTime"));
   const names = sides(header);
   const cy = m.round ? 140 : 132;
-  names.forEach((name, i) => s.line({ x: s.width / 2 + (i ? 18 : -166), y: cy - 21, w: 148, h: 42 },
-    name, 28, { font: medium }));
+  names.forEach((name, i) => teamLine(s, { x: s.width / 2 + (i ? 18 : -166), y: cy - 21, w: 148, h: 42 }, name, 28));
   s.line(s.lane(cy, 32, 34), "vs", 18, { color: muted });
   s.line(s.lane(m.round ? 211 : 202, 97), score(current).replace(/ /g, ""), 78, { font: mono });
   matchWarning(s, 266, warning);

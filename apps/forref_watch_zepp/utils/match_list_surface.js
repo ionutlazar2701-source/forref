@@ -6,7 +6,7 @@ import { medium, textWidth, watchSurface } from "./watch_surface.js";
 const neutral = 0x697b83;
 const titleColor = 0x969696;
 
-function initials(name) {
+export function initials(name) {
   return String(name || "").split(/[\s./–—-]+/).filter(Boolean)
     .map(word => Array.from(word)[0]).slice(0, 12).join("").toUpperCase() || "–";
 }
@@ -38,6 +38,10 @@ export function marker(body, x, y, hex) {
 const letters = [71, 66, 73, 72, 60, 59, 75, 74, 27, 58, 69, 57, 91, 76, 77, 64, 77, 65, 65, 65, 74, 71, 100, 70, 70, 64];
 function codeWidth(code, size) {
   if (typeof ui.getTextLayout === "function") return textWidth(code, size, medium);
+  return interCodeWidth(code, size);
+}
+
+export function interCodeWidth(code, size) {
   return Array.from(code).reduce((sum, ch) => sum + (letters[ch.charCodeAt(0) - 65] ||
     (ch === " " ? 28 : /[0-9]/.test(ch) ? 66 : 100)), 0) * size / 100;
 }
@@ -84,7 +88,6 @@ function row(body, { entry, action, status }, top, w, h, round) {
   const when = schedule(data);
   const dateY = top + (round ? 96 : 108);
   if (when) body.line({ x: 8, y: dateY - 15, w: w - 16, h: 30 }, when, round ? 22 : 21, aux);
-  // Retain the existing practice/sync distinction on received copies.
   if (status) body.line({ x: 8, y: dateY + (when ? 15 : -13), w: w - 16, h: 26 }, status, when ? 16 : 20, aux);
 
   const button = body.draw(ui.widget.BUTTON, {

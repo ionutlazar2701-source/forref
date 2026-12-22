@@ -1,5 +1,5 @@
 import * as ui from "@zos/ui";
-import { blue, command, matchDots, matchRows, matchTarget, mono, muted, result, screen, sides, stripe, symbols, teamLabel } from "./master_watch.js";
+import { blue, command, matchDots, matchRows, matchTarget, mono, muted, result, screen, sides, stripe, symbols, teamLabel, teamLine } from "./master_watch.js";
 import { minute, paintMatchSelector, paintReason } from "./rehearsal_master_surface.js";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "./rehearsal_discipline.js";
 import { t } from "./text.js";
@@ -28,11 +28,11 @@ function keypad(m, team, event, cautions, active, accept, officials) {
   const { digits, kind, outgoing } = event;
   const cy = r ? 105 : 81;
   const field = kind === "sub" ? t(outgoing ? "subIn" : "subOut") : "";
-  const teamWidth = Math.min(field ? 100 : 138, Math.max(Math.ceil(textWidth(team, 27, regular)), team.length * 22) + 10);
+  const teamWidth = Math.min(field ? 100 : 138, Math.max(96, team.length * 22 + 10));
   const fieldWidth = field ? Math.max(textWidth(field, 26, regular), field.length * 20) + 10 : 0;
   const left = (s.width - 34 - teamWidth - fieldWidth - 52) / 2;
   icon(s, kind, left + 14, cy, 34);
-  s.line({ x: left + 34, y: cy - 19, w: teamWidth, h: 38 }, team, 27);
+  teamLine(s, { x: left + 34, y: cy - 19, w: teamWidth, h: 38 }, team, 27, regular);
   if (field) s.line({ x: left + 34 + teamWidth, y: cy - 19, w: fieldWidth, h: 38 },
     field, 26, { color: outgoing ? green : red });
   const value = s.line({ x: left + 34 + teamWidth + fieldWidth, y: cy - 22, w: 52, h: 44 },
@@ -177,9 +177,8 @@ function eventList(m, header, events, category, title) {
     const line = (cx, width, text, size, color = TEXT_PRIMARY, font = regular) =>
       body.line({ x: w / 2 + cx - width / 2, y, w: width, h }, text, size, { color, font });
     if (team) {
-      const width = Math.min(196, Math.ceil(textWidth(team, 17, medium)) + 16);
-      if (header.presentation) stripe(body, header, i, (w - width) / 2 - 14, y + h / 2);
-      line(0, width, team, 17, muted, medium);
+      const { span } = teamLine(body, { x: w / 2 - 98, y, w: 196, h }, team, 17, medium, muted);
+      if (header.presentation) stripe(body, header, i, (w - span) / 2 - 17, y + h / 2);
     } else if (!event) line(0, w, t("breakNoEvents"), 19, muted);
     else {
       const sub = event.kind === "SUBSTITUTION";

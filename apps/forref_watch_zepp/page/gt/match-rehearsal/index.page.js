@@ -24,7 +24,7 @@ import {
 import { paintEvent, paintMatchEvents, previousEvent } from "../../../utils/officiate_events";
 import { newWarmup, paintIncident, paintWarmup, previousIncident } from "../../../utils/officiate_pregame";
 import { cancelTrainingPress } from "../../../utils/training_press";
-import { matchDots, result } from "../../../utils/master_watch";
+import { matchDots, result, sides } from "../../../utils/master_watch";
 import { readMatchPresentation } from "../../../utils/match_presentation";
 import { REHEARSAL_LAW12_VERSION, YELLOW } from "../../../utils/rehearsal_discipline";
 import { localeChoice, t } from "../../../utils/text";
@@ -127,7 +127,7 @@ Page({
         this.teamEvent({ ...this.event, mode: "officials" });
         return true;
       }
-      if (this.carousel) return this.moveSheet(left ? -1 : 1);
+      if (this.carousel) return this.moveSheet(left ? 1 : -1);
       if (left && this.exit) { this.exit(); return true; }
       return false;
     } });
@@ -356,11 +356,12 @@ Page({
       // Reuse the already verified display metadata only on the originating
       // tap and only after checking the exact configuration above.
       this.presentation = null;
-      if (view.ok) {
+      if (view.ok || archived?.ok) {
+        const hash = loaded.header.contentHash;
         const kit = preview?.presentation;
         this.presentation = preview?.documentHash && (kit === null ||
-          (kit?.matchId === this.matchId && kit.assignmentHash === view.header.contentHash))
-          ? kit : readMatchPresentation(fs, this.matchId, view.header.contentHash);
+          (kit?.matchId === this.matchId && kit.assignmentHash === hash))
+          ? kit : readMatchPresentation(fs, this.matchId, hash);
       }
       screenMark("match-rehearsal.presentation");
       if (view.ok) this.updatePeriodAlert(view.current, Date.now(), false);
@@ -493,7 +494,7 @@ Page({
       label: t(key), action: () => { if (active()) action(); }, name, fill,
     });
     if (verifiedScope) {
-      rows.push({ label: stored.header.homeName + " – " + stored.header.awayName, fitText: true });
+      rows.push({ label: sides(this.visualHeader(stored.header)).join(" – "), fitText: true });
       const archived = this.archived?.ok && this.archived.key === receipt.head &&
         this.archived.seq === receipt.count && this.archived.binding.documentHash === receipt.documentHash
         ? this.archived : rehearsal.inspectArchived(receipt.matchId);
@@ -777,7 +778,7 @@ Page({
     } else if (choice === "VOICE_CARD" && this.voiceDraft) {
       const draft = this.voiceDraft;
       title = t("voiceTitle");
-      const teamName = draft.teamId === header.homeTeamId ? header.homeName : header.awayName;
+      const teamName = sides(header)[draft.teamId === header.homeTeamId ? 0 : 1];
       const person = draft.participantId ? "#" + draft.shirt + " " + (draft.name || "") : t("unlistedPlayer") + " · #" + draft.shirt;
       rows.push({ label: t(draft.sanction === YELLOW ? "yellowCard" : "redCard"), fitText: true });
       rows.push({ label: teamName, fitText: true });

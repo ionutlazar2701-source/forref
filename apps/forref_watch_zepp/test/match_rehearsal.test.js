@@ -196,6 +196,10 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
     state = s.perform(id, state, action, t0 + at, action === "SELECT_KICKOFF" ? homeTeamId : null);
     assert.ok(state.ok, state.reason);
   }
+  const assignmentHash = state.header.contentHash;
+  assert.ok(storeMatchPresentation(fs, id, assignmentHash, {
+    matchId: id, assignmentHash, home: { abbreviation: "ZMW" }, away: { abbreviation: "AȘT" },
+  }));
   const [selectSpec, pageSpec] = await loadPages();
   t.mock.method(Date, "now", () => t0 + 100);
   const sessionId = "99999999-9999-4999-8999-999999999999";
@@ -249,6 +253,12 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
     page.onHide();
     page.onShow();
     assert.ok(labels().includes("FULL TIME"));
+    assert.ok(labels().includes("ZMW") && labels().includes("AȘT"));
+    tap("MATCH EVENTS");
+    assert.ok(labels().includes("ZMW 0 – 0 AȘT"));
+    tap("Goals");
+    assert.ok(labels().includes("ZMW") && labels().includes("AȘT"));
+    swipe(GESTURE_LEFT, 2);
     tap("SYNC MATCH");
     assert.ok(labels().includes("Match synchronized"));
     tap("Remove from Watch");
@@ -336,10 +346,23 @@ test("live carousel swipes stay on the match and swipe-left remains Back before 
     startGame();
     assert.equal(store().load(id).seq, 3);
     assert.ok(labels().includes("1ST HALF"));
-    swipe(GESTURE_RIGHT, 2);
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.sheet, 0);
+    assert.ok(labels().includes("CONTROLS"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.sheet, 0);
+    swipe(GESTURE_LEFT);
+    assert.equal(page.sheet, 1);
+    assert.ok(labels().includes("1ST HALF"));
+    swipe(GESTURE_LEFT);
+    assert.equal(page.sheet, 2);
+    swipe(GESTURE_LEFT);
+    assert.equal(page.sheet, 2);
     assert.ok(labels().includes("CAUTIONS"));
     assert.ok(labels().includes("No cautions"));
-    swipe(GESTURE_LEFT, 2);
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.sheet, 1);
+    swipe(GESTURE_RIGHT);
     assert.ok(labels().includes("CONTROLS"));
     tap("SUSPEND");
     swipe(GESTURE_LEFT);
@@ -347,11 +370,11 @@ test("live carousel swipes stay on the match and swipe-left remains Back before 
     assert.ok(labels().includes("CONFIRM SUSPEND"));
     tap("SUSPEND");
     assert.ok(labels().some((label) => label?.includes("MATCH SUSPENDED")));
-    swipe(GESTURE_RIGHT, 2);
-    assert.equal(typeof callback("Știința"), "function");
     swipe(GESTURE_LEFT, 2);
+    assert.equal(typeof callback("Știința"), "function");
+    swipe(GESTURE_RIGHT, 2);
     tap("RESUME GAME");
-    swipe(GESTURE_RIGHT);
+    swipe(GESTURE_LEFT);
     assert.ok(labels().includes("1ST HALF"));
     assert.equal(store().load(id).current.clock.phase, "FIRST_HALF_RUNNING");
     assert.equal(backs.length, 0);
@@ -561,7 +584,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     goal();
     goal();
     assert.equal(store().load(id).current.events[0].shirtNumber, 5);
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     tap("END 1H");
     tap("END 1H");
     page.onDestroy();
@@ -572,7 +595,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     tap("GOAL");
     tap("9");
     tap("✓");
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     tap("END GAME");
     tap("END GAME");
     assert.ok(labels().includes("2ND HALF ENDED"));
@@ -641,7 +664,7 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     const commit = callback("SAVE");
     commit();
     commit();
-    swipe(GESTURE_RIGHT);
+    swipe(GESTURE_LEFT);
     assert.ok(labels().includes("CAUTIONS"));
     assert.ok(labels().includes("15") && labels().includes("5’"));
     tap("Oaspeți");
@@ -658,7 +681,7 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     page = open();
     assert.equal(labels().filter((label) => label === "0").length, 2);
     assert.ok(labels().includes("05:00"));
-    swipe(GESTURE_RIGHT);
+    swipe(GESTURE_LEFT);
     assert.ok(labels().includes("15"));
     const state = store().load(id);
     assert.equal(state.seq, 4);
@@ -1656,13 +1679,13 @@ test("added-time controls, pause and the safety limit show continuous digits wit
   page.build();
   try {
     assert.ok(labels().includes("47:18"));
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     tap("PAUSE");
     assert.ok(labels().some(text => text?.includes("47:18")));
     assert.ok(!labels().some(text => text?.includes("+")));
     now += min;
     tap("RESUME");
-    swipe(GESTURE_RIGHT);
+    swipe(GESTURE_LEFT);
     assert.ok(labels().includes("47:18"));
     page.onHide();
     now = t0 + 76 * min;
@@ -1670,5 +1693,84 @@ test("added-time controls, pause and the safety limit show continuous digits wit
     assert.ok(labels().some(text => text?.includes("75:00")));
     assert.ok(!labels().some(text => text?.includes("+")));
     assert.equal(writer.load(id).current.clock.phase, "FIRST_HALF_RUNNING");
+  } finally { page.onDestroy(); }
+});
+
+for (const round of [false, true]) {
+  test("OFFICIATE reserves room for three wide capitals and keeps kits clear " + (round ? "round" : "rect"), async t => {
+    start();
+    const id = received("c", 45, "Western Wanderers", "Away Club");
+    const assignmentHash = store().load(id).header.contentHash;
+    const home = { abbreviation: "WWW", primary: "D94879", secondary: "592889" };
+    const away = { abbreviation: "MWM", primary: "511045", secondary: "CE7690" };
+    assert.ok(storeMatchPresentation(fs, id, assignmentHash, { matchId: id, assignmentHash, home, away }));
+    const [, spec] = await loadPages();
+    const before = globalThis.testDeviceInfo;
+    const width = round ? 480 : 390;
+    globalThis.testDeviceInfo = { width, height: round ? 480 : 450, screenShape: round ? 1 : 0 };
+    const page = { ...spec };
+    const label = text => liveWidgets().find(n => n.props.text === text)?.props;
+    const check = () => {
+      for (const [index, kit] of [home, away].entries()) {
+        const node = label(kit.abbreviation);
+        assert.ok(node, kit.abbreviation);
+        // Three Inter Medium W glyphs advance 3.01 em, before rounding.
+        const half = 1.51 * node.text_size;
+        assert.ok(node.w >= 2 * half + 8, "width must include native text padding");
+        const center = node.x + node.w / 2;
+        const stripe = liveWidgets().find(n => n.props.color === parseInt(kit.primary, 16)).props;
+        assert.ok(index ? stripe.x > center + half : stripe.x + stripe.w < center - half);
+        assert.ok(index ? node.x > width / 2 : node.x + node.w < width / 2);
+      }
+    };
+    t.mock.method(Date, "now", () => t0);
+    try {
+      page.onInit(JSON.stringify({ matchId: id }));
+      page.build();
+      const names = label("WWW vs MWM");
+      assert.ok(names.w >= names.text_size * 7.8);
+      tap("KICK-OFF");
+      check();
+      tap("MWM");
+      check();
+      tap("START GAME");
+      check();
+      swipe(GESTURE_LEFT);
+      check();
+      swipe(GESTURE_RIGHT);
+      tap("WWW");
+      tap("GOAL");
+      assert.ok(label("WWW").w >= 90);
+      swipe(GESTURE_LEFT);
+      tap("MWM");
+      tap("SUBS");
+      check();
+      tap("MWM");
+      assert.ok(label("MWM").w >= 90);
+      assert.equal(store().load(id).seq, 2);
+    } finally {
+      page.onDestroy();
+      globalThis.testDeviceInfo = before;
+    }
+  });
+}
+
+test("missing kit abbreviation keeps the list initials after match selection", async () => {
+  start();
+  const id = received("b", 45, "Știința Târgu Mureș", "Real Madrid");
+  const assignmentHash = store().load(id).header.contentHash;
+  assert.ok(storeMatchPresentation(fs, id, assignmentHash, {
+    matchId: id, assignmentHash, home: { abbreviation: "  " }, away: { abbreviation: "RMA" },
+  }));
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  try {
+    page.onInit(JSON.stringify({ matchId: id }));
+    page.build();
+    assert.ok(labels().includes("ȘTM vs RMA"));
+    tap("KICK-OFF");
+    assert.ok(labels().includes("ȘTM") && labels().includes("RMA"));
+    tap("ȘTM");
+    assert.ok(labels().includes("Kick-off · ȘTM"));
   } finally { page.onDestroy(); }
 });

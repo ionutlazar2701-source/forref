@@ -1,7 +1,7 @@
 import * as ui from "@zos/ui";
 import { bindTrainingPress } from "./training_press.js";
 import { paintBase } from "./chrome.js";
-import { marker } from "./match_list_surface.js";
+import { initials, interCodeWidth, marker } from "./match_list_surface.js";
 import { localeChoice, t } from "./text.js";
 import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING } from "./theme.js";
 import { medium, regular, semibold, textWidth, watchSurface } from "./watch_surface.js";
@@ -12,8 +12,15 @@ export const blue = 0x159bd8;
 export const mono = "fonts/match-clock.ttf";
 export const bold = "fonts/match-bold.ttf";
 export const ro = () => localeChoice().lang === "ro-RO";
-export const sides = header => [header.presentation?.home?.abbreviation || header.homeName,
-  header.presentation?.away?.abbreviation || header.awayName];
+function teamName(name, kit) {
+  if (kit?.abbreviation) return kit.abbreviation;
+  const code = initials(name);
+  // Keep a single-word name readable when there is no abbreviation.
+  return code.length > 1 ? code : name;
+}
+
+export const sides = header => [teamName(header.homeName, header.presentation?.home),
+  teamName(header.awayName, header.presentation?.away)];
 export const score = current => current.home + " – " + current.away;
 export const result = (header, current) => sides(header).join(" " + score(current) + " ");
 
@@ -54,14 +61,23 @@ export function stripe(s, header, index, x, y) {
   marker(s, x, y, kit?.secondary);
 }
 
+// Zepp can report a narrower system-font width for the bundled Inter fonts.
+// Reserve the entire slot for text, as on W05. Only the marker positions and
+// the size of longer labels depend on estimated advances, never the clip box.
+export function teamLine(s, box, text, size, font = medium, color = TEXT_PRIMARY) {
+  const code = text.toUpperCase().replace(/[ĂÂ]/g, "A").replace(/Î/g, "I")
+    .replace(/Ș/g, "S").replace(/Ț/g, "T");
+  const width = interCodeWidth(code, size) * (font === bold ? 1.04 : 1);
+  const fitted = Math.min(size, Math.max(14, Math.floor(size * (box.w - 8) / Math.max(1, width))));
+  const node = s.line(box, text, fitted, { font, color, fit: false });
+  return { node, span: Math.min(box.w, Math.ceil(width * fitted / size)) };
+}
+
 export function teamLabel(s, header, index, cx, cy, size = 34) {
-  const name = sides(header)[index];
-  const width = Math.min(124, Math.ceil(textWidth(name, size, medium)) + 3);
-  // Native firmware may return no text metrics. Reserve room for capitals.
-  const safe = typeof ui.getTextLayout === "function" ? width : Math.min(124, Math.ceil(name.length * size * 0.83));
-  const x = cx - safe / 2 + (index ? -10 : 10);
-  stripe(s, header, index, index ? x + safe + 7 : x - 19, cy);
-  return s.line({ x, y: cy - 22, w: safe, h: 44 }, name, size, { font: medium });
+  const center = cx + (index ? -10 : 10);
+  const { node, span } = teamLine(s, { x: center - 62, y: cy - 22, w: 124, h: 44 }, sides(header)[index], size);
+  stripe(s, header, index, index ? center + span / 2 + 7 : center - span / 2 - 19, cy);
+  return node;
 }
 
 export function matchDots(m, active, select, small = false, count = 3) {
