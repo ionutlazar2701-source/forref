@@ -36,7 +36,7 @@ const writer = createMatchRehearsal({ fs, documents, installation: () => ({ ok: 
 let shown = writer.load(id(1));
 shown = writer.perform(id(1), shown, "SELECT_KICKOFF", t0 - 1, base.homeTeamId);
 shown = writer.perform(id(1), shown, "START_GAME", t0);
-for (let i = 1; i <= 24; i++) shown = writer.perform(id(1), shown, "GOAL", t0 + i * 60000, base.homeTeamId);
+for (let i = 1; i <= 24; i++) shown = writer.perform(id(1), shown, "GOAL", t0 + i * 60000, base.homeTeamId, undefined, { shirtNumber: 5 });
 assert.equal(shown.current.home, 24);
 
 const { saveTrainingPlan, saveTrainingExecution } = await import("../utils/training_store.js");

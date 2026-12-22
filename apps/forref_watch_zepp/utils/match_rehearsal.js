@@ -29,14 +29,14 @@ const refused = (reason) => ({ ok: false, reason });
 function actions(state) {
   if (state.finished) return [];
   switch (state.clock.phase) {
-    case Phase.READY: return state.kickoffTeamId ? ["START_GAME"] : ["SELECT_KICKOFF"];
-    case Phase.FIRST_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "PAUSE", "END_FIRST_HALF", "SUSPEND_GAME"];
-    case Phase.FIRST_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "RESUME", "END_FIRST_HALF", "SUSPEND_GAME"];
-    case Phase.FIRST_HALF_SUSPENDED: return ["GOAL", "DISCIPLINE", "RESUME_GAME"];
+    case Phase.READY: return state.kickoffTeamId ? ["START_GAME", "CHANGE_KICKOFF", "OBSERVATION"] : ["SELECT_KICKOFF", "OBSERVATION"];
+    case Phase.FIRST_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "PAUSE", "END_FIRST_HALF", "SUSPEND_GAME"];
+    case Phase.FIRST_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "RESUME", "END_FIRST_HALF", "SUSPEND_GAME"];
+    case Phase.FIRST_HALF_SUSPENDED: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "RESUME_GAME"];
     case Phase.HALF_TIME: return ["DISCIPLINE", "START_SECOND_HALF"];
-    case Phase.SECOND_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "PAUSE", "FULL_TIME", "SUSPEND_GAME"];
-    case Phase.SECOND_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "RESUME", "FULL_TIME", "SUSPEND_GAME"];
-    case Phase.SECOND_HALF_SUSPENDED: return ["GOAL", "DISCIPLINE", "RESUME_GAME"];
+    case Phase.SECOND_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "PAUSE", "FULL_TIME", "SUSPEND_GAME"];
+    case Phase.SECOND_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "RESUME", "FULL_TIME", "SUSPEND_GAME"];
+    case Phase.SECOND_HALF_SUSPENDED: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "RESUME_GAME"];
     case Phase.FULL_TIME: return ["DISCIPLINE", "FINISH"];
     default: return [];
   }
@@ -70,7 +70,29 @@ export function rehearsalClockStage(state, at) {
   return state.finished ? "held" : clockStatus(state, at).stage;
 }
 
+// V1 journals before 145 omitted shirtNumber on goals. Only replay may
+// accept those bytes. Never manufacture an identity from a shirt number.
+const shirt = n => Number.isInteger(n) && n >= 1 && n <= 99;
+function validDetails(step, header, replay) {
+  const { action, shirtNumber, incomingNumber, observation, team } = step;
+  if (action !== "OBSERVATION" && observation !== undefined) return false;
+  if (action !== "SUBSTITUTION" && incomingNumber !== undefined) return false;
+  if (action === "GOAL") return shirt(shirtNumber) || (replay && shirtNumber === undefined);
+  if (action === "SUBSTITUTION") return shirt(shirtNumber) && shirt(incomingNumber) &&
+    shirtNumber !== incomingNumber && (team === header.homeTeamId || team === header.awayTeamId);
+  if (action === "DISCIPLINE" && shirtNumber !== undefined) {
+    const id = step.discipline?.participantId;
+    return shirt(shirtNumber) && step.discipline?.kind === "PARTICIPANT" && (id === null ||
+      (header.participants || []).some(p => p.teamId === team && p.participantId === id && p.shirtNumber === shirtNumber));
+  }
+  if (shirtNumber !== undefined) return false;
+  if (action !== "OBSERVATION") return true;
+  return (team === null || team === header.homeTeamId || team === header.awayTeamId) &&
+    typeof observation === "string" && /^(DISCIPLINE|SAFETY|ADMIN|OTHER)(\/(SURFACE|EQUIPMENT|OTHER))?$/.test(observation);
+}
+
 function reduce(current, step, header, replay = false) {
+  if (!validDetails(step, header, replay)) return null;
   if (step.action === EMERGENCY) {
     if (!endingAvailable(current) || step.at !== null || step.team !== null || step.discipline !== undefined) return null;
     return { ...current, finished: true, clock: { ...current.clock, openStartUtc: null,
@@ -90,12 +112,16 @@ function reduce(current, step, header, replay = false) {
     const inPeriod = /^(FIRST|SECOND)_HALF_(RUNNING|PAUSED|SUSPENDED)$/.test(clock.phase);
     const time = inPeriod ? displayText(present(clock, step.at)) : null;
     next.events = [...current.events, {
-      kind, teamId: step.team, time, discipline, period: inPeriod ? clock.periodSlot : null, seq: step.seq,
+      kind, teamId: step.team, time, discipline, shirtNumber: step.shirtNumber, incomingNumber: step.incomingNumber,
+      observation: step.observation, period: inPeriod ? clock.periodSlot : null, seq: step.seq,
     }];
   };
-  if (step.action === "SELECT_KICKOFF") {
+  if (step.action === "SELECT_KICKOFF" || step.action === "CHANGE_KICKOFF") {
+    if (step.team === current.kickoffTeamId) return null;
     if (step.team !== header.homeTeamId && step.team !== header.awayTeamId) return null;
     next.kickoffTeamId = step.team;
+  } else if (step.action === "OBSERVATION" || step.action === "SUBSTITUTION") {
+    projectEvent(step.action, null);
   } else if (step.action === "GOAL") {
     if (step.team === header.homeTeamId) next.home++;
     else if (step.team === header.awayTeamId) next.away++;
@@ -106,7 +132,7 @@ function reduce(current, step, header, replay = false) {
     if (!discipline) return null;
     next.lastDiscipline = { discipline, teamId: step.team, at: step.at };
     next.cards = [...(current.cards || []), {
-      discipline, teamId: step.team, time: displayText(present(clock, step.at)) || "",
+      discipline, teamId: step.team, shirtNumber: step.shirtNumber, time: displayText(present(clock, step.at)) || "",
     }];
     projectEvent("CARD", discipline);
   } else {
@@ -123,10 +149,10 @@ function reduce(current, step, header, replay = false) {
   return next;
 }
 
-function encode(binding, seq, previous, action, at, team, discipline) {
+function encode(binding, seq, previous, action, at, team, discipline, { shirtNumber, incomingNumber, observation }) {
   const body = JSON.stringify({
     schema: SCHEMA, matchId: binding.matchId, watchId: binding.watchId, documentHash: binding.documentHash,
-    seq, previous, action, at, team, discipline,
+    seq, previous, action, at, team, discipline, shirtNumber, incomingNumber, observation,
   }).replace(/[^\x00-\x7f]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
   return body.slice(0, -1) + ',"digest":"' + sha256Hex(body) + '"}';
 }
@@ -234,7 +260,7 @@ export function createMatchRehearsal({ fs, documents, installation }) {
           if (!current || raw.text.length > stepLimit(step.action)) return refused(packed ? "segment" : "storage");
           if (!same) {
             const discipline = step.action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
-            if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team, discipline)) return refused(packed ? "segment" : "storage");
+            if (raw.text !== encode(binding, seq, previous, step.action, step.at, step.team, discipline, step)) return refused(packed ? "segment" : "storage");
             entry = { before: previous, text: raw.text, head: sha256Hex(raw.text) };
           }
         }
@@ -299,7 +325,7 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       return { matchId, watchInstallationId: actual.binding.watchId, phoneInstallationId: actual.phoneInstallationId,
         documentHash: actual.binding.documentHash, count: actual.seq, head: actual.key, steps: actual.steps };
     },
-    perform(matchId, expected, action, at, team = null, discipline) {
+    perform(matchId, expected, action, at, team = null, discipline, details = {}) {
       const tail = expected?.seq % SEGMENT_SIZE === SEGMENT_SIZE - 1 ? [] : null;
       const actual = load(matchId, false, false, tail);
       if (!actual.ok) return actual;
@@ -309,11 +335,13 @@ export function createMatchRehearsal({ fs, documents, installation }) {
       // The emergency declaration has journal ordering but no asserted event time.
       if (action === EMERGENCY) at = null;
       const seq = actual.seq + 1;
-      const current = reduce(actual.current, { action, at, team, seq, discipline }, actual.header);
+      const { shirtNumber, incomingNumber, observation } = details;
+      const step = { action, at, team, seq, discipline, shirtNumber, incomingNumber, observation };
+      const current = reduce(actual.current, step, actual.header);
       if (!current) return refused("action");
       const path = durablePath(name(matchId, seq));
       const normalized = action === "DISCIPLINE" ? current.lastDiscipline.discipline : undefined;
-      const encoded = encode(actual.binding, seq, actual.key, action, at, team, normalized);
+      const encoded = encode(actual.binding, seq, actual.key, action, at, team, normalized, step);
       if (readExchangeFile(fs, path, stepLimit(action)).status !== "absent" ||
           !writeExchangeFile(fs, path, encoded, stepLimit(action))) return refused("storage");
       const head = sha256Hex(encoded);

@@ -181,7 +181,7 @@ Page({
     }
     const rows = matches.map(({ entry, received }) => ({
       entry,
-      status: received ? t(entry.synchronized ? "rehearsalSynchronized" : "practiceMatch") : "",
+      status: received && entry.synchronized ? t("rehearsalSynchronized") : "",
       action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
     }));
     show(rows, !assigned.ok || received.uncertain ? "unavailable" : received.loading ? "loading" : "");

@@ -88,7 +88,7 @@ test("W05 renders an offline received copy with independent missing fields and 0
   const page = Object.create(spec);
   page.onInit();
   page.build();
-  assert.deepEqual(labels(), ["ARBITREAZĂ", "ȘTM", "RMA", "vs", "15 dec. · 00:00", "SIMULARE"]);
+  assert.deepEqual(labels(), ["ARBITREAZĂ", "ȘTM", "RMA", "vs", "15 dec. · 00:00"]);
   assert.deepEqual(fills().slice(-4), [0x697b83, 0xffc000, 0xffffff, 0x697b83]);
 });
 

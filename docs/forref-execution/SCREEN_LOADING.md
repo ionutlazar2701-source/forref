@@ -17,6 +17,16 @@ Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and re
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
 
+### Officiate on received matches in 1.0.145
+
+The verified match list has no practice badge. W07 returns to the list on a left swipe. W10 stores the selected team and W11 starts the first period directly. Changing the team before play appends a new selection and keeps the original. W12 opens on page 1. Left shows Controls and right shows Cautions. The two main controls are followed by clock pause/resume in the scrollable list. The clock displays continuous elapsed minutes in added time. It uses the configured period length and makes no added-time recommendation. Half-time and final Match Events reuse the verified projection.
+
+The W08 plan is four minutes of easy running, four one-minute work and one-minute recovery pairs, then three minutes of cooldown. It uses its own elapsed-time anchor during this visit. A temporary display hide keeps the anchor. It does not create a Train session or advance match time. W09 writes confirmed pre-kickoff observations separately from disciplinary sanctions.
+
+The received-document journal and FMobile verifier both support numbered goals, numbered cards, substitution pairs and observations. New goals require a shirt number from 1 to 99. Older goal entries are read in their original form and have no inferred shirt number. The watch retains the original journal until explicit removal with a verified phone copy. Update FMobile with the matching patch before testing synchronization. The separate official Match Memory writer is unchanged.
+
+LOCAL GATE REQUIRED. On Bip 6 verify the white-to-turquoise press state, event frames, cancel by dragging out, page gestures, sleep during warm-up, stoppage clocks and review after a cold reopen. Disconnect the phone during transfer, then restore the connection and verify the numbered events before testing optional removal.
+
 ### Live Training countdown in 1.0.144
 
 During the last 5.5 seconds of a timed phase the live page arms a separate timer for the countdown. On a delayed refresh or wake it recalculates the remaining taps. A normal 3–2–1 is one finite native sequence of three 250 ms pulses, a second apart. If the device rejects a custom sequence, the page or continuous service retries with a finite preset at each remaining second. A pause replaces the sequence with pause feedback. Manual steps have no predicted end.

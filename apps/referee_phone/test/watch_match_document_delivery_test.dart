@@ -147,7 +147,7 @@ void main() {
     final header = parseAssignmentEnvelopeV2(issued.headerCanonical).document!;
     final steps = <String>[];
     var head = issued.documentHash;
-    void append(String action, int? at, [String? team]) {
+    void append(String action, int? at, [String? team, Map<String, Object?>? details]) {
       final body = jsonEncode({
         'schema': 'forref.rehearsal-step.v1',
         'matchId': match.matchId,
@@ -158,15 +158,22 @@ void main() {
         'action': action,
         'at': at,
         'team': team,
+        ...?details,
       });
       final step = '${body.substring(0, body.length - 1)},"digest":"${sha256Hex(body)}"}';
       steps.add(step);
       head = sha256Hex(step);
     }
 
-    append('SELECT_KICKOFF', 1700000000000, header.homeTeamId);
+    append('OBSERVATION', 1700000000000, null, {'observation': 'SAFETY/SURFACE'});
+    append('SELECT_KICKOFF', 1700000000000, header.awayTeamId);
+    append('CHANGE_KICKOFF', 1700000000000, header.homeTeamId);
     append('START_GAME', 1700000000001);
     append('GOAL', 1700000000002, header.homeTeamId);
+    // Legacy goals and new numbered records may coexist in one journal.
+    append('GOAL', 1700000000002, header.awayTeamId, {'shirtNumber': 5});
+    append('SUBSTITUTION', 1700000000002, header.homeTeamId,
+        {'shirtNumber': 7, 'incomingNumber': 18});
     final beforeEmergency = head;
     append('EMERGENCY_FINISH', 1700000000003);
     Map<String, Object?> batch() => {
@@ -181,6 +188,13 @@ void main() {
     expect((await post(batch()))['reason'], 'chain');
     steps.removeLast();
     head = beforeEmergency;
+    for (final invalid in [0, 100, '5', null]) {
+      append('GOAL', 1700000000002, header.homeTeamId, {'shirtNumber': invalid});
+      append('EMERGENCY_FINISH', null);
+      expect((await post(batch()))['reason'], 'chain');
+      steps.removeRange(steps.length - 2, steps.length);
+      head = beforeEmergency;
+    }
     append('EMERGENCY_FINISH', null);
     expect((await post(batch()))['disposition'], 'received');
     expect((await post(batch()))['disposition'], 'received');
