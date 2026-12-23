@@ -10,13 +10,13 @@ import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
 import { matchIndexName, readIndexRow, storeIndexRow } from "../utils/match_index.js";
 import { segmentName, SEGMENT_SIZE } from "../utils/rehearsal_segments.js";
 import { storeMatchPresentation } from "../utils/match_presentation.js";
-import { createMatchRehearsal, rehearsalBreakFace, rehearsalFace } from "../utils/match_rehearsal.js";
+import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace } from "../utils/match_rehearsal.js";
 import { installMatchTelemetry } from "../utils/telemetry.js";
 import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, YELLOW } from "../utils/rehearsal_discipline.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import * as fs from "./platform/fs_backend.js";
-import { backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { VIBRATOR_SCENE_SHORT_STRONG, Vibrator, backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
 import { installVoiceHost } from "../utils/voice_capture.js";
 
 const canonical = JSON.parse(readFileSync(new URL("./fixtures/mm_02_verified_empty_score.json", import.meta.url))).assignmentCanonical;
@@ -258,7 +258,7 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
     assert.ok(labels().includes("ZMW 0 – 0 AȘT"));
     tap("Goals");
     assert.ok(labels().includes("ZMW") && labels().includes("AȘT"));
-    swipe(GESTURE_LEFT, 2);
+    swipe(GESTURE_RIGHT, 2);
     tap("SYNC MATCH");
     assert.ok(labels().includes("Match synchronized"));
     tap("Remove from Watch");
@@ -266,6 +266,8 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
     tap("CANCEL");
     assert.equal(requests, beforeCancel);
     assert.equal(docs.read(watch, id).status, "read");
+    assert.ok(labels().includes("Match synchronized"));
+    swipe(GESTURE_RIGHT);
     replyMode = "offline";
     tap("SYNC MATCH");
     tap("Remove from Watch");
@@ -323,7 +325,7 @@ test("live match keeps heart rate, distance and GPS visible and follows the rehe
   }
 });
 
-test("live carousel swipes stay on the match and swipe-left remains Back before kick-off", async () => {
+test("live carousel swipes stay on the match and swipe-right goes Back before kick-off", async () => {
   const id = start();
   const [, spec] = await loadPages();
   const page = { ...spec };
@@ -334,9 +336,9 @@ test("live carousel swipes stay on the match and swipe-left remains Back before 
     tap("KICK-OFF");
     tap("Știința");
     assert.ok(labels().includes("START GAME"));
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     assert.ok(labels().includes("COIN TOSS"));
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     assert.ok(labels().includes("KICK-OFF"));
     tap("KICK-OFF");
     tap("Oaspeți");
@@ -365,7 +367,7 @@ test("live carousel swipes stay on the match and swipe-left remains Back before 
     swipe(GESTURE_RIGHT);
     assert.ok(labels().includes("CONTROLS"));
     tap("SUSPEND");
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     tap("SUSPEND");
     assert.ok(labels().includes("CONFIRM SUSPEND"));
     tap("SUSPEND");
@@ -524,18 +526,18 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     tap("START");
     assert.ok(labels().includes("04:00"));
     now += 3 * min;
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     tap("Pause");
     assert.ok(labels().includes("01:00"));
     now += min;
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     tap("Resume");
     assert.ok(labels().includes("01:00"));
     now += min;
     page.onHide();
     page.onShow();
     assert.ok(labels().includes("WORK"));
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     tap("Stop");
     tap("Interrupt");
     assert.ok(labels().includes("Interrupted"));
@@ -670,7 +672,7 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     tap("Oaspeți");
     tap("RED CARD");
     assert.ok(!labels().includes("#15 Fănică"));
-    swipe(GESTURE_RIGHT);
+    swipe(GESTURE_LEFT);
     tap("TEAM OFFICIAL · NOT LISTED");
     assert.ok(labels().includes("Delaying opponents' restart"));
     assert.ok(!labels().includes("Serious foul play"));
@@ -764,7 +766,7 @@ test("Half-Time and Full Time share a verified Match Events view without writing
     assert.ok(labels().includes("2’"));
     assert.ok(labels().includes("1’"));
     assert.equal(labels().includes("36’"), false);
-    assert.equal(emitGesture(GESTURE_LEFT), true);
+    assert.equal(emitGesture(GESTURE_RIGHT), true);
     tap("Disciplinary sanctions");
     for (const cardLine of ["7’", "04", "No events recorded"]) {
       assert.ok(labels().includes(cardLine), cardLine);
@@ -1496,7 +1498,7 @@ test("W07–09 Back cancels drafts and only the confirmed observation joins this
     tap("Person not identified");
     tap("Playing surface");
     const stale = callback("Confirm observation");
-    swipe(GESTURE_LEFT, 4);
+    swipe(GESTURE_RIGHT, 4);
     stale();
     assert.equal(store().load(id).seq, 0);
     tap("INCIDENT");
@@ -1510,7 +1512,7 @@ test("W07–09 Back cancels drafts and only the confirmed observation joins this
     assert.equal(entry.events[0].period, null);
     assert.equal(entry.clock.phase, "READY");
     assert.equal(entry.cards.length, 0);
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     assert.equal(backs.length, 1);
   } finally { page.onDestroy(); }
 });
@@ -1538,9 +1540,9 @@ test("W08 projects all ten phases, crosses delayed ticks and stops its timer aft
     now += 11 * min + 30000;
     tick();
     assert.ok(labels().includes("RECOVERY") && labels().includes("00:30"));
-    swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("Stop"));
     swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("Stop"));
+    swipe(GESTURE_LEFT);
     now += 30000;
     tick();
     assert.ok(labels().includes("COOLDOWN") && labels().includes("03:00"));
@@ -1576,13 +1578,13 @@ test("W12.1 pressed frames, Back, numbers, substitutions, prior caution and arch
       buttons[i].emit("out");
       assert.ok(frames.every(n => !n.visible));
     }
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     assert.ok(labels().includes("1ST HALF"));
     tap("Oaspeți");
     tap("GOAL");
     tap("8");
     const cancelled = callback("✓");
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT, 2);
     cancelled();
     assert.equal(writer.load(id).seq, 2);
     now += 17 * min;
@@ -1604,7 +1606,7 @@ test("W12.1 pressed frames, Back, numbers, substitutions, prior caution and arch
     assert.ok(liveWidgets().some(n => n.props.text === "Prior caution — review" && n.visible));
     tap("⌫");
     assert.ok(liveWidgets().some(n => n.props.text === "Prior caution — review" && !n.visible));
-    swipe(GESTURE_LEFT, 2);
+    swipe(GESTURE_RIGHT, 2);
     tap("Știința");
     tap("SUBS");
     tap("Știința");
@@ -1620,7 +1622,7 @@ test("W12.1 pressed frames, Back, numbers, substitutions, prior caution and arch
     tap("CONFIRM");
     tap("VIEW SUBS (1)");
     assert.ok(labels().includes("07") && labels().includes("18"));
-    swipe(GESTURE_LEFT);
+    swipe(GESTURE_RIGHT);
     tap("DONE");
     const reread = store();
     let state = reread.load(id);
@@ -1741,7 +1743,7 @@ for (const round of [false, true]) {
       tap("WWW");
       tap("GOAL");
       assert.ok(label("WWW").w >= 90);
-      swipe(GESTURE_LEFT);
+      swipe(GESTURE_RIGHT, 2);
       tap("MWM");
       tap("SUBS");
       check();
@@ -1772,5 +1774,334 @@ test("missing kit abbreviation keeps the list initials after match selection", a
     assert.ok(labels().includes("ȘTM") && labels().includes("RMA"));
     tap("ȘTM");
     assert.ok(labels().includes("Kick-off · ȘTM"));
+  } finally { page.onDestroy(); }
+});
+
+function throughRegulation(id, duration = 45) {
+  const writer = store();
+  let view = writer.load(id);
+  const act = (action, minutes, team, details) => {
+    view = writer.perform(id, view, action, t0 + minutes * min, team, undefined, details);
+    assert.ok(view.ok, action);
+  };
+  act("SELECT_KICKOFF", 0, homeTeamId);
+  act("START_GAME", 0);
+  act("GOAL", 3, homeTeamId, { shirtNumber: 8 });
+  act("END_FIRST_HALF", duration + 2);
+  act("START_SECOND_HALF", duration + 17);
+  act("FULL_TIME", 2 * duration + 20);
+  return view;
+}
+
+test("only 2 × 45 offers extra time, regardless of score, and only before Finish", async t => {
+  start();
+  const [, spec] = await loadPages();
+  const now = t0 + 150 * min;
+  t.mock.method(Date, "now", () => now);
+  for (const [digit, minutes] of [["c", 30], ["d", 35], ["e", 45], ["f", 50]]) {
+    const id = received(digit, minutes);
+    const view = throughRegulation(id, minutes);
+    const page = { ...spec };
+    page.onInit(JSON.stringify({ matchId: id }));
+    page.build();
+    try {
+      assert.equal(labels().includes("EXTRA TIME"), minutes === 45);
+      assert.equal(store().perform(id, view, "START_EXTRA_TIME", now).ok, minutes === 45);
+      assert.ok(!rehearsalActions(view.current, now, 252).includes("START_EXTRA_TIME"));
+    } finally { page.onDestroy(); }
+  }
+});
+
+test("extra time keeps UTC anchors, the four event periods, stoppage and final review across sleep", async t => {
+  start();
+  const id = received("c", 45);
+  const state = throughRegulation(id);
+  const before = fs.platformFile(file(id, state.seq));
+  let now = t0 + 114 * min;
+  const startExtra = now;
+  const [, spec] = await loadPages();
+  t.mock.method(Date, "now", () => now);
+  let tick;
+  t.mock.method(globalThis, "setInterval", (callback, ms) => {
+    if (ms === 500) tick = callback;
+    return ms;
+  });
+  t.mock.method(globalThis, "clearInterval", ms => { if (ms === 500) tick = null; });
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  const reopen = () => { page.onHide(); page.onShow(); };
+  try {
+    assert.ok(labels().includes("2ND HALF ENDED"));
+    const begin = callback("EXTRA TIME");
+    begin();
+    begin();
+    assert.equal(store().load(id).seq, state.seq + 1);
+    assert.ok(labels().includes("90:00") && labels().includes("EXTRA TIME · 1ST HALF"));
+    swipe(GESTURE_RIGHT);
+    tap("PAUSE");
+    now += 2 * min;
+    tap("RESUME");
+    swipe(GESTURE_LEFT);
+    now += 10 * min;
+    reopen();
+    assert.ok(labels().includes("100:00"));
+    tap("Oaspeți");
+    tap("GOAL");
+    tap("7");
+    tap("✓");
+    now += 5 * min;
+    tick();
+    assert.ok(labels().includes("105:00"));
+    now += 18000;
+    tick();
+    assert.ok(labels().includes("105:18"));
+    assert.ok(!labels().some(text => text?.includes("+")));
+    swipe(GESTURE_RIGHT);
+    tap("END ET 1");
+    tap("END ET 1");
+    assert.ok(labels().includes("EXTRA TIME BREAK") && labels().includes("00:00"));
+    const whistle = now;
+    now += 1700;
+    tick();
+    assert.ok(labels().includes("00:01"));
+    tap("MATCH EVENTS");
+    tap("Goals");
+    assert.ok(labels().includes("07") && labels().includes("100’"));
+    now += 2 * min;
+    swipe(GESTURE_RIGHT, 2);
+    assert.ok(labels().includes("02:01"));
+    now = whistle + 16 * min + 9000;
+    reopen();
+    assert.ok(labels().includes("16:09"));
+    tap("START 2ND HALF");
+    assert.ok(labels().includes("105:00") && labels().includes("EXTRA TIME · 2ND HALF"));
+    now += min;
+    tap("Știința");
+    tap("YELLOW CARD");
+    tap("8");
+    tap("✓");
+    tap("SKIP");
+    swipe(GESTURE_LEFT);
+    assert.ok(labels().includes("CAUTIONS") && labels().includes("106’"));
+    swipe(GESTURE_RIGHT, 2);
+    tap("SUSPEND");
+    tap("SUSPEND");
+    now += min;
+    tap("RESUME GAME");
+    swipe(GESTURE_LEFT);
+    now += 14 * min;
+    reopen();
+    assert.ok(labels().includes("120:00"));
+    now += 43000;
+    tick();
+    assert.ok(labels().includes("120:43"));
+    swipe(GESTURE_RIGHT);
+    tap("END ET 2");
+    tap("END ET 2");
+    reopen();
+    assert.ok(labels().includes("120 MIN ENDED") && labels().includes("PENALTY KICKS"));
+    assert.ok(!labels().includes("EXTRA TIME"));
+    const final = store().load(id);
+    assert.equal(final.current.finished, false);
+    assert.equal(store().perform(id, final, "START_EXTRA_TIME", now).reason, "action");
+    assert.equal(store().exportFinished(id), null);
+    tap("FULL TIME");
+    swipe(GESTURE_RIGHT);
+    tap("FULL TIME");
+    tap("FULL TIME");
+    reopen();
+    assert.ok(labels().includes("1–1") && labels().includes("SYNC MATCH"));
+    tap("MATCH EVENTS");
+    tap("Disciplinary sanctions");
+    assert.ok(labels().includes("106’"));
+    const completed = store().load(id);
+    assert.deepEqual(completed.current.events.map(e => [e.period, e.time, e.shirtNumber]),
+      [[1, "03:00", 8], [3, "100:00", 7], [4, "106:00", 8]]);
+    const steps = store().exportFinished(id).steps.map(raw => JSON.parse(raw));
+    assert.deepEqual(steps.filter(s => s.action === "START_EXTRA_TIME").map(s => s.at), [startExtra]);
+    assert.equal(steps.at(-1).action, "FINISH");
+    assert.equal(fs.platformFile(file(id, state.seq)), before);
+  } finally { page.onDestroy(); }
+});
+
+test("extra period boundaries have independent alerts and enforce the 15 + 30 minute guard", async t => {
+  start();
+  const id = received("c", 45);
+  const s = store();
+  const ended = throughRegulation(id);
+  const at = ended.current.at;
+  const first = s.perform(id, ended, "START_EXTRA_TIME", at);
+  assert.equal(rehearsalFace(first.current, at - 1), null);
+  assert.equal(rehearsalClockStage(first.current, at + 15 * min), "added");
+  assert.equal(rehearsalFace(first.current, at + 16 * min), "105 + 01:00");
+  assert.equal(rehearsalClockStage(first.current, at + 45 * min), "limit");
+  assert.equal(s.perform(id, first, "END_FIRST_HALF_AT_LIMIT", at + 44 * min).reason, "action");
+  const pause = s.perform(id, first, "END_FIRST_HALF_AT_LIMIT", at + 48 * min);
+  assert.equal(rehearsalBreakFace(pause.current, at + 48 * min), "00:00");
+  const second = s.perform(id, pause, "START_SECOND_HALF", at + 50 * min);
+  assert.equal(rehearsalFace(second.current, at + 50 * min), "105:00");
+  assert.equal(rehearsalFace(second.current, at + 66 * min), "120 + 01:00");
+  const end = s.perform(id, second, "FULL_TIME_AT_LIMIT", at + 96 * min);
+  assert.equal(rehearsalFace(end.current, at + 98 * min), "120 + 30:00");
+  const [, spec] = await loadPages();
+  const page = { ...spec, timeAlerts: new Set(["1:added", "2:added"]) };
+  globalThis.forrefHapticModes = [];
+  t.after(() => delete globalThis.forrefHapticModes);
+  for (let i = 0; i < 2; i++) {
+    page.updatePeriodAlert(first.current, at + 15 * min, true);
+    page.updatePeriodAlert(second.current, at + 65 * min, true);
+  }
+  assert.deepEqual(globalThis.forrefHapticModes, [3, 3]);
+});
+
+test("right swipe unwinds OFFICIATE one screen at a time without confirming or undoing play", async t => {
+  const id = start();
+  const [listSpec, spec] = await loadPages();
+  const list = { ...listSpec };
+  list.onInit();
+  list.build();
+  swipe(GESTURE_RIGHT);
+  assert.equal(backs.length, 1);
+  list.onDestroy();
+  const page = { ...spec };
+  t.mock.method(Date, "now", () => t0);
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    tap("WARM-UP");
+    tap("Intervals");
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("START") && !page.warm.details);
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("KICK-OFF"));
+    assert.equal(emitGesture(GESTURE_LEFT), false);
+    assert.equal(backs.length, 1);
+    tap("KICK-OFF");
+    tap("Știința");
+    tap("START GAME");
+    swipe(GESTURE_LEFT);
+    tap("Știința");
+    tap("GOAL");
+    tap("6");
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.event.kind, undefined);
+    tap("YELLOW CARD");
+    tap("6");
+    swipe(GESTURE_LEFT);
+    tap("TEAM OFFICIAL · NOT LISTED");
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("TEAM OFFICIAL · NOT LISTED"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.event.digits, "6");
+    swipe(GESTURE_RIGHT);
+    tap("SUBS");
+    tap("Oaspeți");
+    tap("7");
+    tap("✓");
+    tap("8");
+    tap("✓");
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("IN"));
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("OUT"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.event.mode, "summary");
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.event.team, homeTeamId);
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("CAUTIONS"));
+    assert.equal(store().load(id).seq, 2);
+    assert.equal(backs.length, 1);
+  } finally { page.onDestroy(); }
+});
+
+test("one strong tap follows each recorded event, never a draft, double tap, failed write or replay", async t => {
+  const id = start();
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  t.mock.method(Date, "now", () => t0);
+  const modes = globalThis.forrefHapticModes = [];
+  const persisted = [];
+  const startMotor = Vibrator.prototype.start;
+  t.mock.method(Vibrator.prototype, "start", function (...args) {
+    persisted.push(store().load(id).current.events.length);
+    return startMotor.apply(this, args);
+  });
+  t.after(() => { page.onDestroy(); delete globalThis.forrefHapticModes; fs.setWriteFailure(null); });
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  tap("INCIDENT");
+  tap("Disciplinary");
+  tap("Știința");
+  tap("Skip details");
+  assert.deepEqual(modes, []);
+  tap("Confirm observation");
+  tap("KICK-OFF");
+  tap("Știința");
+  tap("START GAME");
+  tap("Știința");
+  tap("GOAL");
+  tap("✓");
+  tap("8");
+  fs.setWriteFailure(file(id, 4));
+  tap("✓");
+  fs.setWriteFailure(null);
+  assert.deepEqual(modes, [VIBRATOR_SCENE_SHORT_STRONG]);
+  assert.equal(store().load(id).current.home, 0);
+  tap("Știința");
+  tap("GOAL");
+  tap("8");
+  const save = callback("✓");
+  save();
+  save();
+  tap("Oaspeți");
+  tap("YELLOW CARD");
+  tap("6");
+  tap("✓");
+  tap("SKIP");
+  tap("Știința");
+  tap("RED CARD");
+  swipe(GESTURE_LEFT);
+  tap("TEAM OFFICIAL · NOT LISTED");
+  tap("SKIP");
+  tap("Știința");
+  tap("SUBS");
+  tap("Oaspeți");
+  tap("6");
+  tap("✓");
+  tap("9");
+  tap("✓");
+  assert.equal(modes.length, 4);
+  tap("CONFIRM");
+  page.onHide();
+  page.onShow();
+  assert.deepEqual(persisted, [1, 2, 3, 4, 5]);
+  assert.deepEqual(modes, Array(5).fill(VIBRATOR_SCENE_SHORT_STRONG));
+});
+
+test("event haptic falls back only on rejection and motor failure cannot block a goal", async t => {
+  const id = start();
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  const attempts = [];
+  t.mock.method(Vibrator.prototype, "start", function (options) {
+    attempts.push(options);
+    if (!options) return false;
+    throw new Error("motor unavailable");
+  });
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    tap("KICK-OFF");
+    tap("Știința");
+    tap("START GAME");
+    tap("Știința");
+    tap("GOAL");
+    tap("8");
+    tap("✓");
+    assert.deepEqual(attempts, [undefined, { mode: VIBRATOR_SCENE_SHORT_STRONG }]);
+    assert.equal(store().load(id).current.home, 1);
+    assert.ok(labels().includes("1ST HALF"));
   } finally { page.onDestroy(); }
 });

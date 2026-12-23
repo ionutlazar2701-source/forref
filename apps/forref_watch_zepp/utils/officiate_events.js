@@ -102,7 +102,7 @@ function substitutions(m, header, current, event, next, done, save) {
     const labels = [teamLabel(s, header, i, cx, 194, 30)];
     labels.push(s.line({ x: cx - 60, y: 215, w: 120, h: 51 }, String(subs.filter(e => e.teamId === id).length), 48, { font: mono }));
     labels.push(s.line({ x: cx - 40, y: 265, w: 80, h: 32 }, "+", 22));
-    matchTarget(s, { x: cx - 88, y, w: 176, h: 330 - y }, () => next({ team: id, kind: "sub", digits: "" }), labels);
+    matchTarget(s, { x: cx - 88, y, w: 176, h: 330 - y }, () => next({ team: id, kind: "sub", digits: "", selectorTeam: event.selectorTeam }), labels);
   });
   command(s, s.lane(355, 48), t("subView") + " (" + subs.length + ")", 22, () => next({ ...event, mode: "review" }));
   command(s, s.lane(405, 50, 262), t("masterDone"), 24, done);
@@ -115,7 +115,7 @@ export function paintEvent(m, header, current, event, actions, active, next, sav
     return paintMatchSelector(m, ["sub", "red", "yellow", "goal"].map(name => {
       const action = name === "goal" ? "GOAL" : name === "sub" ? "SUBSTITUTION" : "DISCIPLINE";
       return { name, action: actions.includes(action) ?
-        () => next({ team, kind: name, mode: name === "sub" ? "summary" : null, digits: "" }) : null };
+        () => next({ team, kind: name, mode: name === "sub" ? "summary" : null, digits: "", selectorTeam: team }) : null };
     }));
   }
   if (kind === "sub" && mode) return substitutions(m, header, current, event, next, () => next(null), save);
@@ -151,12 +151,15 @@ export function paintEvent(m, header, current, event, actions, active, next, sav
 
 export function previousEvent(event) {
   const { team, kind, mode, subject, outgoing } = event;
-  if (!kind || kind === "goal" || mode === "summary") return null;
+  if (!kind) return null;
+  // A fresh substitutions summary has a selector behind it. The summary
+  // shown after recording a substitution must never reopen its confirmation.
+  if (mode === "summary") return event.selectorTeam ? { team: event.selectorTeam } : null;
   if (subject) return { ...event, subject: null, reason: null, mode: subject.kind === TEAM_OFFICIAL ? "officials" : null };
   if (mode === "officials" || mode === "confirm") return { ...event, mode: null };
   if (kind !== "sub") return { team };
-  if (outgoing) return { team, kind, digits: String(outgoing) };
-  return { team, kind, mode: "summary" };
+  if (outgoing) return { team, kind, digits: String(outgoing), selectorTeam: event.selectorTeam };
+  return { team, kind, mode: "summary", selectorTeam: event.selectorTeam };
 }
 
 function eventList(m, header, events, category, title) {

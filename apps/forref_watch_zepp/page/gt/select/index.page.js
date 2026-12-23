@@ -1,7 +1,8 @@
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
 import { beginLoading, dismissLoading, paintLoading } from "../../../utils/navigation_loading";
-import { push } from "@zos/router";
+import { back, push } from "@zos/router";
+import { onGesture, GESTURE_RIGHT } from "@zos/interaction";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
@@ -65,6 +66,16 @@ Page({
     screenMark("select.build");
     this._metrics = logDevice("select");
     bindBack(false);
+    onGesture({ callback: event => {
+      if (event !== GESTURE_RIGHT || this._hidden || this._closed) return false;
+      if (this._busy) return true;
+      if (this._opening) {
+        dismissLoading(this);
+        this.showList();
+      } else if (this._matchId) this.showList();
+      else back();
+      return true;
+    } });
     this._showReady = false;
     if (this._matchId) {
       this.paint();

@@ -12,7 +12,7 @@ import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../.
 import { readDurableInstallation } from "../../../utils/installation_continuity";
 import { indexRow, storeIndexRow } from "../../../utils/match_index";
 import { takeSelection } from "../../../utils/match_list_view";
-import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace, rehearsalRunning } from "../../../utils/match_rehearsal";
+import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace, rehearsalPeriod, rehearsalRunning } from "../../../utils/match_rehearsal";
 import { formatTelemetryLine, gpsStatusKey, hrStatusKey, noteClockCommit, pulseTelemetry } from "../../../utils/telemetry";
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
@@ -53,11 +53,27 @@ const phases = {
   SECOND_HALF_PAUSED: "paused", SECOND_HALF_SUSPENDED: "matchSuspended", FULL_TIME: "fullTimeState",
 };
 
+function phaseKey(current) {
+  const phase = current.clock.phase;
+  if (current.extraTime && phase === "FIRST_HALF_RUNNING") return "extraFirst";
+  if (current.extraTime && phase === "SECOND_HALF_RUNNING") return "extraSecond";
+  return phases[phase];
+}
+
+function actionLabel(current, action) {
+  if (current.extraTime) {
+    if (action === "END_FIRST_HALF" || action === "END_FIRST_HALF_AT_LIMIT") return t("endExtraFirst");
+    if (action === "FULL_TIME" || action === "FULL_TIME_AT_LIMIT") return t("endExtraSecond");
+    if (action === "FINISH") return t("masterFullTime");
+  }
+  return t(labels[action]);
+}
+
 function line(current) {
   const now = Date.now();
   const stage = rehearsalClockStage(current, now);
   const phase = t(current.clock.phase === "ABANDONED" ? "emergencyEnded" : current.finished ? "rehearsalComplete" :
-    stage === "limit" ? "addedTimeLimit" : phases[current.clock.phase]);
+    stage === "limit" ? "addedTimeLimit" : phaseKey(current));
   return phase + " · " + liveDigits(rehearsalFace(current, now) || t("timeUnverified")).digits;
 }
 
@@ -118,17 +134,17 @@ Page({
       if (event !== GESTURE_LEFT && event !== GESTURE_RIGHT) return false;
       const left = event === GESTURE_LEFT;
       if (this.choice === "WARMUP" && this.warm?.mode === "active") {
-        this.warm.sheet = left ? 0 : 1;
+        this.warm.sheet = left ? 1 : 0;
         this.paint();
         return true;
       }
-      if (!left && this.choice === "TEAM_EVENT" && ["red", "yellow"].includes(this.event.kind) &&
+      if (left && this.choice === "TEAM_EVENT" && ["red", "yellow"].includes(this.event.kind) &&
           !this.event.subject && !this.event.mode) {
         this.teamEvent({ ...this.event, mode: "officials" });
         return true;
       }
       if (this.carousel) return this.moveSheet(left ? 1 : -1);
-      if (left && this.exit) { this.exit(); return true; }
+      if (!left && this.exit) { this.exit(); return true; }
       return false;
     } });
     this.open();
@@ -152,6 +168,7 @@ Page({
     dismissLoading(this);
     this.opening = null;
     this.archived = null;
+    this.removeFromSync = false;
     this.voiceWait = 0;
     this.voiceBusy = false;
     this.cancelVoice(false);
@@ -397,7 +414,7 @@ Page({
     if (outcome.ok) {
       this.updatePeriodAlert(outcome.current, Date.now(), false);
       if (["START_GAME", "END_FIRST_HALF", "END_FIRST_HALF_AT_LIMIT", "START_SECOND_HALF",
-        "FULL_TIME", "FULL_TIME_AT_LIMIT"].includes(action)) this.sheet = 1;
+        "FULL_TIME", "FULL_TIME_AT_LIMIT", "START_EXTRA_TIME"].includes(action)) this.sheet = 1;
       if (["GOAL", "DISCIPLINE", "SUBSTITUTION", "OBSERVATION"].includes(action)) {
         activityPulse("recorded");
         this.sheet = 1;
@@ -416,10 +433,10 @@ Page({
   updatePeriodAlert(current, now, audible) {
     const stage = rehearsalClockStage(current, now);
     if (stage !== "added" && stage !== "limit") return;
-    const mark = current.clock.periodSlot + ":" + stage;
+    const mark = rehearsalPeriod(current) + ":" + stage;
     if (audible && !this.timeAlerts.has(mark)) activityPulse("period");
     this.timeAlerts.add(mark);
-    if (stage === "limit") this.timeAlerts.add(current.clock.periodSlot + ":added");
+    if (stage === "limit") this.timeAlerts.add(rehearsalPeriod(current) + ":added");
   },
   watchActive(shown, active, warning, update) {
     const { current, seq } = shown;
@@ -525,8 +542,8 @@ Page({
     if (this.conditionNode) this.startCondition();
   },
   teamEvent(event) {
+    // Keep the originating carousel page until the event actually commits.
     this.event = event;
-    this.sheet = 1;
     this.choice = event ? "TEAM_EVENT" : null;
     this.paint();
   },
@@ -544,7 +561,7 @@ Page({
     const showStatus = current.clock.phase.includes("PAUSED") || current.clock.phase.includes("SUSPENDED") ||
       rehearsalClockStage(current, Date.now()) === "unverified";
     const controls = controlOrder.filter(key => actions.includes(key)).map(key => ({
-      label: t(labels[key]), action: () => {
+      label: actionLabel(current, key), action: () => {
         if (!active()) return;
         if (confirmActions[key]) {
           this.choice = key;
@@ -574,6 +591,11 @@ Page({
         return;
       }
       if (this.returnJob) return;
+      if (choice === "REMOVE" && this.removeFromSync) {
+        this.removeFromSync = false;
+        this.choice = "MATCH_SYNC";
+        return this.paint();
+      }
       if (choice === "TEAM_EVENT") return this.teamEvent(previousEvent(this.event));
       if (choice === "INCIDENTS") {
         this.incident = previousIncident(this.incident);
@@ -644,6 +666,7 @@ Page({
         },
         remove: verified && !this.returnJob ? () => {
           if (!active()) return;
+          this.removeFromSync = true;
           this.choice = "REMOVE";
           this.paint();
         } : null,
@@ -715,13 +738,14 @@ Page({
           start: guarded(() => this.commit(shown, "START_SECOND_HALF")),
           events: guarded(() => this.openMatchEvents()),
           summary: result(header, current),
+          extraTime: current.extraTime,
           warning,
         });
-        if (face() !== "00:00") this.tick = setInterval(() => {
+        if (current.extraTime || face() !== "00:00") this.tick = setInterval(() => {
           if (!active()) return;
           const next = face();
           setWidgetText(node, next || t("timeUnverified"));
-          if (next === "00:00") this.stopTick();
+          if (!current.extraTime && next === "00:00") this.stopTick();
         }, 500);
         return;
       }
@@ -731,8 +755,11 @@ Page({
             events: guarded(() => this.openMatchEvents()), sync: guarded(() => choose("MATCH_SYNC")), warning,
           });
         }
-        if (actions.includes("FINISH")) return paintMatchDecision(this.metrics, header, current,
-          guarded(() => choose("FINISH")), warning);
+        if (actions.includes("FINISH")) return paintMatchDecision(this.metrics, header, current, {
+          finish: guarded(() => choose("FINISH")),
+          startExtra: actions.includes("START_EXTRA_TIME") ? guarded(() => this.commit(shown, "START_EXTRA_TIME")) : null,
+          warning,
+        });
       }
       const stage = rehearsalClockStage(current, Date.now());
       if (this.sheet === 0 && !current.finished && !halfTime && !["limit", "unverified"].includes(stage)) {
@@ -755,7 +782,7 @@ Page({
         const face = () => rehearsalFace(current, Date.now()) || t("timeUnverified");
         const canRecord = actions.includes("GOAL") || actions.includes("DISCIPLINE");
         const nodes = paintMatchRun(this.metrics, header, current, {
-          phase: t(phases[current.clock.phase]), face: face(), condition: pulseTelemetry(), warning,
+          phase: t(phaseKey(current)), face: face(), condition: pulseTelemetry(), warning,
           select: canRecord ? [header.homeTeamId, header.awayTeamId].map((team) =>
             guarded(() => this.teamEvent({ team }))) : [],
           swipeTo: guarded((index) => this.showSheet(index)),
@@ -797,8 +824,8 @@ Page({
       rows.push({ label: t(this.voiceNote), color: TEXT_WARNING, fitText: true });
     } else if (choice) {
       rows.push({ label: t(choice === "EMERGENCY_FINISH" ? "emergencyConfirm" : "confirmStep") +
-        (choice === "EMERGENCY_FINISH" ? "" : " " + t(labels[choice])), fitText: true });
-      button(t(labels[choice]), () => this.commit(shown, choice), "rehearsal-confirm-" + choice, "red");
+        (choice === "EMERGENCY_FINISH" ? "" : " " + actionLabel(current, choice)), fitText: true });
+      button(actionLabel(current, choice), () => this.commit(shown, choice), "rehearsal-confirm-" + choice, "red");
     } else {
       rows.push({ label: result(header, current), fitText: true });
       rows.push({ label: line(current), fitText: true });
@@ -808,7 +835,7 @@ Page({
         else button(t("rehearsalSync"), () => this.syncFinished(false), "rehearsal-sync", "primary");
       } else {
         for (const action of ["END_FIRST_HALF_AT_LIMIT", "FULL_TIME_AT_LIMIT", "EMERGENCY_FINISH"]) {
-          if (actions.includes(action)) button(t(labels[action]), () => choose(action), "rehearsal-clock-" + action, "caution");
+          if (actions.includes(action)) button(actionLabel(current, action), () => choose(action), "rehearsal-clock-" + action, "caution");
         }
       }
     }

@@ -324,8 +324,9 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
   Object? kickoff;
   int? openSince;
   var elapsedClosed = 0;
-  final periodLimit =
-      header.halfDurationMs + const Duration(minutes: 30).inMilliseconds;
+  var extraTime = false;
+  var halfDuration = header.halfDurationMs;
+  const maxAdded = Duration(minutes: 30);
   for (final (index, raw) in steps.indexed) {
     final step = jsonDecode(raw) as Map<String, Object?>;
     final action = step['action'];
@@ -348,13 +349,15 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
             !const ['GOAL', 'DISCIPLINE', 'SUBSTITUTION'].contains(action))) {
       return false;
     }
+    if (extraTime && action == 'GOAL' && !validShirt(shirt)) return false;
     if (action == 'SUBSTITUTION' &&
         (!validShirt(shirt) || !validShirt(incoming) || shirt == incoming)) {
       return false;
     }
     if (action == 'OBSERVATION' &&
         (observation is! String ||
-            !RegExp(r'^(DISCIPLINE|SAFETY|ADMIN|OTHER)(/(SURFACE|EQUIPMENT|OTHER))?$').hasMatch(observation))) {
+            !RegExp(r'^(DISCIPLINE|SAFETY|ADMIN|OTHER)(/(SURFACE|EQUIPMENT|OTHER))?$')
+                .hasMatch(observation))) {
       return false;
     }
     final teamAction = action == 'SELECT_KICKOFF' ||
@@ -387,6 +390,12 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
         'fullTime',
       ('second' || 'secondPaused', 'SUSPEND_GAME') => 'secondSuspended',
       ('secondSuspended', 'RESUME_GAME') => 'second',
+      // A single marker opens a second pair of halves in the same journal.
+      ('fullTime', 'START_EXTRA_TIME')
+          when !extraTime &&
+              header.halfDurationMs ==
+                  const Duration(minutes: 45).inMilliseconds =>
+        'first',
       ('fullTime', 'FINISH') => 'finished',
       (
         'first' ||
@@ -425,8 +434,25 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
       _ => null,
     };
     if (next == null) return false;
-    if (action == 'SELECT_KICKOFF' || action == 'CHANGE_KICKOFF') kickoff = team;
-    if (action == 'END_FIRST_HALF_AT_LIMIT' || action == 'FULL_TIME_AT_LIMIT') {
+    if (action == 'SELECT_KICKOFF' || action == 'CHANGE_KICKOFF') {
+      kickoff = team;
+    }
+    if (action == 'START_EXTRA_TIME') {
+      extraTime = true;
+      halfDuration = const Duration(minutes: 15).inMilliseconds;
+    }
+    final periodLimit = halfDuration + maxAdded.inMilliseconds;
+    final atLimit =
+        action == 'END_FIRST_HALF_AT_LIMIT' || action == 'FULL_TIME_AT_LIMIT';
+    if (extraTime &&
+        openSince != null &&
+        at is int &&
+        !atLimit &&
+        (at - openSince > const Duration(hours: 6).inMilliseconds ||
+            elapsedClosed + at - openSince >= periodLimit)) {
+      return false;
+    }
+    if (atLimit) {
       if (at is! int || openSince == null || elapsedClosed > periodLimit) {
         return false;
       }
@@ -438,11 +464,19 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     }
     if (at is int) {
       switch (action) {
-        case 'KICK_OFF' || 'START_GAME' || 'START_SECOND_HALF':
+        case 'KICK_OFF' ||
+              'START_GAME' ||
+              'START_SECOND_HALF' ||
+              'START_EXTRA_TIME':
           elapsedClosed = 0;
           openSince = at;
         case 'RESUME' || 'RESUME_GAME':
           openSince = at;
+        case 'END_FIRST_HALF' ||
+              'FULL_TIME' ||
+              'END_FIRST_HALF_AT_LIMIT' ||
+              'FULL_TIME_AT_LIMIT':
+          openSince = null;
         case 'PAUSE' || 'SUSPEND_GAME':
           if (openSince != null) elapsedClosed += at - openSince;
           openSince = null;

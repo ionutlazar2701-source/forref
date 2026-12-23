@@ -2,7 +2,7 @@ import { screenMark } from "./screen_trace.js";
 // Disposable, isolated field rehearsal. These entries are NOT Match Records.
 import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { durablePath } from "./installation_continuity.js";
-import { applyIntent, displayText, formatElapsed, freshSession, gateSegment, isRunning, Phase, present, Trust } from "./match_clock.js";
+import { applyIntent, displayText, formatElapsed, freshSession, gateSegment, isRunning, livePeriodMs, Phase, present, REGULATION_HALF_MS, Trust } from "./match_clock.js";
 import { readRehearsalReceipt, rehearsalPrefix, rehearsalStepName as name } from "./rehearsal_archive.js";
 import { readSegment, segmentName, SEGMENT_PREFIX, SEGMENT_SIZE, STEP_LIMIT, storeSegment } from "./rehearsal_segments.js";
 import { validateDiscipline } from "./rehearsal_discipline.js";
@@ -19,6 +19,7 @@ const stepLimit = (action) => action === "DISCIPLINE" ? STEP_LIMIT : STANDARD_LI
 export const MAX_ADDED_TIME_MS = 30 * 60 * 1000;
 const EMERGENCY = "EMERGENCY_FINISH";
 const LIMIT_ACTIONS = { END_FIRST_HALF_AT_LIMIT: "END_FIRST_HALF", FULL_TIME_AT_LIMIT: "FULL_TIME" };
+const EXTRA_HALF_MS = 15 * 60 * 1000;
 const HALF_TIME_BREAK_MS = 15 * 60 * 1000;
 const ordinal = (n) => String(n).padStart(3, "0");
 const hash = (value) => /^[0-9a-f]{64}$/.test(value || "");
@@ -37,9 +38,28 @@ function actions(state) {
     case Phase.SECOND_HALF_RUNNING: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "PAUSE", "FULL_TIME", "SUSPEND_GAME"];
     case Phase.SECOND_HALF_PAUSED: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "RESUME", "FULL_TIME", "SUSPEND_GAME"];
     case Phase.SECOND_HALF_SUSPENDED: return ["GOAL", "DISCIPLINE", "SUBSTITUTION", "RESUME_GAME"];
-    case Phase.FULL_TIME: return ["DISCIPLINE", "FINISH"];
+    case Phase.FULL_TIME:
+      return !state.extraTime && state.clock.halfLimitMs === REGULATION_HALF_MS
+        ? ["DISCIPLINE", "FINISH", "START_EXTRA_TIME"] : ["DISCIPLINE", "FINISH"];
     default: return [];
   }
+}
+
+// A second pair of halves uses the same UTC engine and the same journal.
+// Offsets are scheduled playing time, never elapsed breaks or injury time.
+export function rehearsalPeriod(state) {
+  return state.clock.periodSlot + (state.extraTime ? 2 : 0);
+}
+
+function matchFace(state, clock, at) {
+  if (!state.extraTime) return displayText(present(clock, at));
+  if (clock.trust === Trust.UNVERIFIED) return null;
+  const elapsed = livePeriodMs(clock, at);
+  const base = REGULATION_HALF_MS * 2 + (clock.periodSlot - 1) * EXTRA_HALF_MS;
+  if (elapsed > EXTRA_HALF_MS) {
+    return Math.round((base + EXTRA_HALF_MS) / 60000) + " + " + formatElapsed(elapsed - EXTRA_HALF_MS);
+  }
+  return formatElapsed(base + elapsed);
 }
 
 function observe(state, at) {
@@ -92,14 +112,15 @@ function validDetails(step, header, replay) {
 }
 
 function reduce(current, step, header, replay = false) {
-  if (!validDetails(step, header, replay)) return null;
+  if (!validDetails(step, header, replay && !current.extraTime)) return null;
   if (step.action === EMERGENCY) {
     if (!endingAvailable(current) || step.at !== null || step.team !== null || step.discipline !== undefined) return null;
     return { ...current, finished: true, clock: { ...current.clock, openStartUtc: null,
       phase: Phase.ABANDONED, trust: Trust.UNVERIFIED, integrity: "TIME_UNKNOWN" } };
   }
   const capAction = LIMIT_ACTIONS[step.action];
-  const status = capAction ? clockStatus(current, step.at) : null;
+  const status = capAction || current.extraTime ? clockStatus(current, step.at) : null;
+  if (!capAction && status?.stage === "limit") return null;
   if (capAction && (status.stage !== "limit" || !actions(current).includes(capAction))) return null;
   const clock = status ? status.clock : observe(current, step.at);
   // Build 115 and earlier started from a lone KICK_OFF entry. Read those bytes
@@ -110,10 +131,10 @@ function reduce(current, step, header, replay = false) {
   const next = { ...current, clock, at: step.at };
   const projectEvent = (kind, discipline) => {
     const inPeriod = /^(FIRST|SECOND)_HALF_(RUNNING|PAUSED|SUSPENDED)$/.test(clock.phase);
-    const time = inPeriod ? displayText(present(clock, step.at)) : null;
+    const time = inPeriod ? matchFace(current, clock, step.at) : null;
     next.events = [...current.events, {
       kind, teamId: step.team, time, discipline, shirtNumber: step.shirtNumber, incomingNumber: step.incomingNumber,
-      observation: step.observation, period: inPeriod ? clock.periodSlot : null, seq: step.seq,
+      observation: step.observation, period: inPeriod ? rehearsalPeriod(current) : null, seq: step.seq,
     }];
   };
   if (step.action === "SELECT_KICKOFF" || step.action === "CHANGE_KICKOFF") {
@@ -132,15 +153,23 @@ function reduce(current, step, header, replay = false) {
     if (!discipline) return null;
     next.lastDiscipline = { discipline, teamId: step.team, at: step.at };
     next.cards = [...(current.cards || []), {
-      discipline, teamId: step.team, shirtNumber: step.shirtNumber, time: displayText(present(clock, step.at)) || "",
+      discipline, teamId: step.team, shirtNumber: step.shirtNumber, time: matchFace(current, clock, step.at) || "",
     }];
     projectEvent("CARD", discipline);
   } else {
     if (step.team !== null) return null;
     if (step.action === "FINISH") next.finished = true;
-    else {
+    else if (step.action === "START_EXTRA_TIME") {
+      // The first FULL_TIME closes regulation. Only FINISH seals the journal.
+      const extra = { ...freshSession(), engine: "utc_segment", halfLimitMs: EXTRA_HALF_MS };
+      const applied = applyIntent(extra, "KICK_OFF", { utcMillis: step.at, intentId: ordinal(step.seq) });
+      if (!applied.ok) return null;
+      next.clock = applied.session;
+      next.extraTime = true;
+      next.breakStartedAt = null;
+    } else {
       const intent = capAction || (step.action === "START_GAME" ? "KICK_OFF" : step.action);
-      const applied = applyIntent(clock, intent, { utcMillis: status ? status.capAt : step.at, intentId: ordinal(step.seq) });
+      const applied = applyIntent(clock, intent, { utcMillis: capAction ? status.capAt : step.at, intentId: ordinal(step.seq) });
       if (!applied.ok) return null;
       next.clock = applied.session;
       if (intent === "END_FIRST_HALF") next.breakStartedAt = step.at;
@@ -358,9 +387,9 @@ export function createMatchRehearsal({ fs, documents, installation }) {
 }
 
 export function rehearsalFace(current, at) {
-  if (current.finished) return displayText(present(current.clock, current.at));
+  if (current.finished) return matchFace(current, current.clock, current.at);
   const status = clockStatus(current, at);
-  return status.clock ? displayText(present(status.clock, status.capAt ?? at)) : null;
+  return status.clock ? matchFace(current, status.clock, status.capAt ?? at) : null;
 }
 
 export function rehearsalActions(current, at, seq = 0) {
@@ -373,7 +402,9 @@ export function rehearsalActions(current, at, seq = 0) {
     current.clock.periodSlot === 2 ? "FULL_TIME_AT_LIMIT" : "END_FIRST_HALF_AT_LIMIT",
     ...terminal,
   ];
-  return actions(current);
+  // Reserve enough slots to end both extra halves and finish the match.
+  const allowed = actions(current);
+  return seq > MAX_STEPS - 5 ? allowed.filter(action => action !== "START_EXTRA_TIME") : allowed;
 }
 
 // Read-only projection of the recorded whistle. No countdown ticks are stored
@@ -381,6 +412,7 @@ export function rehearsalActions(current, at, seq = 0) {
 export function rehearsalBreakFace(current, at) {
   if (current.clock.phase !== Phase.HALF_TIME || !validTime(current.breakStartedAt) ||
       !validTime(at) || at < current.at) return null;
+  if (current.extraTime) return formatElapsed(at - current.breakStartedAt);
   const remaining = Math.max(0, HALF_TIME_BREAK_MS - (at - current.breakStartedAt));
   return formatElapsed(Math.ceil(remaining / 1000) * 1000);
 }

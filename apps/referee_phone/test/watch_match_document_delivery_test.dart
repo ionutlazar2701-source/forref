@@ -136,18 +136,19 @@ void main() {
     return reply;
   }
 
-  test('receives an emergency terminal rehearsal with an untimed declaration',
-      () async {
+  Future<void> checkReturn(int minutes, {bool emergency = false}) async {
     storeAssociation();
     await sync.restore();
-    final match = await draft('Emergency', 30);
+    final match = await draft('Cup', minutes);
     expect(await sync.offerMatchDocument(match.matchId), 'offered');
-    expect((await post(packet(matchId: match.matchId)))['disposition'], 'prepared');
+    expect((await post(packet(matchId: match.matchId)))['disposition'],
+        'prepared');
     final issued = (await db.readIssuedMatchDocument(match.matchId))!;
     final header = parseAssignmentEnvelopeV2(issued.headerCanonical).document!;
     final steps = <String>[];
     var head = issued.documentHash;
-    void append(String action, int? at, [String? team, Map<String, Object?>? details]) {
+    void append(String action, int? at,
+        [String? team, Map<String, Object?>? details]) {
       final body = jsonEncode({
         'schema': 'forref.rehearsal-step.v1',
         'matchId': match.matchId,
@@ -160,54 +161,142 @@ void main() {
         'team': team,
         ...?details,
       });
-      final step = '${body.substring(0, body.length - 1)},"digest":"${sha256Hex(body)}"}';
+      final step =
+          '${body.substring(0, body.length - 1)},"digest":"${sha256Hex(body)}"}';
       steps.add(step);
       head = sha256Hex(step);
     }
 
-    append('OBSERVATION', 1700000000000, null, {'observation': 'SAFETY/SURFACE'});
-    append('SELECT_KICKOFF', 1700000000000, header.awayTeamId);
-    append('CHANGE_KICKOFF', 1700000000000, header.homeTeamId);
-    append('START_GAME', 1700000000001);
-    append('GOAL', 1700000000002, header.homeTeamId);
-    // Legacy goals and new numbered records may coexist in one journal.
-    append('GOAL', 1700000000002, header.awayTeamId, {'shirtNumber': 5});
-    append('SUBSTITUTION', 1700000000002, header.homeTeamId,
-        {'shirtNumber': 7, 'incomingNumber': 18});
-    final beforeEmergency = head;
-    append('EMERGENCY_FINISH', 1700000000003);
-    Map<String, Object?> batch() => {
+    Map<String, Object?> batch([int? offset]) => {
           ...packet(matchId: match.matchId),
           'operation': 'rehearsal.return',
           'documentHash': issued.documentHash,
           'head': head,
           'count': steps.length,
-          'offset': 0,
-          'steps': steps,
+          'offset': offset ?? 0,
+          'steps': offset == null ? steps : steps.skip(offset).take(6).toList(),
         };
-    expect((await post(batch()))['reason'], 'chain');
-    steps.removeLast();
-    head = beforeEmergency;
-    for (final invalid in [0, 100, '5', null]) {
-      append('GOAL', 1700000000002, header.homeTeamId, {'shirtNumber': invalid});
-      append('EMERGENCY_FINISH', null);
+
+    if (emergency) {
+      append('OBSERVATION', 1700000000000, null,
+          {'observation': 'SAFETY/SURFACE'});
+      append('SELECT_KICKOFF', 1700000000000, header.awayTeamId);
+      append('CHANGE_KICKOFF', 1700000000000, header.homeTeamId);
+      append('START_GAME', 1700000000001);
+      append('GOAL', 1700000000002, header.homeTeamId);
+      // Legacy goals and new numbered records may coexist in one journal.
+      append('GOAL', 1700000000002, header.awayTeamId, {'shirtNumber': 5});
+      append('SUBSTITUTION', 1700000000002, header.homeTeamId,
+          {'shirtNumber': 7, 'incomingNumber': 18});
+      final beforeEmergency = head;
+      append('EMERGENCY_FINISH', 1700000000003);
       expect((await post(batch()))['reason'], 'chain');
-      steps.removeRange(steps.length - 2, steps.length);
+      steps.removeLast();
       head = beforeEmergency;
+      for (final invalid in [0, 100, '5', null]) {
+        append(
+            'GOAL', 1700000000002, header.homeTeamId, {'shirtNumber': invalid});
+        append('EMERGENCY_FINISH', null);
+        expect((await post(batch()))['reason'], 'chain');
+        steps.removeRange(steps.length - 2, steps.length);
+        head = beforeEmergency;
+      }
+      append('EMERGENCY_FINISH', null);
+      expect((await post(batch()))['disposition'], 'received');
+      expect((await post(batch()))['disposition'], 'received');
+      expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      final received = sync.watchActivities!
+          .read()
+          .where((event) => event.kind == WatchActivityKind.rehearsalReceived);
+      expect(received.single.entity, match.matchId);
+      expect(received.single.revision, head);
+      expect(
+          await composition.boundary.durableStore
+              .readCommittedForMatch(match.matchId),
+          isEmpty);
+      return;
     }
-    append('EMERGENCY_FINISH', null);
-    expect((await post(batch()))['disposition'], 'received');
-    expect((await post(batch()))['disposition'], 'received');
+
+    Future<Map<String, Object?>> send() async {
+      for (var offset = 0; offset < steps.length; offset += 6) {
+        final reply = await post(batch(offset));
+        if (offset + 6 >= steps.length || reply['disposition'] == 'received') {
+          return reply;
+        }
+        expect(reply['disposition'], 'staged');
+      }
+      fail('empty journal');
+    }
+
+    Future<void> reject(List<String> actions, int at) async {
+      final count = steps.length;
+      final before = head;
+      for (final action in actions) {
+        append(action, at);
+      }
+      expect((await send())['reason'], 'chain');
+      expect(await sync.hasReceivedRehearsal(match.matchId), isFalse);
+      steps.removeRange(count, steps.length);
+      head = before;
+    }
+
+    const extraSequence = [
+      'START_EXTRA_TIME',
+      'END_FIRST_HALF',
+      'START_SECOND_HALF',
+      'FULL_TIME',
+      'FINISH',
+    ];
+    const minute = 60000;
+    append('SELECT_KICKOFF', 0, header.homeTeamId);
+    append('START_GAME', 0);
+    append('END_FIRST_HALF', minutes * minute);
+    append('START_SECOND_HALF', (minutes + 15) * minute);
+    await reject(extraSequence, 105 * minute);
+    append('FULL_TIME', (2 * minutes + 15) * minute);
+    if (minutes == 30) {
+      await reject(extraSequence, 106 * minute);
+      append('FINISH', 106 * minute);
+    } else {
+      append('START_EXTRA_TIME', 106 * minute);
+      await reject([
+        'END_FIRST_HALF_AT_LIMIT',
+        'START_SECOND_HALF',
+        'FULL_TIME',
+        'FINISH'
+      ], 150 * minute);
+      await reject(['FULL_TIME', 'FINISH'], 107 * minute);
+      append('GOAL', 107 * minute, header.homeTeamId, {'shirtNumber': 14});
+      append('PAUSE', 108 * minute);
+      append('RESUME', 109 * minute);
+      append('END_FIRST_HALF', 123 * minute);
+      append('START_SECOND_HALF', 125 * minute);
+      append('SUSPEND_GAME', 126 * minute);
+      append('RESUME_GAME', 127 * minute);
+      append('SUBSTITUTION', 128 * minute, header.awayTeamId,
+          {'shirtNumber': 13, 'incomingNumber': 18});
+      await reject(['FULL_TIME_AT_LIMIT', 'FINISH'], 170 * minute);
+      append('FULL_TIME_AT_LIMIT', 171 * minute);
+      await reject(extraSequence, 172 * minute);
+      append('FINISH', 172 * minute);
+    }
+    expect((await send())['disposition'], 'received');
+    expect((await send())['disposition'], 'received');
     expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
-    await Future<void>.delayed(Duration.zero);
-    final received = sync.watchActivities!
-        .read()
-        .where((event) => event.kind == WatchActivityKind.rehearsalReceived);
-    expect(received.single.entity, match.matchId);
-    expect(received.single.revision, head);
-    expect(await composition.boundary.durableStore.readCommittedForMatch(match.matchId),
+    expect(
+        await composition.boundary.durableStore
+            .readCommittedForMatch(match.matchId),
         isEmpty);
-  });
+  }
+
+  test('receives an emergency terminal rehearsal with an untimed declaration',
+      () => checkReturn(30, emergency: true));
+  for (final minutes in [30, 45]) {
+    test(
+        'checks extra time eligibility, period order and return for 2 × $minutes',
+        () => checkReturn(minutes));
+  }
 
   test('publishes match updates for offers and issuance and scopes training receipts to the paired watch',
       () async {

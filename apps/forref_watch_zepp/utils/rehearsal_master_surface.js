@@ -86,11 +86,11 @@ export function liveDigits(face) {
 export function paintMatchRun(m, header, current, { phase, face, condition, select, swipeTo, warning }) {
   const s = screen(m);
   const { mark, digits } = liveDigits(face);
-  const running = phase === t("period1") || phase === t("period2");
+  const running = current.clock.phase.endsWith("_RUNNING");
   const after = t("afterMark") + " " + mark;
   const heading = !mark ? phase : running ? after : phase + " · " + after;
   s.line(s.lane(m.round ? 93 : 75, 28), heading, 21.6, { font: semibold });
-  const clock = s.line(s.lane(m.round ? 161 : 144, 102, m.round ? 380 : 354), digits, 94.6,
+  const clock = s.line(s.lane(m.round ? 161 : 144, 102, m.round ? 380 : 354), digits, current.extraTime ? 86 : 94.6,
     { font: /^[0-9:+]+$/.test(digits) ? mono : semibold });
   const metrics = matchMetrics(s, m.round ? 229 : 214, condition);
   board(s, header, current, select);
@@ -175,8 +175,8 @@ export function paintControls(m, status, controls) {
     84, { inset: status ? 20 : 51 });
 }
 
-export function paintHalfTime(m, face, { start, events, warning, summary }) {
-  const s = screen(m, t("masterHalfTime"));
+export function paintHalfTime(m, face, { start, events, warning, summary, extraTime }) {
+  const s = screen(m, t(extraTime ? "extraBreak" : "masterHalfTime"));
   const node = s.line(s.lane(m.round ? 180 : 160, 98), face, 80, { font: /^[0-9:]+$/.test(face) ? mono : medium });
   s.line(s.lane(255, 30), summary, 21, aux);
   matchWarning(s, 294, warning);
@@ -185,8 +185,8 @@ export function paintHalfTime(m, face, { start, events, warning, summary }) {
   return node;
 }
 
-export function paintMatchDecision(m, header, current, finish, warning) {
-  const s = screen(m, t("masterSecondEnded"));
+export function paintMatchDecision(m, header, current, { finish, startExtra, warning }) {
+  const s = screen(m, t(current.extraTime ? "extraEnded" : "masterSecondEnded"));
   const summary = result(header, current).replace(" – ", "–");
   const y = m.round ? 133 : 116;
   const { span: width } = teamLine(s, s.lane(y, 35, 304), summary, 24, regular);
@@ -194,9 +194,12 @@ export function paintMatchDecision(m, header, current, finish, warning) {
     stripe(s, header, 0, (s.width - width) / 2 - 15, y);
     stripe(s, header, 1, (s.width + width) / 2 + 3, y);
   }
-  command(s, s.lane(m.round ? 206 : 186, m.round ? 88 : 96, m.round ? 300 : 354), t("finish"), 30, finish);
-  s.line(s.lane(m.round ? 293 : 282, 64), t("masterExtraTime"), 30, { color: disabled, font: semibold });
-  s.line(s.lane(373, 77, m.round ? 285 : 350), t("masterPenalties"), 30, { color: disabled, font: semibold, wrap: ro() });
+  command(s, s.lane(m.round ? 206 : 186, m.round ? 88 : 96, m.round ? 300 : 354),
+    t(current.extraTime ? "masterFullTime" : "finish"), 30, finish);
+  if (startExtra) command(s, s.lane(m.round ? 293 : 282, 64), t("masterExtraTime"), 30, startExtra);
+  // Shoot-outs are intentionally unavailable and have no touch target.
+  const penaltyY = startExtra ? 373 : 304;
+  s.line(s.lane(penaltyY, 77, m.round ? 285 : 350), t("masterPenalties"), 30, { color: disabled, font: semibold, wrap: ro() });
   matchWarning(s, 425, warning);
 }
 
