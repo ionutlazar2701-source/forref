@@ -1,3 +1,4 @@
+import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { readFileSync, statSync } from "@zos/fs";
 import { back } from "@zos/router";
 import { readAssignedMatchScore } from "../../../utils/assigned_match_score";
@@ -98,12 +99,13 @@ Page({
       ]);
       return;
     }
-    stack(metrics, t("hub"), [{ label: t("listLoading") }]);
+    paintLoading(this, metrics, false);
     const ticket = this._loading = {};
     afterPaint(() => { if (this._loading === ticket) this.paintMatch(metrics); });
   },
-  onDestroy() { this._loading = null; },
+  onDestroy() { dismissLoading(this); this._loading = null; },
   paintMatch(metrics) {
+    dismissLoading(this);
     clear();
     const opened = openAssignedPreGame(assignedDeps(this._matchId));
     if (!opened.ok || !opened.view) {

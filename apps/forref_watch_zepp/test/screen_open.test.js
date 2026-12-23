@@ -86,13 +86,12 @@ test("the matches list paints before the directory read and the first show reads
     assert.equal(globalThis.forrefTimerCalls, 1);
     assert.equal(directoryReadCount(), before);
     const shell = texts();
-    assert.equal(shell.includes("MATCHES LIST"), true);
-    assert.equal(shell.includes("LOADING MATCHES"), true);
+    assert.deepEqual(shell, ["Loading match…"]);
     assert.equal(shell.some((label) => label.includes("East")), false);
     globalThis.forrefDeferredTimer();
     const loaded = directoryReadCount();
     assert.equal(loaded > before, true);
-    assert.equal(texts().some((label) => label.includes("East")), true);
+    assert.equal(texts().includes("E") && texts().includes("W"), true);
     assert.equal(texts().includes("LOADING MATCHES"), false);
     select.onShow();
     assert.equal(globalThis.forrefTimerCalls, 2);
@@ -101,7 +100,7 @@ test("the matches list paints before the directory read and the first show reads
     const again = Object.create(Object.getPrototypeOf(select));
     again.onInit();
     again.build();
-    assert.equal(texts().some((label) => label.includes("East")), true);
+    assert.equal(texts().includes("E") && texts().includes("W"), true);
     assert.equal(texts().includes("LOADING MATCHES"), false);
     assert.equal(directoryReadCount(), loaded);
   } finally {
@@ -122,7 +121,29 @@ test("a shown matches list does not read the directory again", async () => {
   select.onShow();
   assert.equal(directoryReadCount(), once);
   assert.equal(once > before, true);
-  assert.equal(texts().some((label) => label.includes("East")), true);
+  assert.equal(texts().includes("E") && texts().includes("W"), true);
+});
+
+test("assigned match shows Loading before checking admission and clears it on return", async (t) => {
+  const [select] = await openPages();
+  put(INSTALLATION_FILE, installation);
+  seed(matchB);
+  select.onInit();
+  select.build();
+  globalThis.forrefDeferTimers = true;
+  t.after(() => {
+    select.onDestroy();
+    globalThis.forrefDeferTimers = false;
+    globalThis.forrefDeferredTimer = null;
+  });
+  select.openMatch(matchB.matchId);
+  assert.equal(texts().at(-1), "Loading match…");
+  assert.ok(!texts().includes("OPEN MATCH"));
+  globalThis.forrefDeferredTimer();
+  assert.ok(!texts().includes("Loading match…"));
+  assert.ok(texts().includes("OPEN MATCH"));
+  select.showList();
+  assert.ok(texts().includes("E"));
 });
 
 test("settings paints the menu before the activation file is read", async () => {

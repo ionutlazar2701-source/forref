@@ -81,6 +81,10 @@ final class WatchTransportGateway {
           WatchTransportRoute.configurationDocument,
           'configuration.fetch'
         ),
+      'configuration.stored' => (
+          WatchTransportRoute.configurationDocument,
+          'configuration.stored'
+        ),
       'enrollment.pending' => (WatchTransportRoute.enrollment, 'pending'),
       'diagnostic.pending' => (WatchTransportRoute.diagnostic, 'pending'),
       'diagnostic.lock' => (WatchTransportRoute.diagnostic, 'lock'),
@@ -244,7 +248,12 @@ Future<void> _answer(
       _write(response, _refused('path'));
       return;
     }
-    final answer = await handle(await _readBody(request));
+    var answer = await handle(await _readBody(request));
+    // Older Watch builds validate the exact v1 response key set.
+    if (answer.containsKey('matchPresentation') &&
+        request.headers['x-forref-match-presentation']?.first != '1') {
+      answer = {...answer}..remove('matchPresentation');
+    }
     final disposition = answer['disposition'];
     response.statusCode = switch (disposition) {
       'prepared' ||
@@ -261,10 +270,12 @@ Future<void> _answer(
       _ => HttpStatus.conflict,
     };
     _write(response, answer,
-        escapeReplacementCharacter: answer.containsKey('associationId') &&
-            (answer.containsKey('canonical') ||
-                answer.containsKey('matches') ||
-                answer['receipt'] is String));
+        escapeReplacementCharacter: answer.containsKey('plans') ||
+            answer.containsKey('planName') ||
+            answer.containsKey('associationId') &&
+                (answer.containsKey('canonical') ||
+                    answer.containsKey('matches') ||
+                    answer['receipt'] is String));
     debugPrint(
       'FORREF_PROVISION tx=response disposition=$disposition reason=${answer['reason'] ?? ''} http=${response.statusCode} elapsed=${DateTime.now().difference(started).inMilliseconds}',
     );
@@ -292,6 +303,9 @@ Map<String, Object?> _refused(String reason) => {
     };
 
 const maxSportingBody = 16384;
+// Watch training_store.js bounds the UTF-8 execution and GPS file separately.
+// Optional pulseV1 adds up to 46,000 ASCII bytes within the 160k read cap.
+const maxTrainingResultBody = 64000 + 48000 + 1024;
 const maxVoiceBody = 160000;
 
 Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
@@ -304,12 +318,15 @@ Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
   try {
     final decoded = jsonDecode(utf8.decode(chunks));
     if (decoded is! Map) return null;
-    // Sporting packets stay inside the historical 16 KiB ceiling. A spoken
-    // card recording is the only larger body, and its handler stores nothing.
-    if (decoded['operation'] != 'voice.transcribe' &&
-        chunks.length > maxSportingBody) {
-      return null;
-    }
+    final execution = decoded['execution'];
+    final pulse = execution is Map ? execution['pulseV1'] : null;
+    final pulseBytes = pulse is String && pulse.length <= 46000 ? pulse.length : 0;
+    final limit = switch (decoded['operation']) {
+      'voice.transcribe' => maxVoiceBody,
+      'training.result.push' => maxTrainingResultBody + pulseBytes,
+      _ => maxSportingBody,
+    };
+    if (chunks.length > limit) return null;
     return decoded.cast<String, Object?>();
   } on FormatException {
     return null;

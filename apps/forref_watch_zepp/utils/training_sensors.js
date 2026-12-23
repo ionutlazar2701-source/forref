@@ -6,7 +6,8 @@ export function createTrainingSensors(sdk) {
   let hr = null;
   let started = false;
 
-  function start() {
+  let callback;
+  function start(onPulse) {
     if (started) return;
     started = true;
     try {
@@ -27,6 +28,13 @@ export function createTrainingSensors(sdk) {
         const next = new sdk.HeartRate();
         if (next.start) next.start();
         hr = next;
+        if (onPulse && next.onCurrentChange && next.offCurrentChange) {
+          callback = () => {
+            if (hr !== next) return;
+            try { onPulse(next.getCurrent()); } catch { /* Polling remains available. */ }
+          };
+          try { next.onCurrentChange(callback); } catch { callback = null; }
+        }
       }
     } catch (err) {
       hr = null;
@@ -52,6 +60,8 @@ export function createTrainingSensors(sdk) {
   }
 
   function stop() {
+    try { if (callback && hr) hr.offCurrentChange(callback); } catch { /* Retired sensor. */ }
+    callback = null;
     try {
       if (geo && geo.stop) geo.stop();
     } catch (err) {

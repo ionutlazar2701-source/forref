@@ -1,26 +1,31 @@
+import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
-import { push } from "@zos/router";
+import { beginLoading, dismissLoading, paintLoading } from "../../../utils/navigation_loading";
+import { back, push } from "@zos/router";
+import { onGesture, GESTURE_RIGHT } from "@zos/interaction";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
 import { openAssignedPreGame } from "../../../utils/assigned_pre_game";
 import { assignmentDigestName, assignmentFileName, fileAssignmentStore } from "../../../utils/assignment_store";
 import { probeHistoricalFile } from "../../../utils/historical_evidence";
-import { bindBack, clear, logDevice, scrollList, stack } from "../../../utils/chrome";
-import { recallMatchList, rememberMatchList } from "../../../utils/match_list_view";
-import { afterPaint } from "../../../utils/screen_yield";
+import { bindBack, clear, logDevice, ownsScreenWidget, paintBase, setWidgetText, stack } from "../../../utils/chrome";
+import { matchListSurface } from "../../../utils/match_list_surface";
+import { presentationName, readMatchPresentation } from "../../../utils/match_presentation";
+import { previewSelection, recallMatchList, rememberMatchList } from "../../../utils/match_list_view";
+import { afterPaint, readInSlices } from "../../../utils/screen_yield";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
 import { durablePath, readDurableInstallation, readDurableText } from "../../../utils/installation_continuity";
 import { INSTALLATION_FILE } from "../../../utils/installation_id";
 import { MATCH_REGISTRY_FILE, transferAdmissionName, transferRootName } from "../../../utils/match_registry";
 import { createFileProvisionStore } from "../../../utils/provision_transport";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
-import { readRehearsalReceipt } from "../../../utils/rehearsal_archive";
+import { readRehearsalReceipt, receiptName, rehearsalStepName } from "../../../utils/rehearsal_archive";
 import { CONTROLLED_ACTIVATION_FILE, readControlledActivation } from "../../../utils/selected_gate";
 import { startControlledActivation } from "../../../utils/selected_entry";
 import { t } from "../../../utils/text";
 import { TEXT_WARNING } from "../../../utils/theme";
 
-const receivedFiles = { readFileSync, readdirSync, statSync };
+const receivedFiles = { readFileSync, readdirSync, statSync, writeFileSync };
 const receivedDocuments = createReceivedMatchDocuments(receivedFiles);
 function installationStore() {
   return {
@@ -58,8 +63,19 @@ Page({
     this._code = "";
   },
   build() {
+    screenMark("select.build");
     this._metrics = logDevice("select");
     bindBack(false);
+    onGesture({ callback: event => {
+      if (event !== GESTURE_RIGHT || this._hidden || this._closed) return false;
+      if (this._busy) return true;
+      if (this._opening) {
+        dismissLoading(this);
+        this.showList();
+      } else if (this._matchId) this.showList();
+      else back();
+      return true;
+    } });
     this._showReady = false;
     if (this._matchId) {
       this.paint();
@@ -68,9 +84,20 @@ Page({
     this.paint();
     this.scheduleLoad();
   },
-  onDestroy() { this._closed = true; },
+  onHide() {
+    this._hidden = true;
+    dismissLoading(this);
+    this._loadQueued = null;
+  },
+  onDestroy() { this.onHide(); this._closed = true; },
   onShow() {
-    if (!this._metrics || this._matchId || this._busy) return;
+    if (!this._metrics || this._closed) return;
+    if (this._matchId || this._busy) { this._hidden = false; return; }
+    if (this._hidden) {
+      this._hidden = false;
+      this._showReady = true;
+      this.paint();
+    }
     if (!this._showReady) {
       this._showReady = true;
       return;
@@ -79,27 +106,45 @@ Page({
   },
   scheduleLoad() {
     if (this._loadQueued) return;
-    this._loadQueued = true;
-    const page = this;
+    const ticket = this._loadQueued = {};
+    const current = () => this._loadQueued === ticket && !this._closed && !this._hidden &&
+      !this._matchId && !this._busy && !this._opening;
     afterPaint(() => {
-      page._loadQueued = false;
-      if (page._closed || page._matchId || page._busy) return;
-      page.loadList();
+      if (!current()) return;
+      let names = null;
+      try { names = readdirSync({ path: "data://" }); } catch { /* Unavailable. */ }
+      const files = new Set(Array.isArray(names) ? names.map(name => String(name).split("/").pop()) : []);
+      const presentation = (id, hash) => files.has(presentationName(id))
+        ? readMatchPresentation(receivedFiles, id, hash) : null;
+      const assigned = this.listed(names);
+      for (const entry of assigned.matches) entry.presentation = presentation(entry.matchId, entry.assignmentHash);
+      const publish = (received) => {
+        rememberMatchList(assigned, received);
+        this.paint();
+      };
+      readInSlices(this.receivedMatches(names, files, publish, presentation), current, (received) => {
+        publish(received);
+        // Only warm the visible choices, after publishing. A tap or Back
+        // retires the ticket before the next synchronous read can start.
+        const warm = received.matches.slice(0, 2).filter(row => !receivedDocuments.hasRecent(row.matchId));
+        const next = () => {
+          if (!current()) return;
+          if (!warm.length) { this._loadQueued = null; return; }
+          afterPaint(() => {
+            if (!current()) return;
+            const row = warm.shift();
+            receivedDocuments.read(row.watchId, row.matchId);
+            next();
+          });
+        };
+        next();
+      });
     });
   },
-  loadList() {
-    let names = null;
-    try { names = readdirSync({ path: "data://" }); } catch { /* Unavailable. */ }
-    const assigned = this.listed(names);
-    const received = this.receivedMatches(names);
-    rememberMatchList(assigned, received);
-    if (this._matchId || this._busy) return;
-    this.paint();
-  },
   paint() {
-    clear();
     const selected = this._matchId ? this.assignment(this._matchId) : null;
     if (this._matchId) {
+      clear();
       const view = selected && selected.ok ? selected.view : null;
       const rows = [];
       if (view) {
@@ -121,13 +166,23 @@ Page({
       stack(this._metrics, view ? view.homeName : t("select"), rows);
       return;
     }
+    const show = (rows, state) => {
+      // Preserve the viewport only while both the labels and destinations match.
+      const key = JSON.stringify([t("officiateTitle"), state, rows.map(({ entry, status }) => [entry, status])]);
+      if (this._listKey === key && ownsScreenWidget(this._heading) &&
+          setWidgetText(this._heading, t("officiateTitle"))) return;
+      clear();
+      paintBase(this._metrics);
+      this._listKey = key;
+      this._heading = matchListSurface(this._metrics, t("officiateTitle"), rows, state);
+    };
     const cached = recallMatchList();
     if (!cached) {
-      stack(this._metrics, t("matchesList"), [
-        { label: t("listLoading") },
-      ]);
+      clear();
+      paintLoading(this, this._metrics, false);
       return;
     }
+    dismissLoading(this);
     const assigned = cached.assigned;
     const received = cached.received;
     const matches = (assigned.ok ? assigned.matches : []).map((entry) => ({ entry, received: false }));
@@ -135,21 +190,14 @@ Page({
     for (const entry of received.matches) {
       if (!assignedIds.has(entry.matchId)) matches.push({ entry, received: true });
     }
-    const rows = [];
-    if (!assigned.ok || received.uncertain || this._notice) {
-      rows.push({ label: this._notice || t("matchesKept"), color: TEXT_WARNING });
-    } else if (!matches.length) rows.push({ label: t("noVerifiedMatch") });
-    matches.forEach(({ entry, received }, index) => {
-      rows.push({
-        label: entry.homeName + "  ·  " + entry.awayName +
-          (received ? " · " + t(entry.synchronized ? "rehearsalSynchronized" : "practiceMatch") : ""),
-        name: (received ? "select-received-" : "select-match-") + index,
-        action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
-      });
-    });
-    scrollList(this._metrics, t("matchesList"), rows, 1);
+    const rows = matches.map(({ entry, received }) => ({
+      entry,
+      status: received && entry.synchronized ? t("rehearsalSynchronized") : "",
+      action: () => received ? this.openReceived(entry.matchId) : this.openMatch(entry.matchId),
+    }));
+    show(rows, !assigned.ok || received.uncertain ? "unavailable" : received.loading ? "loading" : "");
   },
-  receivedMatches(names) {
+  *receivedMatches(names, files, publish, presentation) {
     const ids = receivedDocuments.ids(names);
     if (!ids) return { matches: [], uncertain: true };
     if (!ids.length) return { matches: [], uncertain: false };
@@ -157,25 +205,47 @@ Page({
     if (!watch.ok) return { matches: [], uncertain: true };
     const matches = [];
     let uncertain = false;
-    for (const id of ids) {
-      const result = receivedDocuments.read(watch.id, id);
-      if (result.status !== "read") { uncertain = true; continue; }
-      const { receipt } = readRehearsalReceipt(receivedFiles, id);
-      const synchronized = receipt?.documentHash === result.document.documentHash &&
-        receipt.watchInstallationId === watch.id && receipt.phoneInstallationId === result.phoneInstallationId;
-      matches.push({ ...result.header, synchronized });
+    for (let i = 0; i < ids.length; i++) {
+      if (i > 0) yield;
+      const id = ids[i];
+      const row = receivedDocuments.readForList(watch.id, id, matches.length, files);
+      if (!row) { uncertain = true; continue; }
+      const receipt = files.has(receiptName(id)) ? readRehearsalReceipt(receivedFiles, id).receipt : null;
+      const synchronized = receipt?.documentHash === row.documentHash &&
+        receipt.watchInstallationId === watch.id && receipt.phoneInstallationId === row.phoneInstallationId;
+      matches.push({ ...row, synchronized,
+        // Scheduling hint only. The detail page checks the full directory again.
+        unstarted: !receipt && !files.has(rehearsalStepName(id, 1)),
+        presentation: presentation(id, row.assignmentHash) });
+      if (matches.length === 4 && i + 1 < ids.length && !recallMatchList()) {
+        publish({ matches: matches.slice(), uncertain, loading: true });
+      }
     }
     return { matches, uncertain };
   },
   openReceived(matchId) {
     this._notice = "";
-    push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
+    if (this._opening || this._hidden || this._closed) return;
+    screenMark("officiate.tap");
+    const entry = recallMatchList()?.received.matches.find((item) => item.matchId === matchId);
+    this._loadQueued = null;
+    beginLoading(this, this._metrics, false, () => {
+      previewSelection(entry);
+      screenMark("officiate.route");
+      push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
+    });
+    screenMark("officiate.label");
   },
   openMatch(matchId) {
-    this._matchId = matchId;
-    this._notice = "";
-    this._code = "";
-    this.paint();
+    if (this._opening || this._hidden || this._closed) return;
+    this._loadQueued = null;
+    beginLoading(this, this._metrics, false, () => {
+      this._matchId = matchId;
+      this._notice = "";
+      this._code = "";
+      dismissLoading(this);
+      this.paint();
+    });
   },
   showList() {
     this._matchId = "";

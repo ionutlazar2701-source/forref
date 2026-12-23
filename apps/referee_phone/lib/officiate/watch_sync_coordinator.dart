@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,8 @@ import 'package:referee_phone/officiate/training_exchange.dart';
 import 'package:referee_phone/officiate/watch_transport_gateway.dart';
 import 'package:referee_phone/training/training_store.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
+
+import '../account/watch_activity.dart';
 
 /// Application-owned pairing and match sync.
 ///
@@ -39,10 +42,39 @@ class WatchSyncCoordinator extends ChangeNotifier {
   RehearsalReturn? _rehearsalReturn;
   TrainingExchange? _training;
   TrainingStore? trainingStore;
+  WatchActivityStore? watchActivities;
+  bool watchActivityWriteFailed = false;
   final _voice = VoiceTranscript(transcribe: readClosedCard);
   final rehearsalReceipts = ValueNotifier<int>(0);
   final trainingReceipts = ValueNotifier<int>(0);
-  final trainingSyncReceipt = ValueNotifier<TrainingSyncReceipt?>(null);
+  final _matchDocuments = ValueNotifier<int>(0);
+  VerifiedWatchAssociation? _documentPeer;
+
+  // Only meaningful during synchronous notification. Unknown scope (including
+  // pairing changes or expiry of several offers) requires a full refresh.
+  String? _changedMatch;
+  String? get changedMatch => _changedMatch;
+  void _notifyMatch(String id, {bool rehearsal = false}) {
+    if (_closed) return;
+    final previous = _changedMatch;
+    _changedMatch = id;
+    try {
+      if (rehearsal) {
+        rehearsalReceipts.value++;
+      } else {
+        _matchDocuments.value++;
+      }
+    } finally {
+      _changedMatch = previous;
+    }
+  }
+
+  late final matchUpdates =
+      Listenable.merge([_matchDocuments, rehearsalReceipts]);
+  ({
+    TrainingWatchTarget target,
+    TrainingSyncReceipt receipt
+  })? _lastTrainingReceipt;
   Future<void> _serial = Future<void>.value();
   bool _closed = false;
   String link = 'unpaired';
@@ -68,7 +100,13 @@ class WatchSyncCoordinator extends ChangeNotifier {
     required String principalId,
   }) {
     _root = storageRoot;
-    trainingStore = TrainingStore(storageRoot);
+    _listTarget = null;
+    if (trainingStore?.root.path == storageRoot.path) {
+      trainingStore!.invalidate();
+    } else {
+      trainingStore = TrainingStore(storageRoot);
+    }
+    watchActivities = WatchActivityStore(storageRoot);
     _boundary = boundary;
     _database = database;
     _origin = phoneOriginDeviceId;
@@ -82,26 +120,78 @@ class WatchSyncCoordinator extends ChangeNotifier {
         database: database,
         pairing: visualPairing!,
         principalId: principalId,
+        onOffersExpired: () {
+          if (!_closed) _matchDocuments.value++;
+        },
       );
       _rehearsalReturn = RehearsalReturn(
         root: storageRoot,
         database: database,
         pairing: visualPairing!,
       );
-      _training = TrainingExchange(store: trainingStore!, pairing: visualPairing!);
+      _training =
+          TrainingExchange(store: trainingStore!, pairing: visualPairing!);
     }
   }
 
-  Future<String> offerTrainingPlan(String planId) => serializeSession(() async {
+  bool get trainingExchangeAvailable => !_closed && _training != null;
+
+  TrainingSyncReceipt? get currentTrainingReceipt {
+    final last = _lastTrainingReceipt;
+    return !_closed && last != null && last.target == trainingWatchTarget
+        ? last.receipt
+        : null;
+  }
+
+  // Only for list labels. Admission and transfers always re-read the peer.
+  ({TrainingWatchTarget? target})? _listTarget;
+  TrainingWatchTarget? get trainingListTarget =>
+      (_listTarget ??= (target: trainingWatchTarget,)).target;
+
+  TrainingWatchTarget? get trainingWatchTarget {
+    final pair = visualPairing?.readVerifiedAssociation();
+    return pair == null
+        ? null
+        : (
+            association: pair.associationId,
+            installation: pair.watchInstallationId
+          );
+  }
+
+  Future<String> offerTrainingPlan(String planId, {String? expectedHash}) =>
+      serializeSession(() async {
         final exchange = _training;
         if (_closed || exchange == null) return 'disabled';
-        final status = exchange.store.offer(planId);
-        if (status != 'offered' || _closed) return status;
-        return await _startVisualListener() ? 'offered' : 'offline';
+        final target = trainingWatchTarget;
+        if (target == null) return 'unpaired';
+        if (!await _startVisualListener() || _closed) return 'offline';
+        if (trainingWatchTarget != target) return 'unpaired';
+        try {
+          final result = exchange.store
+              .offer(planId, target: target, expectedHash: expectedHash);
+          if (result == 'offered') {
+            _observe(
+                WatchActivityKind.trainingOffer, WatchActivityOutcome.pending,
+                target: target, entity: planId, revision: expectedHash);
+          }
+          if (result == 'offered' || result == 'stored') {
+            trainingReceipts.value++;
+          }
+          return result;
+        } on Exception {
+          return 'storage';
+        }
       });
 
   void _visualChanged() {
-    if (!_closed) notifyListeners();
+    _listTarget = null;
+    if (_closed) return;
+    final peer = visualPairing?.readVerifiedAssociation();
+    if (peer != _documentPeer) {
+      _documentPeer = peer;
+      _matchDocuments.value++;
+    }
+    notifyListeners();
   }
 
   Future<bool> _startVisualListener({bool retry = false}) async {
@@ -125,13 +215,21 @@ class WatchSyncCoordinator extends ChangeNotifier {
     return started;
   }
 
-  Future<bool> startVisualPairing(
-          {bool replace = false, bool recover = false}) =>
+  Future<bool> startVisualPairing({
+    bool replace = false,
+    bool recover = false,
+    bool requireUnassociated = false,
+  }) =>
       serializeSession(() async {
         final visual = visualPairing;
         if (_closed || visual == null) return false;
         visual.restore();
         if (_closed) return false;
+        if (requireUnassociated &&
+            visual.associationState != 'unpaired' &&
+            visual.associationState != 'revoked') {
+          return false;
+        }
         if (!await _startVisualListener() || _closed) return false;
         return visual.start(replace: replace, recover: recover);
       });
@@ -152,13 +250,63 @@ class WatchSyncCoordinator extends ChangeNotifier {
       serializeSession(() async {
         final delivery = _documentDelivery;
         if (_closed || delivery == null) return 'disabled';
+        final target = trainingWatchTarget;
         final status = await delivery.offer(matchId);
         if (status != 'offered' || _closed) return status;
-        return await _startVisualListener() ? 'offered' : 'offline';
+        final ready = await _startVisualListener();
+        if (target != null) {
+          _observe(
+              WatchActivityKind.matchOffer,
+              ready
+                  ? WatchActivityOutcome.pending
+                  : WatchActivityOutcome.unavailable,
+              target: target,
+              entity: matchId);
+        }
+        if (ready) _notifyMatch(matchId);
+        return ready ? 'offered' : 'offline';
       });
 
   Future<bool> hasReceivedRehearsal(String matchId) =>
       _rehearsalReturn?.hasReceived(matchId) ?? Future.value(false);
+
+  bool hasReceivedForReview(MatchListEntry entry) =>
+      _rehearsalReturn?.hasReceivedForReview(entry) ?? false;
+
+  bool hasActiveDocumentOffer(String matchId) =>
+      (_gateway?.endpoint.isNotEmpty ?? false) &&
+      (_documentDelivery?.hasActiveOffer(matchId) ?? false);
+
+  /// Historical read-back reported by this pairing. Never used for admission,
+  /// cleanup, or a claim that the Watch still has the document.
+  bool hasDocumentStorageReport(String matchId, String hash, String writer) {
+    final peer = visualPairing?.readVerifiedAssociation();
+    if (_closed || peer == null || peer.watchInstallationId != writer) {
+      return false;
+    }
+    try {
+      return watchActivities?.read().any((event) =>
+              event.kind == WatchActivityKind.matchStored &&
+              event.outcome == WatchActivityOutcome.stored &&
+              event.association == peer.associationId &&
+              event.installation == writer &&
+              event.entity == matchId &&
+              event.revision == hash) ??
+          false;
+    } on Exception {
+      return false;
+    }
+  }
+
+  Future<void> saveMatchPreparation(
+    Future<void> Function() save,
+    String matchId,
+  ) =>
+      serializeSession(() async {
+        await save();
+        _documentDelivery?.withdrawOffer(matchId);
+        _notifyMatch(matchId);
+      });
 
   WatchProvisionDebugBridge requireTransferBridge() => _transfer ??= _register(
       WatchTransportRoute.configuration, transferWatchCorrelationName);
@@ -169,21 +317,75 @@ class WatchSyncCoordinator extends ChangeNotifier {
   late final WatchProvisionDebugBridge enrollmentBridge =
       _register(WatchTransportRoute.enrollment, enrollWatchCorrelationName);
 
+  void _observe(
+    WatchActivityKind kind,
+    WatchActivityOutcome outcome, {
+    required TrainingWatchTarget target,
+    String? entity,
+    String? revision,
+  }) {
+    if (_closed) return;
+    final store = watchActivities;
+    if (store == null) return;
+    final event = WatchActivity(
+      kind: kind,
+      outcome: outcome,
+      at: DateTime.now(),
+      association: target.association,
+      installation: target.installation,
+      entity: entity,
+      revision: revision,
+    );
+    // A convenience journal must never sit on the acknowledgement path.
+    Timer.run(() {
+      if (_closed) return;
+      if (!store.observe(event)) watchActivityWriteFailed = true;
+      if (kind == WatchActivityKind.matchStored && entity != null) {
+        _notifyMatch(entity);
+      }
+      notifyListeners();
+    });
+  }
+
   WatchTransportGateway _createGateway() {
     final gateway = WatchTransportGateway(port: provisionPort);
     // Version 1 still reaches the handler so a mixed request is refused.
     // Historical tests register their own version-1 fixture on a separate gateway.
     gateway.register(WatchTransportRoute.visualAssociation, _handleVisual);
     gateway.register(WatchTransportRoute.visualPairing, _handleVisual);
-    gateway.register(WatchTransportRoute.configurationDocument, (body) {
+    gateway.register(WatchTransportRoute.configurationDocument, (body) async {
       final delivery = _documentDelivery;
       if (_closed || !kDebugMode || delivery == null) {
         return Future.value(_deliveryDisabled);
       }
       return delivery.handle(
         body,
-        (apply) =>
-            serializeSession(() async => _closed ? _deliveryDisabled : apply()),
+        (apply) => serializeSession(() async {
+          if (_closed) return _deliveryDisabled;
+          final result = await apply();
+          final id = result['matchId'];
+          if (result['ok'] == true &&
+              id is String &&
+              result['associationId'] is String &&
+              result['watchInstallationId'] is String) {
+            final stored = result['disposition'] == 'stored';
+            if (!stored) _notifyMatch(id);
+            _observe(
+                stored
+                    ? WatchActivityKind.matchStored
+                    : WatchActivityKind.matchPrepared,
+                stored
+                    ? WatchActivityOutcome.stored
+                    : WatchActivityOutcome.prepared,
+                target: (
+                  association: result['associationId'] as String,
+                  installation: result['watchInstallationId'] as String
+                ),
+                entity: id,
+                revision: result['documentHash'] as String?);
+          }
+          return result;
+        }),
       );
     });
     gateway.register(WatchTransportRoute.voiceTranscript, (body) {
@@ -194,9 +396,27 @@ class WatchSyncCoordinator extends ChangeNotifier {
       final exchange = _training;
       if (_closed || exchange == null) return Future.value(_deliveryDisabled);
       final result = exchange.handle(body);
-      if (!_closed && result['ok'] == true) {
+      if (!_closed &&
+          result['ok'] == true &&
+          body?['operation'] != 'training.plan.pull') {
         final receipt = TrainingSyncReceipt.fromReply(result);
-        if (receipt != null) trainingSyncReceipt.value = receipt;
+        final target = trainingWatchTarget;
+        if (target != null && receipt != null) {
+          _lastTrainingReceipt = (target: target, receipt: receipt);
+        }
+        if (target != null && result['stored'] == true) {
+          _observe(
+              WatchActivityKind.trainingStored, WatchActivityOutcome.stored,
+              target: target,
+              entity: result['planId'] as String?,
+              revision: result['revision']?.toString());
+        } else if (target != null && receipt != null) {
+          _observe(
+              WatchActivityKind.trainingReceived, WatchActivityOutcome.received,
+              target: target,
+              entity: receipt.executionId,
+              revision: result['planHash'] as String?);
+        }
         trainingReceipts.value++;
       }
       return Future.value(result);
@@ -209,7 +429,16 @@ class WatchSyncCoordinator extends ChangeNotifier {
         (apply) =>
             serializeSession(() async => _closed ? _deliveryDisabled : apply()),
         () {
-          if (!_closed) rehearsalReceipts.value++;
+          if (_closed) return;
+          _notifyMatch(body!['matchId'] as String, rehearsal: true);
+          _observe(WatchActivityKind.rehearsalReceived,
+              WatchActivityOutcome.received,
+              target: (
+                association: body['associationId'] as String,
+                installation: body['watchInstallationId'] as String
+              ),
+              entity: body['matchId'] as String,
+              revision: body['head'] as String);
         },
       );
     });
@@ -239,8 +468,21 @@ class WatchSyncCoordinator extends ChangeNotifier {
     // them with issuance, without queueing the read-only poll.
     return body?['operation'] == 'pair.visual.poll'
         ? Future.value(pairing.handle(body))
-        : serializeSession(
-            () async => _closed ? _deliveryDisabled : pairing.handle(body));
+        : serializeSession(() async {
+            if (_closed) return _deliveryDisabled;
+            final result = pairing.handle(body);
+            final target = trainingWatchTarget;
+            final operation = body?['operation'];
+            if (result['ok'] == true &&
+                target != null &&
+                (operation == 'pair.visual.ack' ||
+                    operation == 'pair.visual.reconcile')) {
+              _observe(WatchActivityKind.associationVerified,
+                  WatchActivityOutcome.confirmed,
+                  target: target);
+            }
+            return result;
+          });
   }
 
   WatchProvisionDebugBridge _register(
@@ -404,11 +646,12 @@ class WatchSyncCoordinator extends ChangeNotifier {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _documentDelivery?.dispose();
     visualPairing?.dispose();
     await _gateway?.close();
     rehearsalReceipts.dispose();
     trainingReceipts.dispose();
-    trainingSyncReceipt.dispose();
+    _matchDocuments.dispose();
   }
 }
 
@@ -439,7 +682,9 @@ class TrainingSyncReceipt {
     final reason = result['reason'];
     final active = result['activeMs'];
     if (id is! String || name is! String || name.trim().isEmpty) return null;
-    if (reason is! String || (reason != 'completed' && reason != 'ended-early')) return null;
+    if (reason is! String || (reason != 'completed' && reason != 'ended-early')) {
+      return null;
+    }
     if (active is! int || active < 0) return null;
     return TrainingSyncReceipt(
       executionId: id,

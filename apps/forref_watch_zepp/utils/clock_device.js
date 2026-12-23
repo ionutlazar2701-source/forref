@@ -11,6 +11,7 @@ import {
   CLOCK_SEGMENT_B,
 } from "./clock_store_paths.js";
 import { screenLabel } from "./clock_service_policy.js";
+import { appGlobalData } from "./state.js";
 
 // 001c is a new prototype generation so a fresh READY can be tested.
 // The previous 001b full-time copy, and the probe files, are left in place.
@@ -110,10 +111,20 @@ export function segmentAdapter() {
 }
 
 export function watchPhoneTime(onChange) {
+  const state = appGlobalData();
+  const listeners = state?.clockChangeListeners;
+  if (listeners) {
+    listeners.push(onChange);
+    return true;
+  }
+  const handlers = [onChange];
   try {
     time.onPhoneTimeSetting(function () {
-      onChange();
+      for (const handle of handlers) {
+        try { handle(); } catch { /* A consumer cannot mask the signal from the others. */ }
+      }
     });
+    if (state) state.clockChangeListeners = handlers;
     return true;
   } catch (err) {
     return false;

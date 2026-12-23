@@ -7,13 +7,16 @@ import { createDeviceAssociation } from "../utils/device_association.js";
 import { durablePath, PAIR_VISUAL_STAGE_FILE, readDurableInstallation } from "../utils/installation_continuity.js";
 import { INSTALLATION_FILE } from "../utils/installation_id.js";
 import { buildMatchDocumentV1 } from "../utils/match_document_v1.js";
-import { createMatchRehearsal, rehearsalBreakFace, rehearsalFace } from "../utils/match_rehearsal.js";
+import { matchIndexName, readIndexRow, storeIndexRow } from "../utils/match_index.js";
+import { segmentName, SEGMENT_SIZE } from "../utils/rehearsal_segments.js";
+import { storeMatchPresentation } from "../utils/match_presentation.js";
+import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace } from "../utils/match_rehearsal.js";
 import { installMatchTelemetry } from "../utils/telemetry.js";
 import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, YELLOW } from "../utils/rehearsal_discipline.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import * as fs from "./platform/fs_backend.js";
-import { backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { VIBRATOR_SCENE_SHORT_STRONG, Vibrator, backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
 import { installVoiceHost } from "../utils/voice_capture.js";
 
 const canonical = JSON.parse(readFileSync(new URL("./fixtures/mm_02_verified_empty_score.json", import.meta.url))).assignmentCanonical;
@@ -53,13 +56,13 @@ test("received C30 rehearsal survives pauses, both halves, explicit Finish and a
   const s = store();
   let state = s.load(id);
   const act = (action, at, team) => {
-    state = s.perform(id, state, action, at, team);
+    state = s.perform(id, state, action, at, team, undefined, action === "GOAL" ? { shirtNumber: 5 } : {});
     assert.ok(state.ok, `${action}: ${state.reason}`);
   };
   assert.equal(s.perform(id, state, "FINISH", t0).reason, "action");
   assert.equal(s.perform(id, state, "START_GAME", t0).reason, "action");
   assert.equal(s.perform(id, state, "KICK_OFF", t0).reason, "action");
-  assert.equal(s.perform(id, state, "GOAL", t0, homeTeamId).reason, "action");
+  assert.equal(s.perform(id, state, "GOAL", t0, homeTeamId, undefined, { shirtNumber: 5 }).reason, "action");
   assert.equal(s.perform(id, state, "SELECT_KICKOFF", t0, "wrong-team").reason, "action");
   const stale = state;
   act("SELECT_KICKOFF", t0 - 10 * min, awayTeamId);
@@ -72,7 +75,7 @@ test("received C30 rehearsal survives pauses, both halves, explicit Finish and a
   assert.deepEqual([state.current.home, state.current.away, rehearsalFace(state.current, t0)], [0, 0, "00:00"]);
   assert.equal(rehearsalFace(state.current, t0 + 31 * min), "30 + 01:00");
   assert.equal(rehearsalFace(state.current, t0 - 1), null);
-  assert.equal(s.perform(id, state, "GOAL", t0 + min, "not-a-team").reason, "action");
+  assert.equal(s.perform(id, state, "GOAL", t0 + min, "not-a-team", undefined, { shirtNumber: 5 }).reason, "action");
   act("GOAL", t0 + min, homeTeamId);
   act("PAUSE", t0 + 10 * min);
   assert.equal(rehearsalFace(state.current, t0 + 11 * min), "10:00");
@@ -88,7 +91,7 @@ test("received C30 rehearsal survives pauses, both halves, explicit Finish and a
   const reopened = store().load(id);
   assert.deepEqual([reopened.current.home, reopened.current.away, reopened.current.finished], [1, 1, true]);
   assert.equal(rehearsalFace(reopened.current, t0 + 76 * min), "60 + 01:00");
-  assert.equal(s.perform(id, reopened, "GOAL", t0 + 74 * min, homeTeamId).reason, "action");
+  assert.equal(s.perform(id, reopened, "GOAL", t0 + 74 * min, homeTeamId, undefined, { shirtNumber: 5 }).reason, "action");
   assert.equal(store().load(other).current.clock.phase, "READY");
   assert.equal(fs.platformFile(legacy), "leave old bytes");
   assert.ok(fs.platformPaths().every((path) => /forref_rehearsal_v1|forref_received_document_v1/.test(path) ||
@@ -102,7 +105,7 @@ test("torn or altered entries and gaps never appear as an empty or valid rehears
   const live = s.perform(id, ready, "START_GAME", t0);
   assert.ok(live.ok);
   const shortWrite = store({ ...fs, writeFileSync(request) { write(request.path, request.data.slice(0, -1)); } });
-  assert.equal(shortWrite.perform(id, live, "GOAL", t0 + 1, homeTeamId).reason, "storage");
+  assert.equal(shortWrite.perform(id, live, "GOAL", t0 + 1, homeTeamId, undefined, { shirtNumber: 5 }).reason, "storage");
   assert.equal(store().load(id).reason, "storage");
   const torn = fs.platformFile(file(id, 3));
   assert.equal(s.perform(id, live, "PAUSE", t0 + 1).reason, "storage");
@@ -132,7 +135,7 @@ test("legacy KICK_OFF entries reopen played history without a new toss or score 
   write(file(id, 1), bytes);
   const live = s.load(id);
   assert.equal(live.current.clock.phase, "FIRST_HALF_RUNNING");
-  assert.ok(s.perform(id, live, "GOAL", t0 + min, awayTeamId).ok);
+  assert.ok(s.perform(id, live, "GOAL", t0 + min, awayTeamId, undefined, { shirtNumber: 5 }).ok);
   const reopened = store().load(id);
   assert.deepEqual([reopened.current.home, reopened.current.away], [0, 1]);
   assert.equal(s.perform(id, reopened, "SELECT_KICKOFF", t0 + min, homeTeamId).reason, "action");
@@ -159,9 +162,25 @@ globalThis.getApp = () => app;
 
 const labels = () => liveWidgets().map(({ props }) => props?.text);
 function callback(label) {
-  const widget = liveWidgets().find(({ props }) => props?.text === label && props?.click_func);
-  assert.ok(widget, `missing ${label} in ${labels().join(" | ")}`);
-  return widget.props.click_func;
+  const nodes = liveWidgets();
+  const direct = nodes.find(({ props }) => props?.text === label && props?.click_func);
+  if (direct) return direct.props.click_func;
+  const icon = { SUBS: "sub", GOAL: "goal", "YELLOW CARD": "yellow", "RED CARD": "red", "CARTONAȘ ROȘU": "red" }[label];
+  const match = nodes.findLast(({ props }) => props?.text === label ||
+    (icon && props?.src === "ui/master-event-" + icon + ".png"));
+  const covers = (widget) => {
+    if (!match || !widget.props?.click_func) return false;
+    const { x, y, w, h } = match.props;
+    const hit = widget.props;
+    return x + w / 2 >= hit.x && x + w / 2 < hit.x + hit.w &&
+      y + h / 2 >= hit.y && y + h / 2 < hit.y + hit.h;
+  };
+  const container = nodes.find(({ children }) => children?.includes(match));
+  const children = new Set(nodes.flatMap(node => node.children || []));
+  const widget = (container?.children || nodes.filter(node => !children.has(node))).find(covers);
+  if (widget) return widget.props.click_func;
+  if (label === "BACK" || label === "cancel") return () => assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), true);
+  assert.fail(`missing ${label} in ${labels().join(" | ")}`);
 }
 const tap = (label) => callback(label)();
 const swipe = (event, times = 1) => {
@@ -177,6 +196,10 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
     state = s.perform(id, state, action, t0 + at, action === "SELECT_KICKOFF" ? homeTeamId : null);
     assert.ok(state.ok, state.reason);
   }
+  const assignmentHash = state.header.contentHash;
+  assert.ok(storeMatchPresentation(fs, id, assignmentHash, {
+    matchId: id, assignmentHash, home: { abbreviation: "ZMW" }, away: { abbreviation: "AȘT" },
+  }));
   const [selectSpec, pageSpec] = await loadPages();
   t.mock.method(Date, "now", () => t0 + 100);
   const sessionId = "99999999-9999-4999-8999-999999999999";
@@ -209,30 +232,44 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
   page.build();
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   try {
-    assert.ok(!labels().includes("Sync Rehearsal"));
-    swipe(GESTURE_RIGHT);
+    assert.ok(!labels().includes("SYNC MATCH"));
     tap("FINISH");
     tap("FINISH");
-    assert.ok(labels().includes("Sync Rehearsal"));
+    assert.ok(labels().includes("SYNC MATCH"));
     assert.ok(!labels().includes("Remove from Watch"));
     assert.equal(connected, 0, "offline finish never opens the link");
-    tap("Sync Rehearsal");
+    tap("SYNC MATCH");
+    assert.ok(labels().includes("Ready to sync"));
+    tap("SYNC NOW");
+    assert.ok(labels().includes("Synchronizing…"));
     await settle();
-    assert.ok(!labels().includes("Finished & synchronized"));
+    assert.ok(!labels().includes("Match synchronized"));
     assert.ok(!labels().includes("Remove from Watch"));
+    assert.ok(labels().includes("Status uncertain"));
     replyMode = "received";
-    tap("Sync Rehearsal");
+    tap("CHECK STATUS");
     await settle();
-    assert.ok(labels().includes("Finished & synchronized"));
+    assert.ok(labels().includes("Match synchronized"));
     page.onHide();
     page.onShow();
-    assert.ok(labels().includes("Finished & synchronized"));
+    assert.ok(labels().includes("FULL TIME"));
+    assert.ok(labels().includes("ZMW") && labels().includes("AȘT"));
+    tap("MATCH EVENTS");
+    assert.ok(labels().includes("ZMW 0 – 0 AȘT"));
+    tap("Goals");
+    assert.ok(labels().includes("ZMW") && labels().includes("AȘT"));
+    swipe(GESTURE_RIGHT, 2);
+    tap("SYNC MATCH");
+    assert.ok(labels().includes("Match synchronized"));
     tap("Remove from Watch");
     const beforeCancel = requests;
-    tap("cancel");
+    tap("CANCEL");
     assert.equal(requests, beforeCancel);
     assert.equal(docs.read(watch, id).status, "read");
+    assert.ok(labels().includes("Match synchronized"));
+    swipe(GESTURE_RIGHT);
     replyMode = "offline";
+    tap("SYNC MATCH");
     tap("Remove from Watch");
     tap("Remove from Watch");
     await settle();
@@ -269,16 +306,14 @@ test("live match keeps heart rate, distance and GPS visible and follows the rehe
   page.onInit(JSON.stringify({ matchId: id }));
   page.build();
   try {
-    assert.ok(labels().includes("~0.15 km  HR 142 bpm  GPS OK"));
-    tap("KICK OFF");
+    tap("KICK-OFF");
     tap("Știința");
-    swipe(GESTURE_RIGHT);
     tap("START GAME");
-    tap("START GAME");
-    swipe(GESTURE_LEFT, 2);
+    for (const text of ["142", "bpm", "0.1", "km"]) assert.ok(labels().includes(text));
+    assert.ok(liveWidgets().some(n => n.props.src === "ui/train-gps-ok.png" && n.visible));
     tap("Știința");
-    assert.ok(labels().includes("YELLOW CARD"));
-    assert.ok(labels().some((label) => label?.includes("HR 142 bpm") && label?.includes("GPS OK")));
+    tap("YELLOW CARD");
+    assert.ok(labels().includes("⌫"));
     assert.equal(followed.at(-1).phase, "FIRST_HALF_RUNNING");
     assert.equal(followed.at(-1).matchKey, "KICK_OFF-" + id);
     assert.equal(followed.find((info) => info.phase === "FIRST_HALF_RUNNING").boot, true);
@@ -290,43 +325,59 @@ test("live match keeps heart rate, distance and GPS visible and follows the rehe
   }
 });
 
-test("live carousel swipes stay on the match and swipe-left remains Back before kick-off", async () => {
+test("live carousel swipes stay on the match and swipe-right goes Back before kick-off", async () => {
   const id = start();
   const [, spec] = await loadPages();
   const page = { ...spec };
   page.onInit(JSON.stringify({ matchId: id }));
   page.build();
   try {
-    assert.equal(emitGesture(GESTURE_LEFT), false);
-    assert.equal(backs.length, 0);
-    assert.ok(labels().includes("PRE-GAME"));
-    tap("KICK OFF");
+    assert.ok(labels().includes("Știința – Oaspeți"));
+    tap("KICK-OFF");
     tap("Știința");
-    assert.ok(labels().includes("LIVE MATCH"));
-    swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("SANCTIONS"));
-    assert.ok(labels().includes("NO SANCTIONS YET"));
-    assert.equal(emitGesture(GESTURE_LEFT), true);
-    assert.ok(labels().includes("SANCTIONS"));
-    swipe(GESTURE_RIGHT);
-    assert.ok(labels().includes("LIVE MATCH"));
-    swipe(GESTURE_RIGHT);
-    assert.ok(labels().includes("MATCH CONTROLS"));
-    assert.equal(emitGesture(GESTURE_RIGHT), true);
     assert.ok(labels().includes("START GAME"));
-    assert.equal(backs.length, 0);
-    tap("START GAME");
-    tap("START GAME");
-    tap("SUSPEND GAME");
-    assert.equal(emitGesture(GESTURE_LEFT), false);
-    assert.ok(labels().includes("CONFIRM SUSPEND GAME"));
-    tap("SUSPEND GAME");
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("COIN TOSS"));
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("KICK-OFF"));
+    tap("KICK-OFF");
+    tap("Oaspeți");
+    assert.ok(labels().includes("Kick-off · Oaspeți"));
+    const startGame = callback("START GAME");
+    startGame();
+    startGame();
+    assert.equal(store().load(id).seq, 3);
+    assert.ok(labels().includes("1ST HALF"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.sheet, 0);
+    assert.ok(labels().includes("CONTROLS"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.sheet, 0);
+    swipe(GESTURE_LEFT);
+    assert.equal(page.sheet, 1);
+    assert.ok(labels().includes("1ST HALF"));
+    swipe(GESTURE_LEFT);
+    assert.equal(page.sheet, 2);
+    swipe(GESTURE_LEFT);
+    assert.equal(page.sheet, 2);
+    assert.ok(labels().includes("CAUTIONS"));
+    assert.ok(labels().includes("No cautions"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.sheet, 1);
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("CONTROLS"));
+    tap("SUSPEND");
+    swipe(GESTURE_RIGHT);
+    tap("SUSPEND");
+    assert.ok(labels().includes("CONFIRM SUSPEND"));
+    tap("SUSPEND");
     assert.ok(labels().some((label) => label?.includes("MATCH SUSPENDED")));
     swipe(GESTURE_LEFT, 2);
-    assert.ok(liveWidgets().some(({ props }) => props?.text === "Știința" && props.click_func));
+    assert.equal(typeof callback("Știința"), "function");
     swipe(GESTURE_RIGHT, 2);
     tap("RESUME GAME");
-    assert.ok(labels().some((label) => label?.startsWith("1ST HALF ·")));
+    swipe(GESTURE_LEFT);
+    assert.ok(labels().includes("1ST HALF"));
     assert.equal(store().load(id).current.clock.phase, "FIRST_HALF_RUNNING");
     assert.equal(backs.length, 0);
   } finally { page.onDestroy(); }
@@ -364,7 +415,7 @@ test("a long-press records a spoken card and the referee confirms before it is s
     assert.ok(labels().includes("Știința"));
     assert.ok(labels().includes("#16 Ionescu"));
     assert.ok(labels().includes("Unsporting behaviour"));
-    tap("cancel");
+    tap("CANCEL");
     assert.equal(s.load(id).seq, 2);
     assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_LONG_PRESS), true);
     assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_CLICK), true);
@@ -422,7 +473,7 @@ test("the phone's reading of the recording opens the confirm card", async (t) =>
     await stop();
     assert.ok(labels().includes("YELLOW CARD"));
     assert.ok(labels().includes("#16 Ionescu"));
-    tap("cancel");
+    tap("CANCEL");
     assert.equal(s.load(id).seq, 2);
     assert.equal(emitKey(KEY_SHORTCUT, KEY_EVENT_LONG_PRESS), true);
     await stop();
@@ -449,13 +500,12 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   const selector = { ...selectSpec };
   selector.onInit();
   selector.build();
-  assert.ok(labels().includes("MATCHES LIST"));
-  assert.ok(labels().includes("B35  ·  Iași · PRACTICE"));
-  assert.ok(labels().includes("A45  ·  Brașov · PRACTICE"));
-  assert.ok(labels().includes("Alba  ·  Târgu Mureș · PRACTICE"));
+  assert.ok(labels().includes("OFFICIATE"));
+  assert.ok(!labels().includes("PRACTICE"));
+  for (const code of ["Ș", "O", "B", "I", "A", "TM"]) assert.ok(labels().includes(code));
   assert.equal(labels().includes("NEXT"), false);
   assert.equal(labels().includes("PREVIOUS"), false);
-  tap("Știința  ·  Oaspeți · PRACTICE");
+  tap("Ș");
   assert.deepEqual(pushes.at(-1), {
     url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId: id }),
   });
@@ -467,32 +517,47 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   };
   let page = open();
   try {
-    assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
-    assert.ok(labels().includes("PRE-GAME"));
-    assert.ok(labels().includes("Practice only · not an official match"));
+    assert.ok(labels().includes("Știința – Oaspeți"));
+    assert.ok(!labels().some(text => /practice|rehearsal|simulare/i.test(text)));
     assert.ok(!labels().includes("START GAME"));
     tap("WARM-UP");
-    tap("START WARM-UP");
+    tap("Intervals");
+    assert.ok(labels().includes("4 × [Work 01:00 · Recovery 01:00]"));
+    tap("START");
+    assert.ok(labels().includes("04:00"));
     now += 3 * min;
-    tap("STOP WARM-UP");
-    assert.ok(labels().includes("03:00"));
-    tap("BACK");
-    tap("INCIDENTS");
-    assert.ok(labels().includes("RECORDING UNAVAILABLE"));
+    swipe(GESTURE_RIGHT);
+    tap("Pause");
+    assert.ok(labels().includes("01:00"));
+    now += min;
+    swipe(GESTURE_RIGHT);
+    tap("Resume");
+    assert.ok(labels().includes("01:00"));
+    now += min;
+    page.onHide();
+    page.onShow();
+    assert.ok(labels().includes("WORK"));
+    swipe(GESTURE_RIGHT);
+    tap("Stop");
+    tap("Interrupt");
+    assert.ok(labels().includes("Interrupted"));
+    tap("Return to Pre-Match");
+    tap("INCIDENT");
+    assert.ok(labels().includes("Safety & Field"));
     tap("BACK");
     assert.equal(store().load(id).seq, 0);
-    tap("KICK OFF");
+    tap("KICK-OFF");
     assert.ok(labels().includes("COIN TOSS"));
-    assert.ok(labels().includes("WHICH TEAM TAKES THE FIRST-HALF KICK-OFF?"));
+    assert.ok(labels().includes("First-half kick-off"));
     const cancelled = callback("Oaspeți");
     tap("cancel");
-    tap("KICK OFF");
+    tap("KICK-OFF");
     cancelled();
     assert.equal(store().load(id).seq, 0);
     tap("Știința");
     assert.equal(store().load(id).current.kickoffTeamId, homeTeamId);
-    assert.ok(labels().includes("LIVE MATCH"));
-    assert.ok(labels().includes("0–0"));
+    assert.ok(labels().includes("START GAME"));
+    assert.equal(labels().filter((label) => label === "0").length, 2);
     assert.ok(!labels().includes("1ST HALF · READY · 00:00"));
     assert.ok(labels().includes("START GAME"));
     assert.ok(labels().every((label) => !/score unavailable|score unverified/i.test(label || "")));
@@ -500,44 +565,50 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     now += 2 * min;
     page.onDestroy();
     page = open();
-    swipe(GESTURE_RIGHT);
     assert.ok(labels().includes("START GAME"));
     assert.ok(!labels().includes("1ST HALF · READY · 00:00"));
     assert.ok(labels().includes("START GAME"));
     tap("START GAME");
-    tap("START GAME");
-    swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("Știința 0 – 0 Oaspeți"));
-    assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
-    assert.ok(labels().includes("1ST HALF · 00:00"));
-    assert.ok(labels().includes("Practice only · not an official match"));
+    assert.equal(labels().filter((label) => label === "0").length, 2);
+    assert.equal(labels().filter(x => x === "—").length, 2);
+    assert.ok(labels().includes("1ST HALF"));
+    assert.ok(labels().includes("00:00"));
+    assert.ok(!labels().some(text => /practice|rehearsal|simulare/i.test(text)));
     assert.ok(!labels().includes("START GAME"));
     now += min;
-    swipe(GESTURE_LEFT);
     tap("Știința");
     tap("GOAL");
-    swipe(GESTURE_RIGHT, 2);
-    tap("END 1ST HALF");
-    tap("END 1ST HALF");
+    tap("✓");
+    assert.equal(store().load(id).current.home, 0);
+    tap("0");
+    tap("5");
+    const goal = callback("✓");
+    goal();
+    goal();
+    assert.equal(store().load(id).current.events[0].shirtNumber, 5);
+    swipe(GESTURE_RIGHT);
+    tap("END 1H");
+    tap("END 1H");
     page.onDestroy();
     page = open();
-    swipe(GESTURE_RIGHT);
     tap("START 2ND HALF");
     now += min;
-    swipe(GESTURE_LEFT, 2);
     tap("Oaspeți");
     tap("GOAL");
-    swipe(GESTURE_RIGHT, 2);
-    tap("FULL TIME");
-    tap("FULL TIME");
-    assert.ok(labels().some((label) => label?.startsWith("FULL TIME ·")));
+    tap("9");
+    tap("✓");
+    swipe(GESTURE_RIGHT);
+    tap("END GAME");
+    tap("END GAME");
+    assert.ok(labels().includes("2ND HALF ENDED"));
     tap("FINISH");
     tap("FINISH");
     page.onDestroy();
     page = open();
-    assert.ok(labels().includes("Știința 1 – 1 Oaspeți"));
-    assert.ok(labels().some((label) => label?.startsWith("COMPLETED ·")));
-    assert.equal(labels().includes("KICK OFF"), false);
+    assert.ok(labels().includes("Știința") && labels().includes("Oaspeți"));
+    assert.ok(labels().includes("1–1"));
+    assert.ok(labels().includes("FULL TIME"));
+    assert.equal(labels().includes("KICK-OFF"), false);
     for (const other of [b35, a45, extra]) assert.equal(store().load(other).seq, 0);
   } finally { page.onDestroy(); }
 });
@@ -555,6 +626,8 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
     player("h4", homeTeamId, "Bălan", 4),
     player("h8", homeTeamId, "Mîndru", 8),
     player("h10", homeTeamId, "Lupu", 10),
+    player("h11", homeTeamId, "Ionescu", 11),
+    player("h12", homeTeamId, "Georgescu", 12),
     player("h15", homeTeamId, "Fănică", 15),
     player("a4", awayTeamId, "Marin", 4),
   ]);
@@ -569,49 +642,49 @@ test("Law 12 flow is team → card → recipient → reason; commits once and re
   t.mock.method(Date, "now", () => now);
   let page = open();
   try {
-    tap("KICK OFF");
+    tap("KICK-OFF");
     tap("Știința");
     assert.ok(!liveWidgets().some(({ props }) => props?.text === "Știința" && props.click_func));
-    swipe(GESTURE_RIGHT);
     tap("START GAME");
-    tap("START GAME");
-    swipe(GESTURE_LEFT, 2);
     tap("Știința");
-    assert.ok(labels().includes("TEAM EVENTS"));
+    assert.ok(liveWidgets().some(({ props }) => props?.src === "ui/master-event-yellow.png"));
     tap("YELLOW CARD");
-    assert.ok(labels().includes("SELECT RECIPIENT"));
-    assert.ok(!labels().includes("#4 Marin"));
-    assert.ok(labels().includes("#15 Fănică"));
-    assert.equal(labels().includes("NEXT"), false);
-    tap("#15 Fănică");
-    assert.ok(labels().includes("SELECT LAW 12 REASON"));
+    tap("1");
+    tap("5");
+    tap("✓");
+    assert.ok(labels().includes("REASON"));
     assert.ok(!labels().includes("Serious foul play"));
     const staleReason = callback("Dissent by word or action");
     tap("BACK");
-    assert.ok(labels().includes("#15 Fănică"));
+    assert.ok(labels().includes("15"));
     staleReason();
     assert.equal(store().load(id).seq, 2);
-    tap("#15 Fănică");
+    tap("✓");
     now += 5 * min;
-    const commit = callback("Dissent by word or action");
+    tap("Dissent by word or action");
+    assert.equal(store().load(id).current.cards.length, 0);
+    const commit = callback("SAVE");
     commit();
     commit();
-    assert.ok(labels().includes("SANCTIONS"));
-    assert.ok(labels().includes("Last practice card: YELLOW CARD · Dissent by word or action"));
+    swipe(GESTURE_LEFT);
+    assert.ok(labels().includes("CAUTIONS"));
+    assert.ok(labels().includes("15") && labels().includes("5’"));
     tap("Oaspeți");
     tap("RED CARD");
     assert.ok(!labels().includes("#15 Fănică"));
+    swipe(GESTURE_LEFT);
     tap("TEAM OFFICIAL · NOT LISTED");
     assert.ok(labels().includes("Delaying opponents' restart"));
     assert.ok(!labels().includes("Serious foul play"));
     assert.ok(labels().includes("Physical or aggressive behaviour"));
     tap("Physical or aggressive behaviour");
+    tap("SAVE");
     page.onDestroy();
     page = open();
-    assert.ok(labels().includes("Știința 0 – 0 Oaspeți"));
-    assert.ok(labels().includes("1ST HALF · 05:00"));
+    assert.equal(labels().filter((label) => label === "0").length, 2);
+    assert.ok(labels().includes("05:00"));
     swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("Last practice card: RED CARD · Physical or aggressive behaviour"));
+    assert.ok(labels().includes("15"));
     const state = store().load(id);
     assert.equal(state.seq, 4);
     assert.deepEqual(JSON.parse(fs.platformFile(file(id, 3))).discipline, reason(YELLOW, PARTICIPANT, "h15", "P_DISSENT"));
@@ -634,12 +707,13 @@ test("Romanian red-card reason screen is localized for a listed player", async (
   page.onInit(JSON.stringify({ matchId: id }));
   page.build();
   try {
-    swipe(GESTURE_LEFT);
     tap("Oaspeți");
     tap("CARTONAȘ ROȘU");
-    tap("#4 Bălan");
-    assert.ok(labels().includes("ALEGE MOTIVUL · LEGEA 12"));
+    tap("4");
+    tap("✓");
+    assert.ok(labels().includes("MOTIV"));
     tap("Fault grosolan");
+    tap("SALVEAZĂ");
     assert.equal(s.load(id).current.lastDiscipline.discipline.code, "P_SERIOUS_FOUL");
   } finally {
     page.onDestroy();
@@ -647,25 +721,26 @@ test("Romanian red-card reason screen is localized for a listed player", async (
   }
 });
 
-test("Half-time counts down from 15:00 independently and reviews only first-half events by team and type", async (t) => {
+test("Half-Time and Full Time share a verified Match Events view without writing sporting history", async (t) => {
   start();
   const id = received("b", 35, "Știința", "Oaspeți", [player("h4", homeTeamId, "Bălan", 4)]);
   const s = store();
   let state = s.load(id);
   const act = (action, at, team, card) => {
-    state = s.perform(id, state, action, at, team, card);
+    state = s.perform(id, state, action, at, team, card, action === "GOAL" ? { shirtNumber: 5 } : {});
     assert.ok(state.ok, state.reason);
   };
   act("SELECT_KICKOFF", t0, homeTeamId);
   act("START_GAME", t0);
   act("GOAL", t0 + min, awayTeamId);
-  for (let minute = 2; minute <= 6; minute++) act("GOAL", t0 + minute * min, homeTeamId);
+  act("GOAL", t0 + 2 * min, homeTeamId);
   act("DISCIPLINE", t0 + 7 * min, homeTeamId, reason(YELLOW, PARTICIPANT, "h4", "P_DISSENT"));
   const whistle = t0 + 36 * min;
   assert.equal(rehearsalBreakFace(state.current, whistle), null);
+  act("END_FIRST_HALF", whistle);
 
   const [, spec] = await loadPages();
-  let now = whistle - min;
+  let now = whistle;
   t.mock.method(Date, "now", () => now);
   let tick;
   t.mock.method(globalThis, "setInterval", (callback) => { tick = callback; return 42; });
@@ -676,96 +751,64 @@ test("Half-time counts down from 15:00 independently and reviews only first-half
     page.build();
     return page;
   };
-  const advance = (label, at) => {
-    const widget = liveWidgets().find(({ props }) => props?.text === label);
-    assert.ok(widget, label);
-    widget.setProperty = (_, text) => { widget.props.text = text; };
-    assert.equal(typeof tick, "function");
-    now = at;
-    tick();
-  };
-  let page = open();
+  const page = open();
   try {
-    swipe(GESTURE_RIGHT);
-    tap("END 1ST HALF");
-    assert.ok(!labels().some((label) => label?.startsWith("BREAK REMAINING")));
-    now = whistle;
-    tap("END 1ST HALF");
-    swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("— km  HR OFF  GPS OFF"));
-    assert.ok(labels().includes("HALF-TIME"));
-    assert.ok(labels().includes("BREAK REMAINING · 15:00"));
-    assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
-    advance("BREAK REMAINING · 15:00", whistle + 999);
-    assert.ok(labels().includes("BREAK REMAINING · 15:00"));
-    advance("BREAK REMAINING · 15:00", whistle + 1000);
-    assert.ok(labels().includes("BREAK REMAINING · 14:59"));
-    assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
-    assert.equal(store().load(id).seq, 10, "ticking adds no entries");
-
-    swipe(GESTURE_RIGHT);
-    tap("FIRST-HALF EVENTS");
-    assert.ok(labels().includes("HALF-TIME"));
-    tap("Goals (5) · HOME · Știința");
-    assert.ok(labels().includes("02:00 · GOAL"));
-    assert.ok(labels().includes("06:00 · GOAL"));
-    assert.ok(!labels().includes("01:00 · GOAL"));
-    assert.equal(labels().includes("NEXT"), false);
-    advance("BREAK REMAINING · 14:59", whistle + 3 * min);
-    assert.ok(labels().includes("BREAK REMAINING · 12:00"));
-    tap("BACK");
-    tap("Goals (1) · AWAY · Oaspeți");
-    assert.ok(labels().includes("01:00 · GOAL"));
-    assert.ok(!labels().includes("02:00 · GOAL"));
-    tap("BACK");
-    tap("Cards (1) · HOME · Știința");
-    for (const cardLine of ["07:00 · YELLOW CARD", "#4 Bălan", "Dissent by word or action"]) {
-      assert.ok(labels().includes(cardLine));
+    assert.ok(labels().includes("HALF-TIME BREAK"));
+    assert.ok(labels().includes("15:00"));
+    assert.equal(rehearsalFace(state.current, state.current.at), "35 + 01:00");
+    now = whistle + 1000;
+    tick();
+    assert.ok(labels().includes("14:59"));
+    const head = s.load(id).key;
+    tap("MATCH EVENTS");
+    assert.ok(labels().includes("Știința 1 – 1 Oaspeți"));
+    tap("Goals");
+    assert.ok(labels().includes("2’"));
+    assert.ok(labels().includes("1’"));
+    assert.equal(labels().includes("36’"), false);
+    assert.equal(emitGesture(GESTURE_RIGHT), true);
+    tap("Disciplinary sanctions");
+    for (const cardLine of ["7’", "04", "No events recorded"]) {
+      assert.ok(labels().includes(cardLine), cardLine);
     }
     tap("BACK");
-    tap("Cards (0) · AWAY · Oaspeți");
+    tap("Substitutions");
     assert.ok(labels().includes("No events recorded"));
     tap("BACK");
     tap("BACK");
-    swipe(GESTURE_LEFT, 2);
-    tap("Oaspeți");
-    tap("RED CARD");
-    tap("TEAM OFFICIAL · NOT LISTED");
-    tap("Delaying opponents' restart");
-    assert.ok(labels().includes("BREAK REMAINING · 12:00"));
-
-    const beforeRestart = store().load(id);
-    assert.equal(beforeRestart.current.firstHalfEvents.length, 7);
-    assert.equal(rehearsalBreakFace(beforeRestart.current, whistle - 1), null);
-    page.onHide();
+    assert.ok(labels().includes("HALF-TIME BREAK"));
+    assert.equal(s.load(id).key, head, "history navigation does not commit");
+    now = whistle + 15 * min;
+    tick();
+    assert.ok(labels().includes("00:00"));
     assert.equal(tick, null);
-    page.onDestroy();
-    now = whistle + 14 * min + 59_000;
-    page = open();
-    assert.ok(labels().includes("BREAK REMAINING · 00:01"));
-    swipe(GESTURE_RIGHT);
-    tap("FIRST-HALF EVENTS");
-    assert.ok(labels().includes("Cards (0) · AWAY · Oaspeți"), "halftime card is not a first-half event");
-    advance("BREAK REMAINING · 00:01", whistle + 15 * min);
-    assert.ok(labels().includes("BREAK REMAINING · 00:00"));
-    assert.equal(tick, null);
-    now += 5 * min;
-    tap("BACK");
-    swipe(GESTURE_LEFT);
-    assert.ok(labels().includes("BREAK REMAINING · 00:00"));
-    assert.ok(labels().includes("MATCH CLOCK · 35 + 01:00"));
-    swipe(GESTURE_RIGHT);
-    const unchanged = store().load(id);
-    assert.equal(unchanged.key, beforeRestart.key);
-    assert.equal(unchanged.current.clock.phase, "HALF_TIME");
     tap("START 2ND HALF");
-    assert.ok(labels().includes("2ND HALF · 35:00"));
-    assert.ok(!labels().includes("BREAK REMAINING · 00:00"));
-    state = store().load(id);
-    assert.equal(rehearsalBreakFace(state.current, now), null);
-    act("GOAL", now + min, awayTeamId);
-    assert.equal(state.current.firstHalfEvents.length, 7);
+    page.onDestroy();
   } finally { page.onDestroy(); }
+
+  const second = whistle + 15 * min;
+  state = s.load(id);
+  assert.equal(state.current.clock.phase, "SECOND_HALF_RUNNING");
+  act("GOAL", second + min, homeTeamId);
+  act("FULL_TIME", second + 35 * min);
+  act("FINISH", second + 35 * min);
+  now = second + 35 * min;
+  const done = open();
+  try {
+    assert.ok(labels().includes("FULL TIME"));
+    const head = s.load(id).key;
+    tap("MATCH EVENTS");
+    assert.ok(labels().includes("Știința 2 – 1 Oaspeți"));
+    tap("Goals");
+    for (const goalLine of ["2’", "1’", "36’"]) {
+      assert.ok(labels().includes(goalLine), goalLine);
+    }
+    assert.deepEqual(s.load(id).current.events.filter(({ kind }) => kind === "GOAL").map(({ period }) => period), [1, 1, 2]);
+    tap("BACK");
+    tap("BACK");
+    assert.ok(labels().includes("FULL TIME"));
+    assert.equal(s.load(id).key, head);
+  } finally { done.onDestroy(); }
 });
 
 test("A paused first half starts the break at the whistle and can resume play before expiry", () => {
@@ -776,7 +819,7 @@ test("A paused first half starts the break at the whistle and can resume play be
     ["SELECT_KICKOFF", t0, homeTeamId], ["START_GAME", t0], ["PAUSE", t0 + min],
     ["END_FIRST_HALF", t0 + 2 * min],
   ]) {
-    state = s.perform(id, state, action, at, team);
+    state = s.perform(id, state, action, at, team, undefined, action === "GOAL" ? { shirtNumber: 5 } : {});
     assert.ok(state.ok, state.reason);
   }
   const at = t0 + 3 * min;
@@ -836,7 +879,7 @@ test("added-time guard accumulates across pauses and permits closing either half
   act("RESUME", t0 + 30 * min);
   assert.equal(rehearsalFace(view.current, t0 + 64 * min), "30 + 29:00");
   assert.equal(rehearsalFace(view.current, t0 + 70 * min), "30 + 30:00");
-  assert.equal(writer.perform(id, view, "GOAL", t0 + 70 * min, homeTeamId).reason, "action");
+  assert.equal(writer.perform(id, view, "GOAL", t0 + 70 * min, homeTeamId, undefined, { shirtNumber: 5 }).reason, "action");
   act("END_FIRST_HALF_AT_LIMIT", t0 + 70 * min);
   assert.equal(view.current.clock.firstHalfClosedMs, 60 * min);
   act("START_SECOND_HALF", t0 + 85 * min);
@@ -852,7 +895,7 @@ test("Time Unverified offers deliberate termination with no clock claim and reta
   const writer = store();
   const team = writer.perform(id, writer.load(id), "SELECT_KICKOFF", t0 - 1, homeTeamId);
   const live = writer.perform(id, team, "START_GAME", t0);
-  const goal = writer.perform(id, live, "GOAL", t0 + min, homeTeamId);
+  const goal = writer.perform(id, live, "GOAL", t0 + min, homeTeamId, undefined, { shirtNumber: 5 });
   assert.ok(goal.ok);
   const original = fs.platformFile(file(id, 3));
   assert.equal(writer.perform(id, goal, "FULL_TIME", t0 - 2).reason, "action");
@@ -875,7 +918,7 @@ test("Time Unverified offers deliberate termination with no clock claim and reta
   assert.deepEqual([reopened.current.home, reopened.current.away], [1, 0]);
   assert.equal(fs.platformFile(file(id, 3)), original);
   assert.equal(JSON.parse(fs.platformFile(file(id, 4))).at, null);
-  assert.equal(writer.perform(id, reopened, "GOAL", t0 + min, homeTeamId).reason, "action");
+  assert.equal(writer.perform(id, reopened, "GOAL", t0 + min, homeTeamId, undefined, { shirtNumber: 5 }).reason, "action");
   assert.equal(writer.exportFinished(id).steps.length, 4);
 });
 
@@ -923,6 +966,8 @@ test("the Home sync page sends finished match and training results and receives 
   assert.ok(saveTrainingExecution(startTraining(plan, active, t0)));
   const methods = [];
   let offered = true;
+  let matchOffered = true;
+  let offline = false;
   let spec;
   globalThis.Page = (value) => { spec = value; };
   await import("../page/gt/sync/index.page.js");
@@ -935,17 +980,23 @@ test("the Home sync page sends finished match and training results and receives 
         onCall() {}, disConnect() {},
         async request({ method, params }) {
           methods.push(method);
+          if (offline) return { ok: false, disposition: "refused", reason: "connection-refused" };
           if (method.startsWith("WATCH_TRANSPORT_REHEARSAL")) {
             const { steps, offset, ...binding } = params;
             assert.equal(JSON.parse(steps.at(-1)).action, "EMERGENCY_FINISH");
             return { ...binding, ok: true, disposition: "received", next: params.count };
           }
           if (method.includes("CONFIGURATION_LIST")) return {
-            ...params, ok: true, disposition: "prepared", matches: [{ matchId: incoming, label: "Fixture" }],
+            ...params, ok: true, disposition: "prepared", matches: matchOffered ? [{ matchId: incoming, label: "Fixture" }] : [],
           };
           if (method.includes("CONFIGURATION_FETCH")) return {
             ...params, ok: true, disposition: "prepared", canonical: document.canonical, documentHash: document.documentHash,
           };
+          if (method.includes("CONFIGURATION_STORED")) {
+            assert.equal(docs.read(watch, incoming).document.documentHash, params.documentHash);
+            matchOffered = false;
+            return { ...params, ok: true, disposition: "stored" };
+          }
           if (method.includes("TRAINING_PULL")) return {
             ok: true, plans: offered ? [plan] : [], hashes: offered ? [trainingHash(parseTrainingPlan(plan))] : [],
           };
@@ -968,20 +1019,1089 @@ test("the Home sync page sends finished match and training results and receives 
     app.globalData = original;
   });
   page.build();
-  const stale = callback("SYNC WITH PHONE");
+  const syncWidgets = liveWidgets();
+  const first = syncWidgets.find(node => node.type === "button");
+  const rest = syncWidgets.map(node => ({ ...node.props }));
+  first.emit("down");
+  assert.deepEqual(syncWidgets.map(node => node.props),
+    rest.map(props => props.text === "Sync with phone" ? { ...props, color: 0x3fc3be } : props));
+  first.emit("out");
+  assert.deepEqual(syncWidgets.map(node => node.props), rest);
+  const stale = callback("Sync with phone");
   stale();
   stale();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(labels().includes("SYNC COMPLETE"), labels().join(" | "));
-  assert.equal(methods.length, 6);
+  assert.ok(labels().includes("Sync complete"), labels().join(" | "));
+  assert.equal(methods.length, 7);
+  assert.equal(readIndexRow(fs, watch, incoming).documentHash, document.documentHash);
   assert.equal(docs.read(watch, incoming).status, "read");
   assert.ok(store().inspectArchived(id).current.finished);
   assert.equal(trainingPlan(plan.planId).name, plan.name);
   assert.equal(trainingExecution(execId), null);
   assert.ok(trainingExecution(active));
-  tap("SYNC WITH PHONE");
+  tap("Sync with phone");
   await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(labels().includes("SYNC COMPLETE"));
+  assert.ok(labels().includes("Sync complete"));
   assert.equal(methods.filter((method) => method.includes("TRAINING_RESULT")).length, 1);
+  assert.equal(methods.filter((method) => method.includes("CONFIGURATION_STORED")).length, 1);
   assert.equal(methods.filter((method) => method.startsWith("WATCH_TRANSPORT_REHEARSAL")).length, 1);
+  offline = true;
+  const finished = new Promise((resolve) => {
+    page.execute = (job) => resolve(spec.execute.call(page, job));
+  });
+  tap("Sync with phone");
+  await finished;
+  assert.ok(labels().includes("Sync incomplete · retry"));
+  assert.ok(labels().includes("Open FORREF and Zepp on your phone"));
+  assert.ok(trainingExecution(active));
+});
+
+for (const round of [false, true]) for (const ro of [false, true]) {
+  test("W12 uses bound kits, native press cancellation and authoritative added time " +
+    (round ? "round" : "rect") + (ro ? " RO" : " EN"), async (t) => {
+    start();
+    const id = received("c", 45, "Borussia Dortmund", "Real Madrid");
+    const s = store();
+    let state = s.load(id);
+    const assignmentHash = state.header.contentHash;
+    const kits = { matchId: id, assignmentHash,
+      home: { abbreviation: "BVB", primary: "000000", secondary: "FFD600" },
+      away: { abbreviation: "RMA", primary: "FFFFFF", secondary: "AABBCC" } };
+    assert.ok(storeMatchPresentation(fs, id, assignmentHash, kits));
+    const [, spec] = await loadPages();
+    const initialData = app.globalData;
+    app.globalData = { display: "A", localeTest: ro ? "ro-RO" : "" };
+    globalThis.testDeviceInfo = { round, screenShape: round ? 1 : 0, width: round ? 480 : 390, height: round ? 480 : 450 };
+    let now = t0;
+    let tick;
+    t.mock.method(Date, "now", () => now);
+    t.mock.method(globalThis, "setInterval", fn => { tick = fn; return 42; });
+    t.mock.method(globalThis, "clearInterval", () => { tick = null; });
+    const act = (action, team) => {
+      state = s.perform(id, state, action, now, team);
+      assert.ok(state.ok, state.reason);
+    };
+    try {
+      act("SELECT_KICKOFF", homeTeamId);
+      act("START_GAME");
+      for (const mark of [45, 90]) {
+        const page = { ...spec };
+        page.onInit(JSON.stringify({ matchId: id }));
+        now += 45 * min;
+        page.build();
+        try {
+          assert.ok(labels().includes("BVB") && labels().includes("RMA"));
+          assert.ok(!labels().includes("Real Madrid"));
+          const colors = liveWidgets().filter(n => n.type === "fill").map(n => n.props.color);
+          assert.ok(colors.includes(0xffd600) && colors.includes(0xaabbcc));
+          const label = liveWidgets().find(n => n.props.text === "BVB");
+          const initial = { ...label.props };
+          const button = liveWidgets().find(n => n.type === "button");
+          const target = { ...button.props };
+          assert.equal(target.press_src, "ui/row-touch.png");
+          assert.equal(target.normal_src, "ui/row-touch.png");
+          button.emit("down");
+          assert.equal(label.props.color, 0x3fc3be);
+          button.emit("out");
+          assert.deepEqual(button.props, target);
+          assert.deepEqual(label.props, initial);
+          assert.equal(page.choice, null);
+          assert.equal(rehearsalFace(state.current, now), mark + ":00");
+          assert.ok(labels().includes(mark + ":00"));
+          now += 1000;
+          tick();
+          assert.equal(rehearsalFace(state.current, now), mark + " + 00:01");
+          assert.ok(labels().includes((ro ? "DUPĂ " : "AFTER ") + mark));
+          assert.ok(labels().includes(mark + ":01"));
+          assert.ok(!labels().some(text => /RECOM/.test(text)));
+          const nodes = liveWidgets().slice();
+          now += 1000;
+          tick();
+          assert.ok(labels().includes(mark + ":02"));
+          assert.ok(nodes.every((node, i) => liveWidgets()[i] === node));
+          assert.equal(s.load(id).seq, state.seq);
+        } finally { page.onDestroy(); }
+        if (mark === 45) {
+          act("END_FIRST_HALF");
+          now += 15 * min;
+          act("START_SECOND_HALF");
+        }
+      }
+    } finally {
+      delete globalThis.testDeviceInfo;
+      app.globalData = initialData;
+    }
+  });
+}
+
+test("selection paints immediately and a hidden or superseded read cannot enable a match", async (t) => {
+  const matchId = start();
+  const writer = store();
+  let view = writer.perform(matchId, writer.load(matchId), "SELECT_KICKOFF", t0, homeTeamId);
+  view = writer.perform(matchId, view, "START_GAME", t0 + 1);
+  for (let i = 2; i < 14; i++) view = writer.perform(matchId, view, "GOAL", t0 + i, homeTeamId, undefined, { shirtNumber: 5 });
+  assert.ok(view.ok);
+  const [select, match] = (await loadPages()).map((spec) => Object.create(spec));
+  t.mock.method(Date, "now", () => t0 + 100);
+  t.after(() => {
+    match.onDestroy();
+    select.onDestroy();
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  select.onInit();
+  select.build();
+  globalThis.forrefDeferTimers = true;
+  const before = fs.directoryReadCount();
+  select.openReceived(matchId);
+  const navigate = globalThis.forrefDeferredTimer;
+  select.openReceived(matchId);
+  assert.equal(globalThis.forrefDeferredTimer, navigate);
+  assert.ok(labels().includes("Loading match…"));
+  assert.equal(fs.directoryReadCount(), before);
+  select.onHide();
+  navigate();
+  assert.equal(pushes.length, 0);
+
+  match.onInit(JSON.stringify({ matchId }));
+  match.build();
+  assert.ok(labels().includes("Loading match…"));
+  assert.equal(fs.directoryReadCount(), before);
+  globalThis.forrefDeferredTimer();
+  assert.ok(match.opening && !match.view);
+  const stale = globalThis.forrefDeferredTimer;
+  match.onHide();
+  match.onShow();
+  stale();
+  assert.ok(match.opening && !match.view);
+  globalThis.forrefDeferredTimer();
+  assert.ok(writer.perform(matchId, view, "GOAL", t0 + 30, homeTeamId, undefined, { shirtNumber: 5 }).ok);
+  globalThis.forrefDeferredTimer();
+  assert.equal(match.view.ok, false);
+  assert.equal(match.view.reason, "stale");
+});
+
+test("cached match document refuses another recipient and an equal-length edit", () => {
+  const id = start();
+  const path = durablePath("forref_received_document_v1." + id + ".json");
+  const raw = fs.platformFile(path);
+  const verified = docs.read(watch, id);
+  assert.equal(verified.status, "read");
+  assert.equal(docs.read(watch, id), verified);
+  assert.equal(docs.read(phone, id).status, "uncertain");
+  assert.throws(() => { verified.header.homeName = "changed"; });
+  const tampered = raw.replace("Oaspe", "Xaspe");
+  assert.notEqual(raw, tampered);
+  assert.equal(raw.length, tampered.length);
+  write(path, tampered);
+  assert.equal(store().load(id).ok, false);
+  write(path, raw);
+  assert.equal(store().load(id).ok, true);
+});
+
+test("sync groups unstarted journals and checks cancellation before the next stage", async () => {
+  const { createWatchSync } = await import("../utils/watch_sync.js");
+  start();
+  for (const digit of "bcdef1234") received(digit);
+  const sessionId = "99999999-9999-4999-8999-999999999999";
+  assert.ok(createDeviceAssociation(fs).commit(watch, { sessionId, phoneInstallationId: phone, watchInstallationId: watch }));
+  const sync = createWatchSync(fs);
+  const { peer } = sync.association();
+  const phases = [];
+  const requests = [];
+  const options = {
+    peer, allocate: () => sessionId, isCurrent: () => true,
+    progress: async (phase) => phases.push(phase),
+    request: async ({ method, params }) => {
+      requests.push(method);
+      if (method.includes("CONFIGURATION_LIST")) return { ...params, ok: true, disposition: "prepared", matches: [] };
+      if (method.includes("TRAINING_PULL")) return { ok: true, requestId: params.requestId, plans: [], hashes: [], remaining: 0 };
+      throw Error(method);
+    },
+  };
+  const scans = fs.directoryReadCount();
+  assert.ok((await sync.run(options)).ok);
+  assert.equal(fs.directoryReadCount() - scans, 3);
+  assert.deepEqual(phases, ["syncMatches", "syncMatches", "syncTraining"]);
+  assert.equal(requests.length, 2);
+  let current = true;
+  const cancelled = await sync.run({ ...options, isCurrent: () => current, progress: () => { current = false; } });
+  assert.equal(cancelled.ok, false);
+  assert.equal(requests.length, 2);
+});
+
+test("the first verified rows open directly after navigation even after a long list scan", async (t) => {
+  const matchId = start();
+  const second = received("b");
+  const assignmentHash = docs.read(watch, matchId).header.contentHash;
+  assert.ok(storeMatchPresentation(fs, matchId, assignmentHash, {
+    matchId, assignmentHash, home: { abbreviation: "HOM", primary: "FA0000" },
+    away: { abbreviation: "AWY" }, kickoffMinutes: 0,
+  }));
+  for (const digit of "cdef") received(digit);
+  const [select, match] = (await loadPages()).map(spec => Object.create(spec));
+  t.after(() => {
+    match.onDestroy();
+    select.onDestroy();
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  select.onInit();
+  select.build();
+  assert.equal(docs.readCached(watch, second).status, "read");
+  globalThis.forrefDeferTimers = true;
+  const scans = fs.directoryReadCount();
+  const writes = fs.fileWriteCount();
+  select.openReceived(matchId);
+  assert.equal(pushes.length, 0);
+  assert.equal(labels().at(-1), "Loading match…");
+  assert.equal(fs.directoryReadCount(), scans);
+  globalThis.forrefDeferredTimer();
+  globalThis.forrefDeferredTimer = null;
+  select.onHide();
+  match.onInit(pushes.at(-1).params);
+  match.build();
+  assert.equal(globalThis.forrefDeferredTimer, null);
+  assert.equal(match.view.seq, 0);
+  assert.ok(!labels().includes("Loading match…"));
+  assert.equal(match.presentation.home.abbreviation, "HOM");
+  assert.equal(match.presentation.kickoffMinutes, 0);
+  assert.equal(match.view.ok, true);
+  assert.ok(labels().includes("KICK-OFF"));
+  assert.equal(fs.directoryReadCount(), scans + 1);
+  assert.equal(fs.fileWriteCount(), writes);
+});
+
+test("a list hint never overrides new history, an archive marker, identity or mismatched bytes", () => {
+  const id = start();
+  const s = store();
+  const path = durablePath("forref_received_document_v1." + id + ".json");
+  const raw = fs.platformFile(path);
+  const fresh = s.preGame(id);
+  assert.equal(fresh.ok, true, "Sync read-back populated the bounded memo");
+  write(path, raw.replace("Oaspe", "Xaspe"));
+  assert.equal(s.preGame(id).reason, "defer");
+  assert.equal(s.load(id).ok, false);
+  write(path, raw);
+  write(durablePath(INSTALLATION_FILE), phone);
+  assert.equal(s.preGame(id).ok, false);
+  write(durablePath(INSTALLATION_FILE), watch);
+  const receipt = durablePath("forref_rehearsal_receipt_v1." + id + ".json");
+  write(receipt, "{");
+  assert.equal(s.preGame(id).reason, "archived");
+  fs.rmSync({ path: receipt });
+  assert.ok(s.perform(id, fresh, "SELECT_KICKOFF", t0, awayTeamId).ok);
+  assert.equal(s.preGame(id).reason, "defer");
+  assert.equal(s.load(id).current.kickoffTeamId, awayTeamId);
+  write(file(id, 3), "corrupt");
+  fs.rmSync({ path: file(id, 1) });
+  assert.equal(s.preGame(id).reason, "defer", "even an orphan step blocks a new game");
+  assert.equal(s.load(id).reason, "storage");
+});
+
+test("display reuses only an exact frozen prefix, then projects new steps and rejects changed bytes", () => {
+  const id = start();
+  const writer = store();
+  const reader = store();
+  const display = () => {
+    const run = reader.display(id);
+    let next = run.next();
+    while (!next.done) next = run.next(true);
+    return next.value;
+  };
+  let view = writer.perform(id, writer.load(id), "SELECT_KICKOFF", t0, homeTeamId);
+  view = writer.perform(id, view, "START_GAME", t0 + 1);
+  view = writer.perform(id, view, "GOAL", t0 + 2, homeTeamId, undefined, { shirtNumber: 5 });
+  const first = display();
+  assert.deepEqual(first, view);
+  assert.throws(() => { first.current.events[0].teamId = awayTeamId; });
+  assert.throws(() => { first.current.clock.journal[0].seq = 4; });
+  assert.equal(display().current, first.current);
+  view = writer.perform(id, view, "GOAL", t0 + 3, awayTeamId, undefined, { shirtNumber: 5 });
+  assert.deepEqual(display(), view);
+  assert.equal(first.current.away, 0);
+  const path = file(id, 2);
+  const raw = fs.platformFile(path);
+  const changed = raw.replace(String(t0 + 1), String(t0 + 2));
+  assert.notEqual(raw, changed);
+  assert.equal(raw.length, changed.length);
+  write(path, changed);
+  assert.equal(display().reason, "storage");
+  assert.equal(reader.perform(id, view, "GOAL", t0 + 4, homeTeamId, undefined, { shirtNumber: 5 }).reason, "storage");
+  assert.equal(fs.platformFile(file(id, 5)), null);
+  write(path, raw);
+  assert.deepEqual(display(), view);
+});
+
+test("the list backfills old documents and reads a small row without opening the roster", () => {
+  start();
+  const id = received("c", 30, "Brașov", "Sibiu", [player("p1", homeTeamId, "Private Player")]);
+  const name = matchIndexName(id);
+  const files = new Set([name]);
+  const original = docs.readForList(watch, id, 0, new Set());
+  const raw = fs.platformFile(durablePath(name));
+  assert.ok(raw && !raw.includes("Private Player") && !raw.includes("participants"));
+  assert.equal(readIndexRow(fs, phone, id), null);
+  const reads = [];
+  const indexed = createReceivedMatchDocuments({ ...fs, readFileSync(request) {
+    reads.push(request.path);
+    return fs.readFileSync(request);
+  } });
+  assert.deepEqual(indexed.readForList(watch, id, 0, files), original);
+  assert.deepEqual(reads, [durablePath(name)]);
+  write(durablePath(name), raw.slice(0, -5));
+  assert.deepEqual(indexed.readForList(watch, id, 0, files), original);
+  assert.equal(fs.platformFile(durablePath(name)), raw);
+  fs.rmSync({ path: durablePath("forref_received_document_v1." + id + ".json") });
+  assert.ok(!docs.ids().includes(id), "an orphan index is never a match");
+  assert.equal(store().load(id).ok, false);
+});
+
+test("a stale list row cannot enable controls and is repaired from the selected document", async (t) => {
+  const id = start();
+  const original = docs.readForList(watch, id, 0, new Set());
+  assert.ok(storeIndexRow(fs, { ...original, homeName: "Wrong team" }));
+  const [list, page] = (await loadPages()).map(spec => Object.create(spec));
+  t.after(() => { page.onDestroy(); list.onDestroy(); });
+  list.onInit();
+  list.build();
+  list.openReceived(id);
+  page.onInit(pushes.at(-1).params);
+  page.build();
+  assert.equal(page.view.reason, "stale-index");
+  assert.ok(!labels().includes("KICK-OFF"));
+  assert.deepEqual(readIndexRow(fs, watch, id), original);
+  assert.equal(store().load(id).seq, 0);
+});
+
+function journal(id, length, writer = store()) {
+  let view = writer.perform(id, writer.load(id), "SELECT_KICKOFF", t0, homeTeamId);
+  view = writer.perform(id, view, "START_GAME", t0 + 1);
+  while (view.ok && view.seq < length) {
+    view = writer.perform(id, view, "GOAL", t0 + view.seq, view.seq % 2 ? homeTeamId : awayTeamId, undefined, { shirtNumber: 5 });
+  }
+  assert.ok(view.ok);
+  return view;
+}
+
+function readScreen(reader, id) {
+  const it = reader.display(id);
+  let result = it.next();
+  while (!result.done) result = it.next(true);
+  return result.value;
+}
+
+test("26 steps use three anchored segments and a two-step tail, with full replay on writes", () => {
+  const id = start();
+  const view = journal(id, 26);
+  const reads = [];
+  const reader = store({ ...fs, readFileSync(request) {
+    if (request.path.includes("forref_rehearsal_v1")) reads.push(request.path);
+    return fs.readFileSync(request);
+  } });
+  assert.deepEqual(readScreen(reader, id), view);
+  assert.deepEqual(reads, [8, 16, 24].flatMap(n => [durablePath(segmentName(id, n)), file(id, n)])
+    .concat([file(id, 25), file(id, 26)]));
+  reads.length = 0;
+  assert.ok(reader.perform(id, view, "GOAL", t0 + 26, homeTeamId, undefined, { shirtNumber: 5 }).ok);
+  assert.deepEqual(reads.slice(0, 26), Array.from({ length: 26 }, (_, i) => file(id, i + 1)));
+  assert.equal(readScreen(reader, id).current.home, 13);
+});
+
+test("torn segment, altered segment, old journal and a failed cache write all recover from originals", () => {
+  const id = start();
+  const path = durablePath(segmentName(id, SEGMENT_SIZE));
+  const view = journal(id, SEGMENT_SIZE);
+  const raw = fs.platformFile(path);
+  const changed = raw.replace(String(t0), String(t0 + 1));
+  assert.notEqual(changed, raw);
+  for (const partial of ["", raw.slice(0, 10), raw.slice(0, -1), changed, raw + "\nextra"]) {
+    write(path, partial);
+    assert.deepEqual(readScreen(store(), id), view);
+  }
+  fs.rmSync({ path });
+  assert.deepEqual(readScreen(store(), id), view);
+  const other = received("f");
+  const failed = store({ ...fs, writeFileSync(request) {
+    if (request.path === durablePath(segmentName(other, SEGMENT_SIZE))) throw Error("full");
+    fs.writeFileSync(request);
+  } });
+  const result = journal(other, SEGMENT_SIZE, failed);
+  assert.deepEqual(readScreen(store(), other), result);
+  write(durablePath(segmentName(other, SEGMENT_SIZE)), raw);
+  assert.deepEqual(readScreen(store(), other), result, "another match's cache cannot supply events");
+});
+
+test("an anchor or sequence gap cannot be masked by a segment, even on a warm reopen", () => {
+  const id = start();
+  const view = journal(id, SEGMENT_SIZE);
+  const reader = store();
+  assert.deepEqual(readScreen(reader, id), view);
+  const anchor = file(id, SEGMENT_SIZE);
+  const raw = fs.platformFile(anchor);
+  write(anchor, raw.slice(0, -1));
+  assert.equal(readScreen(reader, id).ok, false);
+  write(anchor, raw);
+  const earlier = file(id, 3);
+  const original = fs.platformFile(earlier);
+  write(earlier, original.slice(0, -1));
+  assert.equal(reader.perform(id, view, "EMERGENCY_FINISH", null).reason, "storage");
+  assert.equal(reader.exportFinished(id), null);
+  fs.rmSync({ path: earlier });
+  assert.equal(readScreen(reader, id).ok, false);
+  for (let seq = 1; seq <= SEGMENT_SIZE; seq++) fs.rmSync({ path: file(id, seq) });
+  assert.equal(reader.preGame(id).ok, false);
+  assert.equal(readScreen(reader, id).ok, false);
+});
+
+test("Sync repairs a torn segment on an unfinished legacy copy without exporting or rewriting steps", async () => {
+  const { createWatchSync } = await import("../utils/watch_sync.js");
+  const id = start();
+  const view = journal(id, 17);
+  const a = durablePath(segmentName(id, 8));
+  const b = durablePath(segmentName(id, 16));
+  const exact = [fs.platformFile(a), fs.platformFile(b)];
+  const steps = store().load(id, true).steps;
+  fs.rmSync({ path: a });
+  write(b, "{");
+  const sessionId = "99999999-9999-4999-8999-999999999999";
+  assert.ok(createDeviceAssociation(fs).commit(watch, { sessionId, phoneInstallationId: phone, watchInstallationId: watch }));
+  const sync = createWatchSync(fs);
+  const { peer } = sync.association();
+  const requests = [];
+  const outcome = await sync.run({
+    peer, allocate: () => sessionId, isCurrent: () => true,
+    request: async ({ method, params }) => {
+      requests.push(method);
+      if (method.includes("CONFIGURATION_LIST")) return { ...params, ok: true, disposition: "prepared", matches: [] };
+      if (method.includes("TRAINING_PULL")) return { ok: true, requestId: params.requestId, plans: [], hashes: [], remaining: 0 };
+      throw Error(method);
+    },
+  });
+  assert.ok(outcome.ok);
+  assert.equal(requests.length, 2);
+  assert.deepEqual([fs.platformFile(a), fs.platformFile(b)], exact);
+  assert.deepEqual(store().load(id, true).steps, steps);
+  assert.deepEqual(readScreen(store(), id), view);
+});
+
+test("W07–09 Back cancels drafts and only the confirmed observation joins this match", async t => {
+  const id = start();
+  t.mock.method(Date, "now", () => t0);
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    tap("INCIDENT");
+    tap("Safety & Field");
+    tap("Person not identified");
+    tap("Playing surface");
+    const stale = callback("Confirm observation");
+    swipe(GESTURE_RIGHT, 4);
+    stale();
+    assert.equal(store().load(id).seq, 0);
+    tap("INCIDENT");
+    tap("Disciplinary");
+    tap("Știința");
+    tap("Skip details");
+    tap("Confirm observation");
+    const entry = store().load(id).current;
+    assert.equal(entry.events[0].observation, "DISCIPLINE");
+    assert.equal(entry.events[0].teamId, homeTeamId);
+    assert.equal(entry.events[0].period, null);
+    assert.equal(entry.clock.phase, "READY");
+    assert.equal(entry.cards.length, 0);
+    swipe(GESTURE_RIGHT);
+    assert.equal(backs.length, 1);
+  } finally { page.onDestroy(); }
+});
+
+test("W08 projects all ten phases, crosses delayed ticks and stops its timer after 15 min", async t => {
+  const { warmPhase } = await import("../utils/officiate_pregame.js");
+  const id = start();
+  const [, spec] = await loadPages();
+  let now = t0;
+  let tick;
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(globalThis, "setInterval", fn => { tick = fn; return 42; });
+  t.mock.method(globalThis, "clearInterval", () => { tick = null; });
+  for (let i = 0; i < 8; i++) {
+    const next = warmPhase((4 + i) * min);
+    assert.equal(next.name, i % 2 ? "warmRest" : "warmWork");
+    assert.equal(next.round, Math.floor(i / 2) + 1);
+  }
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    tap("WARM-UP");
+    tap("START");
+    now += 11 * min + 30000;
+    tick();
+    assert.ok(labels().includes("RECOVERY") && labels().includes("00:30"));
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("Stop"));
+    swipe(GESTURE_LEFT);
+    now += 30000;
+    tick();
+    assert.ok(labels().includes("COOLDOWN") && labels().includes("03:00"));
+    now += 3 * min;
+    tick();
+    assert.equal(tick, null);
+    assert.ok(labels().includes("Finished reported"));
+    tap("Return to Pre-Match");
+    assert.equal(store().load(id).seq, 0);
+  } finally { page.onDestroy(); }
+});
+
+test("W12.1 pressed frames, Back, numbers, substitutions, prior caution and archived review", async t => {
+  const id = start();
+  const writer = store();
+  let now = t0;
+  t.mock.method(Date, "now", () => now);
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    tap("KICK-OFF");
+    tap("Știința");
+    tap("START GAME");
+    tap("Știința");
+    const frames = liveWidgets().filter(n => n.type === "stroke");
+    const buttons = liveWidgets().filter(n => n.type === "button");
+    assert.equal(frames.length, 4);
+    for (let i = 0; i < 4; i++) {
+      buttons[i].emit("down");
+      assert.deepEqual(frames.map(n => n.visible), frames.map((_, j) => i === j));
+      buttons[i].emit("out");
+      assert.ok(frames.every(n => !n.visible));
+    }
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("1ST HALF"));
+    tap("Oaspeți");
+    tap("GOAL");
+    tap("8");
+    const cancelled = callback("✓");
+    swipe(GESTURE_RIGHT, 2);
+    cancelled();
+    assert.equal(writer.load(id).seq, 2);
+    now += 17 * min;
+    tap("Știința");
+    tap("GOAL");
+    tap("1");
+    tap("⌫");
+    tap("0");
+    tap("5");
+    tap("✓");
+    tap("Oaspeți");
+    tap("YELLOW CARD");
+    tap("5");
+    tap("✓");
+    tap("SKIP");
+    tap("Oaspeți");
+    tap("YELLOW CARD");
+    tap("5");
+    assert.ok(liveWidgets().some(n => n.props.text === "Prior caution — review" && n.visible));
+    tap("⌫");
+    assert.ok(liveWidgets().some(n => n.props.text === "Prior caution — review" && !n.visible));
+    swipe(GESTURE_RIGHT, 2);
+    tap("Știința");
+    tap("SUBS");
+    tap("Știința");
+    tap("7");
+    tap("✓");
+    tap("7");
+    tap("✓");
+    assert.ok(labels().includes("IN"));
+    tap("⌫");
+    tap("1");
+    tap("8");
+    tap("✓");
+    tap("CONFIRM");
+    tap("VIEW SUBS (1)");
+    assert.ok(labels().includes("07") && labels().includes("18"));
+    swipe(GESTURE_RIGHT);
+    tap("DONE");
+    const reread = store();
+    let state = reread.load(id);
+    assert.deepEqual(state.current.events.map(e => [e.kind, e.shirtNumber, e.incomingNumber]), [
+      ["GOAL", 5, undefined], ["CARD", 5, undefined], ["SUBSTITUTION", 7, 18],
+    ]);
+    for (const action of ["END_FIRST_HALF", "START_SECOND_HALF", "FULL_TIME", "FINISH"]) {
+      state = reread.perform(id, state, action, ++now);
+    }
+    const group = reread.exportFinished(id);
+    assert.equal(JSON.parse(group.steps[2]).shirtNumber, 5);
+    assert.equal(JSON.parse(group.steps[4]).incomingNumber, 18);
+    page.onHide();
+    page.onShow();
+    tap("MATCH EVENTS");
+    tap("Goals");
+    assert.ok(labels().includes("05") && labels().includes("17’"));
+    assert.equal(store().load(id).key, state.key);
+  } finally { page.onDestroy(); }
+});
+
+test("new goals require 1–99, legacy unnumbered goals replay without changing the saved bytes", () => {
+  const id = start();
+  const writer = store();
+  const toss = writer.perform(id, writer.load(id), "SELECT_KICKOFF", t0, homeTeamId);
+  const live = writer.perform(id, toss, "START_GAME", t0);
+  for (const shirtNumber of [undefined, null, 0, 100, -1, 1.5, "05"]) {
+    assert.equal(writer.perform(id, live, "GOAL", t0, homeTeamId, undefined, { shirtNumber }).reason, "action");
+  }
+  assert.equal(writer.perform(id, live, "SUBSTITUTION", t0, awayTeamId, undefined,
+    { shirtNumber: 14, incomingNumber: 14 }).reason, "action");
+  assert.equal(writer.perform(id, live, "PAUSE", t0, null, undefined, { shirtNumber: 9 }).reason, "action");
+  const legacy = JSON.stringify({ schema: "forref.rehearsal-step.v1", ...live.binding,
+    seq: 3, previous: live.key, action: "GOAL", at: t0, team: homeTeamId });
+  const raw = legacy.slice(0, -1) + ',"digest":"' + sha256Hex(legacy) + '"}';
+  write(file(id, 3), raw);
+  const restored = store().load(id);
+  assert.equal(restored.current.home, 1);
+  assert.equal(restored.current.events[0].shirtNumber, undefined);
+  assert.ok(writer.perform(id, restored, "GOAL", t0 + min, awayTeamId, undefined, { shirtNumber: 99 }).ok);
+  assert.equal(fs.platformFile(file(id, 3)), raw);
+  assert.equal(store().load(id).current.events[1].shirtNumber, 99);
+});
+
+test("added-time controls, pause and the safety limit show continuous digits without plus", async t => {
+  start();
+  const id = received("c", 45);
+  const writer = store();
+  const toss = writer.perform(id, writer.load(id), "SELECT_KICKOFF", t0, homeTeamId);
+  assert.ok(writer.perform(id, toss, "START_GAME", t0).ok);
+  let now = t0 + 47 * min + 18000;
+  t.mock.method(Date, "now", () => now);
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    assert.ok(labels().includes("47:18"));
+    swipe(GESTURE_RIGHT);
+    tap("PAUSE");
+    assert.ok(labels().some(text => text?.includes("47:18")));
+    assert.ok(!labels().some(text => text?.includes("+")));
+    now += min;
+    tap("RESUME");
+    swipe(GESTURE_LEFT);
+    assert.ok(labels().includes("47:18"));
+    page.onHide();
+    now = t0 + 76 * min;
+    page.onShow();
+    assert.ok(labels().some(text => text?.includes("75:00")));
+    assert.ok(!labels().some(text => text?.includes("+")));
+    assert.equal(writer.load(id).current.clock.phase, "FIRST_HALF_RUNNING");
+  } finally { page.onDestroy(); }
+});
+
+for (const round of [false, true]) {
+  test("OFFICIATE reserves room for three wide capitals and keeps kits clear " + (round ? "round" : "rect"), async t => {
+    start();
+    const id = received("c", 45, "Western Wanderers", "Away Club");
+    const assignmentHash = store().load(id).header.contentHash;
+    const home = { abbreviation: "WWW", primary: "D94879", secondary: "592889" };
+    const away = { abbreviation: "MWM", primary: "511045", secondary: "CE7690" };
+    assert.ok(storeMatchPresentation(fs, id, assignmentHash, { matchId: id, assignmentHash, home, away }));
+    const [, spec] = await loadPages();
+    const before = globalThis.testDeviceInfo;
+    const width = round ? 480 : 390;
+    globalThis.testDeviceInfo = { width, height: round ? 480 : 450, screenShape: round ? 1 : 0 };
+    const page = { ...spec };
+    const label = text => liveWidgets().find(n => n.props.text === text)?.props;
+    const check = () => {
+      for (const [index, kit] of [home, away].entries()) {
+        const node = label(kit.abbreviation);
+        assert.ok(node, kit.abbreviation);
+        // Three Inter Medium W glyphs advance 3.01 em, before rounding.
+        const half = 1.51 * node.text_size;
+        assert.ok(node.w >= 2 * half + 8, "width must include native text padding");
+        const center = node.x + node.w / 2;
+        const stripe = liveWidgets().find(n => n.props.color === parseInt(kit.primary, 16)).props;
+        assert.ok(index ? stripe.x > center + half : stripe.x + stripe.w < center - half);
+        assert.ok(index ? node.x > width / 2 : node.x + node.w < width / 2);
+      }
+    };
+    t.mock.method(Date, "now", () => t0);
+    try {
+      page.onInit(JSON.stringify({ matchId: id }));
+      page.build();
+      const names = label("WWW vs MWM");
+      assert.ok(names.w >= names.text_size * 7.8);
+      tap("KICK-OFF");
+      check();
+      tap("MWM");
+      check();
+      tap("START GAME");
+      check();
+      swipe(GESTURE_LEFT);
+      check();
+      swipe(GESTURE_RIGHT);
+      tap("WWW");
+      tap("GOAL");
+      assert.ok(label("WWW").w >= 90);
+      swipe(GESTURE_RIGHT, 2);
+      tap("MWM");
+      tap("SUBS");
+      check();
+      tap("MWM");
+      assert.ok(label("MWM").w >= 90);
+      assert.equal(store().load(id).seq, 2);
+    } finally {
+      page.onDestroy();
+      globalThis.testDeviceInfo = before;
+    }
+  });
+}
+
+test("missing kit abbreviation keeps the list initials after match selection", async () => {
+  start();
+  const id = received("b", 45, "Știința Târgu Mureș", "Real Madrid");
+  const assignmentHash = store().load(id).header.contentHash;
+  assert.ok(storeMatchPresentation(fs, id, assignmentHash, {
+    matchId: id, assignmentHash, home: { abbreviation: "  " }, away: { abbreviation: "RMA" },
+  }));
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  try {
+    page.onInit(JSON.stringify({ matchId: id }));
+    page.build();
+    assert.ok(labels().includes("ȘTM vs RMA"));
+    tap("KICK-OFF");
+    assert.ok(labels().includes("ȘTM") && labels().includes("RMA"));
+    tap("ȘTM");
+    assert.ok(labels().includes("Kick-off · ȘTM"));
+  } finally { page.onDestroy(); }
+});
+
+function throughRegulation(id, duration = 45) {
+  const writer = store();
+  let view = writer.load(id);
+  const act = (action, minutes, team, details) => {
+    view = writer.perform(id, view, action, t0 + minutes * min, team, undefined, details);
+    assert.ok(view.ok, action);
+  };
+  act("SELECT_KICKOFF", 0, homeTeamId);
+  act("START_GAME", 0);
+  act("GOAL", 3, homeTeamId, { shirtNumber: 8 });
+  act("END_FIRST_HALF", duration + 2);
+  act("START_SECOND_HALF", duration + 17);
+  act("FULL_TIME", 2 * duration + 20);
+  return view;
+}
+
+test("only 2 × 45 offers extra time, regardless of score, and only before Finish", async t => {
+  start();
+  const [, spec] = await loadPages();
+  const now = t0 + 150 * min;
+  t.mock.method(Date, "now", () => now);
+  for (const [digit, minutes] of [["c", 30], ["d", 35], ["e", 45], ["f", 50]]) {
+    const id = received(digit, minutes);
+    const view = throughRegulation(id, minutes);
+    const page = { ...spec };
+    page.onInit(JSON.stringify({ matchId: id }));
+    page.build();
+    try {
+      assert.equal(labels().includes("EXTRA TIME"), minutes === 45);
+      assert.equal(store().perform(id, view, "START_EXTRA_TIME", now).ok, minutes === 45);
+      assert.ok(!rehearsalActions(view.current, now, 252).includes("START_EXTRA_TIME"));
+    } finally { page.onDestroy(); }
+  }
+});
+
+test("extra time keeps UTC anchors, the four event periods, stoppage and final review across sleep", async t => {
+  start();
+  const id = received("c", 45);
+  const state = throughRegulation(id);
+  const before = fs.platformFile(file(id, state.seq));
+  let now = t0 + 114 * min;
+  const startExtra = now;
+  const [, spec] = await loadPages();
+  t.mock.method(Date, "now", () => now);
+  let tick;
+  t.mock.method(globalThis, "setInterval", (callback, ms) => {
+    if (ms === 500) tick = callback;
+    return ms;
+  });
+  t.mock.method(globalThis, "clearInterval", ms => { if (ms === 500) tick = null; });
+  const page = { ...spec };
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  const reopen = () => { page.onHide(); page.onShow(); };
+  try {
+    assert.ok(labels().includes("2ND HALF ENDED"));
+    const begin = callback("EXTRA TIME");
+    begin();
+    begin();
+    assert.equal(store().load(id).seq, state.seq + 1);
+    assert.ok(labels().includes("90:00") && labels().includes("EXTRA TIME · 1ST HALF"));
+    swipe(GESTURE_RIGHT);
+    tap("PAUSE");
+    now += 2 * min;
+    tap("RESUME");
+    swipe(GESTURE_LEFT);
+    now += 10 * min;
+    reopen();
+    assert.ok(labels().includes("100:00"));
+    tap("Oaspeți");
+    tap("GOAL");
+    tap("7");
+    tap("✓");
+    now += 5 * min;
+    tick();
+    assert.ok(labels().includes("105:00"));
+    now += 18000;
+    tick();
+    assert.ok(labels().includes("105:18"));
+    assert.ok(!labels().some(text => text?.includes("+")));
+    swipe(GESTURE_RIGHT);
+    tap("END ET 1");
+    tap("END ET 1");
+    assert.ok(labels().includes("EXTRA TIME BREAK") && labels().includes("00:00"));
+    const whistle = now;
+    now += 1700;
+    tick();
+    assert.ok(labels().includes("00:01"));
+    tap("MATCH EVENTS");
+    tap("Goals");
+    assert.ok(labels().includes("07") && labels().includes("100’"));
+    now += 2 * min;
+    swipe(GESTURE_RIGHT, 2);
+    assert.ok(labels().includes("02:01"));
+    now = whistle + 16 * min + 9000;
+    reopen();
+    assert.ok(labels().includes("16:09"));
+    tap("START 2ND HALF");
+    assert.ok(labels().includes("105:00") && labels().includes("EXTRA TIME · 2ND HALF"));
+    now += min;
+    tap("Știința");
+    tap("YELLOW CARD");
+    tap("8");
+    tap("✓");
+    tap("SKIP");
+    swipe(GESTURE_LEFT);
+    assert.ok(labels().includes("CAUTIONS") && labels().includes("106’"));
+    swipe(GESTURE_RIGHT, 2);
+    tap("SUSPEND");
+    tap("SUSPEND");
+    now += min;
+    tap("RESUME GAME");
+    swipe(GESTURE_LEFT);
+    now += 14 * min;
+    reopen();
+    assert.ok(labels().includes("120:00"));
+    now += 43000;
+    tick();
+    assert.ok(labels().includes("120:43"));
+    swipe(GESTURE_RIGHT);
+    tap("END ET 2");
+    tap("END ET 2");
+    reopen();
+    assert.ok(labels().includes("120 MIN ENDED") && labels().includes("PENALTY KICKS"));
+    assert.ok(!labels().includes("EXTRA TIME"));
+    const final = store().load(id);
+    assert.equal(final.current.finished, false);
+    assert.equal(store().perform(id, final, "START_EXTRA_TIME", now).reason, "action");
+    assert.equal(store().exportFinished(id), null);
+    tap("FULL TIME");
+    swipe(GESTURE_RIGHT);
+    tap("FULL TIME");
+    tap("FULL TIME");
+    reopen();
+    assert.ok(labels().includes("1–1") && labels().includes("SYNC MATCH"));
+    tap("MATCH EVENTS");
+    tap("Disciplinary sanctions");
+    assert.ok(labels().includes("106’"));
+    const completed = store().load(id);
+    assert.deepEqual(completed.current.events.map(e => [e.period, e.time, e.shirtNumber]),
+      [[1, "03:00", 8], [3, "100:00", 7], [4, "106:00", 8]]);
+    const steps = store().exportFinished(id).steps.map(raw => JSON.parse(raw));
+    assert.deepEqual(steps.filter(s => s.action === "START_EXTRA_TIME").map(s => s.at), [startExtra]);
+    assert.equal(steps.at(-1).action, "FINISH");
+    assert.equal(fs.platformFile(file(id, state.seq)), before);
+  } finally { page.onDestroy(); }
+});
+
+test("extra period boundaries have independent alerts and enforce the 15 + 30 minute guard", async t => {
+  start();
+  const id = received("c", 45);
+  const s = store();
+  const ended = throughRegulation(id);
+  const at = ended.current.at;
+  const first = s.perform(id, ended, "START_EXTRA_TIME", at);
+  assert.equal(rehearsalFace(first.current, at - 1), null);
+  assert.equal(rehearsalClockStage(first.current, at + 15 * min), "added");
+  assert.equal(rehearsalFace(first.current, at + 16 * min), "105 + 01:00");
+  assert.equal(rehearsalClockStage(first.current, at + 45 * min), "limit");
+  assert.equal(s.perform(id, first, "END_FIRST_HALF_AT_LIMIT", at + 44 * min).reason, "action");
+  const pause = s.perform(id, first, "END_FIRST_HALF_AT_LIMIT", at + 48 * min);
+  assert.equal(rehearsalBreakFace(pause.current, at + 48 * min), "00:00");
+  const second = s.perform(id, pause, "START_SECOND_HALF", at + 50 * min);
+  assert.equal(rehearsalFace(second.current, at + 50 * min), "105:00");
+  assert.equal(rehearsalFace(second.current, at + 66 * min), "120 + 01:00");
+  const end = s.perform(id, second, "FULL_TIME_AT_LIMIT", at + 96 * min);
+  assert.equal(rehearsalFace(end.current, at + 98 * min), "120 + 30:00");
+  const [, spec] = await loadPages();
+  const page = { ...spec, timeAlerts: new Set(["1:added", "2:added"]) };
+  globalThis.forrefHapticModes = [];
+  t.after(() => delete globalThis.forrefHapticModes);
+  for (let i = 0; i < 2; i++) {
+    page.updatePeriodAlert(first.current, at + 15 * min, true);
+    page.updatePeriodAlert(second.current, at + 65 * min, true);
+  }
+  assert.deepEqual(globalThis.forrefHapticModes, [3, 3]);
+});
+
+test("right swipe unwinds OFFICIATE one screen at a time without confirming or undoing play", async t => {
+  const id = start();
+  const [listSpec, spec] = await loadPages();
+  const list = { ...listSpec };
+  list.onInit();
+  list.build();
+  swipe(GESTURE_RIGHT);
+  assert.equal(backs.length, 1);
+  list.onDestroy();
+  const page = { ...spec };
+  t.mock.method(Date, "now", () => t0);
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    tap("WARM-UP");
+    tap("Intervals");
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("START") && !page.warm.details);
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("KICK-OFF"));
+    assert.equal(emitGesture(GESTURE_LEFT), false);
+    assert.equal(backs.length, 1);
+    tap("KICK-OFF");
+    tap("Știința");
+    tap("START GAME");
+    swipe(GESTURE_LEFT);
+    tap("Știința");
+    tap("GOAL");
+    tap("6");
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.event.kind, undefined);
+    tap("YELLOW CARD");
+    tap("6");
+    swipe(GESTURE_LEFT);
+    tap("TEAM OFFICIAL · NOT LISTED");
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("TEAM OFFICIAL · NOT LISTED"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.event.digits, "6");
+    swipe(GESTURE_RIGHT);
+    tap("SUBS");
+    tap("Oaspeți");
+    tap("7");
+    tap("✓");
+    tap("8");
+    tap("✓");
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("IN"));
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("OUT"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.event.mode, "summary");
+    swipe(GESTURE_RIGHT);
+    assert.equal(page.event.team, homeTeamId);
+    swipe(GESTURE_RIGHT);
+    assert.ok(labels().includes("CAUTIONS"));
+    assert.equal(store().load(id).seq, 2);
+    assert.equal(backs.length, 1);
+  } finally { page.onDestroy(); }
+});
+
+test("one strong tap follows each recorded event, never a draft, double tap, failed write or replay", async t => {
+  const id = start();
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  t.mock.method(Date, "now", () => t0);
+  const modes = globalThis.forrefHapticModes = [];
+  const persisted = [];
+  const startMotor = Vibrator.prototype.start;
+  t.mock.method(Vibrator.prototype, "start", function (...args) {
+    persisted.push(store().load(id).current.events.length);
+    return startMotor.apply(this, args);
+  });
+  t.after(() => { page.onDestroy(); delete globalThis.forrefHapticModes; fs.setWriteFailure(null); });
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  tap("INCIDENT");
+  tap("Disciplinary");
+  tap("Știința");
+  tap("Skip details");
+  assert.deepEqual(modes, []);
+  tap("Confirm observation");
+  tap("KICK-OFF");
+  tap("Știința");
+  tap("START GAME");
+  tap("Știința");
+  tap("GOAL");
+  tap("✓");
+  tap("8");
+  fs.setWriteFailure(file(id, 4));
+  tap("✓");
+  fs.setWriteFailure(null);
+  assert.deepEqual(modes, [VIBRATOR_SCENE_SHORT_STRONG]);
+  assert.equal(store().load(id).current.home, 0);
+  tap("Știința");
+  tap("GOAL");
+  tap("8");
+  const save = callback("✓");
+  save();
+  save();
+  tap("Oaspeți");
+  tap("YELLOW CARD");
+  tap("6");
+  tap("✓");
+  tap("SKIP");
+  tap("Știința");
+  tap("RED CARD");
+  swipe(GESTURE_LEFT);
+  tap("TEAM OFFICIAL · NOT LISTED");
+  tap("SKIP");
+  tap("Știința");
+  tap("SUBS");
+  tap("Oaspeți");
+  tap("6");
+  tap("✓");
+  tap("9");
+  tap("✓");
+  assert.equal(modes.length, 4);
+  tap("CONFIRM");
+  page.onHide();
+  page.onShow();
+  assert.deepEqual(persisted, [1, 2, 3, 4, 5]);
+  assert.deepEqual(modes, Array(5).fill(VIBRATOR_SCENE_SHORT_STRONG));
+});
+
+test("event haptic falls back only on rejection and motor failure cannot block a goal", async t => {
+  const id = start();
+  const [, spec] = await loadPages();
+  const page = { ...spec };
+  const attempts = [];
+  t.mock.method(Vibrator.prototype, "start", function (options) {
+    attempts.push(options);
+    if (!options) return false;
+    throw new Error("motor unavailable");
+  });
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  try {
+    tap("KICK-OFF");
+    tap("Știința");
+    tap("START GAME");
+    tap("Știința");
+    tap("GOAL");
+    tap("8");
+    tap("✓");
+    assert.deepEqual(attempts, [undefined, { mode: VIBRATOR_SCENE_SHORT_STRONG }]);
+    assert.equal(store().load(id).current.home, 1);
+    assert.ok(labels().includes("1ST HALF"));
+  } finally { page.onDestroy(); }
 });

@@ -162,9 +162,6 @@ void main() {
     final store = TrainingStore(root);
     final plan = store.savePlan(acceptancePlan())!;
     expect(store.watchState(_planId), 'local');
-    expect(store.offer(_planId), 'offered');
-    expect(store.offeredPlans(), hasLength(1));
-
     final pair = _Pair(
       const VerifiedWatchAssociation(
         associationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
@@ -172,6 +169,9 @@ void main() {
         watchInstallationId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       ),
     );
+    final target = (association: pair.current!.associationId, installation: pair.current!.watchInstallationId);
+    expect(store.offer(_planId, target: target), 'offered');
+    expect(store.offeredPlans(target: target), hasLength(1));
     final exchange = TrainingExchange(store: store, pairing: pair);
     final scope = {
       'protocolVersion': 1,
@@ -182,6 +182,7 @@ void main() {
     };
     final pulled = exchange.handle({...scope, 'operation': 'training.plan.pull'});
     expect(pulled['ok'], isTrue);
+    expect(pulled['requestId'], scope['requestId']);
     final wired = (pulled['plans'] as List).single as Map;
     expect(wired.containsKey('instruction'), isFalse);
     expect((pulled['hashes'] as List).single, trainingHash(plan));
@@ -195,14 +196,26 @@ void main() {
       'planHash': trainingHash(plan),
     });
     expect(stored['ok'], isTrue);
+    expect(stored['requestId'], scope['requestId']);
+    expect(stored['planHash'], trainingHash(plan));
     expect(store.watchState(_planId), 'stored');
-    expect(store.offeredPlans(), isEmpty);
+    expect(store.offeredPlans(target: target), isEmpty);
 
     final session = startTraining(plan, _executionA, _t0)!;
     final ended = endTraining(session, _t0 + 30 * 60 * 1000, 'completed')!;
     final other = startTraining(plan, _executionB, _t0 + 100)!;
     final otherEnded = endTraining(other, _t0 + 100 + 14 * 60 * 1000, 'ended-early')!;
+    ended['pulseV1'] = '003a12v6!000001fp7d';
+    ended['pulsePartial'] = false;
+    expect(validRecordedTraining({...ended, 'pulseV1': '12?'}), isFalse);
+    expect(validRecordedTraining({...ended, 'pulseV1': '!zzzzzzzzzz'}), isFalse);
     final received = exchange.handle({...scope, 'operation': 'training.result.push', 'execution': ended});
+    final pulse = store.readExecutions().single['pulseV1'] as String;
+    expect(trainingPulseChanges(pulse).toList(), [
+      (elapsedMs: 0, bpm: 148),
+      (elapsedMs: 250, bpm: 150),
+      (elapsedMs: 12250, bpm: 151),
+    ]);
     expect(received['disposition'], 'received');
     expect(received['synced'], isTrue);
     expect(received['planName'], 'Interval');
@@ -238,7 +251,7 @@ void main() {
 
     File('${root.path}/forref_training_plans_v1.json').writeAsStringSync('{');
     expect(store.readPlans(), isEmpty);
-    expect(store.readExecutions(), hasLength(2));
+    expect(store.readExecutions, throwsFormatException);
     expect(projectTraining(const {}, _t0)['uncertain'], isTrue);
 
     final gateway = WatchTransportGateway(port: 0);

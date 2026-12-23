@@ -1,13 +1,15 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
+import { align } from "@zos/ui";
 import { push } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
-import { bindBack, clear, gradientRule, logDevice, stack } from "../../../utils/chrome";
-import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
+import { bindBack, clear, logDevice, paintBase } from "../../../utils/chrome";
+import { isTemporaryLinkFailure, nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { forgetMatchList } from "../../../utils/match_list_view";
-import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_bridge";
+import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
 import { afterPaint } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
-import { ACCENT, DIVIDER, TEXT_WARNING } from "../../../utils/theme";
+import { SYNC_SEPARATOR, medium, semibold, watchSurface } from "../../../utils/watch_surface";
+import { TEXT_SECONDARY, TEXT_WARNING } from "../../../utils/theme";
 import { createWatchSync, sameSyncPeer } from "../../../utils/watch_sync";
 
 const sync = createWatchSync({ readFileSync, readdirSync, statSync, writeFileSync });
@@ -31,30 +33,60 @@ Page({
   },
   paint() {
     clear();
-    const rows = [];
-    if (this.notice) rows.push({ label: t(this.notice), fitText: true,
-      color: this.notice === "syncDone" ? undefined : TEXT_WARNING });
+    const m = this.metrics;
+    paintBase(m);
+    const { round, lane, line, divider, target } = watchSurface(m);
+    line(lane(84, 40, 320), t("syncTitle"), 34, { font: semibold });
+    if (this.job) {
+      line(lane(round ? 250 : 242, 46), t(this.notice), 34, { font: medium });
+      line(lane(round ? 289 : 281, 32), this.job.phase || t("syncWait"), round ? 22 : 21, { color: TEXT_SECONDARY });
+      return;
+    }
+    const w = round ? 320 : 342;
+    let y = round ? 114 : 108;
+    const hint = this.result?.matches.reportPending ? "documentReportPending" :
+      this.result && isTemporaryLinkFailure(this.result.reason) ? "syncOpenPhone" :
+      this.result?.reason?.startsWith("association") ? "syncPair" : "";
+    if (this.notice) {
+      const h = hint ? 32 : this.result ? 44 : 74;
+      line(lane(y + h / 2, h, w), t(this.notice), this.result ? 26 : 28, { font: medium });
+      y += h;
+    } else {
+      y += 47;
+    }
     if (this.result) {
       const { matches, training } = this.result;
-      const line = (kind, incoming, outgoing) => t(kind) + " · " +
-        t("syncIncoming") + " " + incoming + " · " + t("syncOutgoing") + " " + outgoing;
-      rows.push({ label: line("syncMatches", matches.stored, matches.returned), fitText: true, color: matches.ok ? undefined : TEXT_WARNING });
-      rows.push({ label: line("syncTraining", training.stored, training.sessions.filter((item) => item.confirmed).length),
-        fitText: true, color: training.ok ? undefined : TEXT_WARNING });
+      const summary = (kind, ok, incoming, outgoing) => {
+        line(lane(y + 12, 24), t(kind), 21, { font: medium, color: ok ? undefined : TEXT_WARNING });
+        line(lane(y + 34, 20), t("syncIncoming") + " " + incoming, 17, { color: TEXT_SECONDARY });
+        line(lane(y + 54, 20), t("syncOutgoing") + " " + outgoing, 17, { color: TEXT_SECONDARY });
+        y += 66;
+      };
+      summary("syncMatches", matches.ok, matches.stored, matches.returned);
+      summary("syncTraining", training.ok, training.stored, training.sessions.filter(item => item.confirmed).length);
+      if (hint) {
+        line(lane(y + 11, 22, w), t(hint), 17, { color: TEXT_WARNING });
+        y += 22;
+      }
     }
-    if (!this.job) {
-      rows.push({ label: t("syncStart"), name: "sync-start", fill: "primary", action: () => this.start() });
-      rows.push({ label: t("syncOpenTools"), name: "sync-tools", action: () => push({ url: "page/gt/provision/index.page" }) });
-    }
-    stack(this.metrics, t("syncTitle"), rows);
-    const w = Math.floor(this.metrics.width / 2);
-    gradientRule({ x: Math.floor((this.metrics.width - w) / 2), y: this.metrics.round ? 63 : 102, w, h: 1 }, ACCENT, DIVIDER);
+    const command = (key, action) => {
+      const h = this.result ? 56 : 80;
+      const row = lane(y + h / 2, h, round && y > 340 ? 296 : w);
+      const label = line({ ...row, x: row.x + 4, w: row.w - (round ? 8 : 36) }, t(key), round ? 36 : 34,
+        { font: medium, align: round ? align.CENTER_H : align.LEFT });
+      if (!round) line({ x: row.x + w - 18, y, w: 18, h }, "›", 26, { font: medium, color: TEXT_SECONDARY });
+      target(row, label, action);
+      y += h;
+    };
+    command("syncStart", () => this.start());
+    divider(round ? 80 : 24, y - 1, w, SYNC_SEPARATOR);
+    command("syncOpenTools", () => push({ url: "page/gt/provision/index.page" }));
   },
   start() {
     if (this.job) return;
+    this.result = null;
     const app = typeof getApp === "function" ? getApp() : null;
     if (!app) { this.notice = "syncIncomplete"; this.paint(); return; }
-    this.result = null;
     const job = this.job = { app, visit: nextLinkVisit(app) };
     this.notice = "syncRunning";
     this.paint();
@@ -69,6 +101,12 @@ Page({
       if (peer && isCurrent()) {
         result = await sync.run({
           peer, isCurrent, allocate: newProvisionRequestId,
+          progress: (phase, index, total) => {
+            if (!isCurrent()) return;
+            job.phase = t(phase) + (total ? " · " + index + "/" + total : "");
+            this.paint();
+            return new Promise((resume) => afterPaint(resume));
+          },
           request: (message) => requestWithLinkRecovery({
             app, plugin: appPlugin, visit, message, timeout: PROVISION_PAGE_TIMEOUT_MS,
             isCurrent: () => isCurrent() && sameSyncPeer(sync.association().peer, peer),
@@ -76,7 +114,8 @@ Page({
         });
       }
     } catch { /* Report the unresolved exchange. */ }
-    if (!isCurrent()) return;
+    if (this.job !== job) return;
+    if (!isCurrent()) result = null;
     forgetMatchList();
     this.stop();
     this.result = result;

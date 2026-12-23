@@ -3,6 +3,7 @@ import { refusalCode, validVisualId } from "./visual_pair_wire.js";
 
 export const CONFIGURATION_LIST = "WATCH_TRANSPORT_CONFIGURATION_LIST_V1";
 export const CONFIGURATION_FETCH = "WATCH_TRANSPORT_CONFIGURATION_FETCH_V1";
+export const CONFIGURATION_STORED = "WATCH_TRANSPORT_CONFIGURATION_STORED_V1";
 export const MAX_DOCUMENT_BYTES = 16384;
 export const MAX_CONFIGURATION_OFFERS = 3;
 
@@ -16,16 +17,22 @@ function exactKeys(value, keys) {
 }
 
 export function isControlledConfiguration(method) {
-  return method === CONFIGURATION_LIST || method === CONFIGURATION_FETCH;
+  return method === CONFIGURATION_LIST || method === CONFIGURATION_FETCH || method === CONFIGURATION_STORED;
+}
+
+function validHash(hash) {
+  return typeof hash === "string" && hash.length === 64 && /^[0-9a-f]{64}$/.test(hash);
 }
 
 export function configurationGatewayPacket(method, params) {
   if (!isControlledConfiguration(method)) return null;
-  const fetch = method === CONFIGURATION_FETCH;
-  const keys = fetch ? [...BINDINGS, "matchId"] : BINDINGS;
-  if (!exactKeys(params, keys) || !keys.every((key) => validVisualId(params[key])) ||
+  const stored = method === CONFIGURATION_STORED;
+  const ids = method === CONFIGURATION_LIST ? BINDINGS : [...BINDINGS, "matchId"];
+  if (!exactKeys(params, stored ? [...ids, "documentHash"] : ids) ||
+      !ids.every((key) => validVisualId(params[key])) || (stored && !validHash(params.documentHash)) ||
       params.phoneInstallationId === params.watchInstallationId) return null;
-  return { protocolVersion: 1, operation: fetch ? "configuration.fetch" : "configuration.list", ...params };
+  const operation = stored ? "configuration.stored" : method === CONFIGURATION_FETCH ? "configuration.fetch" : "configuration.list";
+  return { protocolVersion: 1, operation, ...params };
 }
 
 export function configurationRefusal(reason) {
@@ -49,13 +56,18 @@ export function readConfigurationReply(method, params, body) {
   if (exactKeys(body, ["ok", "disposition", "reason"]) && body.ok === false &&
       body.disposition === "refused" && refusalCode(body.reason, "")) return body;
   if (!isControlledConfiguration(method)) return null;
+  if (method === CONFIGURATION_STORED) {
+    const fields = [...BINDINGS, "matchId", "documentHash"];
+    return exactKeys(body, ["ok", "disposition", ...fields]) && body.ok === true &&
+      body.disposition === "stored" && fields.every((key) => body[key] === params[key]) ? body : null;
+  }
   const fetch = method === CONFIGURATION_FETCH;
   const keys = ["ok", "disposition", ...BINDINGS, ...(fetch ? ["matchId", "documentHash", "canonical"] : ["matches"])];
+  if (fetch && body?.matchPresentation !== undefined) keys.push("matchPresentation");
   if (!exactKeys(body, keys) || body.ok !== true || body.disposition !== "prepared" ||
       !BINDINGS.every((key) => body[key] === params[key])) return null;
   if (fetch) {
-    if (body.matchId !== params.matchId || typeof body.documentHash !== "string" ||
-        body.documentHash.length !== 64 || !/^[0-9a-f]{64}$/.test(body.documentHash) ||
+    if (body.matchId !== params.matchId || !validHash(body.documentHash) ||
         typeof body.canonical !== "string" || !body.canonical.length ||
         body.canonical.length > MAX_DOCUMENT_BYTES || utf8Bytes(body.canonical).length > MAX_DOCUMENT_BYTES) return null;
   } else {

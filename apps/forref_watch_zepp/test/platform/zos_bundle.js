@@ -23,11 +23,19 @@ export function resetWidgets() {
 }
 
 export function liveWidgets() {
-  return live.slice();
+  const hidden = new Set();
+  for (const node of live) {
+    if (node.type === "group" && node.visible === false) {
+      hidden.add(node);
+      for (const child of node.children) hidden.add(child);
+    }
+  }
+  return live.filter(node => !hidden.has(node));
 }
 
 export function createTimer(delay, repeat, callback) {
   globalThis.forrefTimerCalls = (globalThis.forrefTimerCalls || 0) + 1;
+  if (globalThis.forrefTimerUnavailable) throw new Error("No native timer");
   if (globalThis.forrefDeferTimers === true) {
     globalThis.forrefDeferredTimer = callback;
     return 7;
@@ -36,11 +44,25 @@ export function createTimer(delay, repeat, callback) {
   return 1;
 }
 
+export function createSysTimer(periodic, delay, callback) {
+  return globalThis.forrefSysTimer?.(periodic, delay, callback);
+}
+export function exit() { globalThis.forrefServiceExit?.(); }
 export function stopTimer() {}
+export function set(option) { return globalThis.forrefAlarm?.set(option) ?? 0; }
+export function cancel(id) { return globalThis.forrefAlarm?.cancel(id) ?? 0; }
+
+export function getAllAppServices() { return []; }
+export function queryPermission() { return [1]; }
+export function requestPermission() { return 1; }
+export function start() { return 5; }
+export function stop() { return 5; }
 
 export class Vibrator {
   setMode(mode) { this.mode = mode; }
-  start() {
+  getType() { return globalThis.forrefVibratorTypes; }
+  start(pattern) {
+    if (Array.isArray(pattern)) globalThis.forrefVibrationPatterns?.push(pattern);
     globalThis.forrefVibrations = (globalThis.forrefVibrations || 0) + 1;
     globalThis.forrefHapticModes?.push(this.mode);
   }
@@ -53,12 +75,33 @@ export const VIBRATOR_SCENE_NOTIFICATION = 3;
 export const VIBRATOR_SCENE_DURATION = 4;
 
 export function createWidget(type, props) {
+  if (globalThis.forrefRejectWidget?.(type, props)) throw new Error("Native widget unavailable");
+  const listeners = new Map();
   const node = {
+    addEventListener(type, handler) { listeners.set(type, handler); },
+    emit(type) {
+      // Model Zepp's built-in BUTTON paint independently from click_func.
+      if (this.type === "button" && this.props.press_color != null) {
+        if (type === event.CLICK_DOWN) this.pressed = true;
+        if (type === event.CLICK_UP || type === event.MOVE_OUT) delete this.pressed;
+      }
+      listeners.get(type)?.();
+    },
     type: type,
     props: props,
     children: [],
-    setProperty() {
+    setProperty(property, value) {
+      if (property === prop.VISIBLE) this.visible = value;
+      if (property === prop.MORE) Object.assign(this.props, value);
+      if (prop.SRC && property === prop.SRC) this.props.src = value;
+      if (property === prop.TEXT) this.props.text = value;
+      if (property === prop.COLOR) this.props.color = value;
       return true;
+    },
+    createWidget(kind, properties) {
+      const child = createWidget(kind, properties);
+      this.children.push(child);
+      return child;
     },
   };
   live.push(node);
@@ -93,18 +136,21 @@ export function deleteWidget(node) {
 }
 
 export const widget = {
+  GROUP: "group",
   FILL_RECT: "fill",
   TEXT: "text",
   BUTTON: "button",
   SCROLL_LIST: "scroll-list",
+  VIEW_CONTAINER: "view-container",
   STROKE_RECT: "stroke",
   ARC: "arc",
   IMG: "image",
 };
 
-export const align = { CENTER_H: "center-h", CENTER_V: "center-v" };
-export const text_style = { WRAP: "wrap" };
-export const prop = { TEXT: "text" };
+export const align = { LEFT: "left", RIGHT: "right", CENTER_H: "center-h", CENTER_V: "center-v" };
+export const text_style = { WRAP: "wrap", ELLIPSIS: "ellipsis" };
+export const prop = { VISIBLE: "visible", TEXT: "text", COLOR: "color", MORE: "more" };
+export const event = { CLICK_DOWN: "down", CLICK_UP: "up", MOVE_OUT: "out" };
 
 export const SCREEN_SHAPE_ROUND = 1;
 export const KEY_BACK = 1;
@@ -158,7 +204,7 @@ export function getLanguage() {
 }
 
 export function getSettings() {
-  return { screen: { status: 1 } };
+  return { screen: { status: globalThis.forrefScreenStatus ?? 1 } };
 }
 
 export class Geolocation {
@@ -185,8 +231,9 @@ export class HeartRate {
 
 export class Time {
   getTime() {
-    return 1700000000;
+    return globalThis.forrefDeviceNow ? globalThis.forrefDeviceNow() : 1700000000;
   }
+  onPhoneTimeSetting(callback) { globalThis.forrefPhoneTimeCallback = callback; }
 }
 
 export class LocalStorage {

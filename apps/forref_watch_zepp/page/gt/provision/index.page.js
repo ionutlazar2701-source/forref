@@ -1,3 +1,5 @@
+import { GESTURE_LEFT, KEY_BACK, KEY_EVENT_CLICK, onGesture, onKey } from "@zos/interaction";
+import { settingsWindow, SETTINGS_ORIGIN } from "../../../utils/settings_surface";
 import { getDeviceInfo } from "@zos/device";
 import { closeSync, openSync, O_APPEND, O_CREAT, O_RDWR, O_WRONLY, readFileSync, readdirSync, rmSync, statSync, writeFileSync, writeSync } from "@zos/fs";
 import { back, push } from "@zos/router";
@@ -184,7 +186,9 @@ function watchAssociation(watchId) {
 }
 
 Page({
-  onInit() {
+  onInit(params) {
+    this._settings = params === SETTINGS_ORIGIN;
+    this._returnToParent = null;
     this._view = { ok: false, id: "", reason: "", status: "" };
     this._busy = false;
     this._closed = false;
@@ -204,6 +208,7 @@ Page({
   },
   onDestroy() {
     this._closed = true;
+    this._returnToParent = null;
     this._documentClient.invalidate();
     this._documents = null;
     this._pairing = null;
@@ -225,7 +230,22 @@ Page({
       console.log("FORREF_WITNESS kind=absent class=unavailable len=0");
     }
     try {
-      bindBack(false);
+      if (this._settings) {
+        const leave = () => {
+          if (this._closed || !this._returnToParent) return false;
+          this._returnToParent();
+          return true;
+        };
+        onKey({ callback: (key, event) => {
+          if (key !== KEY_BACK || event !== KEY_EVENT_CLICK) return false;
+          if (!leave()) back();
+          return true;
+        } });
+        // On Bip 6 the native swipe-left goes back. At root let the OS pop.
+        onGesture({ callback: event => event === GESTURE_LEFT && leave() });
+      } else {
+        bindBack(false);
+      }
     } catch (err) {
       console.log("FORREF_PROVISION tx=recover reason=back detail=" + detail(err));
     }
@@ -273,6 +293,7 @@ Page({
   paint() {
     const m = logDevice("provision");
     clear();
+    this._returnToParent = null;
     if (this._documents) {
       this.paintConfiguration(m);
       return;
@@ -300,50 +321,62 @@ Page({
         " lineW=" +
         card.line.w,
     );
-    textAt(card.title.x, card.title.y, card.title.w, card.title.h, t("provision"), Math.round(m.width * 0.045), ACCENT);
+    // Keep a single source for the identity, diagnostics and available actions.
+    // Sync still uses the installation card at its original positions.
+    const rows = this._settings ? [] : null;
+    const line = (box, label, size, color, kind) => {
+      if (rows) rows.push({ label, kind });
+      else textAt(box.x, box.y, box.w, box.h, label, size, color);
+    };
+    if (!rows) textAt(card.title.x, card.title.y, card.title.w, card.title.h, t("provision"), Math.round(m.width * 0.045), ACCENT);
     if (view.ok && view.status === "config-verified") {
       const minutes = view.minutes || 0;
-      textAt(card.line.x, card.line.y, card.line.w, card.line.h, view.summaryHome || "", 22, TEXT_PRIMARY);
-      textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, view.summaryAway || "", 22, TEXT_PRIMARY);
-      textAt(card.status.x, card.status.y, card.status.w, card.status.h, minutes + " + " + minutes + "  " + t("configVerified"), 18, TEXT_WARNING);
+      line(card.line, view.summaryHome || "", 22, TEXT_PRIMARY);
+      line(card.line2, view.summaryAway || "", 22, TEXT_PRIMARY);
+      line(card.status, minutes + " + " + minutes + "  " + t("configVerified"), 18, TEXT_WARNING);
     } else if (view.diagnostic) {
       const { gate, reason } = view.diagnostic;
-      textAt(card.line.x, card.line.y, card.line.w, card.line.h, statusLabel(view.status), 20, TEXT_WARNING);
-      textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, gate, 18, TEXT_PRIMARY);
+      line(card.line, statusLabel(view.status), 20, TEXT_WARNING);
+      line(card.line2, gate, 18, TEXT_PRIMARY, "note");
       const code = gate === "memory" ? reason.replace(/^match-memory:/, "") : reason;
-      textAt(card.status.x, card.status.y, card.status.w, card.status.h, code,
-        Math.min(20, installationLineSize(card.status.w, card.status.h, code)), TEXT_WARNING);
+      line(card.status, code,
+        Math.min(20, installationLineSize(card.status.w, card.status.h, code)), TEXT_WARNING, "note");
     } else if (view.ok && view.id) {
       const lines = splitInstallationId(view.id);
       const size = installationLineSize(card.line.w, card.line.h, lines[0] || view.id);
-      textAt(card.line.x, card.line.y, card.line.w, card.line.h, lines[0] || "", size, TEXT_PRIMARY);
-      textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, lines[1] || "", size, TEXT_PRIMARY);
+      line(card.line, lines[0] || "", size, TEXT_PRIMARY, "id");
+      line(card.line2, lines[1] || "", size, TEXT_PRIMARY, "id");
       console.log("FORREF_PROVISION installation=" + view.id + " lines=" + lines.length + " size=" + size);
-      textAt(card.status.x, card.status.y, card.status.w, card.status.h, statusLabel(view.status), 20, TEXT_WARNING);
+      line(card.status, statusLabel(view.status), 20, TEXT_WARNING);
     } else {
-      textAt(card.line.x, card.line.y, card.line.w, card.line.h, t("installationUnavailable"), 22, TEXT_WARNING);
-      textAt(card.line2.x, card.line2.y, card.line2.w, card.line2.h, view.reason || "exception", 20, TEXT_WARNING);
+      line(card.line, t("installationUnavailable"), 22, TEXT_WARNING);
+      line(card.line2, view.reason || "exception", 20, TEXT_WARNING);
       console.log("FORREF_PROVISION tx=recover reason=" + (view.reason || "unavailable"));
-      textAt(card.status.x, card.status.y, card.status.w, card.status.h, t("installationUnavailable"), 18, TEXT_WARNING);
+      if (!rows) line(card.status, t("installationUnavailable"), 18, TEXT_WARNING);
     }
-    button(card.action.x, card.action.y, card.action.w, card.action.h, t("provision"), () => this.start(), null, "provision-start", m);
+    const control = (box, label, action, name, kind) => {
+      if (rows) rows.push({ label, action, name, kind });
+      else button(box.x, box.y, box.w, box.h, label, action, null, name, m);
+    };
+    control(card.action, t("provision"), () => this.start(), "provision-start", "command");
     const gap = 6;
     const backWidth = Math.floor((card.back.w - gap) / 3);
-    button(card.back.x, card.back.y, backWidth, card.back.h, t("back"), () => back(), null, "provision-back", m);
-    button(card.back.x + backWidth + gap, card.back.y, card.back.w - backWidth - gap, card.back.h,
-      t("matchDocuments"), () => this.openConfiguration(), null, "provision-documents", m);
+    if (!rows) button(card.back.x, card.back.y, backWidth, card.back.h, t("back"), () => back(), null, "provision-back", m);
+    control({ ...card.back, x: card.back.x + backWidth + gap, w: card.back.w - backWidth - gap },
+      t("matchDocuments"), () => this.openConfiguration(), "provision-documents");
     const confirm = place(m, card.back.y + card.back.h + 6, 40, card.back.w);
     if (confirm.ok) {
-      button(confirm.x, confirm.y, confirm.w, confirm.h, t("phoneConnection"), () => this.openPhoneConnection(), null, "provision-phone", m);
+      control(confirm, t("phoneConnection"), () => this.openPhoneConnection(), "provision-phone");
       const receive = place(m, confirm.y + confirm.h + 6, 40, confirm.w);
       if (receive.ok) {
-        button(receive.x, receive.y, receive.w, receive.h, t("receiveMatch"), () => this.receiveMatch(), null, "provision-receive", m);
+        control(receive, t("receiveMatch"), () => this.receiveMatch(), "provision-receive", "command");
       } else {
         console.log("FORREF_TRANSFER tx=layout reason=hidden");
       }
     } else {
       console.log("FORREF_PAIR tx=layout reason=hidden");
     }
+    if (rows) settingsWindow(m, t("settingsConnection"), rows);
   },
   paintFallback() {
     try {
@@ -352,7 +385,7 @@ Page({
       paintBase(m);
       textAt(16, 80, m.width - 32, 36, t("provision"), 24, ACCENT);
       textAt(16, 124, m.width - 32, 40, t("installationUnavailable"), 22, TEXT_WARNING);
-      button(16, 220, m.width - 32, 48, t("back"), () => back(), null, "provision-back", m);
+      if (!this._settings) button(16, 220, m.width - 32, 48, t("back"), () => back(), null, "provision-back", m);
     } catch (err) {
       console.log("FORREF_PROVISION tx=recover reason=fallback detail=" + detail(err));
     }
@@ -372,6 +405,20 @@ Page({
     this._busy = false;
     this.paint();
   },
+  paintRows(m, title, rows, scroll = false) {
+    if (!this._settings) {
+      return scroll ? scrollList(m, title, rows, 1) : stack(m, title, rows);
+    }
+    // All the existing subviews supply their own return/cancel callback last.
+    // Route that exact callback through native Back, including unpair cancel.
+    this._returnToParent = rows[rows.length - 1].action;
+    paintBase(m);
+    const entries = rows.slice(0, -1).map((row, i) => {
+      if (row.kind) return row;
+      return { ...row, kind: row.action ? "command" : i === 0 ? "status" : "note" };
+    });
+    settingsWindow(m, title, entries);
+  },
   paintConfiguration(m) {
     const at = this._documents;
     if (at.local) return this.paintReceivedDocuments(m, at);
@@ -382,15 +429,16 @@ Page({
         if (at !== this._documents || this._busy) return;
         at.local = { ids: receivedDocuments.ids(), offset: 0 };
         this.paint();
-      }, name: "provision-documents-local" });
+      }, kind: "option", name: "provision-documents-local" });
       if (at.managePairing) {
         rows.push({ label: t("phoneConnection"), action: () => {
           if (this._documents === at) this.openPhoneConnection();
-        }, name: "provision-documents-phone" });
+        }, kind: "option", name: "provision-documents-phone" });
       }
       const { catalogue } = at;
       if (catalogue) {
         catalogue.matches.forEach((row, index) => {
+          if (at.reported?.has(row.matchId)) return;
           rows.push({
             label: offerLabel(row, index),
             action: () => {
@@ -402,7 +450,7 @@ Page({
       }
     }
     rows.push({ label: t("back"), action: () => this.closeConfiguration(), name: "provision-documents-back" });
-    stack(m, t("matchDocuments"), rows);
+    this.paintRows(m, t("matchDocuments"), rows);
   },
   paintReceivedDocuments(m, at) {
     const local = at.local;
@@ -416,13 +464,13 @@ Page({
     };
     const installation = readDurableInstallation(exchangeFs);
     if (!installation.ok || installation.id !== this._view.id || !local.ids) {
-      return stack(m, t("receivedMatches"), [{ label: t("documentStorageUncertain") }, backRow]);
+      return this.paintRows(m, t("receivedMatches"), [{ label: t("documentStorageUncertain") }, backRow]);
     }
     const read = (matchId) => receivedDocuments.read(installation.id, matchId).header;
     if (local.matchId) {
       const matchId = local.matchId;
       const header = read(matchId);
-      return stack(m, t("receivedMatches"), header ? [
+      return this.paintRows(m, t("receivedMatches"), header ? [
         { label: header.homeName, fitText: true }, { label: header.awayName, fitText: true },
         { label: (header.halfDurationMs / 60000) + " + " + (header.halfDurationMs / 60000) + "′" },
         { label: t("receivedReadOnly"), color: TEXT_WARNING, fitText: true },
@@ -437,7 +485,7 @@ Page({
       const label = header ? header.homeName + " – " + header.awayName + " · " + (header.halfDurationMs / 60000) + "′"
         : t("documentStorageUncertain");
       return {
-        label: offerLabel({ label }, index), name: "provision-local-match-" + index,
+        label: offerLabel({ label }, index), kind: "option", name: "provision-local-match-" + index,
         action: () => {
           if (at !== this._documents || local !== at.local) return;
           local.matchId = matchId;
@@ -446,7 +494,7 @@ Page({
       };
     });
     if (!rows.length) rows.push({ label: t("noReceivedMatches") });
-    scrollList(m, t("receivedMatches"), [...rows, backRow], 1);
+    this.paintRows(m, t("receivedMatches"), [...rows, backRow], true);
   },
   async requestConfiguration(at, matchId) {
     const app = runningApp();
@@ -477,6 +525,9 @@ Page({
     try {
       result = matchId ? await this._documentClient.fetch({ ...options, matchId, offers: at.catalogue }) :
         await this._documentClient.list(options);
+      if (result.verified) {
+        result = await this._documentClient.retainAndReport(result, { ...options, documents: receivedDocuments });
+      }
     } catch {
       result = { ok: false };
     }
@@ -484,12 +535,12 @@ Page({
     this._busy = false;
     if (result.ok && result.catalogue) {
       at.catalogue = result.catalogue;
+      at.reported = new Set();
       at.status = result.catalogue.matches.length ? "chooseDocumentOffer" : "noDocumentOffers";
-    } else if (result.ok && result.verified) {
-      const current = watchAssociation(watchId).peer;
-      at.status = current?.associationId === result.verified.associationId &&
-          current.phoneInstallationId === result.verified.phoneInstallationId &&
-          receivedDocuments.retain(result.verified) ? "documentStoredOnWatch" : "documentStorageUncertain";
+    } else if (result.stored !== undefined) {
+      at.status = !result.stored ? "documentStorageUncertain" :
+        result.reported ? "documentStoredOnWatch" : "documentReportPending";
+      if (result.reported) at.reported.add(matchId);
     } else if (Object.prototype.hasOwnProperty.call(documentAssociationStatus, result.reason)) {
       at.catalogue = null;
       at.status = documentAssociationStatus[result.reason];
@@ -542,7 +593,7 @@ Page({
       state.status === "uncertain" ? "documentPairUnreadable" :
       state.status === "paired" ? "associationKept" : "documentPairAbsent";
     const rows = [{ label: t(stateLabel), color: TEXT_WARNING }];
-    const action = (label, callback, name) => rows.push({ label: t(label), action: callback, name: "provision-phone-" + name });
+    const action = (label, callback, name, kind) => rows.push({ kind, label: t(label), action: callback, name: "provision-phone-" + name });
     if (at.intent) {
       const intent = at.intent;
       rows.push({ label: t("pairUnpairPrompt"), color: TEXT_WARNING });
@@ -556,9 +607,9 @@ Page({
       const comparison = this._comparison && Date.now() < this._comparison.deadline ? this._comparison : null;
       if (comparison) {
         if (comparison.approved) rows.push({ label: t("pairChecking") });
-        else rows.push({ label: comparison.tuple.code, fitText: true }, { label: t("pairCompare"), color: TEXT_WARNING });
+        else rows.push({ label: comparison.tuple.code, kind: "id", fitText: true }, { label: t("pairCompare"), color: TEXT_WARNING });
       } else if (at.status) {
-        rows.push({ label: statusLabel(at.status), color: TEXT_WARNING });
+        rows.push({ label: statusLabel(at.status), kind: "status", color: TEXT_WARNING });
       }
       if (!this._busy && state && !comparison) {
         action("pairPhone", () => this.confirmPairing(at), "pair");
@@ -576,15 +627,15 @@ Page({
         if (this._pairing !== at || this._busy) return;
         at.fileRecordOpen = true;
         this.paint();
-      }, "file-record");
+      }, "file-record", "option");
       if (!this._busy && !comparison) action("pairFsQualification", () => {
         if (this._pairing !== at || this._busy) return;
         at.fsQualification = true;
         this.paint();
-      }, "fs-qualification");
+      }, "fs-qualification", "option");
       action("back", () => this.closePhoneConnection(at), "back");
     }
-    stack(m, t("phoneConnection"), rows);
+    this.paintRows(m, t("phoneConnection"), rows);
   },
   paintFileRecord(m, at) {
     const report = at.fileReport || { classification: "not-run", bytes: "-", stat: "-", trailing: "-", writeReturn: "-" };
@@ -596,7 +647,7 @@ Page({
         " tail=" + shown.trailing + " write=" + shown.writeReturn);
       this.paint();
     };
-    stack(m, t("fesFileRecord"), [
+    this.paintRows(m, t("fesFileRecord"), [
       { label: report.classification, color: TEXT_WARNING },
       { label: report.bytes + "/" + report.stat + " · tail " + report.trailing + " · write " + report.writeReturn, fitText: true },
       { label: t("fesFileMissing"), action: () => run("missing"), name: "provision-file-missing" },
@@ -615,7 +666,7 @@ Page({
       this.paint();
     }, name: "provision-phone-fs-back" };
     if (!report) {
-      stack(m, t("pairFsQualification"), [
+      this.paintRows(m, t("pairFsQualification"), [
         { label: t("pairFsScratchOnly"), color: TEXT_WARNING },
         { label: t("pairFsRun"), action: () => {
           if (this._closed || this._busy || this._pairing !== at || !at.fsQualification || at.fsReport) return;
@@ -633,7 +684,7 @@ Page({
       { label: "W " + run.requested + "/" + run.written + " · C " + run.close + " · R " + run.read +
         " · P " + run.prefix + " · E " + run.exact, fitText: true },
     ] : [];
-    stack(m, t("pairFsQualification") + " " + row.id + "/" + report.length, [
+    this.paintRows(m, t("pairFsQualification") + " " + row.id + "/" + report.length, [
       { label: row.pathKind + " · " + row.mode + " C" + (row.append ? " A" : "") },
       { label: "flag " + (row.flag ?? "-") + " (" + row.bits.join("/") + ")" },
       ...(row.flag === null ? [{ label: "flag-bindings-invalid", color: TEXT_WARNING }] : []),

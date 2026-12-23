@@ -1,0 +1,114 @@
+# Train and Officiate screen loading
+
+Both apps can open local activities while the peer is offline. The following optimizations affect presentation. A preview never establishes the right to start, edit, record, acknowledge or delete anything.
+
+## Watch
+
+| Operation | First visible data | Work required before an action |
+| --- | --- | --- |
+| Officiate list | Last known labels, or a loading screen and the first four indexed received matches | Check the selected document in its own scope. Legacy assignments retain their existing selection and admission checks. |
+| Received match | The source and destination use the same Loading match panel. An unchanged pre-game selection can show controls on the first detail render. Other selections keep the panel through replay. | Read installation, receipt, document and ordered journal. A yielded replay checks the current file names, identity, document and receipt again before publication. Each write and export still validates the full journal synchronously. |
+| Events and archive | The current visit supplies the verified display state. Hiding the page retires it. | Transfer and cleanup retain their independent receipt and chain checks. |
+| Train list | Local summaries. Lists over eight rows recycle a bounded set of cells in a native scrolling viewport. | The plan preview reads the selected plan first. Commands wait for the full execution inventory. Start also rechecks the selected revision, active sessions, timing and persistence. |
+| Live training and results | The initial validated execution feeds the first tick. Duplicate show callbacks reuse the active refresh. | Time is projected on each tick. A checkpoint skips a track write only if a fresh read matches every serialized byte, including breaks. Execution and timing evidence are still persisted. Submission and removal recheck the selected result. |
+| Sync | The page shows the current phase and checks for cancellation between groups. | A directory inventory skips replay for unstarted matches. Every journal candidate still passes full validation. Each message and acknowledgement keeps its normal identity and durability checks. |
+
+Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and results, and match entry. It renders localized Inter SemiBold 32 text and three exported 70 × 14 pulse phases at 480 ms intervals. The watch switches frames without interpolating opacity. The rectangular surface and the shared background start below the 64 px native status bar. W06 Settings uses 33/18 px menu copy and 29 px nested options, with measured wrapping. The source requests a 32 ms yield for a visible frame. Data readiness controls dismissal. Version 1.0.137 keeps the same Loading panel on Home until all Train summaries are ready. When a row is tapped, the list keeps its title and replaces only its body with Loading. The selected plan and execution inventory or the finished result are prepared before navigation. The destination consumes the data once for that visit and selection. Live timing and sensor reads remain on the live page. Returning to the list reads fresh summaries before showing any rows. It ignores repeated taps and cancels pending navigation on hide or destruction. The destination keeps its existing validation and can show controls immediately once ready. The timer is simulated in Node, so its delay is excluded from benchmark durations.
+
+The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
+
+### Officiate on received matches in 1.0.147
+
+The verified match list has no practice badge. A right swipe goes back one screen, including from the event keypad to the selector and from W07 to the list. A left swipe on the card keypad opens team officials. Back never reverses a recorded event or phase change. W10 stores the selected team and W11 starts the first period directly. Changing the team before play appends a new selection and keeps the original. W12 opens on page 1. Swiping right moves toward Controls (page 0) and swiping left moves toward Cautions (page 2). The active warm-up uses the same convention with two pages. Swipe right for Controls and left for its clock. The two main controls are followed by clock pause/resume in the scrollable list. The clock displays continuous elapsed minutes in added time. It uses the configured period length and makes no added-time recommendation. Half-time and final Match Events reuse the verified projection.
+
+Team labels use the available column width even if firmware reports a narrower text measurement. Kit markers follow the visible code. A verified archived match loads the same presentation as a live match. Check three-letter team codes against the list on Bip 6, including after sync and reopening.
+
+The W08 plan is four minutes of easy running, four one-minute work and one-minute recovery pairs, then three minutes of cooldown. It uses its own elapsed-time anchor during this visit. A temporary display hide keeps the anchor. It does not create a Train session or advance match time. W09 writes confirmed pre-kickoff observations separately from disciplinary sanctions.
+
+A verified local journal write for a goal, disciplinary sanction, substitution or pre-match observation triggers one short strong motor cue. Opening, cancelling and replaying an event do not trigger this cue. A failed motor does not change the journal or retry the event.
+
+A 2 × 45 minute assignment offers optional Extra Time after the second whistle, regardless of score. START_EXTRA_TIME opens one more pair of halves after the regulation FULL_TIME entry. The existing UTC clock, controls and journal transitions run again with a 15 minute half limit. The event projection uses periods 3 and 4 and starts at 90:00 and 105:00 respectively. Added time continues until the referee ends the period or the existing 30 minute safety guard applies. The break counts elapsed UTC from the first extra whistle. Match Events can open and close without changing this anchor. At the final decision the referee can finish. Penalty kicks remain disabled. Only FINISH seals a normally ended match for transfer.
+
+The received-document journal and FMobile verifier both support numbered goals, numbered cards, substitution pairs and observations. New goals require a shirt number from 1 to 99. Older goal entries are read in their original form and have no inferred shirt number. The watch retains the original journal until explicit removal with a verified phone copy. Update FMobile with the matching patch before transferring a match with extra time. An older receiver rejects the new action and the watch keeps the unacknowledged journal. The separate official Match Memory writer is unchanged.
+
+LOCAL GATE REQUIRED. On Bip 6 verify the white-to-turquoise press state, event frames, one vibration per recorded event, cancel by dragging out, page gestures, sleep during warm-up and both extra periods, the increasing break timer, stoppage clocks and review after a cold reopen. Disconnect the phone during transfer, then restore the connection and verify the numbered events before testing optional removal.
+
+### Live Training countdown in 1.0.144
+
+During the last 5.5 seconds of a timed phase the live page arms a separate timer for the countdown. On a delayed refresh or wake it recalculates the remaining taps. A normal 3–2–1 is one finite native sequence of three 250 ms pulses, a second apart. If the device rejects a custom sequence, the page or continuous service retries with a finite preset at each remaining second. A pause replaces the sequence with pause feedback. Manual steps have no predicted end.
+
+The continuous service schedules a check five seconds before the first boundary, then validates the current execution and clock before signaling. The page reserves up to eight native boundary alarms first and then up to eight countdown alarms, subject to the device quota. Single-execution alarms can request the remaining sequence if a service timer misses a deadline. Page, service and alarm share a marker for the sequence. A preset records only its own second. These alerts never advance training or turn on the display.
+
+LOCAL GATE REQUIRED. On Bip 6 compare two consecutive 30-second steps with the screen on, then repeat with the screen off and the wrist still. Check three distinct taps before each change and the transition or finish pattern. Pause during the countdown, resume and wake at a boundary to check cancellation and duplicates. Automated tests verify the commands sent to Zepp OS. Physical vibration and firmware behavior require a watch.
+
+### Live Training controls in 1.0.143
+
+1.0.142 deferred navigation and silently returned to Live if Controls failed to render. Both the dot and the swipe could appear unresponsive. Train now prepares Controls in a native [Zepp GROUP](https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/widget/GROUP/) above Live. Horizontal swipes and the dots switch visibility in place without scheduling a callback, clearing the page or changing the route. The two targets and status bar remain outside the overlay. Only the visible controls can act. Hide invalidates the callbacks and show restores the input handlers. Timekeeping, background cues and recording continue on the same execution.
+
+When grouping or visibility fails, Train draws the selected sheet directly. If a native text button fails, a label and a transparent touch target retain the same action and bounds. These failures are simulated in Node. The underlying device exception has not been captured.
+
+For a running session that begins with a manual block, the persisted record is checked at the most recent block confirmation. A projection before the confirmation cannot advance that block. Open pauses and finished sessions retain their own validation timestamps.
+
+LOCAL GATE REQUIRED. On Bip 6 open Controls by swiping left and by tapping the left dot. Repeat after sleep. Wait through a phase change on Controls, pause, let the screen sleep, wake and resume. Check the right dot, reverse swipe and Stop cancellation. The workout should stay active without a list visit, duplicate vibration or unintended pause.
+
+### Screen-off training cues in 1.0.141
+
+Train requests background service permission on the first timed step. Accept the Zepp OS prompt for continuous coverage. The separate training service survives page destruction, uses one non-periodic system timer at a time and does not request reboot persistence. It checks the stored workout and UTC evidence at five seconds remaining, then targets the last three seconds and the phase boundary. It does not force the display on. The page owns foreground cues. The service never writes an execution, advances a step or stops the Match service.
+
+A second, single-execution service handles nonpersistent native alarms for up to eight upcoming timed transitions, refreshed by the active page. It backs up boundaries only. Manual steps stop prediction. Controls warns if background operation is limited or unavailable. Pause, stop, completion and discard retire the schedule. Resume recalculates deadlines. The services recheck pause, generation, end and timing evidence. A shared last-cue fingerprint suppresses repeat delivery across wake. Missed cues do not queue up.
+
+LOCAL GATE REQUIRED. On Bip 6 accept background access, start a workout with a 60-second warm-up, 30-second effort and 30-second recovery. Let the display go dark. Compare the three countdown taps and phase patterns against an external timer. Repeat with manual pause before the boundary, resume, stop, and wake at the boundary. Check FORREF_TRAIN_ALERT logs for service start, native reserve, cue source and latency. Logs confirm API dispatch only. Verify physical motor feedback, power saving behavior and notification settings on the watch.
+
+Zepp references: [App Service](https://docs.zepp.com/docs/guides/framework/device/app-service/), [System Timer](https://docs.zepp.com/docs/reference/device-app-api/newAPI/timer/createSysTimer/), [Alarm](https://docs.zepp.com/docs/reference/device-app-api/newAPI/alarm/set/), [Vibrator](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/Vibrator/).
+
+### Live Training in 1.0.140
+
+Train uses the Live Match UTC source and elapsed projection. A step chooses a fresh anchor without resetting total active time. A matching, intact checkpoint survives a process change. Real rollback, a reported phone adjustment, missing evidence and gaps over six hours still fail closed. A suspended page refresh is replaced on show. Either horizontal swipe switches between Live and Controls on valid sessions.
+
+FWATCH 168:82 replaces the press overlay with white to turquoise text. The selected dot remains turquoise. FWATCH 181:362 shows heart rate and distance. Red indicates no valid GPS fix and does not erase the distance. Workout lists never load pulse histories.
+
+The watch records valid HeartRate changes via onCurrentChange with polling fallback. Missing hardware callbacks cannot be reconstructed. Changes are flushed at normal checkpoints, hide and transitions. The optional pulseV1 field uses four base36 characters per change, or ! and ten characters for large deltas. Each word encodes 201 times the delta in milliseconds plus bpm minus 30. Time starts at startedAtUtc, includes manual pause gaps and does not add samples during pauses. The 46,000 byte cap holds 11,500 short changes. pulsePartial marks overflow. Older results omit both fields. The phone validates and preserves the series for future charting. The extra file participates in delivery hashes, confirmed cleanup and deliberate unfinished discard.
+
+LOCAL GATE REQUIRED. Compare both swipe directions and timer recovery after screen-off, across a step and a manual pause, on physical Zepp hardware. Check GPS acquisition and loss outdoors, and verify a synchronized phone result before deletion.
+
+### Train touch feedback in 1.0.138
+
+Enabled targets use the FWATCH 150:82 press overlay (18% of #3FC3BE over black). Native buttons control selection. Touch-down changes the appearance only. Release, moving out, scrolling or leaving the page clears the visual state. Disabled actions remain plain text. The existing two-choice stop confirmation retains its original recording semantics.
+
+Set `FORREF_TRAIN_PROOF_DIR` to an existing directory before running `node --test test/training_pages.test.js` to export simulated widget states for both shapes and languages. Check physical touch cancellation, fast scrolling, clipping and colors on the device.
+
+### Confirmed Train cleanup in 1.0.137
+
+After verified delivery and authorization to delete, cleanup removes the matching plan before the execution so a failed removal can be retried using the stored plan identity. A changed revision, a different plan hash or another execution using that revision preserves the plan. Cleanup checks removal of the local timer, execution, track and delivery receipt before retiring its approval marker. A plan alone cannot establish that an older watch version already delivered and deleted a result.
+
+### Unverified training time
+
+The user can choose Stop session, then Discard, on a readable running workout with unavailable timing. Back or Cancel leaves it intact. The confirmation is invalidated on hide. Before removal the page rechecks the timing gate, execution identity, current bytes, associated GPS track and absence of either delivery receipt. Changed or unreadable records are refused. Removal checks the track before removing the execution last, so failures can be retried. The training plan remains. This operation discards the unfinished recording locally without constructing a time, result or Sync receipt. It cannot remove a completed session, replace a pause, or relax the UTC checks. A partial result with unverified stop chronology remains unsupported.
+
+### Received matches and local history
+
+The received-document route uses the isolated rehearsal journal. Its steps cannot be promoted to official Match Records. The separate assignment and controlled Match Memory routes keep their admission and persistence rules.
+
+- Sync seeds an app-scoped memo after exact read-back. Home Sync also writes one checksummed `forref_match_index_v1.<id>.json` row per document. It holds the two installation IDs, match ID, document and assignment digests, team labels and half duration. The existing display file supplies kits and kickoff details. Only real received document names establish list membership. A missing or unreadable index falls back to full verification and lazy repair. The list skips absent receipt files and schedules at most two roster reads after publication. A selection cancels remaining work.
+- The router receives the match ID. A one-use preview carries row details and a scheduling hint. A stale selection that disagrees with a verified configuration is refused and its row is refreshed. On a matching selection the page reuses the already checked kit labels. A memo hit can skip a second timer if the installation, absent receipt, exact document and fresh directory listing all check out. An orphan step or evidence of a missing group prevents the empty-journal shortcut.
+- Each completed group of eight steps has a derived `forref_rehearsal_v1_segment.<id>.<end>.txt` file. The writer attempts it only after the eighth step's read-back. To save space, the first seven canonical lines share one copy of their common prefix. The eighth **original** contains the predecessor digest binding the whole group. Display requires all original names, reconstructs the lines, checks the chain through this anchor and reads the remaining tail from originals. A missing, torn or mismatched segment falls back to individual steps. A missing anchor or gap blocks opening. These files can be rebuilt from a verified replay at Sync, including for older journals. They are removed during confirmed cleanup before the document.
+- The detail reader can reuse one frozen projection for up to 32 KiB of step text. The budget excludes the projection and object overhead. Reuse requires the same match, writer, issuer and document digest plus exact bytes and predecessor for every step in the prefix. The rest goes through the normal reducer. The memo lasts at most as long as that reader.
+- A display read does not inspect the seven individual copies inside an intact anchored group. If an individual copy is later damaged in place, the original score can remain visible until full validation. Commit and export always replay **all original files** synchronously and refuse invalid evidence. The index and segments never authorize recording, reporting or removal. A failed derived write cannot undo a verified step. Wire fields, original journal files, receipt semantics and clock rules are unchanged.
+
+The diagnostics distinguish route dispatch (`officiate.route`), page load (`match-rehearsal.init`), an empty-journal shortcut (`match-rehearsal.pregame`), grouped reads (`match-rehearsal.segment`), reused steps (`match-rehearsal.prefix`), kit metadata completion (`match-rehearsal.presentation`) and submitted controls (`match-rehearsal.ready`). Check both first and lower rows with real kits. Node cannot measure Zepp page loading or flash access.
+
+## Mobile
+
+- One SQLite read transaction assembles the configuration list in three ordered reads. Review adds two reads for origins and issued payloads. Single-match details use five queries filtered by ID. Search still spans the full catalog. Match Memory projections, activity receipts and rehearsal replica checks remain independent.
+- Known single-match notifications refresh the affected row. Concurrent changes, pairing changes and unknown scopes trigger a full refresh. Inactive primary tabs defer new reads until selected. A screen with pending requests publishes its latest read. No synchronization messages are coalesced.
+- Train, Home, Performance and account views share a display index scoped to a storage instance. A write attempt invalidates the appropriate version, including on failure. Rebinding after resume and explicit diagnostics invalidate the display data. Pending history reads for superseded versions are discarded. Transfer, editing, import and durable read-back continue to read storage directly.
+- The existing JSON history is still a single file. At 128 KiB and above a Dart isolate reads, decodes, validates, sorts and indexes it. A loaded index retains the decoded executions, including GPS arrays. Block and movement calculations are lazy. Movement searches ordered fixes within each segment and excludes edges across gaps and interval boundaries. The aggregate file is still rewritten and verified on import.
+- List work still scales with the number of records and the size of their evidence. This change introduces no database migration, new authority, clock policy, synchronization protocol or official match return.
+
+## Verification
+
+Run `./tool/verify_cloud.sh` from the repository root, `flutter test --no-pub tool/exchange_smoke_test.dart` in `apps/referee_phone`, and `npm test` plus `node test/benchmark_screen_open.mjs` in `apps/forref_watch_zepp`. The Node benchmark drives real page callbacks with simulated routing, timers, storage and widgets. Its first-paint time measures the callback that submits the panel. It cannot measure physical display latency.
+
+**LOCAL GATE REQUIRED** for Android and Bip 6. Enable `globalThis.forrefLoadingTrace = true` only in a local diagnostic watch build. Collect `FORREF_SCREEN` stages from tap through label, page initialization, build, storage and ready or blocked. These wall-clock samples contain no activity identifiers and never drive sport time. Use video to check the first visible frame and the interval before the tap callback.
+
+Collect at least 30 cold and warm opens per scenario. Include a disconnected phone, ongoing Sync, rapid Back and reselection, large rosters, 0/26/100 journal steps, 1/20/60 plans, a live session, and a 1,200-fix track. Measure p50 and p95, longest unresponsive interval, peak memory, battery, sensor restart and recovery after forced termination during a checkpoint. The targets for a new match or simple plan are p95 below 100 ms to visible feedback and below 500 ms to a validated action. Physical acceptance remains open.

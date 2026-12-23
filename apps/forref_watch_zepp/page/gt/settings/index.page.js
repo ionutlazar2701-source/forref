@@ -1,25 +1,26 @@
+import { BUILD_VERSION } from "../../../utils/build_stamp";
 import { readFileSync, writeFileSync } from "@zos/fs";
-import { push, back } from "@zos/router";
-import { logDevice, bindBack, clear, stack } from "../../../utils/chrome";
+import { push } from "@zos/router";
+import { logDevice, bindBack, clear, paintBase } from "../../../utils/chrome";
 import { afterPaint } from "../../../utils/screen_yield";
 import { readDurableText } from "../../../utils/installation_continuity";
 import { CONTROLLED_ACTIVATION_FILE, controlledActivationStatus, enableControlledActivation } from "../../../utils/selected_gate";
 import { t } from "../../../utils/text";
 import { state } from "../../../utils/state";
-import { TEXT_WARNING } from "../../../utils/theme";
+import { SETTINGS_ORIGIN, settingsWindow } from "../../../utils/settings_surface";
 
 function gateFs() {
   return { readFileSync: readFileSync, writeFileSync: writeFileSync };
 }
 
-function gateLabel() {
+function gateKey() {
   const status = controlledActivationStatus(() => readDurableText(gateFs(), CONTROLLED_ACTIVATION_FILE));
-  if (status === "controlled") return t("activationGateOpen");
-  if (status === "unverified") return t("activationGateUnverified");
-  return t("activationGateClosed");
+  if (status === "controlled") return "activationGateOpen";
+  if (status === "unverified") return "activationGateUnverified";
+  return "activationGateClosed";
 }
 
-let gateText = "";
+let gateMessage = "";
 
 function enableGate() {
   const result = enableControlledActivation(gateFs());
@@ -49,28 +50,37 @@ function paint() {
   const m = logDevice("settings");
   clear();
   const mode = state().display === "C" ? "C" : "A";
-  stack(m, t("settings"), [
-    { label: t("tempDefault") + " " + mode, color: TEXT_WARNING },
-    { label: t("displayTitle"), action: () => push({ url: "page/gt/display/index.page" }), name: "settings-display" },
-    { label: localeLabel(), action: () => cycleLocale(), name: "settings-locale" },
-    { label: gateText || t("activationGateReading"), name: "settings-activation-gate", action: () => enableGate() },
-    { label: t("provision"), action: () => push({ url: "page/gt/provision/index.page" }), name: "settings-provision" },
-    { label: t("link"), action: () => push({ url: "page/gt/link/index.page" }), name: "settings-link" },
+  paintBase(m);
+  settingsWindow(m, t("settings"), [
+    { label: t("settingsDisplay"), detail: t("tempDefault") + " " + mode, name: "settings-display",
+      action: () => push({ url: "page/gt/display/index.page", params: SETTINGS_ORIGIN }) },
+    { label: t("settingsLanguage"), detail: localeLabel(), action: cycleLocale, name: "settings-locale" },
+    { label: t("settingsConnection"), detail: t("provision"), name: "settings-provision",
+      action: () => push({ url: "page/gt/provision/index.page", params: SETTINGS_ORIGIN }) },
+    { label: t("settingsLink"), detail: t("linkPing"), action: () => push({ url: "page/gt/link/index.page" }), name: "settings-link" },
+    { label: t(gateMessage || "activationGateReading"), kind: "command", name: "settings-activation-gate", action: enableGate },
     { label: t("cautions"), action: () => push({ url: "page/gt/cautions/index.page" }), name: "settings-g1" },
     { label: t("neutral"), action: () => push({ url: "page/gt/neutral/index.page" }), name: "settings-g2" },
-    { label: t("back"), action: () => back(), name: "settings-back" },
-  ]);
+    { label: "FORREF " + BUILD_VERSION, kind: "note" },
+  ], { rootMenu: true });
 }
 
 function refreshGate() {
-  gateText = gateLabel();
+  gateMessage = gateKey();
   paint();
 }
 
 Page({
   build() {
+    this._display = state().display;
     bindBack(false);
     paint();
     afterPaint(refreshGate);
+  },
+  onShow() {
+    if (this._display !== state().display) {
+      this._display = state().display;
+      paint();
+    }
   },
 });

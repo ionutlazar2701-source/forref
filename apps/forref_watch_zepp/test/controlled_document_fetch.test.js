@@ -1,10 +1,12 @@
+import { readMatchPresentation, presentationName } from "../utils/match_presentation.js";
+import { createReceivedMatchDocuments } from "../utils/received_match_documents.js";
 import assert from "node:assert/strict";
 import { readFileSync as file } from "node:fs";
 import { register } from "node:module";
 import test from "node:test";
 import { assignmentDigestName, assignmentFileName } from "../utils/assignment_store.js";
 import { createControlledDocumentFetch } from "../utils/controlled_document_fetch.js";
-import { CONFIGURATION_FETCH, CONFIGURATION_LIST, MAX_DOCUMENT_BYTES } from "../utils/controlled_document_wire.js";
+import { CONFIGURATION_FETCH, CONFIGURATION_LIST, CONFIGURATION_STORED, MAX_DOCUMENT_BYTES } from "../utils/controlled_document_wire.js";
 import { createDeviceAssociation } from "../utils/device_association.js";
 import {
   durablePath, PAIR_VISUAL_RECEIPTS_FILE, PAIR_VISUAL_STAGE_FILE, readDurableInstallation, RECEIVED_DOCUMENT_PREFIX,
@@ -135,7 +137,10 @@ test("Side Service posts exact versioned list/fetch packets and preserves only p
   const adapter = async (options) => {
     assert.equal(options.url, PROVISION_BRIDGE_URL);
     assert.equal(options.method, "POST");
-    assert.deepEqual(options.headers, { "Content-Type": "application/json" });
+    assert.deepEqual(options.headers, {
+      "Content-Type": "application/json",
+      ...(JSON.parse(options.body).operation === "configuration.fetch" ? { "X-Forref-Match-Presentation": "1" } : {}),
+    });
     posts.push(JSON.parse(options.body));
     return reply;
   };
@@ -167,6 +172,39 @@ test("Side Service posts exact versioned list/fetch packets and preserves only p
     const replied = await dispatchSideRequest(invalid, () => assert.fail("invalid method must not fetch"));
     assert.deepEqual(replied, { ok: false, disposition: "refused", reason });
   }
+});
+
+test("only exact local storage can report the current fetch, and lost replies keep the copy", async () => {
+  seed();
+  const { fetcher, at, requests } = client();
+  const { catalogue } = await fetcher.list(at(listReply));
+  const fetched = await fetcher.fetch({ ...at(fetchReply), offers: catalogue, matchId });
+  const path = durablePath(RECEIVED_DOCUMENT_PREFIX + matchId + ".json");
+  const store = (documents, reply) => fetcher.retainAndReport(fetched, { ...at(reply), documents });
+  const torn = createReceivedMatchDocuments({ ...fs, writeFileSync() {} });
+  assert.deepEqual(await store(torn, assert.fail), { stored: false, reported: false });
+  assert.equal(requests.length, 2);
+  const documents = createReceivedMatchDocuments(fs);
+  const ack = (params) => ({ ...params, ok: true, disposition: "stored" });
+  const pending = { stored: true, reported: false };
+  assert.deepEqual(await store(documents, () => { throw Error("offline"); }), pending);
+  const saved = fs.platformFile(path);
+  assert.equal(JSON.parse(saved).canonical, doc.canonical);
+  const report = requests.at(-1);
+  assert.equal(report.method, CONFIGURATION_STORED);
+  assert.deepEqual(report.params, { ...requests[1].params, documentHash: doc.documentHash });
+  for (const change of [{ associationId: newSession }, { requestId: requestId(99) },
+    { matchId: otherMatch }, { documentHash: "a".repeat(64) }, { disposition: "prepared" }, { saved: true }]) {
+    assert.deepEqual(await store(documents, (params) => ({ ...ack(params), ...change })), pending);
+    const invalid = await dispatchSideRequest(report, () => ({ status: 200, body: { ...ack(report.params), ...change } }));
+    assert.equal(invalid.ok, false);
+  }
+  assert.deepEqual(await store(documents, ack), { stored: true, reported: true });
+  assert.equal(fs.platformFile(path), saved);
+  const count = requests.length;
+  fetcher.invalidate();
+  assert.deepEqual(await store(documents, ack), { stored: false, reported: false });
+  assert.equal(requests.length, count);
 });
 
 test("gateway rejects malformed UTF-8 and bounds the canonical string by UTF-8 bytes", async () => {
@@ -388,6 +426,10 @@ test("Provision ignores old pairing, stores exact selected bytes once, and opens
         const { protocolVersion, operation, ...params } = JSON.parse(body);
         assert.equal(protocolVersion, 1);
         if (operation === "configuration.list") return { status: 200, body: JSON.stringify(listReply(params)) };
+        if (operation === "configuration.stored") {
+          assert.equal(params.documentHash, doc.documentHash);
+          return { status: 200, body: { ...params, ok: true, disposition: "stored" } };
+        }
         assert.equal(operation, "configuration.fetch");
         assert.equal(params.matchId, matchId);
         if (fail) {
@@ -418,15 +460,17 @@ test("Provision ignores old pairing, stores exact selected bytes once, and opens
     await action("1. A45 · Șoimii")();
     assert.ok(labels().includes("Configuration stored on Watch"));
     assert.deepEqual(requests[1], requests[2], "retry is the exact scoped request");
-    assert.deepEqual(requests.map(({ method }) => method), [CONFIGURATION_LIST, CONFIGURATION_FETCH, CONFIGURATION_FETCH]);
+    assert.deepEqual(requests.map(({ method }) => method), [CONFIGURATION_LIST, CONFIGURATION_FETCH, CONFIGURATION_FETCH, CONFIGURATION_STORED]);
+    assert.ok(action("2. B35 🏟"));
     const storedPath = durablePath(RECEIVED_DOCUMENT_PREFIX + matchId + ".json");
     const stored = fs.platformFile(storedPath);
     assert.equal(JSON.parse(stored).canonical, doc.canonical);
+    await action("LIST PHONE OFFERS")();
     await action("1. A45 · Șoimii")();
     const verified = logs.filter((line) => line.startsWith("FORREF_HW004 hop=watch op=fetch stage=verified "));
     assert.equal(verified.length, 2);
     for (let i = 0; i < verified.length; i += 1) {
-      const { requestId: id } = requests[i + 2].params;
+      const { requestId: id } = requests.filter((request) => request.method === CONFIGURATION_STORED)[i].params;
       assert.match(verified[i], new RegExp(
         `reason=ok match=${matchId} request=${id} elapsed_ms=\\d+ bytes=${Buffer.byteLength(doc.canonical)} hash=${doc.documentHash}$`,
       ));
@@ -439,6 +483,7 @@ test("Provision ignores old pairing, stores exact selected bytes once, and opens
     assert.equal(logs.some((line) => line.includes(assignmentCanonical) || line.includes("Șoimii") || line.includes("referee-a-Ș")), false);
 
     held = true;
+    await action("LIST PHONE OFFERS")();
     let pending = action("1. A45 · Șoimii")();
     await new Promise((resolve) => setImmediate(resolve));
     action("BACK")();
@@ -456,7 +501,8 @@ test("Provision ignores old pairing, stores exact selected bytes once, and opens
     assert.equal(labels().includes("Configuration stored on Watch"), false);
     assert.ok(logs.some((line) => line.startsWith("FORREF_HW004 hop=watch op=fetch stage=reply-correlation reason=stale ")));
     assert.deepEqual(snapshot().filter(([path]) => path !== storedPath), before);
-    assert.ok(requests.every(({ method }) => [CONFIGURATION_LIST, CONFIGURATION_FETCH].includes(method)));
+    assert.ok(requests.every(({ method }) => [CONFIGURATION_LIST, CONFIGURATION_FETCH, CONFIGURATION_STORED].includes(method)));
+    assert.equal(requests.filter(({ method }) => method === CONFIGURATION_STORED).length, 2);
 
     resetWidgets();
     const restart = { ...page };
@@ -472,4 +518,31 @@ test("Provision ignores old pairing, stores exact selected bytes once, and opens
   } finally {
     console.log = log;
   }
+});
+
+test("W05 a verified fetch refreshes a legacy copy without changing its bytes", async () => {
+  seed();
+  const { fetcher, at } = client();
+  const documents = createReceivedMatchDocuments(fs);
+  const { catalogue } = await fetcher.list(at(listReply));
+  const options = { offers: catalogue, matchId };
+  const legacy = await fetcher.fetch({ ...at(fetchReply), ...options });
+  assert.equal(documents.retain(legacy.verified), true);
+  const path = durablePath(RECEIVED_DOCUMENT_PREFIX + matchId + ".json");
+  const before = fs.platformFile(path);
+  const assignmentHash = doc.genesis.assignmentHash;
+  const matchPresentation = {
+    matchId, assignmentHash, date: "2026-12-15", kickoffMinutes: 1140,
+    home: { abbreviation: "BVB", primary: "000000", secondary: "FFD600" },
+    away: { abbreviation: "RMA", primary: "FFFFFF", secondary: "AF3BAA" },
+  };
+  const current = await fetcher.fetch({ ...options, ...at(params => ({ ...fetchReply(params), matchPresentation })) });
+  assert.equal(documents.retain(current.verified), true);
+  assert.equal(fs.platformFile(path), before);
+  assert.deepEqual(readMatchPresentation(fs, matchId, assignmentHash), matchPresentation);
+  assert.equal(readMatchPresentation(fs, matchId, "0".repeat(64)), null);
+  const name = presentationName(matchId);
+  write(name, fs.platformFile(durablePath(name)).replace("RMA", "BAD"));
+  assert.equal(readMatchPresentation(fs, matchId, assignmentHash), null);
+  assert.equal(documents.read(watchInstallationId, matchId).document.canonical, doc.canonical);
 });

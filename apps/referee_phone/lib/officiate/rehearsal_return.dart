@@ -192,6 +192,17 @@ final class RehearsalReturn {
     }
   }
 
+  /// Only for a read-only review. Reuse its verified seal and check the
+  /// original replica with exactly the same digest and scope validation.
+  bool hasReceivedForReview(MatchListEntry entry) {
+    try {
+      final issuance = entry.issuance;
+      return issuance != null && _read(entry.match.matchId, issuance) != null;
+    } on Object {
+      return false;
+    }
+  }
+
   (_Seal, List<String>)? _read(String matchId, _Issuance issuance) {
     if (!File(_file).existsSync()) return null;
     final db = sqlite3.open(_file, mode: OpenMode.readOnly);
@@ -310,10 +321,12 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
   var previous = seal.documentHash;
   var lastAt = 0;
   var phase = 'ready';
+  Object? kickoff;
   int? openSince;
   var elapsedClosed = 0;
-  final periodLimit =
-      header.halfDurationMs + const Duration(minutes: 30).inMilliseconds;
+  var extraTime = false;
+  var halfDuration = header.halfDurationMs;
+  const maxAdded = Duration(minutes: 30);
   for (final (index, raw) in steps.indexed) {
     final step = jsonDecode(raw) as Map<String, Object?>;
     final action = step['action'];
@@ -327,7 +340,30 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
         (action != 'DISCIPLINE' && raw.length > 1280)) {
       return false;
     }
+    final shirt = step['shirtNumber'];
+    final incoming = step['incomingNumber'];
+    final observation = step['observation'];
+    bool validShirt(Object? n) => n is int && n >= 1 && n <= 99;
+    if (step.containsKey('shirtNumber') &&
+        (!validShirt(shirt) ||
+            !const ['GOAL', 'DISCIPLINE', 'SUBSTITUTION'].contains(action))) {
+      return false;
+    }
+    if (extraTime && action == 'GOAL' && !validShirt(shirt)) return false;
+    if (action == 'SUBSTITUTION' &&
+        (!validShirt(shirt) || !validShirt(incoming) || shirt == incoming)) {
+      return false;
+    }
+    if (action == 'OBSERVATION' &&
+        (observation is! String ||
+            !RegExp(r'^(DISCIPLINE|SAFETY|ADMIN|OTHER)(/(SURFACE|EQUIPMENT|OTHER))?$')
+                .hasMatch(observation))) {
+      return false;
+    }
     final teamAction = action == 'SELECT_KICKOFF' ||
+        action == 'CHANGE_KICKOFF' ||
+        action == 'SUBSTITUTION' ||
+        (action == 'OBSERVATION' && team != null) ||
         action == 'GOAL' ||
         action == 'DISCIPLINE';
     if (teamAction
@@ -337,6 +373,8 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     }
     final next = switch ((phase, action)) {
       ('ready', 'SELECT_KICKOFF') => 'selected',
+      ('selected', 'CHANGE_KICKOFF') when team != kickoff => 'selected',
+      ('ready' || 'selected', 'OBSERVATION') => phase,
       ('ready', 'KICK_OFF') when index == 0 => 'first',
       ('selected', 'START_GAME') || ('firstPaused', 'RESUME') => 'first',
       ('first', 'PAUSE') => 'firstPaused',
@@ -352,6 +390,12 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
         'fullTime',
       ('second' || 'secondPaused', 'SUSPEND_GAME') => 'secondSuspended',
       ('secondSuspended', 'RESUME_GAME') => 'second',
+      // A single marker opens a second pair of halves in the same journal.
+      ('fullTime', 'START_EXTRA_TIME')
+          when !extraTime &&
+              header.halfDurationMs ==
+                  const Duration(minutes: 45).inMilliseconds =>
+        'first',
       ('fullTime', 'FINISH') => 'finished',
       (
         'first' ||
@@ -372,7 +416,7 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
             'secondPaused' ||
             'firstSuspended' ||
             'secondSuspended',
-        'GOAL'
+        'GOAL' || 'SUBSTITUTION'
       ) =>
         phase,
       (
@@ -390,7 +434,25 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
       _ => null,
     };
     if (next == null) return false;
-    if (action == 'END_FIRST_HALF_AT_LIMIT' || action == 'FULL_TIME_AT_LIMIT') {
+    if (action == 'SELECT_KICKOFF' || action == 'CHANGE_KICKOFF') {
+      kickoff = team;
+    }
+    if (action == 'START_EXTRA_TIME') {
+      extraTime = true;
+      halfDuration = const Duration(minutes: 15).inMilliseconds;
+    }
+    final periodLimit = halfDuration + maxAdded.inMilliseconds;
+    final atLimit =
+        action == 'END_FIRST_HALF_AT_LIMIT' || action == 'FULL_TIME_AT_LIMIT';
+    if (extraTime &&
+        openSince != null &&
+        at is int &&
+        !atLimit &&
+        (at - openSince > const Duration(hours: 6).inMilliseconds ||
+            elapsedClosed + at - openSince >= periodLimit)) {
+      return false;
+    }
+    if (atLimit) {
       if (at is! int || openSince == null || elapsedClosed > periodLimit) {
         return false;
       }
@@ -402,11 +464,19 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     }
     if (at is int) {
       switch (action) {
-        case 'KICK_OFF' || 'START_GAME' || 'START_SECOND_HALF':
+        case 'KICK_OFF' ||
+              'START_GAME' ||
+              'START_SECOND_HALF' ||
+              'START_EXTRA_TIME':
           elapsedClosed = 0;
           openSince = at;
         case 'RESUME' || 'RESUME_GAME':
           openSince = at;
+        case 'END_FIRST_HALF' ||
+              'FULL_TIME' ||
+              'END_FIRST_HALF_AT_LIMIT' ||
+              'FULL_TIME_AT_LIMIT':
+          openSince = null;
         case 'PAUSE' || 'SUSPEND_GAME':
           if (openSince != null) elapsedClosed += at - openSince;
           openSince = null;
@@ -414,6 +484,7 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     }
     if (action == 'DISCIPLINE' &&
         (discipline is! Map ||
+            (shirt != null && discipline['kind'] != 'PARTICIPANT') ||
             (discipline['sanction'] != 'YELLOW_CARD' &&
                 discipline['sanction'] != 'SEND_OFF') ||
             (discipline['kind'] != 'PARTICIPANT' &&
@@ -425,6 +496,7 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
                 (discipline['kind'] != 'PARTICIPANT' ||
                     !(header.participants ?? const []).any((entry) =>
                         entry.teamId == team &&
+                        (shirt == null || entry.shirtNumber == shirt) &&
                         entry.participantId ==
                             discipline['participantId']))))) {
       return false;
@@ -450,6 +522,10 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
           ])
             key: discipline[key],
         },
+      // Older goal records have no number. Verify their original bytes.
+      if (shirt != null) 'shirtNumber': shirt,
+      if (action == 'SUBSTITUTION') 'incomingNumber': incoming,
+      if (action == 'OBSERVATION') 'observation': observation,
     });
     final digest = core.sha256Hex(canonical);
     if (raw !=

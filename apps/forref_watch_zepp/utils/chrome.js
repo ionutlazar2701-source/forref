@@ -78,6 +78,11 @@ export function logDevice(pageName) {
   return m;
 }
 
+// A route may share this module with a child page that cleared its widgets.
+export function ownsScreenWidget(node) {
+  return !!node && shellOwned.includes(node);
+}
+
 export function clear() {
   drop(digitOwned);
   drop(shellOwned);
@@ -87,13 +92,27 @@ export function clearDigits() {
   drop(digitOwned);
 }
 
+export function drawScreenWidget(kind, properties) {
+  const node = hmUI.createWidget(kind, properties);
+  shellOwned.push(node);
+  return node;
+}
+
+// A child route may already have cleared the shared shell.
+export function removeScreenWidget(node) {
+  const index = shellOwned.indexOf(node);
+  if (index < 0) return;
+  shellOwned.splice(index, 1);
+  hmUI.deleteWidget(node);
+}
+
 export function paintBase(m) {
   shellOwned.push(
     hmUI.createWidget(hmUI.widget.FILL_RECT, {
       x: 0,
-      y: 0,
+      y: m.originY,
       w: m.width,
-      h: m.height,
+      h: m.height - m.originY,
       color: CANVAS,
     })
   );
@@ -103,11 +122,14 @@ export function setWidgetText(node, value) {
   if (!node || typeof node.setProperty !== "function" || !hmUI.prop || hmUI.prop.TEXT == null) {
     return false;
   }
-  node.setProperty(hmUI.prop.TEXT, value);
-  return true;
+  try {
+    return node.setProperty(hmUI.prop.TEXT, value) !== false;
+  } catch {
+    return false;
+  }
 }
 
-export function textAt(x, y, w, h, value, size, color, digits) {
+export function textAt(x, y, w, h, value, size, color, digits, font) {
   const node = hmUI.createWidget(hmUI.widget.TEXT, {
     x: x,
     y: y,
@@ -116,6 +138,7 @@ export function textAt(x, y, w, h, value, size, color, digits) {
     color: color || TEXT_PRIMARY,
     text: value,
     text_size: size,
+    ...(font ? { font } : {}),
     align_h: hmUI.align.CENTER_H,
     align_v: hmUI.align.CENTER_V,
     text_style: hmUI.text_style.WRAP,
@@ -179,7 +202,7 @@ export function zoneButton(x, y, w, h, onClick, name, info, label) {
     color: label ? label.color : TEXT_PRIMARY,
     text: label ? label.text : "",
     text_size: label ? label.size : 16,
-    ...(label ? { font: label.font, text_w: w - 32 } : {}),
+    ...(label ? { font: label.font, text_w: w - (label.inset ?? 32) } : {}),
     click_func: onClick,
   });
   shellOwned.push(node);
@@ -249,7 +272,7 @@ function typeRuns(rows) {
 
 // A list scrolls. The last `pinCount` rows stay on screen, and a row that
 // updates in place stays above the scroll.
-export function scrollList(m, title, rows, pinCount) {
+export function scrollList(m, title, rows, pinCount, { titleSize, flat = false } = {}) {
   paintBase(m);
   const pin = Math.max(0, Math.min(pinCount || 0, rows.length));
   const pinned = rows.slice(rows.length - pin);
@@ -257,12 +280,12 @@ export function scrollList(m, title, rows, pinCount) {
   const fixed = [];
   const body = [];
   rest.forEach((row) => (row.onText ? fixed : body).push(row));
-  const top = m.round ? 28 : SQUARE_STATUS_BAR + 4;
+  const top = m.round ? (flat ? 56 : 28) : SQUARE_STATUS_BAR + 4;
   const titleH = 34;
   const sample = place(m, top, titleH, m.width - (m.round ? 8 : 16));
   const x = sample.x;
   const w = sample.w;
-  textAt(x, top, w, titleH, title, Math.round(m.width * 0.045), ACCENT);
+  const heading = textAt(x, top, w, titleH, title, titleSize ?? Math.round(m.width * 0.045), flat ? 0x969696 : ACCENT);
   let y = top + titleH + 4;
   fixed.forEach((row) => {
     const h = 36;
@@ -275,16 +298,17 @@ export function scrollList(m, title, rows, pinCount) {
   const pinGap = 6;
   const pinSpan = pinned.length ? pinned.length * pinH + (pinned.length - 1) * pinGap : 0;
   const pinY = m.height - 2 - pinSpan;
-  const listH = (pinned.length ? pinY - 8 : m.height - 8) - y;
+  const listH = (pinned.length ? pinY - 8 : m.height - (flat && m.round ? 68 : 8)) - y;
+  const view = flat ? place(m, y, listH, m.width - (m.round ? 100 : 38)) : { x, w };
   const itemH = 52;
   const itemSpace = 6;
   if (body.length && listH >= itemH) {
-    const textSize = listTextSize(w, body.map((row) => row.label));
+    const textSize = listTextSize(view.w, body.map((row) => row.label));
     const tone = styleFor();
     const textView = (color) => [{
       x: 8,
       y: 0,
-      w: Math.max(40, w - 16),
+      w: Math.max(40, view.w - 16),
       h: itemH,
       key: "text",
       color: color,
@@ -297,7 +321,7 @@ export function scrollList(m, title, rows, pinCount) {
       {
         type_id: 1,
         item_height: itemH,
-        item_bg_color: tone.normal,
+        item_bg_color: flat ? CANVAS : tone.normal,
         item_bg_radius: 14,
         text_view: textView(tone.text),
         text_view_count: 1,
@@ -314,9 +338,9 @@ export function scrollList(m, title, rows, pinCount) {
     const runs = typeRuns(body);
     const actions = body.map((row) => (typeof row.action === "function" ? row.action : null));
     const node = hmUI.createWidget(hmUI.widget.SCROLL_LIST, {
-      x: x,
+      x: view.x,
       y: y,
-      w: w,
+      w: view.w,
       h: listH,
       item_space: itemSpace,
       item_config: itemConfig,
@@ -334,8 +358,8 @@ export function scrollList(m, title, rows, pinCount) {
     body.forEach((row, index) => {
       if (!row.name) return;
       console.log(
-        "FORREF_HIT name=" + row.name + " x=" + x + " y=" + (y + index * (itemH + itemSpace)) +
-          " w=" + w + " h=" + itemH + " fit=1"
+        "FORREF_HIT name=" + row.name + " x=" + view.x + " y=" + (y + index * (itemH + itemSpace)) +
+          " w=" + view.w + " h=" + itemH + " fit=1"
       );
     });
   }
@@ -347,6 +371,7 @@ export function scrollList(m, title, rows, pinCount) {
       if (row.onText) row.onText(node);
     }
   });
+  return heading;
 }
 
 export function stack(m, title, rows) {

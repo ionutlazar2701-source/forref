@@ -41,7 +41,7 @@ function bag() {
 }
 
 export function currentSession() {
-  return bag().clockLive.session;
+  return bag().clockLive?.session ?? null;
 }
 
 export function rememberSession(session) {
