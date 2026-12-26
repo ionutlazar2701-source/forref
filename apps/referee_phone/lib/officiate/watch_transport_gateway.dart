@@ -15,6 +15,7 @@ enum WatchTransportRoute {
   configuration,
   configurationDocument,
   rehearsalReturn,
+  inventory,
   training,
   voiceTranscript,
   fixtureMemoryReturn,
@@ -106,6 +107,7 @@ final class WatchTransportGateway {
           WatchTransportRoute.rehearsalReturn,
           'rehearsal.return'
         ),
+      'watch.snapshot' => (WatchTransportRoute.inventory, 'watch.snapshot'),
       'training.plan.pull' => (
           WatchTransportRoute.training,
           'training.plan.pull'
@@ -320,7 +322,8 @@ Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
     if (decoded is! Map) return null;
     final execution = decoded['execution'];
     final pulse = execution is Map ? execution['pulseV1'] : null;
-    final pulseBytes = pulse is String && pulse.length <= 46000 ? pulse.length : 0;
+    final pulseBytes =
+        pulse is String && pulse.length <= 46000 ? pulse.length : 0;
     final limit = switch (decoded['operation']) {
       'voice.transcribe' => maxVoiceBody,
       'training.result.push' => maxTrainingResultBody + pulseBytes,

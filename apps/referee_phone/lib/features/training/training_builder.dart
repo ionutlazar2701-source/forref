@@ -233,11 +233,31 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
       },
       child: Scaffold(
         appBar: AppBar(title: Text(l.trainBuilder)),
+        bottomNavigationBar: _unavailable
+            ? null
+            : SafeArea(
+                child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: OverflowBar(
+                        alignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          TextButton(
+                              onPressed: _draft, child: Text(l.trainDraft)),
+                          FilledButton(
+                              onPressed: _save, child: Text(l.trainSaveSession))
+                        ]))),
         body: _unavailable
             ? _body([_info(l.trainLocalError)])
             : Form(
                 key: _form,
                 child: _body([
+                  if (_blocks.isNotEmpty)
+                    PrecisionPanel(label: l.trainPlanned, children: [
+                      Text(_duration(l, knownTrainingDuration(_blocks)),
+                          style: metric),
+                      DurationStrip(_blocks)
+                    ]),
                   TextFormField(
                     controller: _name,
                     maxLength: 40,
@@ -291,11 +311,6 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
                         label: Text(l.trainAddGroup)),
                   ]),
                   if (_error case final error?) _info(error),
-                  Wrap(spacing: 8, runSpacing: 4, children: [
-                    FilledButton(
-                        onPressed: _save, child: Text(l.trainSaveSession)),
-                    TextButton(onPressed: _draft, child: Text(l.trainDraft)),
-                  ]),
                 ])),
       ),
     );

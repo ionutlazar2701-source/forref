@@ -42,10 +42,14 @@ function confirmedSender(ask, current) {
 
 // Both the match page and Home Sync use this after the phone has accepted
 // the journal. A plain Train receipt cannot acknowledge a match warm-up.
-export async function syncMatchWarmup(match, { request, association, isCurrent }) {
+export async function syncMatchWarmup(match, { request, association, isCurrent }, transfer) {
+  function absent() {
+    if (transfer) transfer.warmup = "absent";
+    return true;
+  }
   const saved = readWarmup(match.matchId, match);
   if (!saved) return false;
-  if (saved.absent) return true;
+  if (saved.absent) return absent();
   const link = association();
   const current = () => isCurrent() && sameTrainingPeer(link) &&
     link.phoneInstallationId === match.phoneInstallationId && link.watchInstallationId === match.watchInstallationId;
@@ -53,7 +57,7 @@ export async function syncMatchWarmup(match, { request, association, isCurrent }
   const sessions = trainingExecutions();
   if (!sessions.ok || sessions.unreadable) return false;
   const items = sessions.items.filter(item => item.warmup?.matchId === match.matchId);
-  if (items.length === 0) return true;
+  if (items.length === 0) return absent();
   const [item] = items;
   if (items.length !== 1 || !item.end || item.planHash !== saved.planHash ||
       item.warmup.phoneInstallationId !== link.phoneInstallationId ||
@@ -62,7 +66,9 @@ export async function syncMatchWarmup(match, { request, association, isCurrent }
   if (!prepared) return false;
   const send = confirmedSender((method, params) => request({ method, params }), current);
   const answer = await correlatedResult(prepared, link, send);
-  return answer === "confirmed" && current() && confirmTrainingCleanup(prepared);
+  if (answer !== "confirmed" || !current()) return false;
+  if (transfer) transfer.warmup = "received";
+  return confirmTrainingCleanup(prepared);
 }
 
 async function correlatedResult(prepared, link, send) {
@@ -127,6 +133,10 @@ async function receivePlans(scope, send, current, result, matches, recorded) {
       Array.isArray(pull.plans) && Array.isArray(pull.hashes) &&
       pull.plans.length === pull.hashes.length;
     if (!valid) return false;
+    if (!legacy && pull.inventory === 1) {
+      result.inventory = true;
+      result.preferences = pull.preferences || null;
+    }
     if (!await receiveWarmups(query, pull, scope, send, current, assigned, recorded)) return false;
     offset += 32;
     const remaining = pull.remaining ?? 0;

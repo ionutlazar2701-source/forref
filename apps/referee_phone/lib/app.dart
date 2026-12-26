@@ -1,3 +1,4 @@
+import 'precision.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -124,8 +125,8 @@ class _RefereeAppState extends State<RefereeApp> with WidgetsBindingObserver {
               }
               return const Locale('en');
             },
-            theme: ThemeData.light(),
-            darkTheme: ThemeData.dark(),
+            theme: precisionTheme(Brightness.light),
+            darkTheme: precisionTheme(Brightness.dark),
             themeMode: switch (preferences.appearance) {
               MobileAppearance.light => ThemeMode.light,
               MobileAppearance.dark => ThemeMode.dark,

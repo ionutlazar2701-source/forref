@@ -1478,3 +1478,36 @@ test("offline match preview, live, resume and finish never expose the warm-up in
   assert.deepEqual(readWarmup(warmup.matchId, scope).plan, saved);
   assert.deepEqual(store.trainingExecution(executionId).warmup, warmup);
 });
+
+test("150 train live consumes the service track through two sleeps and automatic completion", async t => {
+  const { store, timing, time, pages: [, , live] } = await setup(t);
+  const { readSchedule } = await import("../utils/training_cue_store.js");
+  const { backgroundGps } = await import("../utils/training_gps.js");
+  let notify;
+  t.mock.method(Geolocation.prototype, "getStatus", () => "A");
+  t.mock.method(Geolocation.prototype, "getLatitude", () => 44 + (time.now - start) / 40000000);
+  t.mock.method(Geolocation.prototype, "getLongitude", () => 26);
+  t.mock.method(Geolocation.prototype, "onChange", fn => { notify = fn; });
+  const item = startTraining({ ...plan,blocks:[timed(902,"work","Easy",120000)] }, id(988), start);
+  assert.ok(timing.beginTrainingTiming(item, start));
+  assert.ok(store.saveTrainingExecution(item));
+  open(live, { executionId: item.executionId });
+  const stop = backgroundGps({
+    readSchedule, trainingExecution: store.trainingExecution, Geolocation, getSettings: () => ({screen:{status:2}}),
+  });
+  for (let i=0;i<2;i++) {
+    live.onHide();
+    for(let n=0;n<30;n++) { time.now+=2000; notify(); }
+    live.onShow();
+  }
+  stop();
+  const outcome = store.prepareTrainingResult(store.trainingExecution(item.executionId));
+  assert.ok(outcome);
+  const {track, metrics} = outcome.payload;
+  assert.equal(track.length,60);
+  assert.equal(track[0][0],0);
+  assert.equal(track.at(-1)[0],118000);
+  assert.ok(track.every(p=>p!=null));
+  assert.equal(metrics.trackPoints,60);
+  assert.ok(metrics.distanceMeters > 300 && metrics.distanceMeters < 340);
+});

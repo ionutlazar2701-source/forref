@@ -1,3 +1,4 @@
+import '../../precision.dart';
 import '../../account/mobile_format.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -154,7 +155,13 @@ class _PerformancePageState extends State<PerformancePage> {
     final measure = [l.perfDuration, l.perfSessions, l.perfMatches][_series];
     final units =
         _series == 0 ? PerformanceUnit.minutes : PerformanceUnit.count;
-    final bins = range.weeksInRange().map((bin) {
+    final bins = (range.days == 7
+            ? List.generate(7, (i) {
+                final d = range.first.add(Duration(days: i));
+                return PerformanceRange(d, d);
+              })
+            : range.weeksInRange())
+        .map((bin) {
       final rows = (_series == 2 ? matchRecords : trainingRecords)
           ?.where((r) => bin.includes(r.date!))
           .toList();
@@ -296,7 +303,7 @@ class _PeriodControl extends StatelessWidget {
     final range = settings.range;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _choices(
-          [l.perfFour, l.perfEight, l.perfSeason, l.homeWeek],
+          [l.perfFour, l.perfEight, l.perfSeason, l.homeWeek, l.fmMonth],
           settings.period.index,
           (index) => settings.select(PerformancePeriod.values[index])),
       if (range != null)

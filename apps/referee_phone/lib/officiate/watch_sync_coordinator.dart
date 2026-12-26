@@ -1,3 +1,4 @@
+import 'watch_snapshot.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -43,6 +44,13 @@ class WatchSyncCoordinator extends ChangeNotifier {
   RehearsalReturn? _rehearsalReturn;
   TrainingExchange? _training;
   TrainingStore? trainingStore;
+  WatchSnapshotStore? get inventory {
+    final peer = visualPairing?.readVerifiedAssociation();
+    return _closed || _root == null || peer == null
+        ? null
+        : WatchSnapshotStore(_root!, peer);
+  }
+
   WatchActivityStore? watchActivities;
   bool watchActivityWriteFailed = false;
   final _voice = VoiceTranscript(transcribe: readClosedCard);
@@ -393,10 +401,50 @@ class WatchSyncCoordinator extends ChangeNotifier {
       if (_closed || !kDebugMode) return Future.value(_deliveryDisabled);
       return _voice.handle(body);
     });
+    gateway.register(WatchTransportRoute.inventory, (body) async {
+      final store = inventory;
+      if (store == null ||
+          body == null ||
+          !store.owns(body) ||
+          !WatchSnapshotStore.valid(body)) {
+        return _deliveryDisabled;
+      }
+      try {
+        for (final row in body['matches'] as List) {
+          final issued =
+              await _database!.readIssuedMatchDocument(row['id'] as String);
+          if (issued == null ||
+              issued.documentHash != row['hash'] ||
+              issued.genesis.writerInstallationId !=
+                  store.peer.watchInstallationId) {
+            return _deliveryDisabled;
+          }
+        }
+        if (inventory?.peer != store.peer || !store.accept(body)) {
+          return _deliveryDisabled;
+        }
+        _matchDocuments.value++;
+        notifyListeners();
+        return {
+          'ok': true,
+          'disposition': 'received',
+          'requestId': body['requestId'],
+          'seq': body['seq']
+        };
+      } catch (_) {
+        return _deliveryDisabled;
+      }
+    });
     gateway.register(WatchTransportRoute.training, (body) {
       final exchange = _training;
       if (_closed || exchange == null) return Future.value(_deliveryDisabled);
       final result = exchange.handle(body);
+      if (body?['operation'] == 'training.plan.pull' &&
+          result['ok'] == true &&
+          body?['warmupMatchId'] == null) {
+        return Future.value(
+            {...result, 'inventory': 1, 'preferences': inventory?.offer});
+      }
       if (!_closed &&
           result['ok'] == true &&
           body?['operation'] != 'training.plan.pull') {
@@ -684,7 +732,8 @@ class TrainingSyncReceipt {
     final reason = result['reason'];
     final active = result['activeMs'];
     if (id is! String || name is! String || name.trim().isEmpty) return null;
-    if (reason is! String || (reason != 'completed' && reason != 'ended-early')) {
+    if (reason is! String ||
+        (reason != 'completed' && reason != 'ended-early')) {
       return null;
     }
     if (active is! int || active < 0) return null;

@@ -1,3 +1,4 @@
+import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -9,7 +10,8 @@ typedef WatchScore = (int, int);
 /// No Match Record is created and no legacy score is updated.
 class WatchMatchReport {
   WatchMatchReport._(this.events, this.periods, this.score, this.interrupted,
-      this.activity, this.activityDamaged);
+      this.activity, this.activityDamaged, this.version);
+  final String version;
 
   final List<WatchEvent> events;
   final List<WatchPeriod> periods;
@@ -19,7 +21,7 @@ class WatchMatchReport {
   final bool activityDamaged;
 
   WatchMatchReport withActivity(WatchActivity? data) => WatchMatchReport._(
-      events, periods, score, interrupted, data, data == null);
+      events, periods, score, interrupted, data, data == null, version);
 
   int? get playingMs => interrupted
       ? null
@@ -158,7 +160,10 @@ class WatchMatchReport {
         (home, away),
         interrupted,
         activity,
-        activityDamaged);
+        activityDamaged,
+        sha256
+            .convert(utf8.encode(jsonEncode([document.documentHash, steps])))
+            .toString());
   }
 }
 

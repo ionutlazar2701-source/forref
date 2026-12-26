@@ -134,3 +134,35 @@ Run `./tool/verify_cloud.sh` from the repository root, `flutter test --no-pub to
 **LOCAL GATE REQUIRED** for Android and Bip 6. Enable `globalThis.forrefLoadingTrace = true` only in a local diagnostic watch build. Collect `FORREF_SCREEN` stages from tap through label, page initialization, build, storage and ready or blocked. These wall-clock samples contain no activity identifiers and never drive sport time. Use video to check the first visible frame and the interval before the tap callback.
 
 Collect at least 30 cold and warm opens per scenario. Include a disconnected phone, ongoing Sync, rapid Back and reselection, large rosters, 0/26/100 journal steps, 1/20/60 plans, a live session, and a 1,200-fix track. Measure p50 and p95, longest unresponsive interval, peak memory, battery, sensor restart and recovery after forced termination during a checkpoint. The targets for a new match or simple plan are p95 below 100 ms to visible feedback and below 500 ms to a validated action. Physical acceptance remains open.
+
+## 1.0.150 — FMobile and sleep recording
+
+FMobile uses the Athletic Precision V2 palette, font assets and navigation.
+Home prioritizes a known active match, then a timed fixture within the next
+24 hours. An unknown kick-off never creates an inferred active match.
+Review opens the immutable recording. Personal notes and approval are local
+sidecars bound to the fixture and report version. Changes invalidate approval.
+PDF preparation is offline and excludes activity and pulse measurements.
+
+The v1 training pull advertises inventory support. After Home Sync the watch
+reports the paired installation, increasing sequence, retained match hashes,
+plans, independent recording IDs and last observed scores and clocks. It never
+publishes an advancing phone timer. Inventory, display settings read-back and
+personal approval are independent of sporting evidence and deletion receipts.
+An unreadable inventory or mismatch prevents a successful result. Older peers
+continue using their normal receipts without claiming a fresh inventory.
+Home Sync also reports current transfer counts and separate journal, physical
+activity and associated warm-up results. Pending means unconfirmed. Absent
+means there was nothing to send during this exchange. This optional summary
+is omitted if it would exceed the packet budget. It never grants deletion.
+
+Live Train loads the original plan by revision and the recorded HR changes by
+elapsed wall time. While the page is hidden the existing phase alert service
+subscribes to GNSS changes. It saves bounded minute blocks tied to this
+execution and pause generation. The page consumes them before the finish
+projection and checks the same distance admission rules as foreground fixes.
+A pause, rejected spike or interval beyond 15 seconds still breaks the track.
+Only interior points are thinned near capacity. A full noncompactable track
+still reports truncation. No coordinates are inferred across missing fixes.
+The watch needs background service and location permissions. Firmware that
+suspends GNSS in a service can still produce gaps. Check with actual hardware.

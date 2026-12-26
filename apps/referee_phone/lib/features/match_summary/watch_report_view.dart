@@ -63,7 +63,8 @@ extension _WatchReview on _MatchSummaryPageState {
     ];
   }
 
-  Widget _watchEvent(Match match, ReviewEvent event, AppLocalizations l) {
+  (String, List<String>) _watchText(
+      Match match, ReviewEvent event, AppLocalizations l) {
     final e = event.watch!;
     final title = switch (e.action) {
       'SELECT_KICKOFF' => l.watchSelectKick,
@@ -117,7 +118,13 @@ extension _WatchReview on _MatchSummaryPageState {
         e.observation!.split('/').map(l.watchReason).join(' · '),
       if (e.durationMs != null)
         '${e.action.startsWith("START_") ? l.watchInterval : l.matchRecordedDuration} ${_duration(e.durationMs!)}',
-    ].where((s) => s.isNotEmpty);
+    ].where((s) => s.isNotEmpty).toList();
+    return (title, details);
+  }
+
+  Widget _watchEvent(Match match, ReviewEvent event, AppLocalizations l) {
+    final e = event.watch!;
+    final (title, details) = _watchText(match, event, l);
     final color = Theme.of(context).colorScheme;
     return ListTile(
       contentPadding: EdgeInsets.zero,

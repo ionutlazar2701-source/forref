@@ -1489,7 +1489,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get trainHeartMax => 'Puls maxim';
 
   @override
-  String get trainHeartScope => 'Valorile medii și maxime descriu măsurătorile înregistrate. Formatul nu include marcaje temporale sau măsurători ale pulsului pe bloc.';
+  String get trainHeartScope => 'Fiecare punct reprezintă o schimbare înregistrată, la timpul scurs de la start.';
 
   @override
   String get trainUnobserved => 'Neobservat';
@@ -1875,7 +1875,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get perfWeekMethod => 'Adună durata activă înregistrată. Media săptămânală împarte durata la numărul de zile din interval împărțit la șapte. Graficul începe la prima zi selectată.';
 
   @override
-  String get perfDistanceMethod => 'Adună distanțele înregistrate pe ceas numai când segmentele GPS acceptate acoperă timpul activ. Distanța parțială rămâne vizibilă în sesiunea sursă și este exclusă din totaluri.';
+  String get perfDistanceMethod => 'Prezentarea generală adună distanțele măsurate din sursele selectate, inclusiv cele parțiale. În analiza antrenamentelor, totalul include doar sesiunile în care segmentele GPS acceptate acoperă timpul activ.';
 
   @override
   String get perfSpeedMethod => 'Folosește viteza GPS medie pe timpul activ eligibil, pentru sesiuni cu același plan și aceeași structură. Media acordă fiecărei sesiuni aceeași pondere.';
@@ -1884,7 +1884,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get perfCombinedMethod => 'Împarte distanța GPS eligibilă la timpul activ observat corespunzător din sesiunile incluse. Sesiunile mai lungi au pondere mai mare.';
 
   @override
-  String get perfHeartMethod => 'Folosește măsurătorile eligibile ale pulsului agregate de ceas. Media acordă fiecărei sesiuni aceeași pondere. Marcajele temporale și pulsul pe interval nu sunt disponibile; structura identică nu dovedește acoperirea identică.';
+  String get perfHeartMethod => 'Media folosește valorile agregate de ceas și acordă fiecărei sesiuni eligibile aceeași pondere. Graficul sesiunii arată schimbările cu timp înregistrat, dacă au fost primite. Structura identică nu garantează aceeași acoperire.';
 
   @override
   String get perfEventsMethod => 'Se folosesc înregistrările oficiale când există. Evenimentele de pe ceas contribuie doar la totalurile înregistrate. Mediile verificate cer confirmare oficială pentru acel tip de eveniment.';
@@ -2345,7 +2345,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get accountWatchDraft => 'Salvează schița locală';
 
   @override
-  String get accountWatchDraftOnly => 'Aceasta este o schiță pe telefon. Schimbul actual nu permite citirea sau aplicarea preferințelor confirmate de ceas.';
+  String get accountWatchDraftOnly => 'Salvarea păstrează o schiță pe telefon. Aplică apoi preferințele și pornește sincronizarea pe ceas pentru confirmare.';
 
   @override
   String get accountWatchApply => 'Aplică pe ceas';
@@ -2936,4 +2936,149 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get watchPlayerOn => 'Intră';
+
+  @override
+  String get fmPulse => 'Schimbări ale pulsului';
+
+  @override
+  String get fmNoPulse =>
+      'Sesiunea nu conține o serie de puls cu marcaje de timp.';
+
+  @override
+  String get fmGpsFixes => 'Puncte GPS acceptate';
+
+  @override
+  String get fmGpsGaps => 'Întreruperi ale traseului';
+
+  @override
+  String get fmGpsEnd => 'Traseu scurtat pe ceas. Ultimul punct salvat';
+
+  @override
+  String get fmGpsLegend =>
+      'Timpi de la start. Pauzele și intervalele fără poziții valide rămân separate.';
+
+  @override
+  String get fmFormula => 'Diferența B − A față de sesiunea de referință A';
+
+  @override
+  String get fmOriginal => 'Planul folosit la înregistrare';
+
+  @override
+  String get fmFinished => 'Finalizate';
+
+  @override
+  String get fmTeamSearch => 'Caută după nume sau cod';
+
+  @override
+  String get fmDistinct => 'Alege coduri diferite pentru cele două echipe.';
+
+  @override
+  String get fmReview => 'Verifică raportul';
+
+  @override
+  String get fmNotes => 'Observațiile arbitrului';
+
+  @override
+  String get fmSaved => 'Observații salvate pe acest telefon';
+
+  @override
+  String get fmApprove => 'Aprobă această versiune';
+
+  @override
+  String get fmApproved => 'Aprobat local de arbitru';
+
+  @override
+  String get fmDraft => 'Ciornă';
+
+  @override
+  String get fmApprovalRule =>
+      'Poți aproba doar un meci finalizat și verificat, fără timp incert. Aprobarea rămâne pe telefon și privește doar această versiune a raportului.';
+
+  @override
+  String get fmPdf => 'Previzualizare PDF';
+
+  @override
+  String get fmPrivacy =>
+      'PDF-ul include observațiile salvate. Datele fizice sunt excluse.';
+
+  @override
+  String get fmChecked =>
+      'Am verificat rezultatul, cronologia și observațiile.';
+
+  @override
+  String get fmDiscipline => 'Disciplină';
+
+  @override
+  String get fmChanged => 'Datele s-au schimbat. Redeschide raportul.';
+
+  @override
+  String get fmMonth => 'Luna curentă';
+
+  @override
+  String get fmSources => 'Sursele distanței';
+
+  @override
+  String get fmAll => 'Toate activitățile';
+
+  @override
+  String get fmLatest => 'Ultimul raport';
+
+  @override
+  String get fmInventory => 'Pe ceas la ultima verificare';
+
+  @override
+  String get fmStatus => 'Ultima stare primită';
+
+  @override
+  String get fmNoStatus => 'Ceasul nu a trimis încă o stare pentru acest meci.';
+
+  @override
+  String get fmSnapshot =>
+      'Instantaneu de pe ceas. Ora și scorul nu se actualizează automat.';
+
+  @override
+  String get fmSave => 'Salvează observațiile';
+
+  @override
+  String get fmTransfer => 'Transfer către ceas';
+
+  @override
+  String get fmStored => 'Stocare confirmată de ceas';
+
+  @override
+  String get fmIncomplete => 'Transfer incomplet';
+
+  @override
+  String get fmWaiting => 'Deschide Sincronizare pe ceas.';
+
+  @override
+  String get fmExtra =>
+      'Pe Zepp, prelungirile sunt disponibile doar după 2 × 45 min. Loviturile de departajare nu sunt încă disponibile.';
+
+  @override
+  String get fmSyncComplete => 'Sincronizare încheiată';
+
+  @override
+  String get fmThisSync => 'În această sincronizare';
+
+  @override
+  String get fmMatchSent => 'Meciuri stocate pe ceas';
+
+  @override
+  String get fmPlanSent => 'Planuri stocate pe ceas';
+
+  @override
+  String get fmSessionReceived => 'Sesiuni primite pe telefon';
+
+  @override
+  String get fmSessionPending => 'Sesiuni în așteptarea confirmării';
+
+  @override
+  String get fmReceived => 'Primit pe telefon';
+
+  @override
+  String get fmAbsent => 'Fără date de trimis';
+
+  @override
+  String get fmPending => 'Neconfirmat';
 }

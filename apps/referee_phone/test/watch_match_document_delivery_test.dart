@@ -542,6 +542,53 @@ void main() {
         isEmpty);
   });
 
+  test('Home Sync acknowledges a scoped inventory over HTTP and rejects replay',
+      () async {
+    storeAssociation();
+    await sync.restore();
+    final match = await draft('Cup', 45);
+    expect(await sync.offerMatchDocument(match.matchId), 'offered');
+    await post(packet(matchId: match.matchId));
+    final issued = (await db.readIssuedMatchDocument(match.matchId))!;
+    final pull = await post({...packet(), 'operation': 'training.plan.pull'});
+    expect(pull['inventory'], 1);
+    final inventory = {
+      ...packet(),
+      'operation': 'watch.snapshot',
+      'seq': 1,
+      'complete': false,
+      'matches': [
+        {'id': match.matchId, 'hash': issued.documentHash}
+      ],
+      'plans': [],
+      'recordings': [],
+      'summary': {
+        'matchesStored': 1,
+        'plansStored': 0,
+        'sessionsReceived': 0,
+        'sessionsPending': 0,
+        'transfers': [
+          {
+            'id': match.matchId,
+            'journal': 'received',
+            'activity': 'pending',
+            'warmup': 'pending'
+          }
+        ]
+      }
+    };
+    final reply = await post(inventory);
+    expect(reply['disposition'], 'received');
+    expect(reply['seq'], 1);
+    expect(reply['requestId'], inventory['requestId']);
+    expect(sync.inventory!.snapshot?['complete'], isFalse);
+    expect((await post(inventory))['ok'], isFalse);
+    expect(
+        await composition.boundary.durableStore
+            .readCommittedForMatch(match.matchId),
+        isEmpty);
+  });
+
   test('large Unicode training queues drain in bounded acknowledged batches',
       () async {
     storeAssociation();

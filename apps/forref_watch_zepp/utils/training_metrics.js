@@ -143,3 +143,24 @@ export function formatTrainingMeasure(record, units, currentBpm) {
   const speedText = speed == null ? "— " + kmhWord : (speed * 3.6).toFixed(1) + " " + kmhWord;
   return hrText + " · " + kmText + " · " + speedText;
 }
+
+// Retain the endpoints of every segment. Thin only when storage is nearly
+// full, never across a break or beyond the phone's 15 s admission window.
+// Distance and maximum speed still use every original accepted sample.
+export function makeTrackRoom(body, points) {
+  if (body.trackPoints < 1150 || body.nextCompact > body.trackPoints) return;
+  let write = 0, removed = 0, skipped = false;
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i], prior = points[write - 1], next = points[i + 1];
+    if (!skipped && prior && point && next && next[0] - prior[0] <= GAP_MS) {
+      removed++;
+      skipped = true;
+    } else {
+      points[write++] = point;
+      skipped = false;
+    }
+  }
+  points.length = write;
+  body.trackPoints -= removed;
+  body.nextCompact = body.trackPoints + 40;
+}

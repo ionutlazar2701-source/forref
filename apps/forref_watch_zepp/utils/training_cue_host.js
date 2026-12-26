@@ -90,13 +90,13 @@ export function createCueHost(sdk = { start, stop, queryPermission, requestPermi
   }
 
   function arm(item, view, now) {
-    if (view.paused || view.finished || view.remainingMs == null) {
+    if (view.paused || view.finished) {
       if (current !== null) disarm(item.executionId);
       current = null;
       return;
     }
     const generation = cueGeneration(item);
-    const end = now + view.remainingMs;
+    const end = view.remainingMs == null ? 0 : now + view.remainingMs;
     if (current?.generation === generation && current.end === end) {
       ensureService(now);
       return;
@@ -128,7 +128,7 @@ export function createCueHost(sdk = { start, stop, queryPermission, requestPermi
     ensureService(now);
   }
   function warning() {
-    if (started || pending || current === null) return null;
+    if (started || pending || !current?.end) return null;
     return current?.alarms.length ? "trainLimitedAlerts" : "trainScreenAlerts";
   }
   return { arm, disarm, warning };

@@ -16,14 +16,13 @@ import {
   confirmTrainingStep, endTraining, formatTrainingClock, pauseTraining, projectTraining, resumeTraining,
 } from "../../../utils/training_session";
 import {
-  emptyTrainingBody, metricsRecord, observeHeart, observePosition, bodyFromRecord, restoreAnchor,
+  emptyTrainingBody, makeTrackRoom, metricsRecord, observeHeart, observePosition, bodyFromRecord, restoreAnchor,
 } from "../../../utils/training_metrics";
 import { createTrainingSensors } from "../../../utils/training_sensors";
 import { flushTrainingPulse, trainingPulseSeries, discardUnfinishedTraining, unfinishedSnapshot, liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
 import { trainingControls, trainingDots, trainingLive, trainingStatus } from "../../../utils/training_surface";
 
-// Do not connect samples across a suspended refresh.
-const sampleGapMs = 1800;
+import { clearGps, replayGps } from "../../../utils/training_gps";
 
 function readId(params) {
   try { return (typeof params === "string" ? JSON.parse(params) : params)?.executionId; }
@@ -116,7 +115,7 @@ Page({
     this._blocked = this._reviewDiscard = null;
     this.stopRefresh();
     if (!this._left && this._active) flushTrainingPulse(this._active, this._series);
-    if (!this._left && this._view?.status === "running") saveTrainingCheckpoint(this._readLive());
+    if (!this._left && this._view?.status === "running") saveTrainingCheckpoint(this.persist(this._readLive()));
     this._prior = null;
     this._paint = null;
     this._controls = null;
@@ -158,6 +157,7 @@ Page({
     if (this._left) return;
     this._left = true;
     this._cues.disarm(session.executionId);
+    clearGps(session.executionId);
     endTrainingTiming(session.executionId);
     this.release();
     if (cue) trainingPulse(cue);
@@ -173,23 +173,32 @@ Page({
     this._gps = !!reading.fix && Number.isFinite(reading.fix.lat) && Math.abs(reading.fix.lat) <= 90 &&
       Number.isFinite(reading.fix.lon) && Math.abs(reading.fix.lon) <= 180;
     if (!this._gps) return;
-    const observed = observePosition(this._body, {
+    this.position({
       lat: reading.fix.lat, lon: reading.fix.lon, elapsedMs: now - session.startedAtUtc,
-    }, true);
+    });
+  },
+  position(point) {
+    if (this._body.anchor && this._body.anchor.elapsedMs >= point.elapsedMs) return;
+    makeTrackRoom(this._body, this._points);
+    const observed = observePosition(this._body, point, true);
     this._body = observed.body;
     if (observed.broke && this._points.length && this._points[this._points.length - 1] != null) this._points.push(null);
     if (observed.point) this._points.push(observed.point);
   },
   persist(session) {
     if (!session || session.end) return session;
+    this._pendingMetrics = false;
     flushTrainingPulse(session, this._series);
     const record = metricsRecord(this._body);
     if (!record) return session;
+    this._pendingMetrics = true;
     if (this._points.length) {
       if (!saveTrainingTrack(session.executionId, this._points, this._savedPoints === this._points.length)) return session;
       this._savedPoints = this._points.length;
     }
-    return saveTrainingExecution({ ...session, metrics: record }) || session;
+    const saved = saveTrainingExecution({ ...session, metrics: record });
+    this._pendingMetrics = !saved;
+    return saved || session;
   },
   observation(session, now) {
     if (!session) return null;
@@ -209,6 +218,7 @@ Page({
       restoreAnchor(this._body, this._points);
       // A reopened recording always starts a separate spatial segment.
       this._body.held = true;
+      this._lastRead = session.startedAtUtc + (this._body.anchor?.elapsedMs ?? -1);
       screenMark("train-live.restored");
       this._series = trainingPulseSeries(session);
       this._sensors.start(bpm => {
@@ -252,10 +262,16 @@ Page({
     this._blocked = this._reviewDiscard = null;
     this._observedAt = now;
     this._waiting = false;
+    if (!view.paused && now - this._lastRead >= 1800) {
+      // Consume actual fixes before auto-finish, once, in elapsed-time order.
+      replayGps(session, this._lastRead, view.finished ? view.finishedAtUtc : now,
+        point => this.position(point));
+    }
+    this._lastRead = now;
     if (view.finished) {
       this.cancelAlertTimer();
       const completed = endTraining(this.persist(session), now, "completed");
-      const saved = completed && !this._series?.dirty && saveTrainingExecution(completed);
+      const saved = completed && !this._pendingMetrics && !this._series?.dirty && saveTrainingExecution(completed);
       if (saved) {
         deliverCue(session, cueAt(session, view, now), now, "page");
         this.finish(saved);
@@ -269,11 +285,17 @@ Page({
     this.alert(view, now);
     this._cues.arm(session, view, now);
     if (!view.paused) {
-      if (!this._prior || now - this._prior.at > sampleGapMs) this._body.held = true;
       this.sample(session, now);
       if (now - this._lastFlush >= 5000) {
         this._lastFlush = now;
-        saveTrainingCheckpoint(this.persist(session));
+        const saved = this.persist(session);
+        if (saveTrainingCheckpoint(saved) && !this._pendingMetrics && this._savedPoints === this._points.length) {
+          const minute = Math.floor((now - session.startedAtUtc) / 60000);
+          if (minute > 0 && minute !== this._cleanMinute) {
+            clearGps(session.executionId, minute);
+            this._cleanMinute = minute;
+          }
+        }
       }
     } else {
       this._gps = false;
@@ -421,6 +443,7 @@ Page({
     this._left = true;
     this.release();
     this._cues.disarm(item.executionId);
+    clearGps(item.executionId);
     endTrainingTiming(item.executionId);
     back();
   },
@@ -433,7 +456,7 @@ Page({
     if (observed === null) { this.tick(); return; }
     const at = paused && cue === "stop" ? Math.max(observed, utc ?? observed) : cue === "resume" ? utc : observed;
     const next = change(this.persist(session), at);
-    if (next?.end && this._series?.dirty) {
+    if (this._pendingMetrics || (next?.end && this._series?.dirty)) {
       this._controls = null;
       this.paint("trainNotSaved");
       return;

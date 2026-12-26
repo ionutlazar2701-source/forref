@@ -2,7 +2,7 @@ import '../../officiate/watch_match_report.dart';
 import '../../training/training_review.dart';
 import '../../training/training_store.dart';
 
-enum PerformancePeriod { fourWeeks, eightWeeks, season, currentWeek }
+enum PerformancePeriod { fourWeeks, eightWeeks, season, currentWeek, month }
 
 enum PerformanceRole { referee, assistant, other, unknown }
 
@@ -42,9 +42,14 @@ class PerformanceRange {
     if (period == PerformancePeriod.currentWeek) {
       return PerformanceRange.currentWeek(today);
     }
+    if (period == PerformancePeriod.month) {
+      return PerformanceRange(DateTime.utc(today.year, today.month),
+          DateTime.utc(today.year, today.month + 1, 0));
+    }
     final days = switch (period) {
       PerformancePeriod.fourWeeks => 28,
       PerformancePeriod.eightWeeks => 56,
+      PerformancePeriod.month ||
       PerformancePeriod.season ||
       PerformancePeriod.currentWeek =>
         throw ArgumentError('Season needs explicit dates'),
@@ -309,3 +314,57 @@ double? coveragePercentage(ReducedCoverage coverage) =>
 
 double? combinedTrainingSpeed(num meters, num elapsedMs) =>
     elapsedMs <= 0 ? null : 3600 * meters / elapsedMs;
+
+enum DistanceSource { all, training, matches, warmup }
+
+typedef DistanceObservation = ({
+  DateTime date,
+  String id,
+  DistanceSource source,
+  String title,
+  num? meters,
+  bool partial
+});
+
+List<DistanceObservation> distanceRows(
+    PerformanceSnapshot data, PerformanceRange range, DistanceSource source) {
+  final rows = <DistanceObservation>[];
+  final linked = data.warmups?.values.toSet();
+  if (linked != null) {
+    for (final entry in data.training ?? const <TrainingEvidence>[]) {
+      final rec = entry.recording;
+      if (!range.includes(rec.date)) continue;
+      final kind = linked.contains(rec.id)
+          ? DistanceSource.warmup
+          : DistanceSource.training;
+      if (source != DistanceSource.all && source != kind) continue;
+      rows.add((
+        date: rec.date,
+        id: rec.id,
+        source: kind,
+        title: rec.name,
+        meters: rec.recordedDistanceMeters,
+        partial: rec.track.partial || rec.fullyCoveredMovement == null
+      ));
+    }
+  }
+  if (source == DistanceSource.all || source == DistanceSource.matches) {
+    for (final m in data.officiated(range) ?? const <MatchEvidence>[]) {
+      final stats = m.activity;
+      rows.add((
+        date: m.date!,
+        id: m.id,
+        source: DistanceSource.matches,
+        title: [m.homeName, m.awayName].whereType<String>().join(' – '),
+        meters: m.conflicted ? null : stats?.meters,
+        partial: m.conflicted || !m.completed || stats?.gpsMs != m.playingMs
+      ));
+    }
+  }
+  return rows..sort((a, b) => a.date.compareTo(b.date));
+}
+
+num? measuredDistance(Iterable<DistanceObservation> rows) {
+  final known = rows.map((row) => row.meters).whereType<num>();
+  return known.isEmpty ? null : known.reduce((a, b) => a + b);
+}

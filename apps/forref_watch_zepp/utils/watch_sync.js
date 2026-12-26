@@ -1,3 +1,4 @@
+import { publishInventory } from "./watch_snapshot.js";
 import { indexSegments, SEGMENT_PREFIX } from "./rehearsal_segments.js";
 import { createControlledDocumentFetch } from "./controlled_document_fetch.js";
 import { createDeviceAssociation } from "./device_association.js";
@@ -59,6 +60,7 @@ export function createWatchSync(fs) {
       const ids = documents.ids(names);
       // A single directory snapshot is a scheduling hint only. Load any
       // candidate from current storage before exporting the exact journal.
+      const transfers = [];
       const warmupMatches = new Set();
       const withSteps = new Set();
       for (const name of ids ? names : []) {
@@ -92,8 +94,11 @@ export function createWatchSync(fs) {
           matchId: id, watchInstallationId: actual.binding.watchId, phoneInstallationId: actual.phoneInstallationId,
           documentHash: actual.binding.documentHash, count: actual.seq, head: actual.key, steps: actual.steps,
         };
+        // This only describes the current exchange. Never use it to release a recording.
+        const transfer = { id, journal: "pending", activity: "pending", warmup: "pending" };
+        if (actual.phoneInstallationId === peer.phoneInstallationId) transfers.push(transfer);
         const confirmed = await attempt(() => exchangeRehearsal({
-          fs, info, confirmWarmup: syncMatchWarmup, association: () => association(watchId).peer, allocate, request: send, isCurrent: current,
+          fs, info, transfer, confirmWarmup: syncMatchWarmup, association: () => association(watchId).peer, allocate, request: send, isCurrent: current,
         }));
         if (confirmed) matches.returned++;
         else ok = false;
@@ -132,6 +137,18 @@ export function createWatchSync(fs) {
       }
       const training = await attempt(() => syncTraining((method, params) => send({ method, params }), current, [...warmupMatches]));
       if (!training) return incomplete();
+      if (training.inventory && current()) {
+        const reported = await attempt(() => publishInventory({
+          fs, peer, documents, rehearsals, withSteps, current, send, prefs: training.preferences,
+          complete: matches.ok && training.ok,
+          summary: {
+            transfers, matchesStored: matches.stored, plansStored: training.stored,
+            sessionsReceived: training.sessions.filter(s => s.confirmed).length,
+            sessionsPending: training.sessions.filter(s => !s.confirmed).length,
+          },
+        }));
+        if (!reported) return { ok: false, reason: reason || "inventory", matches, training };
+      }
       return { ok: matches.ok && training.ok && current(), reason, matches, training };
     },
   };

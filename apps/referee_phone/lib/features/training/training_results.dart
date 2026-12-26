@@ -42,6 +42,8 @@ class _TrainingHistoryPageState extends State<TrainingHistoryPage> {
               ? filtered.where((r) => trainingDay(r.date) == _day).toList()
               : filtered;
           return _body([
+            Text(l.trainingHistory.toUpperCase(), style: display),
+            const SizedBox(height: 14),
             _search(l,
                 (value) => setState(() => _query = value.trim().toLowerCase())),
             if (plans != null)
@@ -270,11 +272,36 @@ class TrainingSessionPage extends StatelessWidget {
                   block.step['role'] == 'recovery')
               .toList();
           return _body([
-            _heading(context, record.name),
+            PrecisionPanel(label: _stamp(context, record.date), children: [
+              Text(record.name, style: display.copyWith(fontSize: 27)),
+              Text(formatTrainingClock(record.recorded), style: metric),
+              const SizedBox(height: 12),
+              Wrap(spacing: 24, runSpacing: 10, children: [
+                if (meters != null)
+                  Text(formatMobileDistance(context, meters),
+                      style: metric.copyWith(fontSize: 24)),
+                if (measure.heartRateAverage != null)
+                  Text(
+                      formatMobileHeartRate(context, measure.heartRateAverage!),
+                      style: metric.copyWith(fontSize: 24))
+              ])
+            ]),
+            _heading(context, l.trainHeart),
+            _pulseChart(context, record),
+            _sessionActions(context, record),
             _info(
                 '${_stamp(context, record.date)} · ${record.completed ? l.trainingCompleted : l.trainingEndedEarly}'),
             _heading(context, l.trainOverview),
             _info(l.trainingSnapshot),
+            ExpansionTile(title: Text(l.perfMethodology), children: [
+              for (final line in [
+                l.perfDurationMethod,
+                l.perfDistanceMethod,
+                l.perfHeartMethod,
+                l.trainRouteScope
+              ])
+                _info(line)
+            ]),
             _value(l.trainPlanned, _duration(l, record.planned)),
             _value(l.trainRecorded, formatTrainingClock(record.recorded)),
             _info(meters == null
@@ -313,6 +340,7 @@ class TrainingSessionPage extends StatelessWidget {
             _heading(context, l.trainMovement),
             if (record.track.hasFixes) ...[
               _info(l.trainRouteScope),
+              _gaps(context, record),
               if (record.track.partial ||
                   meters != null && record.fullyCoveredMovement == null)
                 _info(l.trainPartial),
@@ -330,7 +358,6 @@ class TrainingSessionPage extends StatelessWidget {
                   interval: true),
             if (intervals.isNotEmpty)
               _intervalCharts(context, record, intervals),
-            _heading(context, l.trainHeart),
             _value(
                 l.trainHeartAvg,
                 measure.heartRateAverage == null
@@ -342,7 +369,6 @@ class TrainingSessionPage extends StatelessWidget {
                 measure.hrMax == null
                     ? l.dataUnavailable
                     : formatMobileHeartRate(context, measure.hrMax!)),
-            _info(l.trainHeartScope),
             _heading(context, l.trainCoverage),
             _value(l.trainSource,
                 '${record.name} · ${l.trainVersion} ${record.execution['planRevision']}'),
@@ -581,7 +607,7 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
           if (a == null || b == null || a.id == b.id) {
             return _body([_info(l.trainSelectTwo)]);
           }
-          final compatible = a.hasSameStructure(b);
+          final compatible = a.planId == b.planId && a.hasSameStructure(b);
           final fullPair = a.completed && b.completed && compatible;
           final firstSamples = a.execution['metrics'];
           final secondSamples = b.execution['metrics'];
@@ -597,6 +623,22 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
           String beats(num v) => formatMobileHeartRate(context, v);
           String count(num v) => '${v.toInt()}';
           return _body([
+            Text(l.trainCompare.toUpperCase(), style: display),
+            const SizedBox(height: 14),
+            PrecisionPanel(label: l.perfDistance, children: [
+              Wrap(spacing: 18, children: [
+                for (final rec in [a, b])
+                  Text(
+                      rec.recordedDistanceMeters == null
+                          ? l.dataUnavailable
+                          : distance(rec.recordedDistanceMeters!),
+                      style: metric.copyWith(fontSize: 23))
+              ]),
+              if (fullPair && firstMovement != null && secondMovement != null)
+                Text(distance(secondMovement.meters - firstMovement.meters),
+                    style: metric.copyWith(fontSize: 22)),
+              Text(l.fmFormula)
+            ]),
             _heading(context, l.trainReference),
             _RecordingTile(
                 record: a,
@@ -730,3 +772,156 @@ Future<TrainingRecording?> _pickRecording(
                           onTap: () => Navigator.pop(context, record)),
                   ]),
                 )));
+
+Widget _sessionActions(BuildContext context, TrainingRecording record) {
+  final l = _l(context);
+  final library = _library(context);
+  final plan = _read(() => library.plans[record.planId]);
+  final peers = library.byPlan[record.planId]
+          ?.where((r) => r.id != record.id && r.hasSameStructure(record))
+          .toList() ??
+      [];
+  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (plan != null &&
+        trainingHash(plan.plan) == record.execution['planHash'] &&
+        !plan.archived)
+      _entry(Icons.list_alt, l.trainPlanDetails,
+          () => _open<void>(context, TrainingPlanPage(record.planId)))
+    else
+      ExpansionTile(
+          title: Text(l.fmOriginal),
+          children:
+              _timeline(context, record.blocks.map((r) => r.step).toList())),
+    OutlinedButton(
+        onPressed: peers.isEmpty
+            ? null
+            : () async {
+                final other = await _pickRecording(
+                    context, peers, l.trainComparisonSelect);
+                if (context.mounted && other != null) {
+                  await _open<void>(
+                      context,
+                      TrainingComparisonPage(
+                          referenceId: record.id, comparisonId: other.id));
+                }
+              },
+        child: Text(l.trainCompare)),
+  ]);
+}
+
+Widget _gaps(BuildContext context, TrainingRecording record) {
+  final l = _l(context);
+  final segments = record.track.segments;
+  final count = segments.fold<int>(0, (n, s) => n + s.length);
+  final metrics = record.execution['metrics'];
+  final gapLabels = <String>[];
+  for (int i = 1; i < segments.length; i++) {
+    gapLabels.add(
+        '${formatTrainingClock(segments[i - 1].last.time)} – ${formatTrainingClock(segments[i].first.time)}');
+  }
+  return ExpansionTile(
+      title: Text('${l.fmGpsFixes} · $count'),
+      subtitle: Text('${l.fmGpsGaps} · ${gapLabels.length}'),
+      children: [
+        if (record.observedMovement case final movement?)
+          Text(
+              '${l.trainRoute} · ${formatTrainingClock(movement.observedMs)} / ${formatTrainingClock(record.recorded)}'),
+        Text(l.fmGpsLegend),
+        if (metrics is Map && metrics['trackTruncated'] == true)
+          Text(
+              '${l.fmGpsEnd} · ${formatTrainingClock(segments.last.last.time)}'),
+        if (gapLabels.isNotEmpty) SelectableText(gapLabels.join('   /   ')),
+      ]);
+}
+
+typedef _Pulse = ({int elapsedMs, int bpm});
+Widget _pulseChart(BuildContext context, TrainingRecording record) {
+  final l = _l(context);
+  final data = record.execution['pulseV1'];
+  if (data is! String || data.isEmpty) return _info(l.fmNoPulse);
+  final series = trainingPulseChanges(data).toList();
+  final span = (record.execution['end'] as Map)['atUtc'] as int;
+  final wall = math.max(1, span - record.start);
+  final pauses = (record.execution['pauses'] as List).cast<Map>();
+  final breaks = <int>{
+    for (final pause in pauses) (pause['atUtc'] as int) - record.start
+  };
+  final color = Theme.of(context).colorScheme.primary;
+  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    if (record.execution['pulsePartial'] == true) _info(l.trainPartial),
+    Row(children: [
+      const Column(children: [
+        Text('230'),
+        SizedBox(height: 42),
+        Text('130'),
+        SizedBox(height: 42),
+        Text('30')
+      ]),
+      const SizedBox(width: 8),
+      Expanded(
+          child: Column(children: [
+        SizedBox(
+            height: 138,
+            width: double.infinity,
+            child: CustomPaint(
+                painter: _PulsePainter(series, wall, breaks, color))),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          const Text('00:00'),
+          Text(formatTrainingClock(wall ~/ 2)),
+          Text(formatTrainingClock(wall))
+        ])
+      ]))
+    ]),
+    _info(l.trainHeartScope),
+    ExpansionTile(title: Text('${l.fmPulse} · ${series.length}'), children: [
+      SizedBox(
+          height: 180,
+          child: ListView.builder(
+              itemCount: series.length,
+              itemBuilder: (context, i) => ListTile(
+                  dense: true,
+                  title: Text(formatTrainingClock(series[i].elapsedMs)),
+                  trailing:
+                      Text(formatMobileHeartRate(context, series[i].bpm)))))
+    ])
+  ]);
+}
+
+class _PulsePainter extends CustomPainter {
+  _PulsePainter(this.series, this.wall, this.breaks, this.color);
+  final List<_Pulse> series;
+  final int wall;
+  final Set<int> breaks;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()..color = line;
+    for (int y = 0; y <= 2; y++) {
+      for (double x = 0; x < size.width - 3; x += 7) {
+        canvas.drawLine(Offset(x, y * size.height / 2),
+            Offset(x + 3, y * size.height / 2), pen);
+      }
+    }
+    pen
+      ..color = color
+      ..strokeWidth = 2;
+    Offset? last;
+    int previous = 0;
+    for (final sample in series) {
+      final current = Offset(size.width * sample.elapsedMs / wall,
+          size.height * (230 - sample.bpm) / 200);
+      if (last != null &&
+          sample.elapsedMs - previous <= 15000 &&
+          !breaks.any((p) => p >= previous && p <= sample.elapsedMs)) {
+        canvas.drawLine(last, current, pen);
+      }
+      canvas.drawCircle(current, series.length < 80 ? 3 : 1.5, pen);
+      last = current;
+      previous = sample.elapsedMs;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PulsePainter old) =>
+      old.series != series || old.color != color;
+}

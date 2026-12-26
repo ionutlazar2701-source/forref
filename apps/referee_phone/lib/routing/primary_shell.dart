@@ -83,15 +83,21 @@ class _PrimaryShellState extends State<PrimaryShell> {
                   _select(PrimaryDestination.values[index]),
               destinations: [
                 NavigationDestination(
-                    icon: const Icon(Icons.home_outlined),
-                    selectedIcon: const Icon(Icons.home),
+                    icon:
+                        const ImageIcon(AssetImage("assets/fmobile/home.png")),
+                    selectedIcon: ImageIcon(
+                        const AssetImage("assets/fmobile/home.png"),
+                        color: Theme.of(context).colorScheme.primary),
                     label: l.homeTitle),
                 NavigationDestination(
-                    icon: const Icon(Icons.sports_soccer),
+                    icon: const Icon(Icons.calendar_today_outlined),
                     label: l.matchesTitle),
                 NavigationDestination(
-                    icon: const Icon(Icons.fitness_center_outlined),
-                    selectedIcon: const Icon(Icons.fitness_center),
+                    icon:
+                        const ImageIcon(AssetImage("assets/fmobile/train.png")),
+                    selectedIcon: ImageIcon(
+                        const AssetImage("assets/fmobile/train.png"),
+                        color: Theme.of(context).colorScheme.primary),
                     label: l.homeTrain),
                 NavigationDestination(
                     icon: const Icon(Icons.insights_outlined),

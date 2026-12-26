@@ -1,3 +1,4 @@
+import '../../precision.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -85,34 +86,38 @@ class _MyAccountPageState extends State<MyAccountPage> {
       body: ListenableBuilder(
         listenable: scope.sync,
         builder: (context, _) => _list([
-          Card(
-              child: ListTile(
-            leading: CircleAvatar(
-                child: initials == null || initials.isEmpty
-                    ? const Icon(Icons.person_outline)
-                    : Text(initials)),
-            title: Text(name ?? l.accountNoProfile),
-            subtitle: Text([
-              if (readError)
-                l.accountReadFailed
-              else if (profile != null)
-                l.accountLocal
-              else if (name != null)
-                l.accountLegacy
-              else
-                l.accountSelfDeclared,
-              if (profile?.role case final role?) _profileRole(l, role),
-              if (profile?.association case final association?
-                  when association.isNotEmpty)
-                association,
-            ].join(' · ')),
-            trailing: IconButton(
-              tooltip: profile == null ? l.accountSetUp : l.accountEdit,
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => _open(const RefereeProfilePage()),
-            ),
-            onTap: () => _open(const RefereeProfilePage()),
-          )),
+          Text(l.accountTitle.toUpperCase(), style: display),
+          const SizedBox(height: 16),
+          PrecisionPanel(label: l.accountProfile, children: [
+            ListTile(
+              textColor: Colors.white,
+              leading: CircleAvatar(
+                  child: initials == null || initials.isEmpty
+                      ? const Icon(Icons.person_outline)
+                      : Text(initials)),
+              title: Text(name ?? l.accountNoProfile),
+              subtitle: Text([
+                if (readError)
+                  l.accountReadFailed
+                else if (profile != null)
+                  l.accountLocal
+                else if (name != null)
+                  l.accountLegacy
+                else
+                  l.accountSelfDeclared,
+                if (profile?.role case final role?) _profileRole(l, role),
+                if (profile?.association case final association?
+                    when association.isNotEmpty)
+                  association,
+              ].join(' · ')),
+              trailing: IconButton(
+                tooltip: profile == null ? l.accountSetUp : l.accountEdit,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _open(const RefereeProfilePage()),
+              ),
+              onTap: () => _open(const RefereeProfilePage()),
+            )
+          ]),
           FutureBuilder(
               future: _health,
               builder: (context, snapshot) {

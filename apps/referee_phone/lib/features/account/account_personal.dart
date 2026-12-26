@@ -435,8 +435,32 @@ class _WatchPreferencePageState extends State<_WatchPreferencePage> {
                 child: Text(l.trainDiscard)),
           ]),
         ],
-        _value(l.accountWatchRead, l.accountUnavailable),
-        _value(l.accountWatchApply, l.accountUnavailable),
+        if (AppScope.of(context).sync.inventory case final store?)
+          ListenableBuilder(
+              listenable: AppScope.of(context).sync,
+              builder: (ctx, _) => Column(children: [
+                    if (store.confirmed(draft)) _info(l.fmStored),
+                    FilledButton(
+                        onPressed: _dirty ||
+                                _readFailed ||
+                                store.peer.watchInstallationId != _device
+                            ? null
+                            : () async {
+                                try {
+                                  store.queue(draft);
+                                  await _push<void>(context,
+                                      TransferMonitor(preferences: draft));
+                                  if (mounted) setState(() {});
+                                } catch (_) {
+                                  if (context.mounted) {
+                                    _notice(context, l.accountSaveFailed);
+                                  }
+                                }
+                              },
+                        child: Text(l.accountWatchApply))
+                  ]))
+        else
+          _value(l.accountWatchApply, l.accountUnavailable),
       ]),
     );
   }

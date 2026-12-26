@@ -1,3 +1,4 @@
+import '../../precision.dart';
 import '../../account/account_store.dart';
 import '../../account/mobile_format.dart';
 import '../../routing/app_router.dart';
@@ -170,6 +171,13 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
   Future<void> _save({required bool confirmed}) async {
     final snapshot = _snapshot;
     if (_saving || !_editable || snapshot == null) return;
+    final code = _home.abbreviation.text.trim().toUpperCase();
+    if (confirmed &&
+        code.isNotEmpty &&
+        code == _away.abbreviation.text.trim().toUpperCase()) {
+      _notify(_l10n.fmDistinct);
+      return;
+    }
     _confirming = confirmed;
     if (!_form.currentState!.validate()) return;
     final scope = AppScope.of(context);
@@ -301,8 +309,36 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         _notify(_l10n.matchLibraryEmpty);
         return null;
       }
-      return await _choose(
-          _l10n.matchTeamLibrary, choices, (team) => team.name);
+      var query = '';
+      return await showModalBottomSheet<LibraryTeam>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (ctx) => StatefulBuilder(
+              builder: (ctx, update) => Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      20, 18, 20, MediaQuery.viewInsetsOf(ctx).bottom),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(_l10n.matchTeamLibrary,
+                        style: Theme.of(ctx).textTheme.headlineSmall),
+                    TextField(
+                        decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search),
+                            labelText: _l10n.fmTeamSearch),
+                        onChanged: (v) =>
+                            update(() => query = v.trim().toLowerCase())),
+                    Flexible(
+                        child: ListView(shrinkWrap: true, children: [
+                      for (final team in choices)
+                        if ([team.name, team.kit.abbreviation ?? '']
+                            .any((v) => v.toLowerCase().contains(query)))
+                          ListTile(
+                              title: Text(team.name),
+                              subtitle: Text(team.kit.abbreviation ?? ''),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.pop(ctx, team))
+                    ]))
+                  ]))));
     } catch (_) {
       _notify(_l10n.dataUncertain);
       return null;
@@ -615,6 +651,41 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         ),
       );
 
+  Widget _palette(TextEditingController field, String label) =>
+      ValueListenableBuilder(
+          valueListenable: field,
+          builder: (context, value, _) => Wrap(children: [
+                for (final hex in [
+                  '101818',
+                  'FFFFFF',
+                  '3FC3BE',
+                  'BB3439',
+                  'D9AD17',
+                  '197A50',
+                  '164BA0',
+                  '68218D'
+                ])
+                  IconButton(
+                      tooltip: '$label #$hex',
+                      onPressed: _saving ? null : () => field.text = '#$hex',
+                      icon: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                              color: Color(int.parse('ff$hex', radix: 16)),
+                              border: Border.all(
+                                  color:
+                                      Theme.of(context).colorScheme.outline)),
+                          child: value.text.toUpperCase().replaceAll('#', '') ==
+                                  hex
+                              ? Icon(Icons.check,
+                                  size: 20,
+                                  color: ['FFFFFF', '3FC3BE', 'D9AD17']
+                                          .contains(hex)
+                                      ? Colors.black
+                                      : Colors.white)
+                              : null))
+              ]));
   List<Widget> _teamFields(_TeamDraft team, String label) => [
         _field(team.name, label, validator: _validateTeam, length: 80),
         _field(team.abbreviation, _l10n.matchAbbreviation, length: 12),
@@ -623,11 +694,13 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
           '${_l10n.matchPrimaryKit} · ${_l10n.matchColourHex}',
           validator: _validateColor,
         ),
+        _palette(team.primary, _l10n.matchPrimaryKit),
         _field(
           team.secondary,
           '${_l10n.matchSecondaryKit} · ${_l10n.matchColourHex}',
           validator: _validateColor,
         ),
+        _palette(team.secondary, _l10n.matchSecondaryKit),
         if (_library != null)
           Wrap(
             children: [
@@ -731,6 +804,30 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(l10n.setupTitle.toUpperCase(), style: display),
+              const SizedBox(height: 16),
+              ListenableBuilder(
+                  listenable: Listenable.merge([_home.name, _away.name]),
+                  builder: (ctx, _) =>
+                      PrecisionPanel(label: l10n.matchFixture, children: [
+                        Row(children: [
+                          for (final pair in [
+                            (_home, l10n.homeTeam),
+                            (_away, l10n.awayTeam)
+                          ])
+                            Expanded(
+                                child: OutlinedButton(
+                                    onPressed: _library == null || _saving
+                                        ? null
+                                        : () => _selectTeam(pair.$1),
+                                    child: Text(
+                                        pair.$1.name.text.isEmpty
+                                            ? pair.$2
+                                            : pair.$1.name.text,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis)))
+                        ])
+                      ])),
               _heading(l10n.matchFixture),
               ..._teamFields(_home, l10n.homeTeam),
               const Divider(),

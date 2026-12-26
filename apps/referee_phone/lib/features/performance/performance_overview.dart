@@ -14,16 +14,16 @@ class _OverviewColors {
 
   final bool dark;
   Color get background =>
-      dark ? const Color(0xff101820) : const Color(0xfff5f7fa);
-  Color get surface => dark ? const Color(0xff1b2a34) : const Color(0xffffffff);
-  Color get ink => dark ? Colors.white : const Color(0xff142c3a);
+      dark ? const Color(0xff101818) : const Color(0xfff4f4f0);
+  Color get surface => dark ? const Color(0xff192625) : const Color(0xfff4f4f0);
+  Color get ink => dark ? Colors.white : const Color(0xff101818);
   Color get secondary =>
-      dark ? const Color(0xffb3cbd7) : const Color(0xff526775);
-  Color get line => dark ? const Color(0xff304450) : const Color(0xffdce4ea);
-  Color get action => dark ? const Color(0xff3fc3be) : const Color(0xff176d9b);
-  Color get accent => dark ? const Color(0xff2796d6) : const Color(0xff3fc3be);
+      dark ? const Color(0xffa9bcb7) : const Color(0xff575f5d);
+  Color get line => dark ? const Color(0xff354441) : const Color(0xffc6ccc7);
+  Color get action => dark ? const Color(0xff3fc3be) : const Color(0xff197a76);
+  Color get accent => dark ? const Color(0xff3fc3be) : const Color(0xff3fc3be);
   Color get volume => const Color(0xff21865b);
-  Color get distance => const Color(0xff2796d6);
+  Color get distance => const Color(0xff3fc3be);
 
   TextStyle text(double size, {bool bold = false, bool muted = false}) =>
       TextStyle(
@@ -127,19 +127,15 @@ class _PerformanceOverview extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
                 children: [
                   Semantics(
-                      header: true,
-                      child: Text(l.perfTitle,
-                          style: colors
-                              .text(34, bold: true)
-                              .copyWith(letterSpacing: -1.35))),
+                      header: true, child: Text(l.perfTitle, style: display)),
                   const SizedBox(height: 16),
                   _OverviewPills(
                     items: [
                       (l.perfFour, PerformancePeriod.fourWeeks),
                       (l.perfEight, PerformancePeriod.eightWeeks),
                       (l.perfSeason, PerformancePeriod.season),
-                      if (settings.period == PerformancePeriod.currentWeek)
-                        (l.homeWeek, PerformancePeriod.currentWeek),
+                      (l.homeWeek, PerformancePeriod.currentWeek),
+                      (l.fmMonth, PerformancePeriod.month),
                     ],
                     selected: settings.period,
                     select: settings.select,
@@ -187,11 +183,12 @@ class _PerformanceOverview extends StatelessWidget {
                         title: l.perfSeasonMissing,
                         icon: Icons.date_range_outlined)
                   else ...[
+                    _DistanceCard(available, range!),
                     if (result.hasPeriodRecords) ...[
                       _OverviewHeading(l.perfActivity),
                       const SizedBox(height: 10),
                       _OverviewMetrics(
-                          metrics: result.metrics, scope: _MetricScope(range!)),
+                          metrics: result.metrics, scope: _MetricScope(range)),
                       const SizedBox(height: 20),
                       _OverviewHeading(l.perfTimeline),
                       const SizedBox(height: 10),
@@ -834,4 +831,121 @@ class _OverviewNavGlyph extends CustomPainter {
   @override
   bool shouldRepaint(_OverviewNavGlyph oldDelegate) =>
       index != oldDelegate.index || color != oldDelegate.color;
+}
+
+class _DistanceCard extends StatefulWidget {
+  const _DistanceCard(this.data, this.range);
+  final PerformanceSnapshot data;
+  final PerformanceRange range;
+  @override
+  State<_DistanceCard> createState() => _DistanceCardState();
+}
+
+class _DistanceCardState extends State<_DistanceCard> {
+  DistanceSource filter = DistanceSource.all;
+  @override
+  Widget build(BuildContext context) {
+    final l = _local(context);
+    final labels = [l.fmAll, l.trainingTitle, l.matchesTitle, l.matchWarmup];
+    final r = widget.range;
+    final rows = distanceRows(widget.data, r, filter);
+    final measured = measuredDistance(rows);
+    final span = r.days <= 7
+        ? 1
+        : r.days <= 56
+            ? 7
+            : (r.days / 12).ceil();
+    final groups = List<num?>.filled((r.days / span).ceil(), null);
+    for (final row in rows) {
+      final index = calendarDay(row.date).difference(r.first).inDays ~/ span;
+      if (row.meters != null) {
+        groups[index] = (groups[index] ?? 0) + row.meters!;
+      }
+    }
+    final peak = groups.whereType<num>().fold<num>(1, math.max);
+    final partial = rows.any((row) => row.partial || row.meters == null) ||
+        (filter != DistanceSource.matches &&
+            (widget.data.training == null || widget.data.warmups == null)) ||
+        ((filter == DistanceSource.matches || filter == DistanceSource.all) &&
+            (widget.data.matches == null || widget.data.matchesPartiallyRead));
+    String label(int i) {
+      final day = r.first.add(Duration(days: i * span));
+      return span == 1
+          ? DateFormat.E(Localizations.localeOf(context).languageCode)
+              .format(day)
+          : DateFormat('d/M').format(day);
+    }
+
+    return Column(children: [
+      PrecisionPanel(label: l.perfDistance, children: [
+        Text(
+            measured == null
+                ? l.dataUnavailable
+                : formatMobileDistance(context, measured),
+            style: metric.copyWith(fontSize: 34)),
+        const SizedBox(height: 18),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (final (i, value) in groups.indexed)
+            Expanded(
+                child: Tooltip(
+                    message:
+                        '${label(i)} · ${value == null ? l.dataUnavailable : formatMobileDistance(context, value)}',
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Container(
+                                  height: value == null
+                                      ? 1
+                                      : math.max(2.0, value / peak * 96),
+                                  color: value == null
+                                      ? darkLine
+                                      : value == peak
+                                          ? accent
+                                          : const Color(0xff56726e)),
+                              const SizedBox(height: 8),
+                              FittedBox(
+                                  child: Text(label(i),
+                                      style: const TextStyle(
+                                          color: pale, fontSize: 10)))
+                            ]))))
+        ]),
+        if (partial)
+          Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(l.trainPartial, style: const TextStyle(color: pale)))
+      ]),
+      Wrap(children: [
+        for (final option in DistanceSource.values)
+          ChoiceChip(
+              selected: filter == option,
+              label: Text(labels[option.index]),
+              onSelected: (_) => setState(() => filter = option))
+      ]),
+      ExpansionTile(
+          title: Text(l.fmSources),
+          subtitle: Text(
+              '${rows.where((e) => e.meters != null).length} / ${rows.length}'),
+          children: [
+            for (final row in rows)
+              ListTile(
+                  title: Text(
+                      row.title.isEmpty ? labels[row.source.index] : row.title),
+                  subtitle: Text(
+                      '${MaterialLocalizations.of(context).formatShortDate(row.date)} · ${row.meters == null ? l.dataUnavailable : formatMobileDistance(context, row.meters!)}${row.partial ? ' · ${l.trainPartial}' : ''}'),
+                  onTap: () {
+                    if (row.source == DistanceSource.matches) {
+                      Navigator.of(context)
+                          .pushNamed(AppRouter.matchSummary, arguments: row.id);
+                    } else {
+                      Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => TrainingSessionPage(row.id)));
+                    }
+                  })
+          ])
+    ]);
+  }
 }

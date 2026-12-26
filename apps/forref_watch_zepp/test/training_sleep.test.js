@@ -407,3 +407,61 @@ test("a transient preflight read error retries without delaying the countdown", 
   assert.deepEqual(cues(), [[250, 250, 250]]);
   clock.worker.close();
 });
+
+test("sleep GPS: restores only active real fixes, including auto-finish, once per interval", async t => {
+  const { item, time, arm } = setup(t, {}, [180000]);
+  const { backgroundGps, replayGps, clearGps } = await import("../utils/training_gps.js");
+  let notify, status = "A", stopped = false;
+  const stop = backgroundGps({
+    readSchedule, trainingExecution, getSettings: () => ({screen: {status: 2}}),
+    Geolocation: class {
+      start() {}
+      onChange(cb) { notify = cb; }
+      offChange(cb) { assert.equal(cb, notify); }
+      stop() { stopped = true; }
+      getLatitude() { return 45 + (time.now - start) / 40000000; }
+      getLongitude() { return 26; }
+      getStatus() { return status; }
+    },
+  });
+  for (let s = 1; s <= 181; s++) {
+    time.now = start + s * 1000;
+    status = s >= 20 && s < 40 ? "V" : "A";
+    notify();
+  }
+  const fixes = [];
+  replayGps(item, start, start + 180000, p => fixes.push(p.elapsedMs));
+  assert.equal(fixes.length, 80);
+  assert.equal(fixes[0], 1000);
+  assert.equal(fixes.at(-1), 178000);
+  assert.ok(fixes.every(t => t < 20000 || t >= 40000));
+  replayGps(item, start + fixes.at(-1), time.now, () => assert.fail());
+  clearGps(item.executionId, 2);
+  replayGps(item, start, time.now, p => assert.ok(p.elapsedMs >= 120000));
+  clearGps(item.executionId);
+  replayGps(item, start, time.now, () => assert.fail());
+  arm();
+  stop();
+  notify();
+  assert.ok(stopped);
+});
+
+test("long workout: bounded track preserves endpoints, real breaks and measured distance", async () => {
+  const { makeTrackRoom, observePosition, emptyTrainingBody } = await import("../utils/training_metrics.js");
+  let body = emptyTrainingBody();
+  const points = [];
+  for (let s = 0; s <= 7200; s += 2) {
+    if (s > 3400 && s < 3430) continue;
+    makeTrackRoom(body, points);
+    const step = observePosition(body, {elapsedMs: s * 1000, lat: 44 + s * 0.000022, lon: 26}, true);
+    body = step.body;
+    if (step.broke) points.push(null);
+    if (step.point) points.push(step.point);
+  }
+  assert.equal(body.trackTruncated, false);
+  assert.ok(body.trackPoints <= 1200 && body.distanceMeters > 17000);
+  assert.equal(points[0][0], 0);
+  assert.equal(points.at(-1)[0], 7200000);
+  assert.equal(points.filter(p => p === null).length, 1);
+  points.forEach((p, i) => { if (p && points[i-1]) assert.ok(p[0] - points[i-1][0] <= 15000); });
+});

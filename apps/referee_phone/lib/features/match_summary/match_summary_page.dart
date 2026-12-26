@@ -1,3 +1,7 @@
+import '../account/account_page.dart' show TransferMonitor;
+import 'package:printing/printing.dart';
+import '../../precision.dart';
+import 'report_document.dart';
 import '../../account/mobile_format.dart';
 import 'package:flutter/material.dart';
 import 'package:forref_match_core/forref_match_core.dart' as core;
@@ -17,9 +21,12 @@ import '../performance/performance_projection.dart';
 import '../training/training_pages.dart' show MatchTrainingWarmup;
 
 part 'watch_report_view.dart';
+part 'report_review.dart';
 
 class MatchSummaryPage extends StatefulWidget {
-  const MatchSummaryPage({super.key, required this.matchId});
+  const MatchSummaryPage(
+      {super.key, required this.matchId, this.openReport = false});
+  final bool openReport;
 
   final String matchId;
 
@@ -95,9 +102,10 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
       _loading = _read();
     });
     if (result == 'offered') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_l10n.watchDocumentOffered)),
-      );
+      await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+              builder: (_) => TransferMonitor(matchId: widget.matchId)));
     }
   }
 
@@ -143,6 +151,8 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
             : [l10n.matchOverview, l10n.matchWarmup];
         return DefaultTabController(
           key: ValueKey(tabs.length),
+          initialIndex:
+              widget.openReport && review.isRecorded ? tabs.length - 1 : 0,
           length: tabs.length,
           child: Scaffold(
             appBar: AppBar(
@@ -320,7 +330,15 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
     final rules =
         rulesEvidence is CompetitionRulesFound ? rulesEvidence.rules : null;
     return [
-      _notice(reviewStatus(review, l10n)),
+      PrecisionPanel(label: reviewStatus(review, l10n), children: [
+        Text('${homeLabel(match, l10n)}  –  ${awayLabel(match, l10n)}',
+            style: display.copyWith(fontSize: 26)),
+        Text(match.date)
+      ]),
+      if (!review.isRecorded) ...[
+        _LastStatus(review),
+        _notice(l10n.fmExtra),
+      ],
       if (review.isRecorded) ..._result(review, l10n),
       ..._fixture(review, l10n),
       _heading(l10n.competitionFormatTitle),
@@ -387,24 +405,26 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
           _ => l10n.matchWatchUnavailable,
         }),
       if (!review.isRecorded && review.hasDocumentScope) ...[
-        if (review.canEdit)
-          OutlinedButton(
-            onPressed: _offering ? null : _edit,
-            child: Text(l10n.matchEdit),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (review.canEdit)
+            OutlinedButton(
+              onPressed: _offering ? null : _edit,
+              child: Text(l10n.matchEdit),
+            )
+          else
+            Text(l10n.matchLocked),
+          FilledButton.icon(
+            onPressed: !_offering &&
+                    (review.prepared ||
+                        review.transfer == MatchTransferStatus.stored ||
+                        review.transfer == MatchTransferStatus.issued) &&
+                    review.transfer != MatchTransferStatus.uncertain
+                ? _offer
+                : null,
+            icon: const Icon(Icons.watch_outlined),
+            label: Text(l10n.matchPrepareForWatch),
           )
-        else
-          Text(l10n.matchLocked),
-        FilledButton.icon(
-          onPressed: !_offering &&
-                  (review.prepared ||
-                      review.transfer == MatchTransferStatus.stored ||
-                      review.transfer == MatchTransferStatus.issued) &&
-                  review.transfer != MatchTransferStatus.uncertain
-              ? _offer
-              : null,
-          icon: const Icon(Icons.watch_outlined),
-          label: Text(l10n.matchPrepareForWatch),
-        ),
+        ]),
         if (!review.prepared && review.canEdit) Text(l10n.matchWatchSaveFirst),
         Text(l10n.matchLocalOnlyFields),
         const SizedBox(height: 8),
@@ -629,15 +649,73 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
     return count == 0 ? l10n.dataUnavailable : '$count';
   }
 
+  int _reportFilter = 0;
+  bool _include(ReviewEvent e) => switch (_reportFilter) {
+        1 => e.kind == ReviewEventKind.goal,
+        2 => e.kind == ReviewEventKind.yellow || e.kind == ReviewEventKind.red,
+        3 => e.kind == ReviewEventKind.substitution,
+        _ => true
+      };
+  String _line(Match m, ReviewEvent event, AppLocalizations l) {
+    if (event.watch != null) {
+      final (title, details) = _watchText(m, event, l);
+      return [title, ...details, if (event.incomplete) l.incomplete]
+          .join(' · ');
+    }
+    return [
+      _eventTitle(event, l),
+      if (event.minute != null) '${event.minute}′' else l.matchUncertainMinute,
+      if (event.teamId != null) teamLabel(m, event.teamId!, l),
+      ...event.details,
+      if (event.incomplete) l.incomplete
+    ].join(' · ');
+  }
+
   List<Widget> _report(MatchReview review, AppLocalizations l10n) => [
         _heading(l10n.matchReport),
-        _notice(reviewStatus(review, l10n)),
-        ..._fixture(review, l10n),
-        ..._result(review, l10n),
+        PrecisionPanel(label: review.match.date, children: [
+          Text(
+              '${homeLabel(review.match, l10n)}  ${review.displayScore == null ? '–' : _score(review.displayScore!)}  ${awayLabel(review.match, l10n)}',
+              style: display.copyWith(fontSize: 26)),
+          const SizedBox(height: 12),
+          Text(reviewStatus(review, l10n))
+        ]),
+        _ReviewLink(review: review, lines: [
+          for (final e in review.events) _line(review.match, e, l10n)
+        ]),
+        ExpansionTile(
+            title: Text(l10n.matchDetails),
+            children: [..._fixture(review, l10n), ..._result(review, l10n)]),
+        ExpansionTile(title: Text(l10n.perfMethodology), children: [
+          for (final line in [
+            l10n.perfEventsMethod,
+            l10n.watchPlayingMethod,
+            l10n.watchMeasuresMethod,
+            l10n.perfWarmMethod
+          ])
+            _notice(line)
+        ]),
         _heading(l10n.matchEvents),
         _coverage(review, l10n),
-        for (final event in review.events)
+        Wrap(children: [
+          for (final entry in [
+            l10n.matchAllEvents,
+            _kind(ReviewEventKind.goal, l10n),
+            l10n.fmDiscipline,
+            _kind(ReviewEventKind.substitution, l10n)
+          ].indexed)
+            ChoiceChip(
+                label: Text(entry.$2),
+                selected: _reportFilter == entry.$1,
+                onSelected: (_) => setState(() => _reportFilter = entry.$1))
+        ]),
+        if (!review.events.any(_include)) _notice(l10n.matchNoEvents),
+        for (final event in review.events.where(_include))
           _eventTile(review.match, event, l10n),
+        Builder(
+            builder: (ctx) => TextButton(
+                onPressed: () => DefaultTabController.of(ctx).animateTo(3),
+                child: Text(l10n.matchPhysical))),
         if (review.watch != null && !review.usesWatch) ...[
           _heading(l10n.watchSource),
           _notice(l10n.watchJournal),

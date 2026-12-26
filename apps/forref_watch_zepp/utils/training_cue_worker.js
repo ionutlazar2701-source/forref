@@ -31,12 +31,12 @@ export function checkSleepingTraining(source, generation, previousUtc) {
     try { screen = getSettings()?.screen?.status; } catch { /* No page state. */ }
     if (screen !== 1) emitted = deliverCue(item, event, now, source);
   }
-  return { now, generation: plan.generation, next: nextCheck(view, now), emitted };
+  return { now, generation: plan.generation, next: nextCheck(view, now), manual: !view.finished && view.remainingMs == null, emitted };
 }
 
 // System timers are available to AppService even when page JS is gone.
 // Use one pending timer, including for very long warm-ups.
-export function createCueWorker({ createSysTimer, stopTimer, exit }, check = checkSleepingTraining) {
+export function createCueWorker({ createSysTimer, stopTimer, exit, keepManual }, check = checkSleepingTraining) {
   let timer, closed = false, previousUtc = null, generation, failures = 0;
   function close() {
     if (closed) return;
@@ -86,6 +86,7 @@ export function createCueWorker({ createSysTimer, stopTimer, exit }, check = che
     generation = result.generation;
     previousUtc = result.now;
     if (result.next != null) schedule(result.next - (liveUtc() ?? result.now), run);
+    else if (keepManual && result.manual) schedule(10000, run);
     else if (result.emitted) schedule(1400, finish); // let the last vibration finish
     else finish();
   }

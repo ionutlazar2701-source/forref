@@ -1172,6 +1172,10 @@ export function localeChoice() {
   if (override === "en-US") {
     return { lang: "en-US", reason: "TEST_ONLY", code: code };
   }
+  const preference = state().preferences?.language;
+  if (preference === "romanian" || preference === "english") {
+    return { lang: preference === "romanian" ? "ro-RO" : "en-US", reason: "phone", code };
+  }
   if (code === 21) {
     return { lang: "ro-RO", reason: "os", code: code };
   }

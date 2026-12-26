@@ -1,3 +1,4 @@
+import '../../precision.dart';
 import '../../account/mobile_format.dart';
 import 'package:flutter/material.dart';
 import 'package:match_core/match_core.dart';
@@ -12,7 +13,7 @@ import '../../routing/screen_refresh.dart';
 import 'match_review.dart';
 import 'new_match.dart';
 
-enum MatchListFilter { all, upcoming, recorded }
+enum MatchListFilter { all, upcoming, finished, recorded }
 
 class MatchesPage extends StatefulWidget {
   const MatchesPage({super.key, this.filter = MatchListFilter.all});
@@ -141,6 +142,10 @@ class _MatchesPageState extends State<MatchesPage> {
         switch (_filter) {
           MatchListFilter.all => true,
           MatchListFilter.upcoming => !review.isRecorded,
+          MatchListFilter.finished => review.displayScore != null &&
+              !review.abandoned &&
+              !review.recordConflict &&
+              !review.uncertainHistory,
           MatchListFilter.recorded => review.isRecorded,
         };
   }
@@ -161,26 +166,12 @@ class _MatchesPageState extends State<MatchesPage> {
     final labels = {
       MatchListFilter.all: l10n.allMatches,
       MatchListFilter.upcoming: l10n.upcomingMatches,
+      MatchListFilter.finished: l10n.fmFinished,
       MatchListFilter.recorded: l10n.recordedMatches,
     };
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.matchesTitle),
-        actions: [
-          IconButton(
-            tooltip: l10n.accountSync,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRouter.devicesSyncPath),
-            icon: const Icon(Icons.watch_outlined),
-          ),
-          IconButton(
-            tooltip: l10n.accountTitle,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRouter.accountPath),
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-        ],
-      ),
+      appBar: brandBar(context,
+          section: l10n.matchesTitle, add: _creating ? null : _newMatch),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(

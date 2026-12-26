@@ -1485,7 +1485,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trainHeartMax => 'Maximum heart rate';
 
   @override
-  String get trainHeartScope => 'Heart-rate averages and maxima describe recorded samples. This format has no timestamps or per-block heart-rate measurements.';
+  String get trainHeartScope => 'Each point is a recorded change at the elapsed time since start.';
 
   @override
   String get trainUnobserved => 'Unobserved';
@@ -1871,7 +1871,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get perfWeekMethod => 'Adds recorded active duration. The weekly average divides by the full date range in days divided by seven. The chart starts at the selected range start.';
 
   @override
-  String get perfDistanceMethod => 'Adds Watch-recorded distance only when accepted GPS edges cover the recorded active time. Partial distance stays visible with its source session and is excluded from totals.';
+  String get perfDistanceMethod => 'Overview adds the distances measured for the selected sources, including partial recordings. Training analysis totals include only sessions in which accepted GPS segments cover active time.';
 
   @override
   String get perfSpeedMethod => 'Uses average GPS speed over eligible recorded active time for sessions with the same plan and training structure. A mean gives each session equal weight.';
@@ -1880,7 +1880,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get perfCombinedMethod => 'Divides the eligible GPS distance by the corresponding observed active time across contributing sessions. Longer sessions have greater weight.';
 
   @override
-  String get perfHeartMethod => 'Uses eligible heart-rate samples aggregated by the Watch. The mean gives each session equal weight. Sample timestamps and per-interval heart rate are unavailable; equal structure does not prove equal sampling coverage.';
+  String get perfHeartMethod => 'Each eligible session contributes its watch-recorded mean with equal weight. The session graph shows timestamped changes when available. Identical plans do not guarantee identical coverage.';
 
   @override
   String get perfEventsMethod => 'Uses official records when available. Watch events contribute to recorded counts only. Verified averages require official evidence for that event type.';
@@ -2341,7 +2341,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountWatchDraft => 'Save local draft';
 
   @override
-  String get accountWatchDraftOnly => 'This is a Mobile draft. Mobile cannot read or apply confirmed Watch preferences with the current exchange.';
+  String get accountWatchDraftOnly => 'Save a draft on this phone, then apply it and start Sync on the watch for confirmation.';
 
   @override
   String get accountWatchApply => 'Apply to Watch';
@@ -2931,4 +2931,149 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watchPlayerOn => 'On';
+
+  @override
+  String get fmPulse => 'Heart rate changes';
+
+  @override
+  String get fmNoPulse =>
+      'This session contains no timestamped heart rate series.';
+
+  @override
+  String get fmGpsFixes => 'Accepted GPS fixes';
+
+  @override
+  String get fmGpsGaps => 'Route breaks';
+
+  @override
+  String get fmGpsEnd => 'Track truncated on the watch. Last saved fix';
+
+  @override
+  String get fmGpsLegend =>
+      'Time from start. Pauses and intervals without valid fixes stay separate.';
+
+  @override
+  String get fmFormula => 'Difference B − A relative to reference session A';
+
+  @override
+  String get fmOriginal => 'Plan used for this recording';
+
+  @override
+  String get fmFinished => 'Completed';
+
+  @override
+  String get fmTeamSearch => 'Search by name or code';
+
+  @override
+  String get fmDistinct => 'Choose different codes for the two teams.';
+
+  @override
+  String get fmReview => 'Review report';
+
+  @override
+  String get fmNotes => 'Referee notes';
+
+  @override
+  String get fmSaved => 'Notes saved on this phone';
+
+  @override
+  String get fmApprove => 'Approve this version';
+
+  @override
+  String get fmApproved => 'Approved locally by the referee';
+
+  @override
+  String get fmDraft => 'Draft';
+
+  @override
+  String get fmApprovalRule =>
+      'Only finished and verified matches with reliable timing can be approved. Approval stays on this phone and applies only to this report version.';
+
+  @override
+  String get fmPdf => 'PDF preview';
+
+  @override
+  String get fmPrivacy =>
+      'The PDF includes saved notes. Physical measurements are excluded.';
+
+  @override
+  String get fmChecked => 'I checked the score, timeline and notes.';
+
+  @override
+  String get fmDiscipline => 'Discipline';
+
+  @override
+  String get fmChanged => 'The data changed. Reopen the report.';
+
+  @override
+  String get fmMonth => 'This month';
+
+  @override
+  String get fmSources => 'Distance sources';
+
+  @override
+  String get fmAll => 'All activities';
+
+  @override
+  String get fmLatest => 'Latest report';
+
+  @override
+  String get fmInventory => 'On watch at last check';
+
+  @override
+  String get fmStatus => 'Last known status';
+
+  @override
+  String get fmNoStatus =>
+      'The watch has not sent a status for this match yet.';
+
+  @override
+  String get fmSnapshot =>
+      'Watch snapshot. Time and score do not update automatically.';
+
+  @override
+  String get fmSave => 'Save notes';
+
+  @override
+  String get fmTransfer => 'Transfer to watch';
+
+  @override
+  String get fmStored => 'Storage confirmed by watch';
+
+  @override
+  String get fmIncomplete => 'Transfer incomplete';
+
+  @override
+  String get fmWaiting => 'Open Sync on the watch.';
+
+  @override
+  String get fmExtra =>
+      'On Zepp, extra time is available only after 2 × 45 min. Shoot-outs are not yet available.';
+
+  @override
+  String get fmSyncComplete => 'Sync completed';
+
+  @override
+  String get fmThisSync => 'In this sync';
+
+  @override
+  String get fmMatchSent => 'Matches stored on watch';
+
+  @override
+  String get fmPlanSent => 'Plans stored on watch';
+
+  @override
+  String get fmSessionReceived => 'Sessions received on phone';
+
+  @override
+  String get fmSessionPending => 'Sessions awaiting confirmation';
+
+  @override
+  String get fmReceived => 'Received on phone';
+
+  @override
+  String get fmAbsent => 'No data to send';
+
+  @override
+  String get fmPending => 'Unconfirmed';
 }

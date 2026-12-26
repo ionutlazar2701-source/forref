@@ -1,3 +1,4 @@
+import { appGlobalData } from "../../../utils/state";
 import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
@@ -15,7 +16,7 @@ import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../.
 import { readDurableInstallation } from "../../../utils/installation_continuity";
 import { indexRow, storeIndexRow } from "../../../utils/match_index";
 import { takeSelection } from "../../../utils/match_list_view";
-import { createMatchRehearsal, MAX_ADDED_TIME_MS, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace, rehearsalPeriod, rehearsalRunning } from "../../../utils/match_rehearsal";
+import { createMatchRehearsal, MAX_ADDED_TIME_MS, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalDisplay, rehearsalFace, rehearsalPeriod, rehearsalRunning } from "../../../utils/match_rehearsal";
 import { formatTelemetryLine, gpsStatusKey, hrStatusKey, noteClockCommit, pulseTelemetry } from "../../../utils/telemetry";
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
@@ -826,7 +827,7 @@ Page({
       if (this.sheet === 1 && current.clock.phase !== "ABANDONED" && !preGame &&
           !["unverified", "limit"].includes(stage)) {
         this.carousel = true;
-        const face = () => rehearsalFace(current, Date.now()) || t("timeUnverified");
+        const face = () => rehearsalDisplay(current, Date.now(), appGlobalData()?.preferences) || t("timeUnverified");
         const canRecord = actions.includes("GOAL") || actions.includes("DISCIPLINE");
         const nodes = paintMatchRun(this.metrics, header, current, {
           phase: t(phaseKey(current)), face: face(), condition: pulseTelemetry(), warning,

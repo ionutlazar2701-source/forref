@@ -386,6 +386,18 @@ export function createMatchRehearsal({ fs, documents, installation }) {
   };
 }
 
+export function rehearsalDisplay(current, at, prefs) {
+  const ordinary = rehearsalFace(current, at);
+  if (!ordinary || !prefs || current.finished || current.extraTime) return ordinary;
+  const status = clockStatus(current, at);
+  if (!status.clock) return null;
+  const ms = livePeriodMs(status.clock, status.capAt ?? at);
+  // Never hide stoppage or change the journal, alerts or clock anchors.
+  if (ms > status.clock.halfLimitMs) return ordinary;
+  if (prefs.time === "remaining") return formatElapsed(Math.ceil((status.clock.halfLimitMs - ms) / 1000) * 1000);
+  return prefs.half === "relative" ? formatElapsed(ms) : ordinary;
+}
+
 export function rehearsalFace(current, at) {
   if (current.finished) return matchFace(current, current.clock, current.at);
   const status = clockStatus(current, at);

@@ -2277,3 +2277,47 @@ test("PRE-MATCH opens only its offline pinned plan and keeps the match clock unt
   assert.deepEqual(JSON.parse(pushes[0].params), { planId: plan.planId, warmup });
   assert.equal(store().load(matchId).seq, 0);
 });
+
+test("150 inventory publishes scoped last clock, score and preferences without advancing the record", async t => {
+  const { createWatchSync } = await import("../utils/watch_sync.js");
+  const { rehearsalDisplay } = await import("../utils/match_rehearsal.js");
+  const id = start();
+  const app = { globalData: {} };
+  const old = globalThis.getApp;
+  globalThis.getApp = () => app;
+  t.after(() => { globalThis.getApp = old; });
+  const sessionId = "99999999-9999-4999-8999-999999999999";
+  assert.ok(createDeviceAssociation(fs).commit(watch, { sessionId, phoneInstallationId: phone, watchInstallationId: watch }));
+  const journal = store();
+  const selected = journal.perform(id, journal.load(id), "SELECT_KICKOFF", t0, homeTeamId);
+  const started = journal.perform(id, selected, "START_GAME", t0 + 100);
+  assert.ok(started.ok);
+  t.mock.method(Date, "now", () => t0 + 60100);
+  const sync = createWatchSync(fs);
+  const { peer } = sync.association();
+  const prefs = { time:"remaining", half:"continuous", language:"romanian" };
+  const sent = [];
+  const options = { peer, allocate: () => sessionId, isCurrent: () => true,
+    request: async ({ method, params }) => {
+      if (method.includes("CONFIGURATION_LIST")) return { ...params, ok: true, disposition: "prepared", matches: [] };
+      if (method.includes("TRAINING_PULL")) return { ok:true,requestId:params.requestId,plans:[],hashes:[],remaining:0,inventory:1,preferences:prefs };
+      if (method === "WATCH_SNAPSHOT_V1") {
+        sent.push(params);
+        return {ok:true,requestId:params.requestId,seq:params.seq};
+      }
+      throw Error(method);
+    },
+  };
+  assert.ok((await sync.run(options)).ok);
+  assert.ok((await sync.run(options)).ok);
+  assert.deepEqual(sent.map(s => s.seq), [1,2]);
+  assert.deepEqual(sent[0].preferences, prefs);
+  assert.deepEqual(sent[0].summary, {
+    transfers: [], matchesStored: 0, plansStored: 0, sessionsReceived: 0, sessionsPending: 0,
+  });
+  assert.equal(sent[0].matches[0].status.time,"01:00");
+  assert.equal(sent[0].matches[0].status.home,0);
+  assert.equal(rehearsalDisplay(started.current, Date.now(), prefs), "29:00");
+  assert.equal(rehearsalDisplay(started.current,t0+31*min,prefs),rehearsalFace(started.current,t0+31*min));
+  assert.equal(journal.load(id).key, started.key);
+});

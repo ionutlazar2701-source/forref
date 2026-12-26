@@ -1,3 +1,6 @@
+import '../match_summary/match_summary_page.dart';
+import '../match_summary/report_document.dart';
+import '../../precision.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -86,6 +89,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (mounted && _active) setState(() {});
   }
 
+  Future<MatchReview?>? _lastReport;
+  HomeData? _lastData;
+  Future<MatchReview?> _reportFor(HomeData data, String id) {
+    if (!identical(data, _lastData)) {
+      _lastData = data;
+      _lastReport = MatchReview.detail(_scope, id);
+    }
+    return _lastReport!;
+  }
+
   Future<void> _retry() {
     _scope.trainingStore?.invalidate();
     return _refresh();
@@ -146,8 +159,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final watch = mobileWatchStatus(_scope);
     final status = mobileWatchLabel(l, watch);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('FORREF'),
+      appBar: brandBar(
+        context,
+        logo: true,
         actions: [
           IconButton(
             tooltip: l.accountSync,
@@ -237,6 +251,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final recent = projection.recent
         .where((item) => item.identity != primary?.identity)
         .take(5);
+    final last = projection.recent
+        .where((item) => item.kind == HomeActivityKind.recordedMatch)
+        .firstOrNull;
     final draft = data.matches.values
         .where((review) =>
             !review.prepared &&
@@ -267,6 +284,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         _section(context, l.homeUnfinished),
         for (final item in additionalActive) _card(context, l, data, item),
       ],
+      if (last != null && _scope.storageRoot != null)
+        FutureBuilder(
+            future: _reportFor(data, last.id),
+            builder: (ctx, snap) {
+              final review = snap.data;
+              if (review == null) return const SizedBox.shrink();
+              String state = l.fmDraft;
+              try {
+                final saved = ReportStore(_scope.storageRoot!, last.id).read();
+                if (canApprove(review) && saved.matches(reportKey(review))) {
+                  state = l.fmApproved;
+                }
+              } catch (_) {
+                state = l.dataUncertain;
+              }
+              return ListTile(
+                  title: Text(l.fmLatest),
+                  subtitle: Text('${_title(l, data, last)} · $state'),
+                  trailing: const Icon(Icons.north_east),
+                  onTap: () => _open(
+                      MatchSummaryPage(matchId: last.id, openReport: true)));
+            }),
       _section(context, l.homeUpcoming),
       if (upcoming.isEmpty && primary?.isScheduled != true)
         Text(data.incomplete ? l.homeSourcesUnavailable : l.homeNoUpcoming),
@@ -363,6 +402,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         : match?.displayScore;
     final chips = primary && match != null ? match.preparation : null;
     final visualScore = score == null ? null : '${score.$1} – ${score.$2}';
+    if (primary) {
+      final plan = data.plans[item.id];
+      return PrecisionPanel(
+          label: meta.firstOrNull ?? l.homePrimary,
+          children: [
+            Text(title, style: display.copyWith(fontSize: 27)),
+            if (visualScore != null) Text(visualScore, style: metric),
+            if (plan != null) DurationStrip(plan.plan['blocks'] as List),
+            for (final detail in meta.skip(1)) Text(detail),
+            const SizedBox(height: 16),
+            FilledButton(
+                onPressed: () => _activate(item, contextual: true),
+                child: Row(children: [
+                  Expanded(child: Text(_actionLabel(l, item))),
+                  const Icon(Icons.arrow_forward)
+                ]))
+          ]);
+    }
     return Card(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -570,7 +627,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             _weeklyMetric(l.homeRecordedWarmup,
                 warmupCount?.toString() ?? l.dataUnavailable),
           if (available != null && available.known > 0)
-            _weeklyMetric(l.perfTotalDistance,
+            _weeklyMetric('${l.perfTotalDistance} · ${l.trainingTitle}',
                 '${distance == null ? l.dataUnavailable : formatMobileDistance(context, distance)} · ${l.homePartialMeasurements} ${available.eligible}/${available.known}'),
         ])),
       Wrap(spacing: 6, runSpacing: 4, children: [

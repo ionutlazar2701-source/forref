@@ -77,17 +77,22 @@ function* batches(steps, start = 0) {
   if (batch.length) yield [offset, batch];
 }
 
-async function confirmActivity(fs, expected, send) {
+async function confirmActivity(fs, expected, send, transfer) {
   if (matchTelemetry()?.flushActivity?.(expected) === false) return false;
   const saved = readActivity(fs, expected);
   if (!saved) return false;
-  if (saved.absent) return true;
+  if (saved.absent) {
+    if (transfer) transfer.activity = "absent";
+    return true;
+  }
   const { activity, activityHash } = saved;
   const answer = await send(0, [], { activity, activityHash });
-  return answer?.disposition === "received" && readActivity(fs, expected)?.activityHash === activityHash;
+  const verified = answer?.disposition === "received" && readActivity(fs, expected)?.activityHash === activityHash;
+  if (transfer && verified) transfer.activity = "received";
+  return verified;
 }
 
-export async function exchangeRehearsal({ fs, info, confirmWarmup, ...exchange }) {
+export async function exchangeRehearsal({ fs, info, confirmWarmup, transfer, ...exchange }) {
   const expected = stableReceipt(info);
   if (!expected || !Array.isArray(info.steps) || info.steps.length !== expected.count) return false;
   const send = returnSession(exchange, expected);
@@ -97,8 +102,9 @@ export async function exchangeRehearsal({ fs, info, confirmWarmup, ...exchange }
     if (!reply) return false;
     if (reply.disposition === "received") {
       // Keep the journal retryable until the optional attachments are acknowledged.
-      if (!await confirmActivity(fs, expected, send)) return false;
-      if (confirmWarmup && (!await confirmWarmup(expected, exchange) || !exchange.isCurrent())) return false;
+      if (transfer) transfer.journal = "received";
+      if (!await confirmActivity(fs, expected, send, transfer)) return false;
+      if (confirmWarmup && (!await confirmWarmup(expected, exchange, transfer) || !exchange.isCurrent())) return false;
       const before = readRehearsalReceipt(fs, expected.matchId);
       if (before.status === "verified") return JSON.stringify(before.receipt) === JSON.stringify(expected);
       return before.status === "absent" &&

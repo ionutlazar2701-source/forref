@@ -1,3 +1,5 @@
+import '../account/account_page.dart' show TransferMonitor;
+import '../../precision.dart';
 import '../../account/mobile_format.dart';
 
 import 'dart:math' as math;
@@ -184,7 +186,7 @@ class _TrainingPageState extends State<TrainingPage> {
     PrimaryTabActivity.isActive(context);
     final l = _l(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l.trainingTitle)),
+      appBar: brandBar(context),
       body: _refreshing(context, () {
         final plans = _read(() =>
             _library(context).catalog.where((plan) => !plan.archived).toList());
@@ -213,6 +215,25 @@ class _TrainingPageState extends State<TrainingPage> {
             : thisWeek?.where((r) => linked.contains(r.id)).length;
         final latest = records?.firstOrNull;
         return _body([
+          Text(l.trainingTitle.toUpperCase(), style: display),
+          const SizedBox(height: 16),
+          if (next != null)
+            PrecisionPanel(label: l.trainNext, children: [
+              Text(_date(context, DateTime.parse(next.scheduledDay!)),
+                  style: const TextStyle(color: pale)),
+              const SizedBox(height: 12),
+              Text(next.name, style: display.copyWith(fontSize: 27)),
+              Text(_duration(l, _planDuration(next.plan)), style: metric),
+              DurationStrip(next.plan['blocks'] as List),
+              Text(_prep(context, next)),
+              const SizedBox(height: 12),
+              FilledButton(
+                  onPressed: () => _navigate(TrainingPlanPage(next.id)),
+                  child: Text(l.trainPlanDetails))
+            ])
+          else
+            _info(plans == null ? l.trainLocalError : l.trainNoNext),
+          const SizedBox(height: 12),
           FilledButton.icon(
               onPressed: () => _navigate(
                   const TrainingEditorPage(request: TrainingEditRequest())),
@@ -230,16 +251,6 @@ class _TrainingPageState extends State<TrainingPage> {
                           planId: draft['draftKey'] as String,
                           fromDraft: true))),
                   subtitle: (draft['name'] as String?)?.trim()),
-          _heading(context, l.trainNext),
-          if (next != null)
-            Card(
-                child: _entry(Icons.event, next.name,
-                    () => _navigate(TrainingPlanPage(next.id)),
-                    subtitle:
-                        '${_date(context, DateTime.parse(next.scheduledDay!))} · ${_duration(l, _planDuration(next.plan))}\n'
-                        '${trainingPlanPreview(next.plan)}\n${_prep(context, next)}'))
-          else
-            _info(plans == null ? l.trainLocalError : l.trainNoNext),
           _entry(Icons.folder_copy_outlined, l.trainPlans,
               () => _navigate(const TrainingPlansPage())),
           _entry(Icons.library_books_outlined, l.trainTemplates,
@@ -465,7 +476,11 @@ class _TrainingPlanPageState extends State<TrainingPlanPage> {
           if (plan == null) return _body([_info(l.trainLocalError)]);
           final state = _prep(context, plan);
           return _body([
-            _heading(context, plan.name),
+            PrecisionPanel(label: l.trainPlanDetails, children: [
+              Text(plan.name, style: display.copyWith(fontSize: 26)),
+              Text(_duration(l, _planDuration(plan.plan)), style: metric),
+              DurationStrip(plan.plan['blocks'] as List)
+            ]),
             _info(
                 '${trainingCategoryLabel(l, plan.category)} · ${_duration(l, _planDuration(plan.plan))}'),
             _value(
@@ -519,6 +534,7 @@ class _TrainingPlanPageState extends State<TrainingPlanPage> {
 List<Widget> _timeline(BuildContext context, List<TrainingJson> blocks) {
   final l = _l(context);
   return [
+    DurationStrip(blocks),
     for (final block in blocks)
       if (block['role'] == 'repeat')
         ExpansionTile(
@@ -571,6 +587,10 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
         _sending = false;
         _result = result;
       });
+      if (result == 'offered') {
+        await _open<void>(
+            context, TransferMonitor(planId: widget.planId, planHash: hash));
+      }
     }
   }
 
@@ -595,7 +615,10 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
           final changed =
               widget.expectedHash != null && widget.expectedHash != hash;
           return _body([
-            _heading(context, saved.name),
+            PrecisionPanel(label: l.fmTransfer, children: [
+              Text(saved.name, style: display.copyWith(fontSize: 26)),
+              DurationStrip(saved.plan['blocks'] as List)
+            ]),
             _info(_duration(l, _planDuration(saved.plan))),
             _value(l.trainVersion, '${saved.plan['revision']}'),
             _value(l.trainTarget, target?.installation ?? l.trainPairMissing),

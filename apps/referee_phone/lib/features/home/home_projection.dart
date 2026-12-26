@@ -31,8 +31,7 @@ HomeGreeting homeGreeting(DateTime local) => local.hour < 12
         ? HomeGreeting.afternoon
         : HomeGreeting.evening;
 
-// The product has not approved an elapsed match preparation window.
-const Duration? approvedHomeMatchPreparationWindow = null;
+const approvedHomeMatchPreparationWindow = Duration(hours: 24);
 
 /// An activity refers to a canonical destination. Civil dates and observed
 /// timestamps have separate meanings and never substitute for one another.

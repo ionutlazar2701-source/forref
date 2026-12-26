@@ -2885,7 +2885,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainHeartScope.
   ///
   /// In en, this message translates to:
-  /// **'Heart-rate averages and maxima describe recorded samples. This format has no timestamps or per-block heart-rate measurements.'**
+  /// **'Each point is a recorded change at the elapsed time since start.'**
   String get trainHeartScope;
 
   /// No description provided for @trainUnobserved.
@@ -3653,7 +3653,7 @@ abstract class AppLocalizations {
   /// No description provided for @perfDistanceMethod.
   ///
   /// In en, this message translates to:
-  /// **'Adds Watch-recorded distance only when accepted GPS edges cover the recorded active time. Partial distance stays visible with its source session and is excluded from totals.'**
+  /// **'Overview adds the distances measured for the selected sources, including partial recordings. Training analysis totals include only sessions in which accepted GPS segments cover active time.'**
   String get perfDistanceMethod;
 
   /// No description provided for @perfSpeedMethod.
@@ -3671,7 +3671,7 @@ abstract class AppLocalizations {
   /// No description provided for @perfHeartMethod.
   ///
   /// In en, this message translates to:
-  /// **'Uses eligible heart-rate samples aggregated by the Watch. The mean gives each session equal weight. Sample timestamps and per-interval heart rate are unavailable; equal structure does not prove equal sampling coverage.'**
+  /// **'Each eligible session contributes its watch-recorded mean with equal weight. The session graph shows timestamped changes when available. Identical plans do not guarantee identical coverage.'**
   String get perfHeartMethod;
 
   /// No description provided for @perfEventsMethod.
@@ -4589,7 +4589,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountWatchDraftOnly.
   ///
   /// In en, this message translates to:
-  /// **'This is a Mobile draft. Mobile cannot read or apply confirmed Watch preferences with the current exchange.'**
+  /// **'Save a draft on this phone, then apply it and start Sync on the watch for confirmation.'**
   String get accountWatchDraftOnly;
 
   /// No description provided for @accountWatchApply.
@@ -5591,6 +5591,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On'**
   String get watchPlayerOn;
+
+  /// No description provided for @fmPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate changes'**
+  String get fmPulse;
+
+  /// No description provided for @fmNoPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'This session contains no timestamped heart rate series.'**
+  String get fmNoPulse;
+
+  /// No description provided for @fmGpsFixes.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted GPS fixes'**
+  String get fmGpsFixes;
+
+  /// No description provided for @fmGpsGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Route breaks'**
+  String get fmGpsGaps;
+
+  /// No description provided for @fmGpsEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Track truncated on the watch. Last saved fix'**
+  String get fmGpsEnd;
+
+  /// No description provided for @fmGpsLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Time from start. Pauses and intervals without valid fixes stay separate.'**
+  String get fmGpsLegend;
+
+  /// No description provided for @fmFormula.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference B − A relative to reference session A'**
+  String get fmFormula;
+
+  /// No description provided for @fmOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan used for this recording'**
+  String get fmOriginal;
+
+  /// No description provided for @fmFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get fmFinished;
+
+  /// No description provided for @fmTeamSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or code'**
+  String get fmTeamSearch;
+
+  /// No description provided for @fmDistinct.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose different codes for the two teams.'**
+  String get fmDistinct;
+
+  /// No description provided for @fmReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review report'**
+  String get fmReview;
+
+  /// No description provided for @fmNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee notes'**
+  String get fmNotes;
+
+  /// No description provided for @fmSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes saved on this phone'**
+  String get fmSaved;
+
+  /// No description provided for @fmApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve this version'**
+  String get fmApprove;
+
+  /// No description provided for @fmApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved locally by the referee'**
+  String get fmApproved;
+
+  /// No description provided for @fmDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get fmDraft;
+
+  /// No description provided for @fmApprovalRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Only finished and verified matches with reliable timing can be approved. Approval stays on this phone and applies only to this report version.'**
+  String get fmApprovalRule;
+
+  /// No description provided for @fmPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF preview'**
+  String get fmPdf;
+
+  /// No description provided for @fmPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF includes saved notes. Physical measurements are excluded.'**
+  String get fmPrivacy;
+
+  /// No description provided for @fmChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'I checked the score, timeline and notes.'**
+  String get fmChecked;
+
+  /// No description provided for @fmDiscipline.
+  ///
+  /// In en, this message translates to:
+  /// **'Discipline'**
+  String get fmDiscipline;
+
+  /// No description provided for @fmChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The data changed. Reopen the report.'**
+  String get fmChanged;
+
+  /// No description provided for @fmMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get fmMonth;
+
+  /// No description provided for @fmSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance sources'**
+  String get fmSources;
+
+  /// No description provided for @fmAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All activities'**
+  String get fmAll;
+
+  /// No description provided for @fmLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest report'**
+  String get fmLatest;
+
+  /// No description provided for @fmInventory.
+  ///
+  /// In en, this message translates to:
+  /// **'On watch at last check'**
+  String get fmInventory;
+
+  /// No description provided for @fmStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Last known status'**
+  String get fmStatus;
+
+  /// No description provided for @fmNoStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'The watch has not sent a status for this match yet.'**
+  String get fmNoStatus;
+
+  /// No description provided for @fmSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch snapshot. Time and score do not update automatically.'**
+  String get fmSnapshot;
+
+  /// No description provided for @fmSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save notes'**
+  String get fmSave;
+
+  /// No description provided for @fmTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer to watch'**
+  String get fmTransfer;
+
+  /// No description provided for @fmStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage confirmed by watch'**
+  String get fmStored;
+
+  /// No description provided for @fmIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer incomplete'**
+  String get fmIncomplete;
+
+  /// No description provided for @fmWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Sync on the watch.'**
+  String get fmWaiting;
+
+  /// No description provided for @fmExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'On Zepp, extra time is available only after 2 × 45 min. Shoot-outs are not yet available.'**
+  String get fmExtra;
+
+  /// No description provided for @fmSyncComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync completed'**
+  String get fmSyncComplete;
+
+  /// No description provided for @fmThisSync.
+  ///
+  /// In en, this message translates to:
+  /// **'In this sync'**
+  String get fmThisSync;
+
+  /// No description provided for @fmMatchSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches stored on watch'**
+  String get fmMatchSent;
+
+  /// No description provided for @fmPlanSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Plans stored on watch'**
+  String get fmPlanSent;
+
+  /// No description provided for @fmSessionReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions received on phone'**
+  String get fmSessionReceived;
+
+  /// No description provided for @fmSessionPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions awaiting confirmation'**
+  String get fmSessionPending;
+
+  /// No description provided for @fmReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received on phone'**
+  String get fmReceived;
+
+  /// No description provided for @fmAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'No data to send'**
+  String get fmAbsent;
+
+  /// No description provided for @fmPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed'**
+  String get fmPending;
 }
 
 class _AppLocalizationsDelegate

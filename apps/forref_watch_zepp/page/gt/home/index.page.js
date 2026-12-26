@@ -1,5 +1,7 @@
+import { restoreDisplay } from "../../../utils/watch_display";
+import { readFileSync, statSync } from "@zos/fs";
 import { hideTrainingOpen, openTraining, resetTrainingOpen } from "../../../utils/training_open";
-import { trainingListRows } from "../../../utils/training_store";
+import { trainingListRows, trainingLink } from "../../../utils/training_store";
 import { trainingPlanDuration } from "../../../utils/training_list";
 import { beginLoading } from "../../../utils/navigation_loading";
 import { push } from "@zos/router";
@@ -20,6 +22,7 @@ const options = [
 
 Page({
   onInit() {
+    try { restoreDisplay({ readFileSync, statSync }, trainingLink()); } catch { /* OS defaults. */ }
     console.log("FORREF_PAGE home language=" + language());
   },
   onHide() { hideTrainingOpen(this); },

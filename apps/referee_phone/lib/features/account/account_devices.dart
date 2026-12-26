@@ -32,7 +32,65 @@ class DevicesSyncPage extends StatelessWidget {
           final name = target == null
               ? null
               : _read(() => _store(context)?.nickname(target.installation));
+          final latest = sync.inventory?.snapshot;
           return _list([
+            Text(l.accountSync.toUpperCase(), style: display),
+            const SizedBox(height: 16),
+            PrecisionPanel(label: l.accountYourWatch, children: [
+              Text(name ?? _association(l, visual?.associationState),
+                  style: display.copyWith(fontSize: 26)),
+              Text(mobileWatchLabel(l, mobileWatchStatus(scope)))
+            ]),
+            if (target != null) ...[
+              FilledButton.icon(
+                  onPressed: () =>
+                      _push<void>(context, const TransferMonitor()),
+                  icon: const Icon(Icons.sync),
+                  label: Text(l.accountReceive)),
+              if (latest != null)
+                ExpansionTile(
+                    title: Text(l.fmInventory),
+                    subtitle: Text(_stamp(
+                        context,
+                        DateTime.fromMillisecondsSinceEpoch(
+                            latest['received']))),
+                    children: [
+                      _value(l.matchesTitle,
+                          '${(latest['matches'] as List).length}'),
+                      for (final row in latest['matches'] as List)
+                        FutureBuilder(
+                            future: scope.database.getMatch(row['id']),
+                            builder: (context, snap) {
+                              final m = snap.data;
+                              return m == null
+                                  ? const SizedBox.shrink()
+                                  : ListTile(
+                                      title: Text(
+                                          '${homeLabel(m, l)} – ${awayLabel(m, l)}'),
+                                      onTap: () => Navigator.pushNamed(
+                                          context, AppRouter.matchSummary,
+                                          arguments: m.matchId));
+                            }),
+                      _value(
+                          l.trainPlans, '${(latest['plans'] as List).length}'),
+                      for (final row in latest['plans'] as List)
+                        if (_read(() => scope.trainingStore
+                                ?.readCatalog()
+                                .where((p) => p.id == row[0])
+                                .firstOrNull)
+                            case final plan?)
+                          _value(
+                              plan.name,
+                              trainingHash(plan.plan) == row[1]
+                                  ? l.trainingStored
+                                  : l.trainOutdated),
+                      _value(l.trainingHistory,
+                          '${(latest['recordings'] as List).length}'),
+                      if (latest['summary'] case final Map summary)
+                        _syncSummary(context, summary),
+                      if (latest['complete'] != true) _info(l.fmIncomplete)
+                    ])
+            ],
             _heading(context, l.accountYourWatch),
             if (visual == null) _info(l.accountSyncGate),
             if (name != null) _value(l.accountNickname, name),
@@ -564,3 +622,129 @@ String _activityOutcome(AppLocalizations l, WatchActivityOutcome outcome) =>
       WatchActivityOutcome.confirmed => l.watchVisualConnectionChecked,
       WatchActivityOutcome.unavailable => l.watchLinkOffline,
     };
+
+Widget _syncSummary(BuildContext context, Map summary) {
+  final l = _l(context);
+  final scope = AppScope.of(context);
+  String status(Object? value) => switch (value) {
+        'received' => l.fmReceived,
+        'absent' => l.fmAbsent,
+        _ => l.fmPending,
+      };
+  return ExpansionTile(
+      initiallyExpanded: true,
+      title: Text(l.fmThisSync),
+      children: [
+        _value(l.fmMatchSent, summary['matchesStored'].toString()),
+        _value(l.fmPlanSent, summary['plansStored'].toString()),
+        _value(l.fmSessionReceived, summary['sessionsReceived'].toString()),
+        if (summary['sessionsPending'] != 0)
+          _value(l.fmSessionPending, summary['sessionsPending'].toString()),
+        for (final row in summary['transfers'] as List)
+          FutureBuilder(
+              future: scope.database.getMatch(row['id']),
+              builder: (context, snap) {
+                final m = snap.data;
+                return ListTile(
+                    title: Text(m == null
+                        ? row['id']
+                        : '${homeLabel(m, l)} – ${awayLabel(m, l)}'),
+                    subtitle: Text([
+                      '${l.matchEvents} · ${status(row["journal"])}',
+                      '${l.matchPhysical} · ${status(row["activity"])}',
+                      '${l.matchWarmup} · ${status(row["warmup"])}'
+                    ].join('\n')),
+                    onTap: m == null
+                        ? null
+                        : () => Navigator.pushNamed(
+                            context, AppRouter.matchSummary,
+                            arguments: m.matchId));
+              })
+      ]);
+}
+
+class TransferMonitor extends StatefulWidget {
+  const TransferMonitor(
+      {super.key, this.matchId, this.planId, this.planHash, this.preferences});
+  final String? matchId, planId, planHash;
+  final WatchPreferenceDraft? preferences;
+  @override
+  State<TransferMonitor> createState() => _TransferMonitorState();
+}
+
+class _TransferMonitorState extends State<TransferMonitor> {
+  int? since;
+  String? peer;
+  @override
+  Widget build(BuildContext context) {
+    final l = _l(context);
+    final sync = AppScope.of(context).sync;
+    peer ??= sync.trainingWatchTarget?.association;
+    since ??= sync.inventory?.snapshot?['seq'] as int? ?? 0;
+    return Scaffold(
+        appBar: AppBar(title: Text(l.fmTransfer)),
+        body: ListenableBuilder(
+            listenable: sync,
+            builder: (ctx, _) {
+              final inventory = sync.inventory;
+              final snapshot = inventory?.snapshot;
+              final disconnected =
+                  inventory == null || inventory.peer.associationId != peer;
+              final ready = !disconnected &&
+                  snapshot != null &&
+                  (snapshot['seq'] as int) > since!;
+              final ok = ready &&
+                  snapshot['complete'] == true &&
+                  (widget.matchId == null ||
+                      (snapshot['matches'] as List)
+                          .any((m) => m['id'] == widget.matchId)) &&
+                  (widget.planId == null ||
+                      (snapshot['plans'] as List).any((p) =>
+                          p[0] == widget.planId && p[1] == widget.planHash)) &&
+                  (widget.preferences == null ||
+                      inventory.confirmed(widget.preferences!));
+              return _list([
+                PrecisionPanel(label: l.accountYourWatch, children: [
+                  Text(
+                      ready
+                          ? _stamp(
+                              context,
+                              DateTime.fromMillisecondsSinceEpoch(
+                                  snapshot['received']))
+                          : l.accountSync,
+                      style: display)
+                ]),
+                const SizedBox(height: 52),
+                Icon(
+                    ok
+                        ? Icons.check_circle_outline
+                        : ready || disconnected
+                            ? Icons.sync_problem
+                            : Icons.watch_outlined,
+                    size: 110,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(height: 24),
+                Text(
+                    ok
+                        ? l.fmSyncComplete
+                        : ready || disconnected
+                            ? l.fmIncomplete
+                            : l.fmWaiting,
+                    textAlign: TextAlign.center,
+                    style: display.copyWith(fontSize: 26)),
+                if (ready) ...[
+                  _value(l.matchesTitle,
+                      '${(snapshot['matches'] as List).length}'),
+                  _value(l.trainPlans, '${(snapshot['plans'] as List).length}'),
+                  if (snapshot['summary'] case final Map summary)
+                    _syncSummary(context, summary),
+                  if (!ok)
+                    OutlinedButton(
+                        onPressed: () =>
+                            setState(() => since = snapshot['seq']),
+                        child: Text(l.retryAction))
+                ],
+              ]);
+            }));
+  }
+}
