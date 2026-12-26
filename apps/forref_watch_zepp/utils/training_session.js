@@ -1,3 +1,4 @@
+import { validVisualId } from "./visual_pair_wire.js";
 import { liveElapsedMs } from "./utc_segment.js";
 import { sha256Hex } from "./sha256_hex.js";
 
@@ -286,6 +287,7 @@ function copy(execution, patch) {
     end: Object.prototype.hasOwnProperty.call(patch, "end") ? patch.end : execution.end,
     steps: execution.steps,
   };
+  if (execution.warmup) next.warmup = execution.warmup;
   if (execution.metrics) next.metrics = execution.metrics;
   return next;
 }
@@ -425,6 +427,12 @@ export function parseTrainingExecution(value) {
     end: end,
     steps: steps,
   };
+  if (value.warmup !== undefined) {
+    const { matchId, phoneInstallationId, watchInstallationId } = value.warmup || {};
+    if (!validVisualId(matchId) || !validVisualId(phoneInstallationId) ||
+        !validVisualId(watchInstallationId) || phoneInstallationId === watchInstallationId) return null;
+    execution.warmup = { matchId, phoneInstallationId, watchInstallationId };
+  }
   const metrics = parseMetrics(value.metrics);
   if (metrics) execution.metrics = metrics;
   const openPause = !end && pauses.length && pauses[pauses.length - 1].resumedAtUtc == null

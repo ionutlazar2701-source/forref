@@ -2,8 +2,11 @@ import { paintLoading, dismissLoading } from "../../../utils/navigation_loading"
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
 import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
-import { back } from "@zos/router";
+import { back, push } from "@zos/router";
+import { syncMatchWarmup } from "../../../utils/training_sync";
+import { readWarmup } from "../../../utils/match_warmup";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
+import { notifyPeriod, periodDeadline, schedulePeriod } from "../../../utils/match_alerts";
 import { activityPulse } from "../../../utils/activity_haptic";
 import { afterPaint, readInSlices } from "../../../utils/screen_yield";
 import { clear, logDevice, setWidgetText, stack } from "../../../utils/chrome";
@@ -12,7 +15,7 @@ import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../.
 import { readDurableInstallation } from "../../../utils/installation_continuity";
 import { indexRow, storeIndexRow } from "../../../utils/match_index";
 import { takeSelection } from "../../../utils/match_list_view";
-import { createMatchRehearsal, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace, rehearsalPeriod, rehearsalRunning } from "../../../utils/match_rehearsal";
+import { createMatchRehearsal, MAX_ADDED_TIME_MS, rehearsalActions, rehearsalBreakFace, rehearsalClockStage, rehearsalFace, rehearsalPeriod, rehearsalRunning } from "../../../utils/match_rehearsal";
 import { formatTelemetryLine, gpsStatusKey, hrStatusKey, noteClockCommit, pulseTelemetry } from "../../../utils/telemetry";
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
@@ -99,7 +102,13 @@ function followRehearsal(page, shown) {
   const ids = Array.isArray(clock.appliedIntentIds) ? clock.appliedIntentIds.slice() : [];
   if (clock.phase !== "READY" || shown.current.kickoffTeamId) ids.push("KICK_OFF-" + shown.binding.matchId);
   const boot = clock.phase !== "READY" && page.conditionBooted !== true;
-  noteClockCommit({ phase: clock.phase, trust: clock.trust, appliedIntentIds: ids }, "", { boot });
+  const closed = clock.periodSlot === 2 ? clock.secondHalfClosedMs : clock.firstHalfClosedMs;
+  const activity = {
+    matchId: shown.binding.matchId, documentHash: shown.binding.documentHash,
+    period: rehearsalPeriod(shown.current), limit: clock.halfLimitMs + MAX_ADDED_TIME_MS,
+    anchor: rehearsalRunning(shown.current) && !shown.current.finished ? clock.openStartUtc - closed : null,
+  };
+  noteClockCommit({ phase: clock.phase, trust: clock.trust, appliedIntentIds: ids }, "", { boot, activity });
   if (clock.phase !== "READY") page.conditionBooted = true;
 }
 
@@ -184,6 +193,8 @@ Page({
   },
   stopTick() {
     if (this.tick != null) clearInterval(this.tick);
+    if (this.periodTimer != null) clearTimeout(this.periodTimer);
+    this.periodTimer = null;
     if (this.conditionTick != null) clearTimeout(this.conditionTick);
     if (this.metricsTick != null) clearInterval(this.metricsTick);
     this.metricsTick = null;
@@ -412,7 +423,9 @@ Page({
     this.view = outcome.ok ? outcome : rehearsal.load(this.matchId);
     if (action === "OBSERVATION") this.choice = "PRE";
     if (outcome.ok) {
-      this.updatePeriodAlert(outcome.current, Date.now(), false);
+      if (!["GOAL", "DISCIPLINE", "SUBSTITUTION", "OBSERVATION", "SELECT_KICKOFF", "CHANGE_KICKOFF"].includes(action)) {
+        this.updatePeriodAlert(outcome.current, Date.now(), false);
+      }
       if (["START_GAME", "END_FIRST_HALF", "END_FIRST_HALF_AT_LIMIT", "START_SECOND_HALF",
         "FULL_TIME", "FULL_TIME_AT_LIMIT", "START_EXTRA_TIME"].includes(action)) this.sheet = 1;
       if (["GOAL", "DISCIPLINE", "SUBSTITUTION", "OBSERVATION"].includes(action)) {
@@ -422,8 +435,11 @@ Page({
           this.choice = "TEAM_EVENT";
           this.event = { team, kind: "sub", mode: "summary" };
         }
-      }
-      else if (action === "FINISH" || action === "EMERGENCY_FINISH") activityPulse("complete");
+      } else if (["START_GAME", "START_SECOND_HALF", "START_EXTRA_TIME", "RESUME", "RESUME_GAME",
+        "PAUSE", "SUSPEND_GAME"].includes(action)) {
+        activityPulse("interval");
+      } else if (["END_FIRST_HALF", "END_FIRST_HALF_AT_LIMIT", "FULL_TIME", "FULL_TIME_AT_LIMIT",
+        "FINISH", "EMERGENCY_FINISH"].includes(action)) activityPulse("complete");
     }
     if (!outcome.ok && (action === "FINISH" || action === "FULL_TIME" || action === "FULL_TIME_AT_LIMIT")) {
       this.choice = action === "FINISH" ? "FINISH_UNKNOWN" : "PERIOD_UNKNOWN";
@@ -432,9 +448,14 @@ Page({
   },
   updatePeriodAlert(current, now, audible) {
     const stage = rehearsalClockStage(current, now);
+    const period = rehearsalPeriod(current);
+    if (!audible) schedulePeriod(this.matchId, period, current.clock, stage, now);
     if (stage !== "added" && stage !== "limit") return;
-    const mark = rehearsalPeriod(current) + ":" + stage;
-    if (audible && !this.timeAlerts.has(mark)) activityPulse("period");
+    const mark = period + ":" + stage;
+    if (!this.timeAlerts.has(mark)) {
+      if (stage === "added") notifyPeriod(this.matchId, period, now, audible);
+      else if (audible) activityPulse("period");
+    }
     this.timeAlerts.add(mark);
     if (stage === "limit") this.timeAlerts.add(rehearsalPeriod(current) + ":added");
   },
@@ -442,10 +463,25 @@ Page({
     const { current, seq } = shown;
     if (current.finished || !rehearsalRunning(current)) return;
     const signature = rehearsalActions(current, Date.now(), seq).join("|");
+    const deadline = periodDeadline(current.clock);
+    // Align the foreground cue with the actual millisecond boundary even
+    // when the 500 ms UI refresh started partway through a second.
+    const align = now => {
+      const remaining = deadline - now;
+      if (remaining > 0 && remaining <= 1500 && this.periodTimer == null && typeof setTimeout === "function") {
+        this.periodTimer = setTimeout(() => {
+          if (!active()) return;
+          this.periodTimer = null;
+          this.updatePeriodAlert(current, Date.now(), true);
+        }, remaining);
+      }
+    };
+    align(Date.now());
     this.tick = setInterval(() => {
       if (!active()) return;
       const now = Date.now();
       this.updatePeriodAlert(current, now, true);
+      align(now);
       if (signature !== rehearsalActions(current, now, seq).join("|")) this.paint(warning);
       else if (update) update(now);
     }, 500);
@@ -471,7 +507,7 @@ Page({
           },
         });
         // A claimed receipt still has to pass all scope, head and count checks.
-        if (answer?.disposition === "received") issue = "matchUncertain";
+        if (answer?.disposition === "received" || answer?.disposition === "duplicate") issue = "matchUncertain";
         else if (answer) issue = "trainTransferInterrupted";
         return answer;
       },
@@ -485,7 +521,7 @@ Page({
         if (receipt) ok = await removeRehearsalFromWatch({ ...options, receipt });
       } else {
         const info = rehearsal.exportFinished(this.matchId);
-        if (info) ok = await exchangeRehearsal({ ...options, info });
+        if (info) ok = await exchangeRehearsal({ ...options, info, confirmWarmup: syncMatchWarmup });
         else issue = "matchUncertain";
       }
     } catch { /* Reopening retries using local evidence and the phone replica. */ }
@@ -724,7 +760,18 @@ Page({
       if (preGame) {
         return paintPreMatch(this.metrics, header, {
           incident: guarded(() => { this.incident = {}; choose("INCIDENTS"); }),
-          warmup: guarded(() => { this.warm = newWarmup(); choose("WARMUP"); }),
+          warmup: guarded(() => {
+            const warmup = { matchId: this.matchId, phoneInstallationId: shown.phoneInstallationId,
+              watchInstallationId: shown.binding.watchId };
+            const saved = readWarmup(this.matchId, warmup);
+            if (!saved) return this.paint("trainUnreadable");
+            if (saved.plan) {
+              return push({ url: "page/gt/train-warm/index.page",
+                params: JSON.stringify({ planId: saved.plan.planId, warmup }) });
+            }
+            this.warm = newWarmup();
+            choose("WARMUP");
+          }),
           kickoff: guarded(() => choose("TOSS")),
         }, warning);
       }

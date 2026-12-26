@@ -2,6 +2,7 @@ import { push } from "@zos/router";
 import { beginLoading, dismissLoading } from "./navigation_loading.js";
 import { readInSlices } from "./screen_yield.js";
 import { appGlobalData } from "./state.js";
+import { readWarmup } from "./match_warmup.js";
 import { previewExecutions, trainingPlan } from "./training_store.js";
 
 // One loading surface on the source page. Keep large payloads out of router
@@ -63,8 +64,14 @@ export function hideTrainingOpen(page) {
   }
 }
 
-export function* trainingPreview(planId) {
-  const plan = trainingPlan(planId);
+export function previewPlan(planId, warmup) {
+  if (!warmup) return trainingPlan(planId);
+  const plan = readWarmup(warmup.matchId, warmup)?.plan;
+  return plan?.planId === planId ? plan : null;
+}
+
+export function* trainingPreview(planId, warmup) {
+  const plan = previewPlan(planId, warmup);
   if (!plan) return { plan: null };
   yield;
   const inventory = yield* previewExecutions();

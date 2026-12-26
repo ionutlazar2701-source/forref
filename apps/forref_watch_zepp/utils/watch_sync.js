@@ -5,7 +5,7 @@ import { readDurableInstallation } from "./installation_continuity.js";
 import { createMatchRehearsal } from "./match_rehearsal.js";
 import { createReceivedMatchDocuments } from "./received_match_documents.js";
 import { exchangeRehearsal, readRehearsalReceipt, REHEARSAL_PREFIX } from "./rehearsal_archive.js";
-import { syncTraining } from "./training_sync.js";
+import { syncMatchWarmup, syncTraining } from "./training_sync.js";
 
 function peerFor({ sessionId, phoneInstallationId, watchInstallationId }) {
   return { associationId: sessionId, phoneInstallationId, watchInstallationId };
@@ -59,6 +59,7 @@ export function createWatchSync(fs) {
       const ids = documents.ids(names);
       // A single directory snapshot is a scheduling hint only. Load any
       // candidate from current storage before exporting the exact journal.
+      const warmupMatches = new Set();
       const withSteps = new Set();
       for (const name of ids ? names : []) {
         const leaf = name.split("/").pop();
@@ -75,19 +76,24 @@ export function createWatchSync(fs) {
         const receipt = readRehearsalReceipt(fs, id);
         if (receipt.status === "verified") continue;
         if (receipt.status === "absent" && !withSteps.has(id)) {
-          if (documents.read(watchId, id).status !== "read") ok = false;
+          const saved = documents.read(watchId, id);
+          if (saved.status !== "read") ok = false;
+          else if (saved.phoneInstallationId === peer.phoneInstallationId) warmupMatches.add(id);
           continue;
         }
         const actual = rehearsals.load(id, true);
         if (!actual.ok) { ok = false; continue; }
         indexSegments(fs, id, actual.steps);
+        if (actual.current.clock.phase === "READY" && actual.phoneInstallationId === peer.phoneInstallationId) {
+          warmupMatches.add(id);
+        }
         if (!actual.current.finished) continue;
         const info = {
           matchId: id, watchInstallationId: actual.binding.watchId, phoneInstallationId: actual.phoneInstallationId,
           documentHash: actual.binding.documentHash, count: actual.seq, head: actual.key, steps: actual.steps,
         };
         const confirmed = await attempt(() => exchangeRehearsal({
-          fs, info, association: () => association(watchId).peer, allocate, request: send, isCurrent: current,
+          fs, info, confirmWarmup: syncMatchWarmup, association: () => association(watchId).peer, allocate, request: send, isCurrent: current,
         }));
         if (confirmed) matches.returned++;
         else ok = false;
@@ -109,7 +115,10 @@ export function createWatchSync(fs) {
             prior.receipt.watchInstallationId === watchId &&
             documents.read(watchId, matchId).status === "absent") continue;
         const delivery = await attempt(() => receiver.retainAndReport(fetched, { ...options, documents }));
-        if (delivery?.stored) matches.stored++;
+        if (delivery?.stored) {
+          matches.stored++;
+          if (prior.status === "absent" && !withSteps.has(matchId)) warmupMatches.add(matchId);
+        }
         if (!delivery?.reported) {
           if (delivery?.stored) matches.reportPending = true;
           ok = false;
@@ -121,7 +130,7 @@ export function createWatchSync(fs) {
         await progress("syncTraining");
         if (!current()) return incomplete();
       }
-      const training = await attempt(() => syncTraining((method, params) => send({ method, params }), current));
+      const training = await attempt(() => syncTraining((method, params) => send({ method, params }), current, [...warmupMatches]));
       if (!training) return incomplete();
       return { ok: matches.ok && training.ok && current(), reason, matches, training };
     },

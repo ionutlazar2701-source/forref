@@ -1375,3 +1375,106 @@ test("pausing before 3-2-1 invalidates even a queued callback", async t => {
   assert.deepEqual(sequence(), [[150]]);
   live.onDestroy();
 });
+
+test("only the pinned warm-up leaves Train, updates stay bound to the verified match", async t => {
+  const { store } = await setup(t);
+  const { syncTraining } = await import("../utils/training_sync.js");
+  const { readWarmup } = await import("../utils/match_warmup.js");
+  pair();
+  const match = id(401), other = id(402);
+  const workout = parseTrainingPlan({ ...plan, planId: id(15) });
+  const first = parseTrainingPlan({ ...plan, name: "Încălzire" });
+  const newer = parseTrainingPlan({ ...first, revision: 2 });
+  const hash = trainingHash(first);
+  assert.ok(store.saveTrainingPlan(first));
+  assert.ok(store.saveTrainingPlan(workout));
+  let pinned = first, downloads = 0, wrong = false, firstPull = true;
+  const ask = async (method, params) => {
+    const reply = { ok: true, requestId: params.requestId };
+    if (method === TRAINING_STORED) {
+      firstPull = false;
+      return { ...reply, stored: true, planId: plan.planId, revision: 1, planHash: hash };
+    }
+    assert.equal(method, TRAINING_PULL);
+    if (params.warmupMatchId) {
+      downloads++;
+      return { ...reply, warmupMatchId: wrong ? other : match, planHash: params.planHash, plans: [pinned] };
+    }
+    assert.deepEqual(params.warmupMatches, [match, other]);
+    return { ...reply, plans: firstPull ? [first] : [], hashes: firstPull ? [hash] : [],
+      warmups: { [match]: pinned && trainingHash(pinned), [other]: null } };
+  };
+  const sync = () => syncTraining(ask, () => true, [match, other]);
+  assert.ok((await sync()).ok);
+  assert.deepEqual(store.trainingPlans().items, [workout]);
+  assert.deepEqual(readWarmup(match, scope).plan, first);
+  assert.equal(readWarmup(other, scope).absent, true);
+  assert.equal(readWarmup(match, { ...scope, phoneInstallationId: id(99) }), null);
+  assert.ok((await sync()).ok);
+  assert.equal(downloads, 1);
+  assert.ok(store.saveTrainingPlan(newer));
+  assert.ok((await sync()).ok);
+  assert.deepEqual(store.trainingPlan(plan.planId), newer);
+  wrong = true;
+  pinned = newer;
+  assert.equal((await sync()).ok, false);
+  assert.deepEqual(readWarmup(match, scope).plan, first);
+  wrong = false;
+  assert.ok((await sync()).ok);
+  assert.deepEqual(readWarmup(match, scope).plan, newer);
+  assert.deepEqual(store.trainingPlans().items, [workout]);
+  pinned = null;
+  assert.ok((await sync()).ok);
+  assert.equal(readWarmup(match, scope).absent, true);
+});
+
+test("offline match preview, live, resume and finish never expose the warm-up in Train", async t => {
+  const { pages: [list, preview, live], store, time } = await setup(t);
+  const { storeWarmup } = await import("../utils/match_warmup.js");
+  const warmup = { matchId: id(550), watchInstallationId: scope.watchInstallationId,
+    phoneInstallationId: scope.phoneInstallationId };
+  const saved = parseTrainingPlan(plan);
+  assert.ok(storeWarmup(warmup.matchId, scope, saved, trainingHash(saved)));
+  const params = { planId: plan.planId, warmup };
+  open(preview, params);
+  assert.ok(labels().includes("27:00"));
+  assert.ok(labels().includes("Intervals · 12 ×"));
+  click("START");
+  const { executionId } = JSON.parse(replaces[0].params);
+  assert.deepEqual(store.trainingExecution(executionId).warmup, warmup);
+  open(list);
+  assert.ok(!labels().includes(plan.name));
+  open(Object.create(specs[1]), params);
+  click("Resume");
+  assert.equal(JSON.parse(replaces[1].params).executionId, executionId);
+  open(live, { executionId });
+  emitGesture(GESTURE_LEFT);
+  assert.equal(live._sheet, 1);
+  emitGesture(GESTURE_RIGHT);
+  assert.equal(live._sheet, 0);
+  time.now += 4000;
+  click("PAUSE");
+  click("RESUME");
+  time.now += 27 * 60000;
+  live.tick();
+  assert.equal(store.trainingExecution(executionId).end.reason, "completed");
+  assert.deepEqual(store.trainingExecution(executionId).warmup, warmup);
+  assert.equal(replaces.length, 2);
+  open(Object.create(specs[0]));
+  assert.ok(!labels().includes(plan.name));
+  open(Object.create(specs[1]), params);
+  assert.equal(action("START"), undefined);
+  // A standalone sync cannot deliver this recording or replace its plan.
+  pair();
+  const { syncTraining } = await import("../utils/training_sync.js");
+  const { readWarmup } = await import("../utils/match_warmup.js");
+  const calls = [];
+  const result = await syncTraining((method, params) => {
+    calls.push(method);
+    return { ok: true, requestId: params.requestId, warmups: { [warmup.matchId]: null }, plans: [], hashes: [] };
+  }, () => true, [warmup.matchId]);
+  assert.deepEqual(calls, [TRAINING_PULL]);
+  assert.equal(result.ok, false);
+  assert.deepEqual(readWarmup(warmup.matchId, scope).plan, saved);
+  assert.deepEqual(store.trainingExecution(executionId).warmup, warmup);
+});

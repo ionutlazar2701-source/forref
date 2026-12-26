@@ -1,3 +1,4 @@
+export const warmupName = id => "forref_match_warmup." + id + ".json";
 export const TRAINING_PULL = "WATCH_TRANSPORT_TRAINING_PULL_V1";
 export const TRAINING_STORED = "WATCH_TRANSPORT_TRAINING_STORED_V1";
 export const TRAINING_RESULT = "WATCH_TRANSPORT_TRAINING_RESULT_V1";

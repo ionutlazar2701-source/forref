@@ -6,6 +6,7 @@ import 'package:referee_phone/infrastructure/database/local_match_database.dart'
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/minimal_watch_association.dart';
 import 'package:referee_phone/officiate/rehearsal_return.dart';
+import 'watch_match_report.dart' show WatchMatchReport;
 import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/watch_enroll_session.dart';
 import 'package:referee_phone/officiate/watch_match_document_delivery.dart';
@@ -270,8 +271,8 @@ class WatchSyncCoordinator extends ChangeNotifier {
   Future<bool> hasReceivedRehearsal(String matchId) =>
       _rehearsalReturn?.hasReceived(matchId) ?? Future.value(false);
 
-  bool hasReceivedForReview(MatchListEntry entry) =>
-      _rehearsalReturn?.hasReceivedForReview(entry) ?? false;
+  WatchMatchReport? watchReport(MatchListEntry entry, {bool physical = true}) =>
+      _rehearsalReturn?.report(entry, physical: physical);
 
   bool hasActiveDocumentOffer(String matchId) =>
       (_gateway?.endpoint.isNotEmpty ?? false) &&
@@ -431,6 +432,7 @@ class WatchSyncCoordinator extends ChangeNotifier {
         () {
           if (_closed) return;
           _notifyMatch(body!['matchId'] as String, rehearsal: true);
+          if (body.containsKey('activity')) return;
           _observe(WatchActivityKind.rehearsalReceived,
               WatchActivityOutcome.received,
               target: (

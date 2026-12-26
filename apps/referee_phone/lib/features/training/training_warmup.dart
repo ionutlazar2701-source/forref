@@ -130,8 +130,6 @@ class _MatchTrainingWarmupState extends State<MatchTrainingWarmup> {
                 assignment.matchesPlan(r.execution) &&
                 !linked.contains(r.id))
             .toList();
-        final current =
-            plans?.where((p) => p.id == assignment?.planId).firstOrNull;
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -184,17 +182,6 @@ class _MatchTrainingWarmupState extends State<MatchTrainingWarmup> {
                           },
                           child: Text(l.trainWarmupRemove)),
                   ]),
-                if (assignment != null && current != null) ...[
-                  if (trainingHash(current.plan) == assignment.planHash)
-                    FilledButton.tonal(
-                        onPressed: () => _open<void>(
-                            context,
-                            TrainingPreparationPage(assignment.planId,
-                                expectedHash: assignment.planHash)),
-                        child: Text(l.trainWarmupPrepare))
-                  else
-                    _info(l.trainWarmupRevision),
-                ],
               ],
             ]);
       });

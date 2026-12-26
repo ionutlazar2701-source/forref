@@ -156,6 +156,81 @@ void main() {
     expect(blank.hasTrack, isFalse);
   });
 
+  test('match warm-up uses the pinned plan outside the Train queue', () async {
+    final root = await Directory.systemTemp.createTemp('forref_match_warmup_');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final store = TrainingStore(root);
+    final plan = store.savePlan(acceptancePlan())!;
+    const match = '77777777-7777-4777-8777-777777777777';
+    const other = '88888888-8888-4888-8888-888888888888';
+    expect(store.assignWarmup(match, _planId), isTrue);
+    final edited = store.savePlan({...acceptancePlan(), 'name': 'New plan'})!;
+    const pair = VerifiedWatchAssociation(
+      associationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      phoneInstallationId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      watchInstallationId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    );
+    final exchange = TrainingExchange(store: store, pairing: _Pair(pair));
+    final scope = {
+      'protocolVersion': 1,
+      'requestId': 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+      'associationId': pair.associationId,
+      'phoneInstallationId': pair.phoneInstallationId,
+      'watchInstallationId': pair.watchInstallationId,
+      'operation': 'training.plan.pull',
+    };
+    final reply = exchange.handle({...scope, 'warmupMatches': [match, other]});
+    expect(reply['plans'], isEmpty);
+    expect(reply['warmups'], {match: trainingHash(plan), other: null});
+    expect(exchange.handle({...scope, 'warmupMatches': [42]})['ok'], isFalse);
+    final query = {...scope, 'warmupMatchId': match, 'planHash': trainingHash(plan)};
+    final gateway = WatchTransportGateway(port: 0);
+    gateway.register(WatchTransportRoute.training, (body) async => exchange.handle(body));
+    expect(await gateway.start(), isTrue);
+    addTearDown(gateway.close);
+    final client = HttpClient();
+    addTearDown(client.close);
+    Future<Map<String, dynamic>> send(Map<String, Object?> packet) async {
+      final request = await client.post('127.0.0.1',
+          int.parse(gateway.endpoint.split(':').last), forrefWatchTransportPath);
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode(packet));
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      expect(response.statusCode, 200);
+      return jsonDecode(body) as Map<String, dynamic>;
+    }
+
+    final saved = await send(query);
+    expect(saved['warmupMatchId'], match);
+    expect(saved['requestId'], scope['requestId']);
+    expect((saved['plans'] as List).single, trainingWirePlan(plan));
+    expect(exchange.handle({...query, 'planHash': trainingHash(edited)})['ok'], isFalse);
+    expect(exchange.handle({...query, 'warmupMatchId': other})['ok'], isFalse);
+    expect(exchange.handle({...query, 'phoneInstallationId': other})['ok'], isFalse);
+    expect(store.assignWarmup(other, _planId), isTrue);
+    final ended = endTraining(startTraining(plan, _executionA, _t0)!,
+        _t0 + 30000, 'ended-early')!;
+    final result = {
+      ...scope,
+      'operation': 'training.result.push',
+      'warmupMatchId': match,
+      'execution': ended,
+    };
+    expect(exchange.handle({...result, 'warmupMatchId': other})['ok'], isFalse);
+    expect(exchange.handle({...result, 'execution': {...ended, 'steps': []}})['ok'], isFalse);
+    expect(store.readExecutions(), isEmpty);
+    final confirmed = await send(result);
+    expect(confirmed['warmupMatchId'], match);
+    expect(confirmed['synced'], isTrue);
+    expect(TrainingStore(root).warmup(match)?.executionId, _executionA);
+    expect(exchange.handle(result)['disposition'], 'duplicate');
+    expect(exchange.handle({...result, 'execution': {...ended, 'executionId': _executionB}})['ok'], isFalse);
+    expect(store.readExecutions(), hasLength(1));
+    expect(store.removeWarmup(other), isTrue);
+    expect(exchange.handle({...scope, 'warmupMatches': [other]})['warmups'], {other: null});
+  });
+
   test('transfer stores one plan and one execution, and a repeat is not a second result', () async {
     final root = await Directory.systemTemp.createTemp('forref_training_');
     addTearDown(() => root.deleteSync(recursive: true));

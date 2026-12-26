@@ -83,7 +83,8 @@ Page({
       const last = this._lastSwipe;
       if (last && last.gesture === gesture && at >= last.at && at - last.at < 120) return true;
       this._lastSwipe = { gesture, at };
-      this.selectSheet(this._confirmEnd || this._sheet === 1 ? 0 : 1);
+      if (this._active?.warmup) this.selectSheet(this._confirmEnd || gesture === GESTURE_RIGHT ? 0 : 1);
+      else this.selectSheet(this._confirmEnd || this._sheet === 1 ? 0 : 1);
       return true;
     } });
   },
@@ -160,6 +161,7 @@ Page({
     endTrainingTiming(session.executionId);
     this.release();
     if (cue) trainingPulse(cue);
+    if (session.warmup) return back();
     replace({ url: "page/gt/train-done/index.page", params: JSON.stringify({ executionId: session.executionId }) });
   },
   sample(session, now) {

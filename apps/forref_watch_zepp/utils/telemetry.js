@@ -165,6 +165,7 @@ function readOutcome(store) {
 
 export function createMatchTelemetry(options) {
   const store = options && options.store ? options.store : null;
+  const activity = options?.activity;
   let epoch = options && options.epoch ? options.epoch : "";
   let matchKey = "";
   let phase = "READY";
@@ -222,7 +223,7 @@ export function createMatchTelemetry(options) {
       uncertified: uncertified,
       released: released,
       openHalf: openHalf,
-      dirty: dirty,
+      dirty: dirty || activity?.pending() === true,
       epoch: epoch,
       matchKey: matchKey,
       storageStatus: storageStatus,
@@ -245,6 +246,7 @@ export function createMatchTelemetry(options) {
   }
 
   function persist() {
+    activity?.flush(released);
     if (!dirty) {
       return { ok: true, skipped: true };
     }
@@ -358,6 +360,7 @@ export function createMatchTelemetry(options) {
 
   function afterClock(info) {
     const next = info || {};
+    activity?.follow(next.activity);
     const boot = next.boot === true;
     const nextEpoch = next.epoch || epoch;
     const nextKey = typeof next.matchKey === "string" ? next.matchKey : matchKey;
@@ -462,6 +465,7 @@ export function createMatchTelemetry(options) {
       return view();
     }
     const step = advanceDistance(anchor, recentSpeeds, point);
+    if (step.added > 0) activity?.movement(step.added, elapsed - anchor.elapsedMs);
     anchor = step.anchor;
     recentSpeeds = step.recentSpeeds;
     if (step.added > 0 && openHalf === "first") {
@@ -485,6 +489,9 @@ export function createMatchTelemetry(options) {
       hrMark = body.elapsedMs;
     }
     hr = reduceHr(hr, body);
+    if (activity && openHalf && body.type === "sample" && hr.live && admitSample(body)) {
+      activity.heart(hr.bpm);
+    }
     return view();
   }
 
@@ -577,6 +584,7 @@ export function createMatchTelemetry(options) {
     noteHr: noteHr,
     demand: demand,
     flush: persist,
+    flushActivity: match => activity?.beforeReturn(match) !== false,
     release: release,
     view: view,
     captureToken: function () {
@@ -604,6 +612,7 @@ export function noteClockCommit(session, epoch, options) {
       phase: session.phase,
       trust: session.trust,
       boot: !!(options && options.boot),
+      activity: options?.activity,
       matchKey: matchKeyFromSession(session),
     });
   } catch (err) {

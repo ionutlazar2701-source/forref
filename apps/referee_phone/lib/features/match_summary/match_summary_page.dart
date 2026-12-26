@@ -9,11 +9,14 @@ import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/routing/app_router.dart';
 
+import '../../officiate/watch_match_report.dart';
 import '../../routing/screen_refresh.dart';
 import '../matches/match_review.dart';
 import '../matches/matches_page.dart' show KitColour;
 import '../performance/performance_projection.dart';
 import '../training/training_pages.dart' show MatchTrainingWarmup;
+
+part 'watch_report_view.dart';
 
 class MatchSummaryPage extends StatefulWidget {
   const MatchSummaryPage({super.key, required this.matchId});
@@ -31,6 +34,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   String? _offerResult;
   ReviewEventKind? _eventKind;
   String? _eventTeam;
+  int? _eventPeriod;
   Listenable? _matchUpdates;
 
   @override
@@ -170,7 +174,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
               if (review.isRecorded) ...[
                 Builder(builder: (_) => _list(_events(review, l10n))),
                 Builder(builder: (_) => _list(_statistics(review, l10n))),
-                _list([_notice(l10n.matchNoPhysical)]),
+                Builder(builder: (_) => _list(_physical(review, l10n))),
               ],
               _list([
                 MatchTrainingWarmup(
@@ -278,6 +282,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
   List<Widget> _result(MatchReview review, AppLocalizations l10n) {
+    if (review.usesWatch) return _watchResult(review, l10n);
     final score = review.finalScore;
     final rules = review.rules;
     return [
@@ -463,34 +468,39 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
       };
 
   Widget _eventTile(Match match, ReviewEvent event, AppLocalizations l10n) =>
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(_eventTitle(event, l10n)),
-        subtitle: Text(
-          [
-            event.minute == null
-                ? l10n.matchUncertainMinute
-                : '${event.minute}′',
-            if (event.teamId == match.teams.home.teamId ||
-                event.teamId == match.teams.away.teamId)
-              teamLabel(match, event.teamId!, l10n),
-            ...event.details,
-            if (event.incomplete) l10n.incomplete,
-          ].join(' · '),
-        ),
-      );
+      event.watch != null
+          ? _watchEvent(match, event, l10n)
+          : ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(_eventTitle(event, l10n)),
+              subtitle: Text(
+                [
+                  event.minute == null
+                      ? l10n.matchUncertainMinute
+                      : '${event.minute}′',
+                  if (event.teamId == match.teams.home.teamId ||
+                      event.teamId == match.teams.away.teamId)
+                    teamLabel(match, event.teamId!, l10n),
+                  ...event.details,
+                  if (event.incomplete) l10n.incomplete,
+                ].join(' · '),
+              ),
+            );
 
-  Widget _coverage(MatchReview review, AppLocalizations l10n) => _notice(
-        review.uncertainHistory
-            ? l10n.dataUncertain
-            : review.officialHistory
-                ? l10n.matchCoverage
-                : review.events.isNotEmpty
-                    ? l10n.matchLegacyEvents
-                    : review.rehearsal
-                        ? l10n.matchRehearsalOnly
-                        : l10n.matchOfficialRecordsMissing,
-      );
+  Widget _coverage(MatchReview review, AppLocalizations l10n) =>
+      review.usesWatch
+          ? _notice(l10n.watchJournal)
+          : _notice(
+              review.uncertainHistory
+                  ? l10n.dataUncertain
+                  : review.officialHistory
+                      ? l10n.matchCoverage
+                      : review.events.isNotEmpty
+                          ? l10n.matchLegacyEvents
+                          : review.rehearsal
+                              ? l10n.matchRehearsalOnly
+                              : l10n.matchOfficialRecordsMissing,
+            );
 
   List<Widget> _events(MatchReview review, AppLocalizations l10n) {
     final match = review.match;
@@ -508,7 +518,22 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
           ],
           onChanged: (kind) => setState(() => _eventKind = kind),
         ),
+        if (review.usesWatch)
+          DropdownButtonFormField<int?>(
+            isExpanded: true,
+            initialValue: _eventPeriod,
+            decoration: InputDecoration(labelText: l10n.watchFilterPeriod),
+            items: [
+              DropdownMenuItem(value: null, child: Text(l10n.matchAllEvents)),
+              for (final period in review.watch!.periods)
+                DropdownMenuItem(
+                    value: period.number,
+                    child: Text(_period(l10n, period.number))),
+            ],
+            onChanged: (period) => setState(() => _eventPeriod = period),
+          ),
         DropdownButtonFormField<String?>(
+          isExpanded: true,
           initialValue: _eventTeam,
           decoration: InputDecoration(labelText: l10n.matchEventTeam),
           items: [
@@ -531,11 +556,16 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
 
   bool _matchesFilter(ReviewEvent event) =>
       (_eventKind == null || event.kind == _eventKind) &&
+      (_eventPeriod == null ||
+          event.watch == null ||
+          event.watch!.period == _eventPeriod) &&
       (_eventTeam == null || event.teamId == _eventTeam);
 
   List<Widget> _statistics(MatchReview review, AppLocalizations l10n) => [
         _coverage(review, l10n),
-        if (review.events.isNotEmpty || review.finalScore != null) ...[
+        if (review.usesWatch)
+          ..._watchStatistics(review, l10n)
+        else if (review.events.isNotEmpty || review.finalScore != null) ...[
           if (!review.officialHistory) _notice(l10n.matchCoverage),
           if (review.officialHistory) ...[
             _heading(l10n.integrityMatchTotal),
@@ -608,5 +638,16 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
         _coverage(review, l10n),
         for (final event in review.events)
           _eventTile(review.match, event, l10n),
+        if (review.watch != null && !review.usesWatch) ...[
+          _heading(l10n.watchSource),
+          _notice(l10n.watchJournal),
+          ..._watchResult(review, l10n),
+          for (final event in review.watch!.events)
+            _watchEvent(review.match, watchReviewEvent(event), l10n),
+        ],
+        if (review.watch?.activity != null) ...[
+          _heading(l10n.matchPhysical),
+          _measureCard(context, review.watch!.activity!.total, l10n),
+        ],
       ];
 }

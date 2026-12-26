@@ -13,7 +13,10 @@ function exact(value, keys) {
 }
 
 export function rehearsalReturnPacket(params) {
-  if (!exact(params, [...ids, ...seal, "offset", "steps"]) ||
+  const attachment = params?.activity !== undefined;
+  if (!exact(params, [...ids, ...seal, "offset", "steps", ...(attachment ? ["activity", "activityHash"] : [])]) ||
+      (attachment && (typeof params.activity !== "string" || params.activity.length > 13000 ||
+        !rehearsalDigest(params.activityHash) || params.offset !== 0 || params.steps?.length !== 0)) ||
       !ids.every((key) => validVisualId(params[key])) || params.phoneInstallationId === params.watchInstallationId ||
       !rehearsalDigest(params.documentHash) || !rehearsalDigest(params.head) ||
       !Number.isInteger(params.count) || params.count < 2 || params.count > MAX_RETURN_STEPS ||
@@ -26,7 +29,9 @@ export function rehearsalReturnPacket(params) {
 }
 
 export function rehearsalReturnReply(params, answer) {
-  if (!exact(answer, ["ok", "disposition", ...ids, ...seal, "next"]) ||
+  const attachment = params.activity !== undefined;
+  if (!exact(answer, ["ok", "disposition", ...ids, ...seal, "next", ...(attachment ? ["activityHash"] : [])]) ||
+      (attachment && answer.activityHash !== params.activityHash) ||
       answer.ok !== true || ![...ids, ...seal].every((key) => answer[key] === params[key])) return null;
   if (answer.disposition === "received" && answer.next === params.count) return answer;
   if (answer.disposition === "staged" && params.steps.length &&

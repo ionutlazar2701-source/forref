@@ -341,7 +341,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchRehearsalReceived.
   ///
   /// In en, this message translates to:
-  /// **'Rehearsal received from Watch'**
+  /// **'Match received from watch'**
   String get watchRehearsalReceived;
 
   /// No description provided for @kickOff.
@@ -1985,7 +1985,7 @@ abstract class AppLocalizations {
   /// No description provided for @matchRehearsalOnly.
   ///
   /// In en, this message translates to:
-  /// **'Rehearsal received · official results unavailable'**
+  /// **'Match received from watch'**
   String get matchRehearsalOnly;
 
   /// No description provided for @matchCoverage.
@@ -3023,7 +3023,7 @@ abstract class AppLocalizations {
   /// No description provided for @trainWarmupAssociationHelp.
   ///
   /// In en, this message translates to:
-  /// **'The current Watch format records the training plan. Select the execution that you performed as this match’s warm-up.'**
+  /// **'Sync the watch to send this warm-up to the match menu. Choose WARM-UP on your watch. The result syncs with the match.'**
   String get trainWarmupAssociationHelp;
 
   /// No description provided for @trainShowArchived.
@@ -3575,7 +3575,7 @@ abstract class AppLocalizations {
   /// No description provided for @perfPhysicalMissing.
   ///
   /// In en, this message translates to:
-  /// **'This build has no eligible match sensor source for this metric.'**
+  /// **'No compatible watch measurements were received for this selection.'**
   String get perfPhysicalMissing;
 
   /// No description provided for @perfPlayingMissing.
@@ -3629,7 +3629,7 @@ abstract class AppLocalizations {
   /// No description provided for @perfMatchScope.
   ///
   /// In en, this message translates to:
-  /// **'Counts known recorded matches once by the date in Match Details. Roles and competitions come from the stored match. Rehearsals and unplayed fixtures are excluded.'**
+  /// **'Counts each recorded match once by its scheduled date. Official records take precedence over the watch journal. Unplayed fixtures are excluded.'**
   String get perfMatchScope;
 
   /// No description provided for @perfTrainingScope.
@@ -3677,7 +3677,7 @@ abstract class AppLocalizations {
   /// No description provided for @perfEventsMethod.
   ///
   /// In en, this message translates to:
-  /// **'Reads accepted Match Memory events. Goals use the existing effective-goal and score projections. The verified average uses only matches with category-specific verified evidence.'**
+  /// **'Uses official records when available. Watch events contribute to recorded counts only. Verified averages require official evidence for that event type.'**
   String get perfEventsMethod;
 
   /// No description provided for @perfWarmMethod.
@@ -4397,7 +4397,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountRecordSource.
   ///
   /// In en, this message translates to:
-  /// **'Keep this app and Zepp open. Run Sync from Watch Home to exchange match configurations, rehearsals, training plans and results. Official match results are unavailable on this connection.'**
+  /// **'Keep this app and Zepp open. Start Sync from the watch home screen to transfer match details, events, activity, training plans and results.'**
   String get accountRecordSource;
 
   /// No description provided for @accountTrainingRetention.
@@ -5352,8 +5352,245 @@ abstract class AppLocalizations {
   /// Performance Overview label.
   String get perfOverviewMatchesShort;
 
+  /// No description provided for @watchSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded on watch'**
+  String get watchSource;
 
+  /// No description provided for @watchInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording ended with uncertain time'**
+  String get watchInterrupted;
 
+  /// No description provided for @watchJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch journal · separate from official records'**
+  String get watchJournal;
+
+  /// No description provided for @watchPlayingMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds the running time of completed periods, including stoppage time. Pauses, suspensions, breaks and uncertain durations are excluded.'**
+  String get watchPlayingMethod;
+
+  /// No description provided for @watchMeasuresMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Only measurements during play are included. Heart rate averages use recorded samples. Distance and speed use observed GPS movement. Gaps can reduce the recorded distance.'**
+  String get watchMeasuresMethod;
+
+  /// No description provided for @watchPeriod1.
+  ///
+  /// In en, this message translates to:
+  /// **'First half'**
+  String get watchPeriod1;
+
+  /// No description provided for @watchPeriod2.
+  ///
+  /// In en, this message translates to:
+  /// **'Second half'**
+  String get watchPeriod2;
+
+  /// No description provided for @watchPeriod3.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra time · first half'**
+  String get watchPeriod3;
+
+  /// No description provided for @watchPeriod4.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra time · second half'**
+  String get watchPeriod4;
+
+  /// No description provided for @watchBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Pre-match'**
+  String get watchBefore;
+
+  /// No description provided for @watchAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After the period'**
+  String get watchAfter;
+
+  /// No description provided for @watchInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Break'**
+  String get watchInterval;
+
+  /// No description provided for @watchStoppage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stoppage time'**
+  String get watchStoppage;
+
+  /// No description provided for @watchSelectKick.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick-off team'**
+  String get watchSelectKick;
+
+  /// No description provided for @watchChangeKick.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick-off team changed'**
+  String get watchChangeKick;
+
+  /// No description provided for @watchPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Play paused'**
+  String get watchPaused;
+
+  /// No description provided for @watchResumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Play resumed'**
+  String get watchResumed;
+
+  /// No description provided for @watchEndRegulation.
+  ///
+  /// In en, this message translates to:
+  /// **'End of regulation'**
+  String get watchEndRegulation;
+
+  /// No description provided for @watchStartExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'Start of extra time'**
+  String get watchStartExtra;
+
+  /// No description provided for @watchEndExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'End of extra time'**
+  String get watchEndExtra;
+
+  /// No description provided for @watchOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Team official'**
+  String get watchOfficial;
+
+  /// No description provided for @watchUnlisted.
+  ///
+  /// In en, this message translates to:
+  /// **'Player unidentified'**
+  String get watchUnlisted;
+
+  /// No description provided for @watchScoreAtStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Score when recording stopped'**
+  String get watchScoreAtStop;
+
+  /// No description provided for @watchPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Average heart rate'**
+  String get watchPulse;
+
+  /// No description provided for @watchRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate range'**
+  String get watchRange;
+
+  /// No description provided for @watchSamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate samples'**
+  String get watchSamples;
+
+  /// No description provided for @watchDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded distance'**
+  String get watchDistance;
+
+  /// No description provided for @watchMovement.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS moving time'**
+  String get watchMovement;
+
+  /// No description provided for @watchSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Average moving speed'**
+  String get watchSpeed;
+
+  /// No description provided for @watchMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'By minute of play'**
+  String get watchMinute;
+
+  /// No description provided for @watchNoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'No physical measurements were received for this match. Older watch versions only sent the event journal.'**
+  String get watchNoActivity;
+
+  /// No description provided for @watchActivityDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The activity data could not be verified. Match events remain available.'**
+  String get watchActivityDamaged;
+
+  /// No description provided for @watchReason.
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, DISCIPLINE{Disciplinary} SAFETY{Safety & Field} ADMIN{Administrative} OTHER{Other} SURFACE{Playing surface} EQUIPMENT{Equipment} SECOND_CAUTION{Second caution in same match} P_UNSPORTING{Unsporting behaviour} P_DISSENT{Dissent by word or action} P_DELAY_RESTART{Delaying the restart} P_PERSISTENT{Persistent offences} P_DISTANCE{Not respecting distance} P_ENTER{Entering without permission} P_LEAVE{Leaving without permission} P_ENTER_RRA{Entering referee review area} P_REVIEW_SIGNAL{Excessive VAR review signal} P_SERIOUS_FOUL{Serious foul play} P_VIOLENT_CONDUCT{Violent conduct} P_DOGSO_HAND_DELIBERATE{DOGSO · deliberate handball} P_DOGSO_OFFENCE{DOGSO · free-kick offence} P_DOGSO_HAND_OUTSIDE{DOGSO · non-delib. handball out of PA} P_BITING_SPITTING{Biting or spitting} P_OFFENSIVE{Offensive or abusive words/actions} P_ENTER_VOR{Entering video operation room} P_UB_RECKLESS{Reckless offence} P_UB_SPA{Foul stopping a promising attack} P_UB_SIMULATION{Simulation} P_UB_DOGSO_CHALLENGE{DOGSO · challenge for ball, penalty} P_UB_DOGSO_HAND{DOGSO · non-delib. handball, penalty} P_UB_HAND_SPA{Handball stopping a promising attack} P_UB_HAND_SCORE{Handball attempting to score} O_TECHNICAL_AREA{Not respecting own technical area} O_DELAY_OWN{Delaying own team\'s restart} O_OPPOSING_AREA{Entering opposing area peacefully} O_DISSENT{Dissent by word or action} O_ENTER_RRA{Entering referee review area} O_CARD_GESTURE{Excessive gestures for a card} O_REVIEW_SIGNAL{Excessive VAR review signal} O_PROVOCATIVE{Provocative or inflammatory conduct} O_PERSISTENT{Persistent unacceptable behaviour} O_RESPECT{Lack of respect for the game} O_DELAY_OPPONENT{Delaying opponents\' restart} O_LEAVE_TA{Leaving own area to dissent or provoke} O_OPPOSING_AGGRESSIVE{Entering opposing area aggressively} O_THROW_OBJECT{Throwing/kicking object onto pitch} O_ENTER_FIELD{Entering pitch to confront or interfere} O_ENTER_VOR{Entering video operation room} O_PHYSICAL{Physical or aggressive behaviour} O_OFFENSIVE{Offensive or abusive words/actions} O_EQUIPMENT{Unauthorised or misused equipment} O_VIOLENT_CONDUCT{Violent conduct} UNSPECIFIED{Reason unspecified} other{{code}}}'**
+  String watchReason(String code);
+
+  /// No description provided for @watchIntervals.
+  ///
+  /// In en, this message translates to:
+  /// **'By playing interval'**
+  String get watchIntervals;
+
+  /// No description provided for @watchPeakSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Top speed'**
+  String get watchPeakSpeed;
+
+  /// No description provided for @watchLocalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Local time'**
+  String get watchLocalTime;
+
+  /// No description provided for @watchFilterPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Match phase'**
+  String get watchFilterPeriod;
+
+  /// No description provided for @watchIncidents.
+  ///
+  /// In en, this message translates to:
+  /// **'Incidents'**
+  String get watchIncidents;
+
+  /// No description provided for @watchPlayerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get watchPlayerOff;
+
+  /// No description provided for @watchPlayerOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get watchPlayerOn;
 }
 
 class _AppLocalizationsDelegate

@@ -52,11 +52,45 @@ class TrainingExchange {
   Map<String, Object?> _exchange(
       String operation, Map<String, Object?> body, TrainingWatchTarget target) {
     if (operation == 'training.plan.pull') {
+      // An assignment pins the original revision independently of the
+      // editable Train library. Only send the full plan on a cache miss.
+      if (body.containsKey('warmupMatchId')) {
+        final id = body['warmupMatchId'];
+        if (id is! String || !_matchId.hasMatch(id)) return _refuse('message');
+        final assigned = store.warmup(id);
+        if (assigned == null || assigned.planHash != body['planHash']) {
+          return _refuse('conflict');
+        }
+        return {
+          'ok': true,
+          'disposition': 'received',
+          'requestId': body['requestId'],
+          'warmupMatchId': id,
+          'planHash': assigned.planHash,
+          'plans': [trainingWirePlan(assigned.plan)],
+        };
+      }
+      final ids = body['warmupMatches'];
+      final warmups = <String, String?>{};
+      if (ids != null) {
+        if (ids is! List ||
+            ids.isEmpty ||
+            ids.length > 32 ||
+            ids.any((id) => id is! String || !_matchId.hasMatch(id))) {
+          return _refuse('message');
+        }
+        final assignments = {
+          for (final item in store.readWarmups()) item.matchId: item,
+        };
+        for (final id in ids.cast<String>()) {
+          warmups[id] = assignments[id]?.planHash;
+        }
+      }
       final plans = store.offeredPlans(target: target);
       // The Side Service reader accepts 96 KiB plus 1 KiB of envelope.
       // Each plan adds a quoted SHA-256 hash and two list separators.
       final batch = <TrainingJson>[];
-      var budget = 96 * 1024;
+      var budget = 96 * 1024 - warmups.length * 106;
       for (final plan in plans) {
         final wire = trainingWirePlan(plan);
         final encoded = jsonEncode(wire).replaceAll('\uFFFD', r'\ufffd');
@@ -69,6 +103,7 @@ class TrainingExchange {
         'ok': true,
         'disposition': 'received',
         'requestId': body['requestId'],
+        if (ids != null) 'warmups': warmups,
         'plans': batch,
         'hashes': [
           for (final plan in plans.take(batch.length)) trainingHash(plan)
@@ -104,8 +139,32 @@ class TrainingExchange {
     if (normalized == null || !_completeTrack(normalized)) {
       return _refuse('message');
     }
+    final matchId = body['warmupMatchId'];
+    if (body.containsKey('warmupMatchId')) {
+      if (matchId is! String || !_matchId.hasMatch(matchId)) {
+        return _refuse('message');
+      }
+      final assignment = store.warmup(matchId);
+      if (assignment == null ||
+          !assignment.matchesPlan(normalized) ||
+          assignment.plan['revision'] != normalized['planRevision'] ||
+          assignment.plan['name'] != normalized['planName'] ||
+          trainingHash(expandTrainingPlan(assignment.plan)) !=
+              trainingHash(normalized['steps']) ||
+          (assignment.executionId != null &&
+              assignment.executionId != normalized['executionId'])) {
+        return _refuse('conflict');
+      }
+    }
     final disposition = store.saveExecution(normalized);
     if (disposition == 'received' || disposition == 'duplicate') {
+      // A retry can find the execution already saved after a lost link
+      // write or reply. Only acknowledge after the association also persists.
+      if (matchId is String &&
+          !store.linkWarmupExecution(
+              matchId, normalized['executionId'] as String)) {
+        return _refuse('conflict');
+      }
       final end = normalized['end'];
       final at = end is Map ? end['atUtc'] : null;
       final view = at is int
@@ -114,6 +173,7 @@ class TrainingExchange {
       return {
         'ok': true,
         'synced': true,
+        if (matchId is String) 'warmupMatchId': matchId,
         'requestId': body['requestId'],
         'disposition': disposition,
         'executionId': normalized['executionId'],
@@ -158,6 +218,9 @@ bool _completeTrack(TrainingJson execution) {
 }
 
 Map<String, Object?> _refuse(String reason) => {'ok': false, 'reason': reason};
+
+final _matchId =
+    RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
 
 final _uuid = RegExp(
     r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');

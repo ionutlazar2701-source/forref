@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../infrastructure/database/local_match_database.dart';
 import 'minimal_watch_association.dart';
+import 'watch_match_report.dart';
 
 typedef _Seal = ({String matchId, String documentHash, String head, int count});
 typedef _Issuance = ({
@@ -64,8 +65,9 @@ final class RehearsalReturn {
     ) serialize,
     void Function() onReceived,
   ) async {
+    final hasActivity = body?.containsKey('activity') == true;
     if (body == null ||
-        body.length != _keys.length ||
+        body.length != _keys.length + (hasActivity ? 2 : 0) ||
         !_keys.every(body.containsKey) ||
         body['protocolVersion'] != 1 ||
         body['operation'] != 'rehearsal.return' ||
@@ -95,6 +97,16 @@ final class RehearsalReturn {
         !raw.every(_isStep) ||
         jsonEncode(raw).length > _maxBatch) {
       return _refused('message');
+    }
+    final activity = body['activity'];
+    if (hasActivity &&
+        (offset != 0 ||
+            raw.isNotEmpty ||
+            activity is! String ||
+            activity.length > 13000 ||
+            !_ascii.hasMatch(activity) ||
+            body['activityHash'] != core.sha256Hex(activity))) {
+      return _refused('activity');
     }
     final steps = raw.cast<String>();
     final peer = VerifiedWatchAssociation(
@@ -140,12 +152,22 @@ final class RehearsalReturn {
               'documentHash': hash,
               'count': count,
               'next': next,
+              if (hasActivity) 'activityHash': body['activityHash'],
             };
         final committed = _read(seal.matchId, issuance);
         if (committed != null) {
           final (storedSeal, storedSteps) = committed;
           if (storedSeal != seal || !_matches(storedSteps, offset, steps)) {
             return _refused('replica-conflict');
+          }
+          if (hasActivity) {
+            final report = WatchMatchReport.fromVerifiedSteps(
+                issuance.document, storedSteps);
+            if (WatchActivity.parse(activity as String, report.periods) ==
+                null) {
+              return _refused('activity');
+            }
+            if (_storeActivity(seal, activity)) onReceived();
           }
           return reply('received', count);
         }
@@ -192,14 +214,69 @@ final class RehearsalReturn {
     }
   }
 
-  /// Only for a read-only review. Reuse its verified seal and check the
-  /// original replica with exactly the same digest and scope validation.
-  bool hasReceivedForReview(MatchListEntry entry) {
+  /// Reuse the issuance already checked for this list row or detail view.
+  WatchMatchReport? report(MatchListEntry entry, {bool physical = true}) {
+    final issuance = entry.issuance;
+    if (issuance == null || !File(_file).existsSync()) return null;
+    final db = sqlite3.open(_file, mode: OpenMode.readOnly);
     try {
-      final issuance = entry.issuance;
-      return issuance != null && _read(entry.match.matchId, issuance) != null;
-    } on Object {
-      return false;
+      final result = _readRow(db, entry.match.matchId, issuance);
+      if (result == null) return null;
+      final (seal, steps) = result;
+      final report =
+          WatchMatchReport.fromVerifiedSteps(issuance.document, steps);
+      if (!physical) return report;
+      try {
+        final data = _activity(db, seal);
+        if (data == null) return report;
+        final activity = WatchActivity.parse(data, report.periods);
+        return report.withActivity(activity);
+      } on Object {
+        // A damaged sensor attachment must not obscure the verified journal.
+        return report.withActivity(null);
+      }
+    } finally {
+      db.close();
+    }
+  }
+
+  String? _activity(Database db, _Seal seal) {
+    if (db
+        .select(
+            "SELECT 1 FROM sqlite_schema WHERE name='watch_activity' AND type='table'")
+        .isEmpty) {
+      return null;
+    }
+    final rows = db.select('''
+      SELECT head, digest, CASE WHEN length(payload) <= 13000 THEN payload END AS payload
+      FROM watch_activity WHERE match_id = ?
+    ''', [seal.matchId]);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    final data = row['payload'] as String;
+    if (row['head'] != seal.head || row['digest'] != core.sha256Hex(data)) {
+      throw const FormatException('activity');
+    }
+    return data;
+  }
+
+  // Optional, immutable attachment. A lost acknowledgement permits an
+  // identical retry, never replacement of the original sensor observations.
+  bool _storeActivity(_Seal seal, String data) {
+    final db = sqlite3.open(_file);
+    try {
+      db.execute('''CREATE TABLE IF NOT EXISTS watch_activity (
+        match_id TEXT NOT NULL PRIMARY KEY, head TEXT NOT NULL,
+        digest TEXT NOT NULL, payload TEXT NOT NULL)''');
+      final previous = _activity(db, seal);
+      if (previous == data) return false;
+      if (previous != null) throw StateError('activity-conflict');
+      db.execute('INSERT INTO watch_activity VALUES (?, ?, ?, ?)',
+          [seal.matchId, seal.head, core.sha256Hex(data), data]);
+      if (_activity(db, seal) != data) throw StateError('activity-readback');
+      return true;
+    } finally {
+      db.close();
     }
   }
 

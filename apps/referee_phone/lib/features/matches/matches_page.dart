@@ -264,7 +264,7 @@ class _MatchCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final match = review.match;
     final prep = review.preparation;
-    final score = review.finalScore;
+    final score = review.displayScore;
     final date = DateTime.tryParse(match.date);
     final time = prep?.kickoffMinutes;
     final meta = [

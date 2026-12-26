@@ -1,3 +1,4 @@
+import '../../officiate/watch_match_report.dart';
 import '../../training/training_review.dart';
 import '../../training/training_store.dart';
 
@@ -157,6 +158,9 @@ class MatchEvidence {
     required this.official,
     required this.completed,
     required this.conflicted,
+    this.fromWatch = false,
+    this.playingMs,
+    this.activity,
     this.homeName,
     this.awayName,
     this.events = const {},
@@ -167,6 +171,9 @@ class MatchEvidence {
   final PerformanceRole role;
   final String? competition;
   final bool official;
+  final bool fromWatch;
+  final int? playingMs;
+  final WatchMeasures? activity;
   final bool completed;
   final bool conflicted;
   final String? homeName;

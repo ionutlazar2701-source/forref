@@ -132,7 +132,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get awaitingWatch => 'Evenimentele de joc se înregistrează pe ceas.';
 
   @override
-  String get watchRehearsalReceived => 'Simulare primită de pe ceas';
+  String get watchRehearsalReceived => 'Meci primit de pe ceas';
 
   @override
   String get kickOff => 'Start';
@@ -1039,7 +1039,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get matchLegacyEvents => 'Evenimente locale istorice';
 
   @override
-  String get matchRehearsalOnly => 'Repetiție primită · rezultate oficiale indisponibile';
+  String get matchRehearsalOnly => 'Meci primit de pe ceas';
 
   @override
   String get matchCoverage => 'Numerele reflectă înregistrările disponibile. Totalurile complete nu sunt verificate.';
@@ -1560,7 +1560,7 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get trainWarmupAssociationHelp => 'Formatul actual al ceasului înregistrează planul de antrenament. Selectează execuția efectuată ca încălzire pentru acest meci.';
+  String get trainWarmupAssociationHelp => 'Sincronizează ceasul pentru a trimite încălzirea în meniul meciului. Pe ceas, alege ÎNCĂLZIRE. Rezultatul se sincronizează odată cu meciul.';
 
   @override
   String get trainShowArchived => 'Arată planurile arhivate';
@@ -1836,7 +1836,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get perfKnownVsVerified => 'Totalurile de evenimente cunoscute și verificate sunt separate. Acoperirea arată câte meciuri au contribuit cu un total verificat.';
 
   @override
-  String get perfPhysicalMissing => 'Această versiune nu are o sursă eligibilă de date de la senzori pentru acest indicator de meci.';
+  String get perfPhysicalMissing => 'Nu s-au primit măsurători compatibile de pe ceas pentru această selecție.';
 
   @override
   String get perfPlayingMissing => 'Durata exactă a jocului cu dovezi acceptate este indisponibilă. Durata configurată nu contribuie.';
@@ -1863,7 +1863,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get perfUnknownDate => 'Dată indisponibilă';
 
   @override
-  String get perfMatchScope => 'Numără o singură dată meciurile înregistrate, după data din detalii. Rolul și competiția provin din meciul salvat. Repetițiile și meciurile nejucate sunt excluse.';
+  String get perfMatchScope => 'Fiecare meci înregistrat se numără o singură dată, după data programată. Înregistrările oficiale au prioritate față de jurnalul ceasului. Meciurile nejucate sunt excluse.';
 
   @override
   String get perfTrainingScope => 'Numără o singură dată fiecare execuție independentă, după data locală de început. Încălzirile asociate explicit sunt excluse.';
@@ -1887,7 +1887,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get perfHeartMethod => 'Folosește măsurătorile eligibile ale pulsului agregate de ceas. Media acordă fiecărei sesiuni aceeași pondere. Marcajele temporale și pulsul pe interval nu sunt disponibile; structura identică nu dovedește acoperirea identică.';
 
   @override
-  String get perfEventsMethod => 'Citește evenimentele acceptate din Memoria Meciului. Pentru goluri, folosește proiecțiile existente ale golurilor valabile și scorului. Media verificată include doar meciuri cu dovezi verificate pentru categorie.';
+  String get perfEventsMethod => 'Se folosesc înregistrările oficiale când există. Evenimentele de pe ceas contribuie doar la totalurile înregistrate. Mediile verificate cer confirmare oficială pentru acel tip de eveniment.';
 
   @override
   String get perfWarmMethod => 'Numără meciurile înregistrate cu o execuție lizibilă asociată. Durata însumează timpul activ al încălzirilor incluse și rămâne separată de timpul de joc.';
@@ -2248,7 +2248,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get accountRecordSource =>
-      'Ține deschise această aplicație și Zepp. Pornește sincronizarea din ecranul principal al ceasului pentru a transfera configurații de meci, repetiții, planuri și rezultate de antrenament. Rezultatele oficiale ale meciurilor nu sunt disponibile prin această conexiune.';
+      'Ține deschise FMobile și Zepp. Pornește sincronizarea din ecranul principal al ceasului pentru a transfera detalii de meci, evenimente, activitate fizică, planuri și rezultate de antrenament.';
 
   @override
   String get accountTrainingRetention =>
@@ -2752,6 +2752,188 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get perfOverviewMatchesShort => "Meciuri";
 
+  @override
+  String get watchSource => 'Înregistrat pe ceas';
 
+  @override
+  String get watchInterrupted => 'Înregistrare încheiată cu timp incert';
 
+  @override
+  String get watchJournal =>
+      'Jurnalul ceasului · separat de înregistrările oficiale';
+
+  @override
+  String get watchPlayingMethod =>
+      'Se adună timpul cronometrat în reprizele încheiate, inclusiv minutele adiționale. Se exclud întreruperile, suspendările, pauzele și duratele incerte.';
+
+  @override
+  String get watchMeasuresMethod =>
+      'Sunt incluse doar măsurătorile din timpul jocului. Pulsul mediu folosește valorile înregistrate. Distanța și viteza folosesc deplasările detectate prin GPS. Lipsa semnalului poate reduce distanța înregistrată.';
+
+  @override
+  String get watchPeriod1 => 'Repriza 1';
+
+  @override
+  String get watchPeriod2 => 'Repriza 2';
+
+  @override
+  String get watchPeriod3 => 'Prelungiri · repriza 1';
+
+  @override
+  String get watchPeriod4 => 'Prelungiri · repriza 2';
+
+  @override
+  String get watchBefore => 'Înainte de meci';
+
+  @override
+  String get watchAfter => 'După repriză';
+
+  @override
+  String get watchInterval => 'Pauză';
+
+  @override
+  String get watchStoppage => 'Timp adițional';
+
+  @override
+  String get watchSelectKick => 'Echipa care începe';
+
+  @override
+  String get watchChangeKick => 'Schimbarea echipei care începe';
+
+  @override
+  String get watchPaused => 'Joc întrerupt';
+
+  @override
+  String get watchResumed => 'Joc reluat';
+
+  @override
+  String get watchEndRegulation => 'Finalul timpului regulamentar';
+
+  @override
+  String get watchStartExtra => 'Începutul prelungirilor';
+
+  @override
+  String get watchEndExtra => 'Finalul prelungirilor';
+
+  @override
+  String get watchOfficial => 'Oficial al echipei';
+
+  @override
+  String get watchUnlisted => 'Jucător neidentificat';
+
+  @override
+  String get watchScoreAtStop => 'Scor la întreruperea înregistrării';
+
+  @override
+  String get watchPulse => 'Puls mediu';
+
+  @override
+  String get watchRange => 'Puls minim și maxim';
+
+  @override
+  String get watchSamples => 'Măsurători de puls';
+
+  @override
+  String get watchDistance => 'Distanță înregistrată';
+
+  @override
+  String get watchMovement => 'Timp în mișcare GPS';
+
+  @override
+  String get watchSpeed => 'Viteză medie în mișcare';
+
+  @override
+  String get watchMinute => 'Pe minute de joc';
+
+  @override
+  String get watchNoActivity =>
+      'Nu s-au primit măsurători fizice pentru acest meci. Versiunile mai vechi ale ceasului trimiteau doar jurnalul de evenimente.';
+
+  @override
+  String get watchActivityDamaged =>
+      'Datele fizice nu au putut fi verificate. Evenimentele meciului rămân disponibile.';
+
+  @override
+  String watchReason(String code) {
+    String _temp0 = intl.Intl.selectLogic(
+      code,
+      {
+        'DISCIPLINE': 'Disciplinar',
+        'SAFETY': 'Siguranță și teren',
+        'ADMIN': 'Administrativ',
+        'OTHER': 'Altele',
+        'SURFACE': 'Suprafață de joc',
+        'EQUIPMENT': 'Echipament',
+        'SECOND_CAUTION': 'Al doilea avertisment în același meci',
+        'P_UNSPORTING': 'Comportament nesportiv',
+        'P_DISSENT': 'Proteste prin vorbe sau gesturi',
+        'P_DELAY_RESTART': 'Întârzierea reluării jocului',
+        'P_PERSISTENT': 'Abateri repetate',
+        'P_DISTANCE': 'Nerespectarea distanței',
+        'P_ENTER': 'Intrare fără permisiune',
+        'P_LEAVE': 'Ieșire fără permisiune',
+        'P_ENTER_RRA': 'Intrare în zona de analiză (RRA)',
+        'P_REVIEW_SIGNAL': 'Semnal VAR excesiv',
+        'P_SERIOUS_FOUL': 'Fault grosolan',
+        'P_VIOLENT_CONDUCT': 'Comportament violent',
+        'P_DOGSO_HAND_DELIBERATE': 'DOGSO · henț deliberat',
+        'P_DOGSO_OFFENCE': 'DOGSO · abatere cu lovitură liberă',
+        'P_DOGSO_HAND_OUTSIDE': 'DOGSO · henț nedeliberat în afara zonei',
+        'P_BITING_SPITTING': 'Mușcare sau scuipare',
+        'P_OFFENSIVE': 'Limbaj sau gesturi jignitoare',
+        'P_ENTER_VOR': 'Intrare în camera VAR (VOR)',
+        'P_UB_RECKLESS': 'Abatere comisă imprudent',
+        'P_UB_SPA': 'Fault care oprește un atac promițător',
+        'P_UB_SIMULATION': 'Simulare',
+        'P_UB_DOGSO_CHALLENGE': 'DOGSO · disputarea mingii, penalty',
+        'P_UB_DOGSO_HAND': 'DOGSO · henț nedeliberat, penalty',
+        'P_UB_HAND_SPA': 'Henț care oprește un atac promițător',
+        'P_UB_HAND_SCORE': 'Henț în încercarea de a marca',
+        'O_TECHNICAL_AREA': 'Nerespectarea propriei zone tehnice',
+        'O_DELAY_OWN': 'Întârzierea reluării propriei echipe',
+        'O_OPPOSING_AREA': 'Intrare neagresivă în zona adversă',
+        'O_DISSENT': 'Proteste prin vorbe sau gesturi',
+        'O_ENTER_RRA': 'Intrare în zona de analiză (RRA)',
+        'O_CARD_GESTURE': 'Gesturi excesive pentru cartonaș',
+        'O_REVIEW_SIGNAL': 'Semnal VAR excesiv',
+        'O_PROVOCATIVE': 'Comportament provocator sau instigator',
+        'O_PERSISTENT': 'Comportament inacceptabil repetat',
+        'O_RESPECT': 'Lipsă de respect față de joc',
+        'O_DELAY_OPPONENT': 'Întârzierea reluării adversarilor',
+        'O_LEAVE_TA': 'Ieșire din zonă pentru protest/provocare',
+        'O_OPPOSING_AGGRESSIVE': 'Intrare agresivă în zona adversă',
+        'O_THROW_OBJECT': 'Aruncarea/lovirea unui obiect pe teren',
+        'O_ENTER_FIELD': 'Intrare pe teren: conflict / intervenție',
+        'O_ENTER_VOR': 'Intrare în camera VAR (VOR)',
+        'O_PHYSICAL': 'Comportament fizic sau agresiv',
+        'O_OFFENSIVE': 'Limbaj sau gesturi jignitoare',
+        'O_EQUIPMENT': 'Echipament neautorizat sau folosit abuziv',
+        'O_VIOLENT_CONDUCT': 'Comportament violent',
+        'UNSPECIFIED': 'Motiv neprecizat',
+        'other': '$code',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get watchIntervals => 'Pe intervale de joc';
+
+  @override
+  String get watchPeakSpeed => 'Viteză maximă';
+
+  @override
+  String get watchLocalTime => 'Ora locală';
+
+  @override
+  String get watchFilterPeriod => 'Faza meciului';
+
+  @override
+  String get watchIncidents => 'Incidente';
+
+  @override
+  String get watchPlayerOff => 'Iese';
+
+  @override
+  String get watchPlayerOn => 'Intră';
 }

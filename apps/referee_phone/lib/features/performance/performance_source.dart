@@ -3,6 +3,7 @@ import 'package:forref_match_persistence/forref_match_persistence.dart';
 import 'package:match_core/match_core.dart';
 
 import '../../app_scope.dart';
+import '../../officiate/watch_match_report.dart';
 import '../../infrastructure/database/local_match_database.dart';
 import '../../infrastructure/match_preparation/match_preparation.dart';
 import '../../training/training_library.dart';
@@ -102,6 +103,7 @@ class PerformanceSource {
       required bool official,
       required bool completed,
       bool conflicted = false,
+      WatchMatchReport? watch,
       Map<EventCategory, EventEvidence> events = const {},
     }) =>
         MatchEvidence(
@@ -110,6 +112,9 @@ class PerformanceSource {
           role: role,
           competition: competition == '' ? null : competition,
           official: official,
+          fromWatch: watch != null,
+          playingMs: watch?.playingMs,
+          activity: watch?.activity?.total,
           completed: completed,
           conflicted: conflicted,
           events: events,
@@ -145,6 +150,21 @@ class PerformanceSource {
     } on CommittedRecordQuarantineException {
       throw StateError(
           'Quarantined history cannot establish match participation');
+    }
+    final watch = scope.sync.watchReport(entry);
+    if (watch != null) {
+      return describe(
+        official: false,
+        completed: !watch.interrupted,
+        watch: watch,
+        events: {
+          for (final category in EventCategory.values)
+            category: (
+              known: Measurement.included(watch.count(category.name)),
+              verified: const Measurement.unavailable(),
+            ),
+        },
+      );
     }
     if (document && scope.matchApplication == null) {
       throw StateError('Match Memory consultation unavailable');

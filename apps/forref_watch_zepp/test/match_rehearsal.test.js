@@ -204,6 +204,25 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
   t.mock.method(Date, "now", () => t0 + 100);
   const sessionId = "99999999-9999-4999-8999-999999999999";
   assert.ok(createDeviceAssociation(fs).commit(watch, { sessionId, phoneInstallationId: phone, watchInstallationId: watch }));
+  const { storeWarmup, readWarmup } = await import("../utils/match_warmup.js");
+  const { saveTrainingExecution, trainingExecution } = await import("../utils/training_store.js");
+  const { startTraining, endTraining, parseTrainingPlan, trainingHash } = await import("../utils/training_session.js");
+  const warmup = { matchId: id, phoneInstallationId: phone, watchInstallationId: watch };
+  const plan = parseTrainingPlan({
+    schema: "forref.training.plan.v1", planId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    revision: 1, name: "Jog", blocks: [{ id: phone, role: "work", name: "Jog", durationMs: min }],
+  });
+  const resultId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+  const run = startTraining(plan, resultId, t0 - min);
+  assert.ok(storeWarmup(id, warmup, plan, trainingHash(plan)));
+  assert.ok(saveTrainingExecution({ ...endTraining(run, t0, "completed"), warmup }));
+  const { createMatchActivity, readActivity } = await import("../utils/match_activity.js");
+  const sensors = createMatchActivity(fs, () => t0 + 1);
+  sensors.follow({ ...state.binding, period: 1, anchor: t0, limit: min });
+  sensors.heart(136);
+  assert.ok(sensors.flush(true));
+  const activity = readActivity(fs, state.binding);
+  let warmupSent = 0;
   let connected = 0;
   let requests = 0;
   let replyMode = "mismatch";
@@ -217,7 +236,23 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
         disConnect() {},
         async request({ params }) {
           requests++;
-          const { steps: _, offset: __, ...binding } = params;
+          if (params.execution) {
+            warmupSent++;
+            assert.equal(params.execution.warmup, undefined);
+            assert.equal(params.warmupMatchId, id);
+            assert.equal(params.execution.executionId, resultId);
+            return {
+              ok: true, requestId: params.requestId, disposition: "duplicate", synced: true,
+              planHash: params.execution.planHash, executionId: resultId,
+              warmupMatchId: warmupSent === 1 ? other : id,
+            };
+          }
+          const { steps: _, offset: __, activity: samples, ...binding } = params;
+          if (samples) {
+            assert.equal(samples, activity.activity);
+            assert.equal(params.activityHash, activity.activityHash);
+            if (replyMode === "wrongActivity") binding.activityHash = "0".repeat(64);
+          }
           if (replyMode === "offline") return { ok: false, reason: "unavailable" };
           return {
             ...binding, ok: true, disposition: "received", next: params.count,
@@ -246,9 +281,22 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
     assert.ok(!labels().includes("Match synchronized"));
     assert.ok(!labels().includes("Remove from Watch"));
     assert.ok(labels().includes("Status uncertain"));
-    replyMode = "received";
+    replyMode = "wrongActivity";
     tap("CHECK STATUS");
     await settle();
+    assert.ok(!labels().includes("Match synchronized"));
+    assert.deepEqual(readActivity(fs, state.binding), activity);
+    replyMode = "received";
+    assert.equal(warmupSent, 0);
+    tap("CHECK STATUS");
+    await settle();
+    assert.equal(warmupSent, 1);
+    assert.ok(trainingExecution(resultId), "the wrong match cannot release a warm-up");
+    assert.ok(!labels().includes("Match synchronized"));
+    tap("CHECK STATUS");
+    await settle();
+    assert.equal(warmupSent, 2);
+    assert.equal(trainingExecution(resultId), null);
     assert.ok(labels().includes("Match synchronized"));
     page.onHide();
     page.onShow();
@@ -283,6 +331,9 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
     selector.onInit();
     selector.build();
     assert.deepEqual(docs.ids(), [other]);
+    assert.ok(readWarmup(id, warmup).absent);
+    assert.ok(readActivity(fs, state.binding).absent);
+    assert.equal(warmupSent, 2);
     assert.equal(docs.read(watch, other).status, "read");
     assert.equal(readDurableInstallation(fs).id, watch);
     assert.equal(createDeviceAssociation(fs).read(watch).tuple.sessionId, sessionId);
@@ -960,6 +1011,8 @@ test("the Home sync page sends finished match and training results and receives 
     revision: 1, name: "Ședință",
     blocks: [{ id: "11111111-1111-4111-8111-111111111111", role: "work", name: "Alergare", durationMs: 60000 }],
   };
+  const { readWarmup } = await import("../utils/match_warmup.js");
+  const warmup = parseTrainingPlan({ ...plan, planId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" });
   const execId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const active = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
   assert.ok(saveTrainingExecution(endTraining(startTraining(plan, execId, t0), t0 + min, "completed")));
@@ -997,12 +1050,20 @@ test("the Home sync page sends finished match and training results and receives 
             matchOffered = false;
             return { ...params, ok: true, disposition: "stored" };
           }
-          if (method.includes("TRAINING_PULL")) return {
-            ok: true, plans: offered ? [plan] : [], hashes: offered ? [trainingHash(parseTrainingPlan(plan))] : [],
-          };
+          if (method.includes("TRAINING_PULL")) {
+            if (params.warmupMatchId) {
+              assert.equal(params.warmupMatchId, incoming);
+              return { ...params, ok: true, plans: [warmup] };
+            }
+            assert.deepEqual(params.warmupMatches, [incoming]);
+            return {
+              ok: true, requestId: params.requestId, warmups: { [incoming]: trainingHash(warmup) },
+              plans: offered ? [plan] : [], hashes: offered ? [trainingHash(parseTrainingPlan(plan))] : [],
+            };
+          }
           if (method.includes("TRAINING_STORED")) {
             offered = false;
-            return { ok: true, stored: true, planId: params.planId, revision: params.revision };
+            return { ...params, ok: true, stored: true };
           }
           if (method.includes("TRAINING_RESULT")) return {
             ok: true, synced: true, disposition: "received", requestId: params.requestId,
@@ -1032,7 +1093,9 @@ test("the Home sync page sends finished match and training results and receives 
   stale();
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(labels().includes("Sync complete"), labels().join(" | "));
-  assert.equal(methods.length, 7);
+  assert.equal(methods.length, 8);
+  assert.deepEqual(readWarmup(incoming, { phoneInstallationId: phone, watchInstallationId: watch }).plan, warmup);
+  assert.equal(trainingPlan(warmup.planId), null);
   assert.equal(readIndexRow(fs, watch, incoming).documentHash, document.documentHash);
   assert.equal(docs.read(watch, incoming).status, "read");
   assert.ok(store().inspectArchived(id).current.finished);
@@ -2047,7 +2110,7 @@ test("one strong tap follows each recorded event, never a draft, double tap, fai
   fs.setWriteFailure(file(id, 4));
   tap("✓");
   fs.setWriteFailure(null);
-  assert.deepEqual(modes, [VIBRATOR_SCENE_SHORT_STRONG]);
+  assert.deepEqual(modes, [VIBRATOR_SCENE_SHORT_STRONG, VIBRATOR_SCENE_SHORT_STRONG]);
   assert.equal(store().load(id).current.home, 0);
   tap("Știința");
   tap("GOAL");
@@ -2072,12 +2135,12 @@ test("one strong tap follows each recorded event, never a draft, double tap, fai
   tap("✓");
   tap("9");
   tap("✓");
-  assert.equal(modes.length, 4);
+  assert.equal(modes.length, 5);
   tap("CONFIRM");
   page.onHide();
   page.onShow();
-  assert.deepEqual(persisted, [1, 2, 3, 4, 5]);
-  assert.deepEqual(modes, Array(5).fill(VIBRATOR_SCENE_SHORT_STRONG));
+  assert.deepEqual(persisted, [1, 1, 2, 3, 4, 5]);
+  assert.deepEqual(modes, Array(6).fill(VIBRATOR_SCENE_SHORT_STRONG));
 });
 
 test("event haptic falls back only on rejection and motor failure cannot block a goal", async t => {
@@ -2100,8 +2163,117 @@ test("event haptic falls back only on rejection and motor failure cannot block a
     tap("GOAL");
     tap("8");
     tap("✓");
-    assert.deepEqual(attempts, [undefined, { mode: VIBRATOR_SCENE_SHORT_STRONG }]);
+    const fallback = [undefined, { mode: VIBRATOR_SCENE_SHORT_STRONG }];
+    assert.deepEqual(attempts, [...fallback, ...fallback]); // Start and the goal.
     assert.equal(store().load(id).current.home, 1);
     assert.ok(labels().includes("1ST HALF"));
   } finally { page.onDestroy(); }
+});
+
+test("clock confirmations follow persisted commands, alarms exclude pause, suspension, break and added time", async t => {
+  start();
+  const id = received("c", 45);
+  const [, spec] = await loadPages();
+  const { checkMatchAlerts } = await import("../utils/match_alerts.js");
+  const page = { ...spec };
+  const cues = globalThis.forrefHapticModes = [];
+  const alarms = new Map();
+  let next = 0, now = t0;
+  globalThis.forrefAlarm = {
+    set(item) { alarms.set(++next, item); return next; },
+    cancel(key) { alarms.delete(key); },
+  };
+  t.mock.method(Date, "now", () => now);
+  t.after(() => {
+    fs.setWriteFailure(null);
+    page.onDestroy();
+    delete globalThis.forrefHapticModes;
+    delete globalThis.forrefAlarm;
+  });
+  page.onInit(JSON.stringify({ matchId: id }));
+  page.build();
+  const act = (action, at, cue, team) => {
+    now = t0 + at * min;
+    const before = page.view;
+    page.commit(before, action, team);
+    assert.deepEqual(cues.splice(0), cue ? [cue] : [], action);
+    page.commit(before, action, team);
+    assert.deepEqual(cues, [], "stale " + action);
+  };
+  act("SELECT_KICKOFF", 0, null, homeTeamId);
+  act("START_GAME", 0, 2);
+  assert.equal(alarms.get(1).time, (t0 + 45 * min) / 1000);
+  fs.setWriteFailure(file(id, 3));
+  act("PAUSE", 1, null);
+  fs.setWriteFailure(null);
+  assert.equal(alarms.size, 1);
+  act("PAUSE", 2, 2);
+  assert.equal(alarms.size, 0);
+  act("RESUME", 5, 2);
+  assert.equal(alarms.get(2).time, (t0 + 48 * min) / 1000);
+  act("SUSPEND_GAME", 8, 2);
+  assert.equal(alarms.size, 0);
+  act("RESUME_GAME", 12, 2);
+  const end = t0 + 52 * min;
+  assert.equal(alarms.get(3).time, end / 1000);
+  const current = page.view.current;
+  page.onHide();
+  checkMatchAlerts(end - 1);
+  assert.deepEqual(cues, []);
+  checkMatchAlerts(end);
+  checkMatchAlerts(end + 1);
+  now = end + 500;
+  page.onShow();
+  page.updatePeriodAlert(current, now, true);
+  assert.deepEqual(cues.splice(0), [3]);
+  act("END_FIRST_HALF", 53, 4);
+  assert.equal(alarms.size, 0);
+  act("START_SECOND_HALF", 68, 2);
+  now = t0 + 113 * min;
+  assert.equal(alarms.get(4).time, now / 1000);
+  page.updatePeriodAlert(page.view.current, now - 1, true);
+  assert.deepEqual(cues, []);
+  page.updatePeriodAlert(page.view.current, now, true);
+  checkMatchAlerts(now + 100);
+  assert.deepEqual(cues.splice(0), [3]);
+  assert.equal(page.view.current.clock.phase, "SECOND_HALF_RUNNING");
+  act("FULL_TIME", 116, 4);
+  assert.equal(alarms.size, 0);
+  act("START_EXTRA_TIME", 118, 2);
+  assert.equal(alarms.get(5).time, (t0 + 133 * min) / 1000);
+  checkMatchAlerts(t0 + 133 * min);
+  page.updatePeriodAlert(page.view.current, t0 + 133 * min, true);
+  assert.deepEqual(cues.splice(0), [3], "105:00");
+  act("END_FIRST_HALF", 134, 4);
+  act("START_SECOND_HALF", 135, 2);
+  assert.equal(alarms.get(6).time, (t0 + 150 * min) / 1000);
+  page.updatePeriodAlert(page.view.current, t0 + 150 * min, true);
+  checkMatchAlerts(t0 + 150 * min);
+  assert.deepEqual(cues.splice(0), [3], "120:00");
+  act("FULL_TIME", 151, 4);
+  act("FINISH", 152, 4);
+  assert.equal(alarms.size, 0);
+});
+
+test("PRE-MATCH opens only its offline pinned plan and keeps the match clock untouched", async t => {
+  const matchId = start();
+  const [, spec] = await loadPages();
+  const { storeWarmup } = await import("../utils/match_warmup.js");
+  const { parseTrainingPlan, trainingHash } = await import("../utils/training_session.js");
+  const plan = parseTrainingPlan({
+    schema: "forref.training.plan.v1", planId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    revision: 1, name: "Încălzire",
+    blocks: [{ id: phone, role: "work", name: "Alergare", durationMs: 180000 }],
+  });
+  const warmup = { matchId, phoneInstallationId: phone, watchInstallationId: watch };
+  assert.ok(storeWarmup(matchId, warmup, plan, trainingHash(plan)));
+  const page = { ...spec };
+  t.after(() => page.onDestroy());
+  page.onInit(JSON.stringify({ matchId }));
+  page.build();
+  tap("WARM-UP");
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0].url, "page/gt/train-warm/index.page");
+  assert.deepEqual(JSON.parse(pushes[0].params), { planId: plan.planId, warmup });
+  assert.equal(store().load(matchId).seq, 0);
 });

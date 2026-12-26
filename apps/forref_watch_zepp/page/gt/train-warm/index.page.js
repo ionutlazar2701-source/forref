@@ -1,8 +1,9 @@
 import { cancelTrainingPress } from "../../../utils/training_press";
-import { takeTrainingOpen, trainingPreview } from "../../../utils/training_open";
+import { previewPlan, takeTrainingOpen, trainingPreview } from "../../../utils/training_open";
 import { paintLoading, dismissLoading } from "../../../utils/navigation_loading";
 import { screenMark } from "../../../utils/screen_trace";
-import { replace } from "@zos/router";
+import { GESTURE_RIGHT, onGesture } from "@zos/interaction";
+import { back, replace } from "@zos/router";
 import { bindBack, clear, logDevice, stack } from "../../../utils/chrome";
 import { liveUtc } from "../../../utils/utc_segment";
 import { afterPaint, readInSlices } from "../../../utils/screen_yield";
@@ -11,7 +12,7 @@ import { paintPlanPreview, trainingPlanDuration } from "../../../utils/training_
 import { startTraining, trainingHash } from "../../../utils/training_session";
 import { beginTrainingTiming } from "../../../utils/training_runtime";
 import { trainingPulse } from "../../../utils/training_haptic";
-import { saveTrainingExecution, trainingExecutions, trainingPlan, trainingRequestId } from "../../../utils/training_store";
+import { saveTrainingExecution, trainingExecutions, trainingRequestId } from "../../../utils/training_store";
 import { TEXT_WARNING } from "../../../utils/theme";
 
 function describe(block, inset = false) {
@@ -35,7 +36,8 @@ Page({
     screenMark("train-warm.init");
     const plan = readPlan(params);
     this._planId = plan.planId || "";
-    this._initial = takeTrainingOpen("train-warm", plan);
+    this._warmup = plan.warmup;
+    this._initial = !this._warmup && takeTrainingOpen("train-warm", plan);
     this._notice = "";
     this._hidden = false;
     this._starting = false;
@@ -57,6 +59,12 @@ Page({
     screenMark("train-warm.build");
     const metrics = logDevice("train-warm");
     bindBack(false);
+    if (this._warmup) onGesture({ callback: event => {
+      if (event !== GESTURE_RIGHT || !this._ticket) return false;
+      this._ticket = null;
+      back();
+      return true;
+    } });
     const ticket = this._ticket = {};
     if (this._initial) {
       const initial = this._initial;
@@ -68,7 +76,7 @@ Page({
     paintLoading(this, metrics, true);
     const current = () => this._ticket === ticket;
     afterPaint(() => {
-      if (current()) readInSlices(trainingPreview(this._planId), current, data => this.preview(metrics, ticket, data));
+      if (current()) readInSlices(trainingPreview(this._planId, this._warmup), current, data => this.preview(metrics, ticket, data));
     });
   },
   preview(metrics, ticket, { plan, inventory }) {
@@ -91,6 +99,11 @@ Page({
     screenMark("train-warm.preview");
     let start;
     const open = inventory.items.filter((item) => !item.end);
+    const belongs = item => this._warmup
+      ? item.warmup?.matchId === this._warmup.matchId &&
+        item.warmup.phoneInstallationId === this._warmup.phoneInstallationId &&
+        item.warmup.watchInstallationId === this._warmup.watchInstallationId
+      : !item.warmup;
     const navigate = (id) => {
       if (this._ticket !== ticket) return;
       this._ticket = null;
@@ -98,7 +111,9 @@ Page({
     };
     if (!inventory.ok || inventory.unreadable || open.length > 1) {
       rows.push({ label: t("trainUncertain"), color: TEXT_WARNING });
-    } else if (open[0]?.planId === plan.planId) {
+    } else if (this._warmup && inventory.items.some(item => belongs(item) && item.end)) {
+      rows.push({ label: t("warmDone") });
+    } else if (open[0]?.planId === plan.planId && belongs(open[0])) {
       start = { label: t("trainResume"), action: () => navigate(open[0].executionId) };
     } else if (open.length) {
       rows.push({ label: t("trainOtherActive"), color: TEXT_WARNING });
@@ -108,9 +123,10 @@ Page({
         action: () => {
           if (this._ticket !== ticket || this._starting) return;
           this._starting = true;
-          const current = trainingPlan(this._planId);
+          const current = previewPlan(this._planId, this._warmup);
           const all = trainingExecutions();
-          if (!current || trainingHash(current) !== trainingHash(plan) || !all.ok || all.unreadable || all.items.some((item) => !item.end)) {
+          if (!current || trainingHash(current) !== trainingHash(plan) || !all.ok || all.unreadable ||
+              all.items.some(item => !item.end || (this._warmup && belongs(item)))) {
             this._starting = false;
             this._notice = t("trainUncertain");
             this.build();
@@ -119,6 +135,7 @@ Page({
           const now = liveUtc();
           const executionId = trainingRequestId();
           const session = all.items.some((item) => item.executionId === executionId) ? null : startTraining(current, executionId, now);
+          if (session && this._warmup) session.warmup = this._warmup;
           const saved = session && beginTrainingTiming(session, now) && saveTrainingExecution(session);
           if (!saved) {
             this._starting = false;

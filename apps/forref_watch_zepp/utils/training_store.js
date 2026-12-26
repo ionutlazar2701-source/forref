@@ -68,8 +68,8 @@ function load(prefix, parse, listed) {
   return readItems(prefix, parse, listed).next().value;
 }
 
-function executionSummary({ executionId, planId, planName, startedAtUtc, end }) {
-  return { executionId, planId, planName, startedAtUtc, end };
+function executionSummary({ executionId, planId, planName, startedAtUtc, end, warmup, planHash }) {
+  return { executionId, planId, planName, startedAtUtc, end, ...(warmup ? { warmup, planHash } : {}) };
 }
 
 // Keep full executions out of list memory. Each item must still parse, even
@@ -77,6 +77,7 @@ function executionSummary({ executionId, planId, planName, startedAtUtc, end }) 
 export function* trainingListRows(duration) {
   const snapshot = names();
   const executions = yield* readItems(EXEC_PREFIX, parseTrainingExecution, snapshot, true, executionSummary);
+  executions.items = executions.items.filter(item => !item.warmup);
   const plans = yield* readItems(PLAN_PREFIX, parseTrainingPlan, snapshot, true,
     (plan) => ({ planId: plan.planId, name: plan.name, duration: duration(plan) }));
   return { executions, plans };
@@ -118,6 +119,19 @@ export function retainOfferedTrainingPlan(plan, hash) {
     const current = parseTrainingPlan(JSON.parse(stored.text));
     if (!current || current.planId !== plan.planId || current.revision > plan.revision) return false;
     return current.revision === plan.revision ? trainingHash(current) === hash : !!saveTrainingPlan(plan);
+  } catch { return false; }
+}
+
+// v147 prepared the same revision as an ordinary workout. Retire only that
+// exact cached plan, never historical recordings or a newer standalone edit.
+export function retireWarmupCopy(plan, planHash) {
+  const file = resultPath(PLAN_PREFIX, plan.planId);
+  const raw = readExchangeFile(fs, file, 64000, true);
+  if (raw.status === "absent") return true;
+  try {
+    const current = parseTrainingPlan(JSON.parse(raw.text));
+    if (!current || current.planId !== plan.planId) return false;
+    return trainingHash(current) !== planHash || removeChecked(file, 64000, true);
   } catch { return false; }
 }
 
@@ -191,6 +205,7 @@ export function liveTrainingReader(executionId) {
         Object.freeze(list);
       }
       if (execution.end) Object.freeze(execution.end);
+      if (execution.warmup) Object.freeze(execution.warmup);
       if (execution.metrics) Object.freeze(execution.metrics);
       last = { execution: Object.freeze(execution), text };
     }
@@ -334,6 +349,7 @@ function removeCompletedPlan(id, raw) {
   if (raw.status === "absent") return true; // Older cleanup, no safe plan identity.
   const execution = decodeExecution(id, raw.text);
   if (!execution?.end) return false;
+  if (execution.warmup) return true;
   const path = resultPath(PLAN_PREFIX, execution.planId);
   const saved = readExchangeFile(fs, path, 64000, true);
   if (saved.status === "absent") return true;

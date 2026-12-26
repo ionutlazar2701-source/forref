@@ -10,6 +10,8 @@ import 'package:match_core/match_core.dart';
 import 'package:referee_phone/account/watch_activity.dart';
 import 'package:referee_phone/app_scope.dart';
 import 'package:referee_phone/features/matches/match_review.dart';
+import 'package:referee_phone/features/performance/performance_projection.dart';
+import 'package:referee_phone/features/performance/performance_source.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/database/local_match_database.dart';
 import 'package:referee_phone/infrastructure/match_memory/match_application_composition.dart';
@@ -21,6 +23,7 @@ import 'package:referee_phone/officiate/watch_pairing_session.dart';
 import 'package:referee_phone/officiate/watch_sync_coordinator.dart';
 import 'package:referee_phone/officiate/watch_transport_gateway.dart';
 import 'package:referee_phone/training/training_session.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:uuid/uuid.dart';
 
 const phone = '11111111-1111-4111-8111-111111111111';
@@ -211,6 +214,14 @@ void main() {
           .where((event) => event.kind == WatchActivityKind.rehearsalReceived);
       expect(received.single.entity, match.matchId);
       expect(received.single.revision, head);
+      final report = sync.watchReport((await db.readForReview(match.matchId))!)!;
+      expect(report.interrupted, isTrue);
+      expect(report.playingMs, isNull);
+      expect(report.events.first.observation, 'SAFETY/SURFACE');
+      expect(report.events.last.at, isNull);
+      expect(report.score, (1, 1));
+      expect(report.events.where((e) => e.category == 'goal').map((e) => e.player),
+          ['', '#5']);
       expect(
           await composition.boundary.durableStore
               .readCommittedForMatch(match.matchId),
@@ -268,6 +279,16 @@ void main() {
       ], 150 * minute);
       await reject(['FULL_TIME', 'FINISH'], 107 * minute);
       append('GOAL', 107 * minute, header.homeTeamId, {'shirtNumber': 14});
+      append('DISCIPLINE', 107 * minute, header.awayTeamId, {
+        'discipline': {
+          'sanction': 'YELLOW_CARD',
+          'kind': 'PARTICIPANT',
+          'participantId': null,
+          'code': 'P_DISSENT',
+          'catalogueVersion': 'forref.rehearsal-law12.v1',
+        },
+        'shirtNumber': 7,
+      });
       append('PAUSE', 108 * minute);
       append('RESUME', 109 * minute);
       append('END_FIRST_HALF', 123 * minute);
@@ -284,6 +305,85 @@ void main() {
     expect((await send())['disposition'], 'received');
     expect((await send())['disposition'], 'received');
     expect(await sync.hasReceivedRehearsal(match.matchId), isTrue);
+    final entry = (await db.readForReview(match.matchId))!;
+    final report = sync.watchReport(entry)!;
+    expect(report.activity, isNull);
+    expect(report.playingMs, (minutes == 30 ? 60 : 151) * minute);
+    final locale = ValueNotifier<Locale?>(null);
+    addTearDown(locale.dispose);
+    final scope = AppScope(
+      database: db,
+      sync: sync,
+      storageRoot: root,
+      matchApplication: composition.boundary,
+      locale: locale,
+      child: const SizedBox(),
+    );
+    final review = (await MatchReview.detail(scope, match.matchId))!;
+    expect(review.usesWatch, isTrue);
+    expect(review.finalScore, isNull);
+    expect(review.displayScore, minutes == 45 ? (1, 0) : (0, 0));
+    expect(review.events, hasLength(steps.length));
+    expect(review.canEdit, isFalse);
+    if (minutes == 45) {
+      expect(report.periods.map((p) => p.score), [(0, 0), (0, 0), (1, 0), (1, 0)]);
+      final goal = report.events.singleWhere((e) => e.category == 'goal');
+      expect(goal.clockMs, 91 * minute);
+      expect(goal.player, '#14');
+      final card = report.events.singleWhere((e) => e.category == 'yellow');
+      expect(card.reason, 'P_DISSENT');
+      expect(card.player, '#7');
+      final sub = report.events.singleWhere((e) => e.category == 'substitution');
+      expect(sub.clockMs, 107 * minute);
+      expect([sub.player, sub.incoming], ['#13', '#18']);
+      expect(report.count('goal', teamId: header.homeTeamId, period: 3), 1);
+      expect(report.events.singleWhere((e) => e.action == 'RESUME_GAME').durationMs, minute);
+    }
+    Map<String, Object?> attachment(String raw) => {
+          ...batch(),
+          'steps': <String>[],
+          'activity': raw,
+          'activityHash': sha256Hex(raw),
+        };
+    const raw = '[[1,0,2,260,120,140,8000,20000,600],[2,1,1,170,170,170,0,0,0]]';
+    final data = attachment(raw);
+    expect((await post({...data, 'head': issued.documentHash}))['reason'],
+        'replica-conflict');
+    expect((await post({...data, 'activity': '[]'}))['reason'], 'activity');
+    expect((await post(attachment('[[1,0,1,999,100,100,0,0,0]]')))['reason'], 'activity');
+    expect(sync.watchReport(entry)!.activity, isNull);
+    expect((await post(data))['activityHash'], sha256Hex(raw));
+    expect((await post(data))['disposition'], 'received');
+    expect((await post(attachment(raw.replaceFirst('8000', '7000'))))['disposition'],
+        isNot('received'));
+    expect(sync.watchReport(entry, physical: false)!.activity, isNull);
+    final metrics = sync.watchReport(entry)!.activity!;
+    expect(metrics.total.samples, 3);
+    expect(metrics.total.bpm, 143);
+    expect(metrics.period(1).bpm, 130);
+    expect(metrics.period(2).meters, isNull);
+    expect(metrics.total.meters, 80);
+    expect(metrics.total.speed, 14.4);
+    expect(metrics.total.peak, closeTo(21.6, 0.001));
+    final summary = (await PerformanceSource(scope).load()).matches!.single;
+    expect(summary.fromWatch, isTrue);
+    expect(summary.official, isFalse);
+    expect(summary.events[EventCategory.goal]!.known.amount, report.score.$1);
+    expect(summary.events[EventCategory.goal]!.verified.eligible, isFalse);
+    expect(summary.activity!.bpm, 143);
+    // A damaged optional attachment must not hide an intact match journal.
+    final replica = sqlite3.open('${root.path}/forref_rehearsal_replica_v1.sqlite');
+    try {
+      replica.execute("UPDATE watch_activity SET payload = '[]' WHERE match_id = ?",
+          [match.matchId]);
+    } finally {
+      replica.close();
+    }
+    final damaged = sync.watchReport(entry)!;
+    expect(damaged.activityDamaged, isTrue);
+    expect(damaged.activity, isNull);
+    expect(damaged.events.length, steps.length);
+    expect(damaged.score, report.score);
     expect(
         await composition.boundary.durableStore
             .readCommittedForMatch(match.matchId),

@@ -1,3 +1,5 @@
+import { readFileSync, statSync, writeFileSync } from "@zos/fs";
+import { createMatchActivity } from "./match_activity.js";
 import { Geolocation, HeartRate } from "@zos/sensor";
 import { createTimer, stopTimer } from "@zos/timer";
 import { createMatchTelemetry, installMatchTelemetry, releaseMatchTelemetry } from "./telemetry.js";
@@ -24,7 +26,8 @@ function deferOnce(fn) {
 }
 
 export function attachMatchTelemetry(epoch) {
-  const engine = createMatchTelemetry({ epoch: epoch || "", store: deviceTelemetryStore() });
+  const engine = createMatchTelemetry({ epoch: epoch || "", store: deviceTelemetryStore(),
+    activity: createMatchActivity({ readFileSync, statSync, writeFileSync }) });
   const host = createTelemetryHost(
     { Geolocation: Geolocation, HeartRate: HeartRate },
     engine,

@@ -78,7 +78,10 @@ class HomeSource {
               role: _role(review.preparation?.role),
               competition: match.competition,
               official: review.officialHistory,
-              completed: review.temporal.matchNormallyEnded,
+              fromWatch: review.usesWatch,
+              completed: review.usesWatch
+                  ? !review.watch!.interrupted
+                  : review.temporal.matchNormallyEnded,
               conflicted: review.recordConflict,
             ));
             recorded.add(HomeActivity(HomeActivityKind.recordedMatch, id,

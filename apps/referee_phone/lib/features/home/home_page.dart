@@ -360,7 +360,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final match = item.isMatch ? data.matches[item.id] : null;
     final score = item.kind == HomeActivityKind.matchInProgress
         ? match?.activeScore
-        : match?.finalScore;
+        : match?.displayScore;
     final chips = primary && match != null ? match.preparation : null;
     final visualScore = score == null ? null : '${score.$1} – ${score.$2}';
     return Card(
@@ -465,13 +465,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         else
           l.homeResultDateUnavailable,
         [
-          match.abandoned
-              ? l.matchRecordAbandoned
-              : match.temporal.matchNormallyEnded
-                  ? l.matchEndedTerminal
-                  : match.officialHistory
-                      ? l.homeUnfinished
-                      : l.perfArchiveSource,
+          match.usesWatch
+              ? reviewStatus(match, l)
+              : match.abandoned
+                  ? l.matchRecordAbandoned
+                  : match.temporal.matchNormallyEnded
+                      ? l.matchEndedTerminal
+                      : match.officialHistory
+                          ? l.homeUnfinished
+                          : l.perfArchiveSource,
           if (role != null) refereeRoleLabel(role, l)
         ].join(' · '),
       ];

@@ -1,3 +1,6 @@
+import { matchTelemetry } from "./telemetry.js";
+import { activityName, readActivity } from "./match_activity.js";
+import { warmupName } from "./training_wire.js";
 import { matchIndexName } from "./match_index.js";
 import { segmentName, SEGMENT_SIZE } from "./rehearsal_segments.js";
 import { presentationName, readMatchPresentation } from "./match_presentation.js";
@@ -50,8 +53,8 @@ function returnSession({ association, allocate, request, isCurrent }, expected) 
     return isCurrent() && current?.associationId === peer.associationId &&
       current.phoneInstallationId === peer.phoneInstallationId && current.watchInstallationId === peer.watchInstallationId;
   };
-  return async (offset, steps) => {
-    const params = { ...base, requestId: allocate(), offset, steps };
+  return async (offset, steps, extra) => {
+    const params = { ...base, requestId: allocate(), offset, steps, ...extra };
     if (!rehearsalReturnPacket(params) || !currentAssociation()) return null;
     try {
       const answer = await request({ method: REHEARSAL_RETURN, protocolVersion: 1, route: "rehearsal", params });
@@ -74,7 +77,17 @@ function* batches(steps, start = 0) {
   if (batch.length) yield [offset, batch];
 }
 
-export async function exchangeRehearsal({ fs, info, ...exchange }) {
+async function confirmActivity(fs, expected, send) {
+  if (matchTelemetry()?.flushActivity?.(expected) === false) return false;
+  const saved = readActivity(fs, expected);
+  if (!saved) return false;
+  if (saved.absent) return true;
+  const { activity, activityHash } = saved;
+  const answer = await send(0, [], { activity, activityHash });
+  return answer?.disposition === "received" && readActivity(fs, expected)?.activityHash === activityHash;
+}
+
+export async function exchangeRehearsal({ fs, info, confirmWarmup, ...exchange }) {
   const expected = stableReceipt(info);
   if (!expected || !Array.isArray(info.steps) || info.steps.length !== expected.count) return false;
   const send = returnSession(exchange, expected);
@@ -83,6 +96,9 @@ export async function exchangeRehearsal({ fs, info, ...exchange }) {
     const reply = await send(offset, steps);
     if (!reply) return false;
     if (reply.disposition === "received") {
+      // Keep the journal retryable until the optional attachments are acknowledged.
+      if (!await confirmActivity(fs, expected, send)) return false;
+      if (confirmWarmup && (!await confirmWarmup(expected, exchange) || !exchange.isCurrent())) return false;
       const before = readRehearsalReceipt(fs, expected.matchId);
       if (before.status === "verified") return JSON.stringify(before.receipt) === JSON.stringify(expected);
       return before.status === "absent" &&
@@ -106,6 +122,7 @@ export async function removeRehearsalFromWatch({ fs, documents, receipt, ...exch
   if (found.some((file) => !expected.includes(file))) return false;
   const send = returnSession(exchange, receipt);
   if (!send || (await send(0, []))?.disposition !== "received") return false;
+  if (!await confirmActivity(fs, receipt, send)) return false;
   const reads = expected.map((file) => readExchangeFile(fs, durablePath(file), 2304));
   // Verify surviving files against the durable phone copy, including on retry
   // after some files have already been removed.
@@ -133,7 +150,7 @@ export async function removeRehearsalFromWatch({ fs, documents, receipt, ...exch
   }
   // Remove derived copies only inside confirmed cleanup. A failed
   // removal keeps the document reachable for a retry.
-  const caches = [matchIndexName(matchId)];
+  const caches = [matchIndexName(matchId), warmupName(matchId), activityName(matchId)];
   for (let end = SEGMENT_SIZE; end <= count; end += SEGMENT_SIZE) caches.push(segmentName(matchId, end));
   const listed = new Set(files.map(file => file.split("/").pop()));
   for (const file of caches) {

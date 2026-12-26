@@ -12,6 +12,7 @@ import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
+import '../../officiate/watch_match_report.dart';
 import '../performance/performance_match_events.dart';
 import '../performance/performance_projection.dart';
 
@@ -32,6 +33,7 @@ typedef ReviewEvent = ({
   int? minute,
   core.V1SemanticTypeCode? transition,
   List<String> details,
+  WatchEvent? watch,
   bool secondCaution,
   bool incomplete,
 });
@@ -44,6 +46,7 @@ class MatchReview {
     required this.transfer,
     required this.canEdit,
     required this.rehearsal,
+    this.watch,
     required this.events,
     required this.officialHistory,
     required this.uncertainHistory,
@@ -65,6 +68,10 @@ class MatchReview {
   final MatchTransferStatus transfer;
   final bool canEdit;
   final bool rehearsal;
+  final WatchMatchReport? watch;
+  bool get usesWatch => watch != null && !officialHistory && !uncertainHistory;
+  WatchScore? get displayScore =>
+      usesWatch && !watch!.interrupted ? watch!.score : finalScore;
   final List<ReviewEvent> events;
   final bool officialHistory;
   final bool uncertainHistory;
@@ -79,10 +86,12 @@ class MatchReview {
   final Map<String, Map<EventCategory, EventEvidence>> teamStatistics;
   final Map<EventCategory, EventEvidence> eventStatistics;
 
-  bool get hasRecordedParticipation => hasMatchParticipation(match,
-      hasDocumentScope: hasDocumentScope,
-      committedStart: committedStart,
-      hasOfficialHistory: officialHistory || uncertainHistory);
+  bool get hasRecordedParticipation =>
+      usesWatch ||
+      hasMatchParticipation(match,
+          hasDocumentScope: hasDocumentScope,
+          committedStart: committedStart,
+          hasOfficialHistory: officialHistory || uncertainHistory);
 
   bool get isRecorded =>
       officialHistory ||
@@ -261,6 +270,22 @@ class MatchReview {
       ]..sort();
       latestRecordedAt = times.lastOrNull;
     }
+    WatchMatchReport? watch;
+    if (issued != null) {
+      try {
+        final source = entry ?? await db.readForReview(id);
+        if (source != null) {
+          watch = scope.sync.watchReport(source, physical: details);
+        }
+      } catch (_) {
+        if (!officialHistory) uncertainHistory = true;
+        recordConflict = true;
+      }
+    }
+    if (watch != null && !officialHistory && !uncertainHistory) {
+      latestRecordedAt = watch.lastAt;
+      if (details) events.addAll(watch.events.map(watchReviewEvent));
+    }
     final rules = details
         ? await _readRules(scope, id, entry)
         : const CompetitionRulesMissing();
@@ -269,13 +294,13 @@ class MatchReview {
       preparation: preparation,
       rules: rules,
       transfer: transfer,
-      canEdit: !officialHistory &&
+      canEdit: watch == null &&
+          !officialHistory &&
           !uncertainHistory &&
           transfer != MatchTransferStatus.uncertain &&
           (entry == null ? await db.canEditPreparation(match) : entry.canEdit),
-      rehearsal: entry == null
-          ? await scope.sync.hasReceivedRehearsal(id)
-          : issued != null && scope.sync.hasReceivedForReview(entry),
+      rehearsal: watch != null,
+      watch: watch,
       events: events,
       officialHistory: officialHistory,
       uncertainHistory: uncertainHistory,
@@ -406,6 +431,7 @@ Iterable<ReviewEvent> _recordedEvents(
       kind: kind,
       teamId: team,
       minute: null,
+      watch: null,
       secondCaution: secondCaution,
       transition:
           payload is core.V1SemanticPayload ? payload.semanticType : null,
@@ -445,6 +471,7 @@ Iterable<ReviewEvent> _legacyEvents(List<MatchEvent> records) sync* {
         if (data.reason != null) data.reason!,
         if (data.note != null) data.note!,
       ],
+      watch: null,
       secondCaution: false,
       incomplete: event.status == EventStatus.incomplete,
     );
@@ -461,7 +488,28 @@ String transferLabel(MatchTransferStatus status, AppLocalizations l10n) =>
       MatchTransferStatus.unconfirmed => l10n.matchWatchUnconfirmed,
     };
 
+ReviewEvent watchReviewEvent(WatchEvent event) => (
+      kind: switch (event.category) {
+        'goal' => ReviewEventKind.goal,
+        'yellow' => ReviewEventKind.yellow,
+        'red' => ReviewEventKind.red,
+        'substitution' => ReviewEventKind.substitution,
+        'other' => ReviewEventKind.incident,
+        _ => ReviewEventKind.lifecycle,
+      },
+      watch: event,
+      teamId: event.teamId,
+      minute: event.clockMs == null ? null : event.clockMs! ~/ 60000,
+      transition: null,
+      details: const <String>[],
+      secondCaution: event.reason == 'SECOND_CAUTION',
+      incomplete: false,
+    );
+
 String reviewStatus(MatchReview review, AppLocalizations l10n) {
+  if (review.usesWatch) {
+    return review.watch!.interrupted ? l10n.watchInterrupted : l10n.watchSource;
+  }
   if (review.abandoned) return l10n.matchRecordAbandoned;
   if (review.temporal.matchNormallyEnded) return l10n.matchEndedTerminal;
   if (review.temporal.formallySuspended) return l10n.matchSuspended;

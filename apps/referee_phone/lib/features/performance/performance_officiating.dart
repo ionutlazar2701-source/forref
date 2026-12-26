@@ -127,8 +127,15 @@ class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
           scope),
       _tile(
           context,
-          _Metric(l.perfPlaying, PerformanceUnit.time,
-              _matchRows(known, _noTemporal), l.perfPlayingMissing,
+          _Metric(
+              l.perfPlaying,
+              PerformanceUnit.time,
+              _matchRows(
+                  known,
+                  (match) => match.playingMs != null
+                      ? Measurement.included(match.playingMs!)
+                      : _noTemporal(match)),
+              l.watchPlayingMethod,
               note: l.perfPlayingMissing),
           scope),
       _tile(
@@ -234,7 +241,6 @@ class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
   List<Widget> _physicalData(
       BuildContext context, List<MatchEvidence> matches, _MetricScope scope) {
     final l = _local(context);
-    final rows = _matchRows(matches, (_) => const Measurement.unavailable());
     final unit = [
       PerformanceUnit.meters,
       PerformanceUnit.kmh,
@@ -245,15 +251,34 @@ class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
       [l.perfMatchSpeed, l.perfMatchTopSpeed],
       [l.perfMatchHeart, l.perfMatchPeak],
     ][_physical];
+    Measurement measure(MatchEvidence match, bool peak) {
+      final activity = match.activity;
+      final value = switch (_physical) {
+        0 => activity?.meters,
+        1 => peak ? activity?.peak : activity?.speed,
+        _ => peak ? activity?.high : activity?.bpm,
+      };
+      return value == null
+          ? const Measurement.unavailable()
+          : Measurement.included(value);
+    }
+
+    final available = matches.any((match) => measure(match, false).eligible);
     return [
       _choices([l.perfDistance, l.perfSpeed, l.perfHeart], _physical,
           (value) => setState(() => _physical = value)),
-      _notice(l.perfPhysicalMissing),
-      _notice(l.perfMatchDurationContext),
-      for (final title in names)
+      _notice(available ? l.watchMeasuresMethod : l.perfPhysicalMissing),
+      for (final (index, title) in names.indexed)
         _tile(
             context,
-            _Metric(title, unit, rows, l.perfPhysicalMissing,
+            _Metric(
+                title,
+                unit,
+                _matchRows(matches, (row) => measure(row, index == 1)),
+                l.watchMeasuresMethod,
+                reduction: _physical == 0
+                    ? (index == 0 ? Reduction.sum : Reduction.mean)
+                    : (index == 0 ? Reduction.mean : Reduction.maximum),
                 note: l.perfPhysicalMissing),
             scope),
     ];
@@ -371,7 +396,11 @@ class _MatchLink extends StatelessWidget {
         subtitle,
         _roleLabel(l, match.role),
         _competitionLabel(l, match.competition),
-        match.official ? l.perfOfficial : l.perfArchiveSource,
+        match.fromWatch
+            ? l.watchSource
+            : match.official
+                ? l.perfOfficial
+                : l.perfArchiveSource,
         if (!match.completed) l.perfIncomplete,
         if (match.conflicted) l.perfConflict,
       ].join(' · ')),

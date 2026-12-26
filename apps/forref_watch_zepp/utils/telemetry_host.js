@@ -157,6 +157,7 @@ export function createTelemetryHost(sdk, engine, clock, timers) {
       bpm: bpm,
       elapsedMs: now == null ? null : now,
     });
+    armPersist();
   }
 
   function stopGps() {
@@ -431,6 +432,7 @@ export function createTelemetryHost(sdk, engine, clock, timers) {
         phase: raw.phase,
         trust: raw.trust,
         boot: raw.boot === true,
+        activity: raw.activity,
         matchKey: raw.matchKey,
         openedAtMs: opened,
       });
@@ -484,6 +486,7 @@ export function createTelemetryHost(sdk, engine, clock, timers) {
 
   return {
     followClock: followClock,
+    flushActivity: match => engine.flushActivity?.(match) !== false,
     release: release,
     sync: sync,
     drain: function () {

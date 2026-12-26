@@ -132,7 +132,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get awaitingWatch => 'Sporting events are recorded on the watch.';
 
   @override
-  String get watchRehearsalReceived => 'Rehearsal received from Watch';
+  String get watchRehearsalReceived => 'Match received from watch';
 
   @override
   String get kickOff => 'Kick-off';
@@ -1035,7 +1035,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get matchLegacyEvents => 'Historical local events';
 
   @override
-  String get matchRehearsalOnly => 'Rehearsal received · official results unavailable';
+  String get matchRehearsalOnly => 'Match received from watch';
 
   @override
   String get matchCoverage => 'Event counts reflect available records. Complete totals are unverified.';
@@ -1556,7 +1556,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get trainWarmupAssociationHelp => 'The current Watch format records the training plan. Select the execution that you performed as this match’s warm-up.';
+  String get trainWarmupAssociationHelp => 'Sync the watch to send this warm-up to the match menu. Choose WARM-UP on your watch. The result syncs with the match.';
 
   @override
   String get trainShowArchived => 'Show archived plans';
@@ -1832,7 +1832,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get perfKnownVsVerified => 'Known and verified event totals are separate. Match coverage says how many matches contributed a verified total.';
 
   @override
-  String get perfPhysicalMissing => 'This build has no eligible match sensor source for this metric.';
+  String get perfPhysicalMissing => 'No compatible watch measurements were received for this selection.';
 
   @override
   String get perfPlayingMissing => 'An exact, admitted playing duration is unavailable. Configured duration does not contribute.';
@@ -1859,7 +1859,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get perfUnknownDate => 'Date unavailable';
 
   @override
-  String get perfMatchScope => 'Counts known recorded matches once by the date in Match Details. Roles and competitions come from the stored match. Rehearsals and unplayed fixtures are excluded.';
+  String get perfMatchScope => 'Counts each recorded match once by its scheduled date. Official records take precedence over the watch journal. Unplayed fixtures are excluded.';
 
   @override
   String get perfTrainingScope => 'Counts each independent recorded execution once, using its local start date. Explicitly linked warm-ups are excluded.';
@@ -1883,7 +1883,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get perfHeartMethod => 'Uses eligible heart-rate samples aggregated by the Watch. The mean gives each session equal weight. Sample timestamps and per-interval heart rate are unavailable; equal structure does not prove equal sampling coverage.';
 
   @override
-  String get perfEventsMethod => 'Reads accepted Match Memory events. Goals use the existing effective-goal and score projections. The verified average uses only matches with category-specific verified evidence.';
+  String get perfEventsMethod => 'Uses official records when available. Watch events contribute to recorded counts only. Verified averages require official evidence for that event type.';
 
   @override
   String get perfWarmMethod => 'Counts distinct recorded matches with a readable execution linked to the match. Duration sums the recorded active time of contributing warm-ups and remains separate from playing time.';
@@ -2244,7 +2244,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountRecordSource =>
-      'Keep this app and Zepp open. Run Sync from Watch Home to exchange match configurations, rehearsals, training plans and results. Official match results are unavailable on this connection.';
+      'Keep this app and Zepp open. Start Sync from the watch home screen to transfer match details, events, activity, training plans and results.';
 
   @override
   String get accountTrainingRetention =>
@@ -2748,6 +2748,187 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get perfOverviewMatchesShort => "Matches";
 
+  @override
+  String get watchSource => 'Recorded on watch';
 
+  @override
+  String get watchInterrupted => 'Recording ended with uncertain time';
 
+  @override
+  String get watchJournal => 'Watch journal · separate from official records';
+
+  @override
+  String get watchPlayingMethod =>
+      'Adds the running time of completed periods, including stoppage time. Pauses, suspensions, breaks and uncertain durations are excluded.';
+
+  @override
+  String get watchMeasuresMethod =>
+      'Only measurements during play are included. Heart rate averages use recorded samples. Distance and speed use observed GPS movement. Gaps can reduce the recorded distance.';
+
+  @override
+  String get watchPeriod1 => 'First half';
+
+  @override
+  String get watchPeriod2 => 'Second half';
+
+  @override
+  String get watchPeriod3 => 'Extra time · first half';
+
+  @override
+  String get watchPeriod4 => 'Extra time · second half';
+
+  @override
+  String get watchBefore => 'Pre-match';
+
+  @override
+  String get watchAfter => 'After the period';
+
+  @override
+  String get watchInterval => 'Break';
+
+  @override
+  String get watchStoppage => 'Stoppage time';
+
+  @override
+  String get watchSelectKick => 'Kick-off team';
+
+  @override
+  String get watchChangeKick => 'Kick-off team changed';
+
+  @override
+  String get watchPaused => 'Play paused';
+
+  @override
+  String get watchResumed => 'Play resumed';
+
+  @override
+  String get watchEndRegulation => 'End of regulation';
+
+  @override
+  String get watchStartExtra => 'Start of extra time';
+
+  @override
+  String get watchEndExtra => 'End of extra time';
+
+  @override
+  String get watchOfficial => 'Team official';
+
+  @override
+  String get watchUnlisted => 'Player unidentified';
+
+  @override
+  String get watchScoreAtStop => 'Score when recording stopped';
+
+  @override
+  String get watchPulse => 'Average heart rate';
+
+  @override
+  String get watchRange => 'Heart rate range';
+
+  @override
+  String get watchSamples => 'Heart rate samples';
+
+  @override
+  String get watchDistance => 'Recorded distance';
+
+  @override
+  String get watchMovement => 'GPS moving time';
+
+  @override
+  String get watchSpeed => 'Average moving speed';
+
+  @override
+  String get watchMinute => 'By minute of play';
+
+  @override
+  String get watchNoActivity =>
+      'No physical measurements were received for this match. Older watch versions only sent the event journal.';
+
+  @override
+  String get watchActivityDamaged =>
+      'The activity data could not be verified. Match events remain available.';
+
+  @override
+  String watchReason(String code) {
+    String _temp0 = intl.Intl.selectLogic(
+      code,
+      {
+        'DISCIPLINE': 'Disciplinary',
+        'SAFETY': 'Safety & Field',
+        'ADMIN': 'Administrative',
+        'OTHER': 'Other',
+        'SURFACE': 'Playing surface',
+        'EQUIPMENT': 'Equipment',
+        'SECOND_CAUTION': 'Second caution in same match',
+        'P_UNSPORTING': 'Unsporting behaviour',
+        'P_DISSENT': 'Dissent by word or action',
+        'P_DELAY_RESTART': 'Delaying the restart',
+        'P_PERSISTENT': 'Persistent offences',
+        'P_DISTANCE': 'Not respecting distance',
+        'P_ENTER': 'Entering without permission',
+        'P_LEAVE': 'Leaving without permission',
+        'P_ENTER_RRA': 'Entering referee review area',
+        'P_REVIEW_SIGNAL': 'Excessive VAR review signal',
+        'P_SERIOUS_FOUL': 'Serious foul play',
+        'P_VIOLENT_CONDUCT': 'Violent conduct',
+        'P_DOGSO_HAND_DELIBERATE': 'DOGSO · deliberate handball',
+        'P_DOGSO_OFFENCE': 'DOGSO · free-kick offence',
+        'P_DOGSO_HAND_OUTSIDE': 'DOGSO · non-delib. handball out of PA',
+        'P_BITING_SPITTING': 'Biting or spitting',
+        'P_OFFENSIVE': 'Offensive or abusive words/actions',
+        'P_ENTER_VOR': 'Entering video operation room',
+        'P_UB_RECKLESS': 'Reckless offence',
+        'P_UB_SPA': 'Foul stopping a promising attack',
+        'P_UB_SIMULATION': 'Simulation',
+        'P_UB_DOGSO_CHALLENGE': 'DOGSO · challenge for ball, penalty',
+        'P_UB_DOGSO_HAND': 'DOGSO · non-delib. handball, penalty',
+        'P_UB_HAND_SPA': 'Handball stopping a promising attack',
+        'P_UB_HAND_SCORE': 'Handball attempting to score',
+        'O_TECHNICAL_AREA': 'Not respecting own technical area',
+        'O_DELAY_OWN': 'Delaying own team\'s restart',
+        'O_OPPOSING_AREA': 'Entering opposing area peacefully',
+        'O_DISSENT': 'Dissent by word or action',
+        'O_ENTER_RRA': 'Entering referee review area',
+        'O_CARD_GESTURE': 'Excessive gestures for a card',
+        'O_REVIEW_SIGNAL': 'Excessive VAR review signal',
+        'O_PROVOCATIVE': 'Provocative or inflammatory conduct',
+        'O_PERSISTENT': 'Persistent unacceptable behaviour',
+        'O_RESPECT': 'Lack of respect for the game',
+        'O_DELAY_OPPONENT': 'Delaying opponents\' restart',
+        'O_LEAVE_TA': 'Leaving own area to dissent or provoke',
+        'O_OPPOSING_AGGRESSIVE': 'Entering opposing area aggressively',
+        'O_THROW_OBJECT': 'Throwing/kicking object onto pitch',
+        'O_ENTER_FIELD': 'Entering pitch to confront or interfere',
+        'O_ENTER_VOR': 'Entering video operation room',
+        'O_PHYSICAL': 'Physical or aggressive behaviour',
+        'O_OFFENSIVE': 'Offensive or abusive words/actions',
+        'O_EQUIPMENT': 'Unauthorised or misused equipment',
+        'O_VIOLENT_CONDUCT': 'Violent conduct',
+        'UNSPECIFIED': 'Reason unspecified',
+        'other': '$code',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get watchIntervals => 'By playing interval';
+
+  @override
+  String get watchPeakSpeed => 'Top speed';
+
+  @override
+  String get watchLocalTime => 'Local time';
+
+  @override
+  String get watchFilterPeriod => 'Match phase';
+
+  @override
+  String get watchIncidents => 'Incidents';
+
+  @override
+  String get watchPlayerOff => 'Off';
+
+  @override
+  String get watchPlayerOn => 'On';
 }
