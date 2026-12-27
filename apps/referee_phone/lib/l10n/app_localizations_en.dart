@@ -3076,4 +3076,240 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fmPending => 'Unconfirmed';
+
+  @override
+  String get dashNavHome => 'Home';
+
+  @override
+  String get dashNavTraining => 'Training';
+
+  @override
+  String get dashNavPerformance => 'Performance';
+
+  @override
+  String get dashNextMatch => 'Next match';
+
+  @override
+  String get dashScheduled => 'Scheduled';
+
+  @override
+  String get dashPrepare => 'Prepare match';
+
+  @override
+  String get dashMissingRole => 'Role not set';
+
+  @override
+  String get dashMissingTeam => 'Team not selected';
+
+  @override
+  String get dashNextTraining => 'Next training';
+
+  @override
+  String get dashOpenTraining => 'View training';
+
+  @override
+  String get dashMissingPlan => 'Plan structure unavailable.';
+
+  @override
+  String get dashSnapshot => 'Last update from watch';
+
+  @override
+  String get dashRunning => 'In progress';
+
+  @override
+  String dashUpdated(Object time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get dashNotLive => 'Last update received; not a live feed.';
+
+  @override
+  String get dashStale => 'Last update: in progress';
+
+  @override
+  String get dashDisconnected =>
+      'Watch disconnected. Current status unconfirmed.';
+
+  @override
+  String get dashFinished => 'Finished on watch';
+
+  @override
+  String get dashImportMatch => 'Report available after import from watch.';
+
+  @override
+  String get dashSyncMatch => 'Sync match';
+
+  @override
+  String get dashProgress => 'Professional activity';
+
+  @override
+  String get dashProgressTitle => 'Your progress.';
+
+  @override
+  String get dashTrainings => 'Training sessions';
+
+  @override
+  String get dashPerformance => 'View performance';
+
+  @override
+  String get dashFirst => 'First activity';
+
+  @override
+  String get dashFirstTitle => 'Preparation starts here.';
+
+  @override
+  String get dashFirstHint => 'Create a match or a training plan.';
+
+  @override
+  String get dashUnpaired => 'No watch paired · Pair a watch';
+
+  @override
+  String get dashNoReports => 'No reports yet.';
+
+  @override
+  String get dashReportReady => 'Report available for review';
+
+  @override
+  String get dashReportLoading => 'Preparing report';
+
+  @override
+  String get dashReportSoon => 'Will appear when available.';
+
+  @override
+  String get dashReportError => 'Report temporarily unavailable';
+
+  @override
+  String get dashReportSaved => 'Confirmed data is retained.';
+
+  @override
+  String get dashApproved => 'Report approved';
+
+  @override
+  String get dashPartialReport => 'Partial report available';
+
+  @override
+  String get dashWeek => 'Weekly activity';
+
+  @override
+  String get dashDistance => 'Eligible distance';
+
+  @override
+  String get dashMeasured => 'Distance recorded in recent eligible sessions.';
+
+  @override
+  String get dashNone => 'No recorded activities.';
+
+  @override
+  String get dashZero => 'No activity recorded this week.';
+
+  @override
+  String get dashNoDistance =>
+      'Distance unavailable for the recorded sessions.';
+
+  @override
+  String dashPartial(Object count, Object total) {
+    return 'Distance available for $count of $total sessions.';
+  }
+
+  @override
+  String get dashUnavailable => 'Activity data temporarily unavailable.';
+
+  @override
+  String get dashDays => 'Mo Tu We Th Fr Sa Su';
+
+  @override
+  String get dashLoading => 'Loading';
+
+  @override
+  String get dashLoadTitle => 'Loading data.';
+
+  @override
+  String get dashLoadHint => 'Preparing your Home screen.';
+
+  @override
+  String get dashLoadWeek => 'Loading weekly activity…';
+
+  @override
+  String get dashLoadReport => 'Loading report…';
+
+  @override
+  String get dashError => 'Data unavailable';
+
+  @override
+  String get dashErrorTitle => 'Unable to load data.';
+
+  @override
+  String get dashErrorHint => 'Check data availability and try again.';
+
+  @override
+  String get dashReportRetry => 'Try again after reloading.';
+
+  @override
+  String get dashRefresh => 'Refreshing · Last available data';
+
+  @override
+  String get dashLocal => 'Watch disconnected · Local data available';
+
+  @override
+  String get dashSyncing => 'Syncing…';
+
+  @override
+  String get dashSyncFailed => 'Sync failed · Data retained';
+
+  @override
+  String get dashSyncSuccess => 'Sync successful · Data updated';
+
+  @override
+  String get dashMatchDraft => 'Match in preparation';
+
+  @override
+  String get dashNoDate => 'Date not set';
+
+  @override
+  String get dashDraft => 'Local draft';
+
+  @override
+  String get dashContinue => 'Continue preparation';
+
+  @override
+  String get dashStored => 'Stored on watch';
+
+  @override
+  String get dashTrainingDraft => 'Plan in preparation';
+
+  @override
+  String get dashNewPlan => 'New plan';
+
+  @override
+  String dashSteps(Object count) {
+    return '$count main steps · Draft';
+  }
+
+  @override
+  String get dashEdit => 'Continue editing';
+
+  @override
+  String get dashTrainingStored => 'Training · Stored on watch';
+
+  @override
+  String get dashUnconfirmed => 'Transfer unconfirmed · Check sync';
+
+  @override
+  String get dashPlanning => 'Planning temporarily unavailable';
+
+  @override
+  String get dashHistory => 'History totals unavailable';
+
+  @override
+  String get dashConnecting => 'Connecting to watch…';
+
+  @override
+  String get dashPast => 'Match / Unconfirmed status';
+
+  @override
+  String get dashUnknown => 'Unknown status';
+
+  @override
+  String get dashWaiting => 'Waiting for watch · Open SYNC';
 }

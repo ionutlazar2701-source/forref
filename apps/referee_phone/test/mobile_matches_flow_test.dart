@@ -33,7 +33,7 @@ void main() {
       await db.listNewestFirst();
     });
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Matches'));
+    await tester.tap(find.byKey(const ValueKey('home-tab-1')));
     await tester.runAsync(() => db.listNewestFirst());
     await tester.pumpAndSettle();
     await tester.tap(find.text('New Match'));

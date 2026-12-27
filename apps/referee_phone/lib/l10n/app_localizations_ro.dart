@@ -3081,4 +3081,243 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get fmPending => 'Neconfirmat';
+
+  @override
+  String get dashNavHome => 'Home';
+
+  @override
+  String get dashNavTraining => 'Training';
+
+  @override
+  String get dashNavPerformance => 'Performance';
+
+  @override
+  String get dashNextMatch => 'Următorul meci';
+
+  @override
+  String get dashScheduled => 'Programat';
+
+  @override
+  String get dashPrepare => 'Pregătește meciul';
+
+  @override
+  String get dashMissingRole => 'Rol neprecizat';
+
+  @override
+  String get dashMissingTeam => 'Echipă nealeasă';
+
+  @override
+  String get dashNextTraining => 'Următorul antrenament';
+
+  @override
+  String get dashOpenTraining => 'Vezi antrenamentul';
+
+  @override
+  String get dashMissingPlan => 'Structura planului nu este disponibilă.';
+
+  @override
+  String get dashSnapshot => 'Ultima stare primită de la ceas';
+
+  @override
+  String get dashRunning => 'În desfășurare';
+
+  @override
+  String dashUpdated(Object time) {
+    return 'Actualizat $time';
+  }
+
+  @override
+  String get dashNotLive => 'Ultima stare primită; nu este transmisie live.';
+
+  @override
+  String get dashStale => 'Ultima stare: în curs';
+
+  @override
+  String get dashDisconnected =>
+      'Ceas deconectat. Starea actuală nu este confirmată.';
+
+  @override
+  String get dashFinished => 'Finalizat pe ceas';
+
+  @override
+  String get dashImportMatch => 'Raportul apare după importul de pe ceas.';
+
+  @override
+  String get dashSyncMatch => 'Sincronizează meciul';
+
+  @override
+  String get dashProgress => 'Activitate profesională';
+
+  @override
+  String get dashProgressTitle => 'Progresul tău.';
+
+  @override
+  String get dashTrainings => 'Antrenamente';
+
+  @override
+  String get dashPerformance => 'Vezi performanța';
+
+  @override
+  String get dashFirst => 'Prima activitate';
+
+  @override
+  String get dashFirstTitle => 'Pregătirea începe aici.';
+
+  @override
+  String get dashFirstHint => 'Creează un meci sau un plan de antrenament.';
+
+  @override
+  String get dashUnpaired => 'Niciun ceas asociat · Asociază un ceas';
+
+  @override
+  String get dashNoReports => 'Nu există încă rapoarte.';
+
+  @override
+  String get dashReportReady => 'Raport disponibil pentru verificare';
+
+  @override
+  String get dashReportLoading => 'Raport în pregătire';
+
+  @override
+  String get dashReportSoon => 'Va fi afișat când este disponibil.';
+
+  @override
+  String get dashReportError => 'Raport indisponibil temporar';
+
+  @override
+  String get dashReportSaved => 'Datele confirmate rămân păstrate.';
+
+  @override
+  String get dashApproved => 'Raport aprobat';
+
+  @override
+  String get dashPartialReport => 'Raport parțial disponibil';
+
+  @override
+  String get dashWeek => 'Activitatea săptămânii';
+
+  @override
+  String get dashDistance => 'Distanță eligibilă';
+
+  @override
+  String get dashMeasured =>
+      'Distanță înregistrată în ultimele sesiuni eligibile.';
+
+  @override
+  String get dashNone => 'Nu există activități înregistrate.';
+
+  @override
+  String get dashZero => 'Nicio activitate înregistrată în această săptămână.';
+
+  @override
+  String get dashNoDistance =>
+      'Distanța nu este disponibilă pentru sesiunile înregistrate.';
+
+  @override
+  String dashPartial(Object count, Object total) {
+    return 'Distanță disponibilă pentru $count din $total sesiuni.';
+  }
+
+  @override
+  String get dashUnavailable =>
+      'Datele de activitate sunt indisponibile temporar.';
+
+  @override
+  String get dashDays => 'L Ma Mi J V S D';
+
+  @override
+  String get dashLoading => 'Încărcare';
+
+  @override
+  String get dashLoadTitle => 'Se încarcă datele.';
+
+  @override
+  String get dashLoadHint => 'Pregătim informațiile pentru Home.';
+
+  @override
+  String get dashLoadWeek => 'Se încarcă activitatea săptămânii…';
+
+  @override
+  String get dashLoadReport => 'Se încarcă raportul…';
+
+  @override
+  String get dashError => 'Date indisponibile';
+
+  @override
+  String get dashErrorTitle => 'Datele nu pot fi încărcate.';
+
+  @override
+  String get dashErrorHint =>
+      'Verifică disponibilitatea datelor și reîncearcă.';
+
+  @override
+  String get dashReportRetry => 'Încearcă din nou după reîncărcare.';
+
+  @override
+  String get dashRefresh => 'Se actualizează · Ultimele date disponibile';
+
+  @override
+  String get dashLocal => 'Ceas deconectat · Date locale disponibile';
+
+  @override
+  String get dashSyncing => 'Sincronizare în curs…';
+
+  @override
+  String get dashSyncFailed => 'Sincronizare nereușită · Datele sunt păstrate';
+
+  @override
+  String get dashSyncSuccess => 'Sincronizare reușită · Date actualizate';
+
+  @override
+  String get dashMatchDraft => 'Meci în pregătire';
+
+  @override
+  String get dashNoDate => 'Dată neprogramată';
+
+  @override
+  String get dashDraft => 'Ciornă locală';
+
+  @override
+  String get dashContinue => 'Continuă pregătirea';
+
+  @override
+  String get dashStored => 'Stocat pe ceas';
+
+  @override
+  String get dashTrainingDraft => 'Plan în pregătire';
+
+  @override
+  String get dashNewPlan => 'Plan nou';
+
+  @override
+  String dashSteps(Object count) {
+    return '$count etape principale · Ciornă';
+  }
+
+  @override
+  String get dashEdit => 'Continuă editarea';
+
+  @override
+  String get dashTrainingStored => 'Antrenament · Stocat pe ceas';
+
+  @override
+  String get dashUnconfirmed => 'Transfer neconfirmat · Verifică sincronizarea';
+
+  @override
+  String get dashPlanning => 'Planificarea este indisponibilă temporar';
+
+  @override
+  String get dashHistory => 'Totalurile istoricului sunt indisponibile';
+
+  @override
+  String get dashConnecting => 'Conectare la ceas în curs…';
+
+  @override
+  String get dashPast => 'Meci / Stare neconfirmată';
+
+  @override
+  String get dashUnknown => 'Stare necunoscută';
+
+  @override
+  String get dashWaiting => 'În așteptarea ceasului · Deschide SYNC';
 }

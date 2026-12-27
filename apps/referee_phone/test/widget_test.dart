@@ -87,7 +87,7 @@ void main() {
     await tester.runAsync(() async {
       await Future<void>.delayed(Duration.zero);
     });
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Matches'));
+    await tester.tap(find.byKey(const ValueKey('home-tab-1')));
     await tester.pump();
     await tester.runAsync(() => db.listNewestFirst());
     await pumpUntilFound(tester, find.byType(FloatingActionButton));

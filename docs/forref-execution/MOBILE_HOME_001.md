@@ -2,6 +2,33 @@
 
 Home is the first Mobile screen. The primary navigation has Home, Matches, Train and Performance. The FORREF header opens the existing Devices & Sync and My Account views.
 
+## Home 1.0.151 · visual review pending
+
+[Home reference](https://www.figma.com/design/6ds1SWAUwUDbTbMgGkieRM/FMobile?node-id=4-2) and [H01–H45](https://www.figma.com/design/6ds1SWAUwUDbTbMgGkieRM/FMobile?node-id=30-308) supersede the earlier Home layout. The other tabs retain their existing layouts and navigation. The presentation assets use the Figma icon layers and additional weights of Inter, Barlow Condensed and Roboto Mono under the existing OFL licenses in the performance assets directory.
+
+Home presents one primary card, local creation actions, an independent latest report when applicable, and a weekly summary. The profile, guide and device tools remain accessible through the header. The match and training libraries retain their own history, editors and preparation controls. Selecting a day opens its entries. The weekly summary opens Performance for the current week.
+
+- The existing 24-hour priority between a match with known kickoff and a dated training plan is unchanged. The only upcoming fixture can be shown outside that window. Unconfirmed past fixtures do not become results.
+- The active watch observation is keyed by association, match and issued document hash. FULL_TIME can precede extra time. H13 requires a pending sealed journal in the transfer summary. Imported records supersede inventory observations. Neither an old inventory nor a new association confirms a fresh successful transfer.
+- Empty history is distinct from a measured zero or a week without activity. Missing measurements remain missing. Eligible movement uses Performance observations. Linked warm-ups are excluded from the independent session count.
+- Refresh retains prior successful local reads for the same database and storage scope. Reporting still checks the exact report version and approval eligibility. No Home widget writes an official sporting record.
+- H12, H41 and H42 are visual fixtures only. The inventory lacks individual in-progress training status and completion metadata. H25 and H44 are also visual fixtures only because watch transport failure cannot establish the phone's internet status. Other variants depend on the actual available evidence. H27 needs a transfer exposing a syncing phase. Partial reads retain valid fields independently.
+
+### Verification
+
+Run the following from the repository root with the pinned Flutter SDK. To export the 45 PNGs, set the HOME_SCREENSHOTS environment variable to an existing absolute output directory. Set `HOME_LOCAL_SCREENSHOTS` to an existing absolute directory to export five additional captures from HomePage using an isolated database and training store.
+
+```sh
+cd apps/referee_phone
+flutter test test/home_visual_test.dart test/home_local_test.dart test/home_presenter_test.dart test/home_projection_test.dart test/home_flow_test.dart test/mobile_matches_flow_test.dart test/my_account_flow_test.dart
+```
+
+The visual tests render the production dashboard and navigation with presentation fixtures. They do not prove physical watch connectivity. **LOCAL GATE REQUIRED** for device checks and Founder approval before proceeding beyond Home.
+
+## Historical implementation through 1.0.150
+
+The following sections record the earlier layout and verification environment.
+
 ## Delivered behavior
 
 | Section | Behavior |

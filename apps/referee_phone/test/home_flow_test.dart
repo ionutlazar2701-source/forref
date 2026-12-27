@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:referee_phone/account/account_store.dart';
 import 'package:referee_phone/app.dart';
 import 'package:referee_phone/features/home/home_page.dart';
+import 'package:referee_phone/features/home/home_dashboard.dart';
 import 'package:referee_phone/features/matches/matches_page.dart';
 import 'package:referee_phone/features/performance/performance_page.dart';
 import 'package:referee_phone/features/training/training_pages.dart';
@@ -26,12 +27,15 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.text('No Watch Configured'), findsOneWidget);
-    expect(find.text('New Match'), findsOneWidget);
+    expect(tester.widget<HomeDashboard>(find.byType(HomeDashboard)).watchLabel,
+        'No Watch Configured');
+    expect(find.text('No watch paired · Pair a watch'), findsOneWidget);
+    expect(find.text('New Match'), findsNWidgets(2));
     expect(find.byTooltip('My Account'), findsOneWidget);
     expect(find.byTooltip('Devices & Sync'), findsOneWidget);
     Future<void> select(String name) async {
-      final overviewNav = find.byType(PerformanceOverviewNavigation);
+      final overviewNav = find.byWidgetPredicate(
+          (w) => w is PerformanceOverviewNavigation || w is HomeNavigation);
       await tester.tap(overviewNav.evaluate().isNotEmpty
           ? find.descendant(of: overviewNav, matching: find.text(name))
           : find.widgetWithText(NavigationDestination, name));
@@ -60,7 +64,8 @@ void main() {
             year: DateTime.now().year),
         isTrue);
     await select('Home');
-    expect(find.textContaining(', Ana'), findsOneWidget);
+    expect(tester.widget<HomeDashboard>(find.byType(HomeDashboard)).profile,
+        'Ana Pop');
     await select('Matches');
     expect(tester.widget<TextField>(search).controller!.text, 'North');
     await select('Home');

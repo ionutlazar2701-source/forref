@@ -1,6 +1,8 @@
 import '../../app_scope.dart';
 import '../../infrastructure/match_preparation/match_preparation.dart';
 import '../../training/training_store.dart';
+import '../../officiate/watch_match_report.dart' show WatchMatchReport;
+import '../../training/training_library.dart';
 import '../matches/match_review.dart';
 import '../performance/performance_projection.dart';
 import '../performance/performance_source.dart';
@@ -33,6 +35,11 @@ class HomeData {
     required this.recorded,
     required this.issues,
     required this.incomplete,
+    required this.draft,
+    required this.documents,
+    required this.historyUnavailable,
+    required this.planningUnavailable,
+    required this.matchReadFailed,
   });
 
   final Map<String, MatchReview> matches;
@@ -45,13 +52,35 @@ class HomeData {
   final List<HomeActivity> active, scheduled, recorded;
   final List<HomeIssue> issues;
   final bool incomplete;
+  final bool historyUnavailable, planningUnavailable, matchReadFailed;
+  final Map<String, String> documents;
+  final TrainingJson? draft;
+
+  bool get emptyReadFailure =>
+      performance.matches == null &&
+      performance.training == null &&
+      planningUnavailable &&
+      plans.isEmpty &&
+      draft == null;
 }
 
 class HomeSource {
   const HomeSource(this.scope);
   final AppScope scope;
 
-  Future<HomeData> load() async {
+  Future<HomeData> load({HomeData? previous}) async {
+    final documents = <String, String>{};
+    final week = PerformanceRange.currentWeek(DateTime.now());
+    TrainingJson? draft;
+    var draftsUnavailable = false;
+    try {
+      final store = scope.trainingStore;
+      if (store != null) {
+        draft = TrainingLibrary.forStore(store).drafts.lastOrNull;
+      }
+    } catch (_) {
+      draftsUnavailable = true;
+    }
     final activity = PerformanceSource(scope).readTrainingActivity();
     final reviews = <String, MatchReview>{};
     final matchRecords = <MatchEvidence>[];
@@ -71,8 +100,22 @@ class HomeSource {
           reviews[match.matchId] = review;
           final id = match.matchId;
           final day = _day(match.date);
+          final document = entry.issuance?.document;
+          if (document != null) documents[id] = document.documentHash;
           if (review.hasRecordedParticipation) {
+            // List summaries omit the sensor attachment. Only this week's
+            // verified watch matches need it for the Home distance series.
+            WatchMatchReport? watch;
+            if (review.usesWatch && day != null && week.includes(day)) {
+              try {
+                watch = scope.sync.watchReport(entry);
+              } catch (_) {
+                // Optional sensor evidence cannot suppress the verified score.
+              }
+            }
             matchRecords.add(MatchEvidence(
+              playingMs: watch?.playingMs,
+              activity: watch?.activity?.total,
               id: id,
               date: day,
               role: _role(review.preparation?.role),
@@ -106,7 +149,9 @@ class HomeSource {
           } else if (review.uncertainHistory) {
             matchPartial = true;
           }
-          if (!review.isRecorded && !review.uncertainHistory) {
+          if (!review.isRecorded &&
+              !review.usesWatch &&
+              !review.uncertainHistory) {
             final action = switch (review.transfer) {
               MatchTransferStatus.offered ||
               MatchTransferStatus.issued ||
@@ -147,17 +192,29 @@ class HomeSource {
       matchReadFailed = true;
     }
 
+    // A failed read is not an authoritative empty result. Never merge
+    // removed rows back into a successfully read list.
+    if (matchReadFailed && previous != null) {
+      documents.addAll(previous.documents);
+      reviews.addAll(previous.matches);
+      active.addAll(previous.active);
+      scheduled.addAll(previous.scheduled.where((e) => e.isMatch));
+      recorded.addAll(previous.recorded.where((e) => e.isMatch));
+      issues.addAll(previous.issues.where((e) => e.activity.isMatch));
+    }
     final training = await activity;
+    final catalog = training.catalog ?? previous?.plans.values;
+    final history = training.records ?? previous?.performance.training;
+    final links = training.links ?? previous?.performance.warmups;
     final plans = <String, SavedTraining>{
-      for (final plan in training.catalog ?? []) plan.id: plan
+      for (final plan in catalog ?? <SavedTraining>[]) plan.id: plan
     };
     final recordings = <String, TrainingEvidence>{
-      for (final evidence in training.records ?? [])
+      for (final evidence in history ?? <TrainingEvidence>[])
         evidence.recording.id: evidence,
     };
     final linked = {
-      for (final entry
-          in training.links?.entries ?? <MapEntry<String, String>>[])
+      for (final entry in links?.entries ?? <MapEntry<String, String>>[])
         entry.value: entry.key
     };
     final target = scope.sync.trainingWatchTarget;
@@ -214,6 +271,13 @@ class HomeSource {
         trainingTransferUnreadable;
     return HomeData(
       matches: reviews,
+      draft: draft,
+      documents: documents,
+      planningUnavailable:
+          matchReadFailed || training.catalog == null || draftsUnavailable,
+      historyUnavailable:
+          matchReadFailed || training.records == null || training.links == null,
+      matchReadFailed: matchReadFailed,
       plans: plans,
       recordings: recordings,
       assignments: {
@@ -223,10 +287,12 @@ class HomeSource {
       warmupMatches: linked,
       transferStates: transferStates,
       performance: PerformanceSnapshot(
-        training: training.records,
-        warmups: training.links,
-        matches: matchReadFailed ? null : matchRecords,
-        matchesPartiallyRead: matchPartial,
+        training: history,
+        warmups: links,
+        matches: matchReadFailed ? previous?.performance.matches : matchRecords,
+        matchesPartiallyRead: matchReadFailed
+            ? previous?.performance.matchesPartiallyRead ?? false
+            : matchPartial,
       ),
       active: active,
       scheduled: scheduled,

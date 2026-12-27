@@ -1,3 +1,4 @@
+import '../features/home/home_dashboard.dart';
 import 'package:flutter/material.dart';
 
 import '../features/home/home_page.dart';
@@ -73,38 +74,41 @@ class _PrimaryShellState extends State<PrimaryShell> {
               const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: _selected == PrimaryDestination.performance &&
-              PerformancePage.refinedOverview
-          ? PerformanceOverviewNavigation(
+      bottomNavigationBar: _selected == PrimaryDestination.home
+          ? HomeNavigation(
               select: (index) => _select(PrimaryDestination.values[index]))
-          : NavigationBar(
-              selectedIndex: _selected.index,
-              onDestinationSelected: (index) =>
-                  _select(PrimaryDestination.values[index]),
-              destinations: [
-                NavigationDestination(
-                    icon:
-                        const ImageIcon(AssetImage("assets/fmobile/home.png")),
-                    selectedIcon: ImageIcon(
-                        const AssetImage("assets/fmobile/home.png"),
-                        color: Theme.of(context).colorScheme.primary),
-                    label: l.homeTitle),
-                NavigationDestination(
-                    icon: const Icon(Icons.calendar_today_outlined),
-                    label: l.matchesTitle),
-                NavigationDestination(
-                    icon:
-                        const ImageIcon(AssetImage("assets/fmobile/train.png")),
-                    selectedIcon: ImageIcon(
-                        const AssetImage("assets/fmobile/train.png"),
-                        color: Theme.of(context).colorScheme.primary),
-                    label: l.homeTrain),
-                NavigationDestination(
-                    icon: const Icon(Icons.insights_outlined),
-                    selectedIcon: const Icon(Icons.insights),
-                    label: l.perfTitle),
-              ],
-            ),
+          : _selected == PrimaryDestination.performance &&
+                  PerformancePage.refinedOverview
+              ? PerformanceOverviewNavigation(
+                  select: (index) => _select(PrimaryDestination.values[index]))
+              : NavigationBar(
+                  selectedIndex: _selected.index,
+                  onDestinationSelected: (index) =>
+                      _select(PrimaryDestination.values[index]),
+                  destinations: [
+                    NavigationDestination(
+                        icon: const ImageIcon(
+                            AssetImage("assets/fmobile/home.png")),
+                        selectedIcon: ImageIcon(
+                            const AssetImage("assets/fmobile/home.png"),
+                            color: Theme.of(context).colorScheme.primary),
+                        label: l.homeTitle),
+                    NavigationDestination(
+                        icon: const Icon(Icons.calendar_today_outlined),
+                        label: l.matchesTitle),
+                    NavigationDestination(
+                        icon: const ImageIcon(
+                            AssetImage("assets/fmobile/train.png")),
+                        selectedIcon: ImageIcon(
+                            const AssetImage("assets/fmobile/train.png"),
+                            color: Theme.of(context).colorScheme.primary),
+                        label: l.homeTrain),
+                    NavigationDestination(
+                        icon: const Icon(Icons.insights_outlined),
+                        selectedIcon: const Icon(Icons.insights),
+                        label: l.perfTitle),
+                  ],
+                ),
     );
   }
 }

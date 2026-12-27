@@ -1,7 +1,7 @@
 name: referee_phone
 description: Flutter phone shell. UI features are empty placeholders. See docs/.
 publish_to: none
-version: 1.0.150+150
+version: 1.0.151+151
 
 environment:
   sdk: ^3.6.0
@@ -43,6 +43,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fmobile/
+    - assets/fmobile/home/
   fonts:
     - family: BarlowCondensed
       fonts:
@@ -62,3 +63,17 @@ flutter:
       fonts:
         - asset: assets/performance/roboto-mono.ttf
           weight: 500
+    - family: HomeCondensed
+      fonts:
+        - asset: assets/performance/BarlowCondensed-ExtraBold.ttf
+          weight: 800
+    - family: HomeInter
+      fonts:
+        - asset: assets/performance/inter-800.ttf
+          weight: 800
+        - asset: assets/performance/inter-900.ttf
+          weight: 900
+    - family: HomeMono
+      fonts:
+        - asset: assets/performance/roboto-mono-bold.ttf
+          weight: 700

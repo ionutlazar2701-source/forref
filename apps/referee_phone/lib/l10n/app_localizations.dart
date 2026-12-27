@@ -5867,6 +5867,462 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unconfirmed'**
   String get fmPending;
+
+  /// No description provided for @dashNavHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get dashNavHome;
+
+  /// No description provided for @dashNavTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get dashNavTraining;
+
+  /// No description provided for @dashNavPerformance.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance'**
+  String get dashNavPerformance;
+
+  /// No description provided for @dashNextMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match'**
+  String get dashNextMatch;
+
+  /// No description provided for @dashScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get dashScheduled;
+
+  /// No description provided for @dashPrepare.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare match'**
+  String get dashPrepare;
+
+  /// No description provided for @dashMissingRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Role not set'**
+  String get dashMissingRole;
+
+  /// No description provided for @dashMissingTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Team not selected'**
+  String get dashMissingTeam;
+
+  /// No description provided for @dashNextTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'Next training'**
+  String get dashNextTraining;
+
+  /// No description provided for @dashOpenTraining.
+  ///
+  /// In en, this message translates to:
+  /// **'View training'**
+  String get dashOpenTraining;
+
+  /// No description provided for @dashMissingPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan structure unavailable.'**
+  String get dashMissingPlan;
+
+  /// No description provided for @dashSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Last update from watch'**
+  String get dashSnapshot;
+
+  /// No description provided for @dashRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get dashRunning;
+
+  /// No description provided for @dashUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String dashUpdated(Object time);
+
+  /// No description provided for @dashNotLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Last update received; not a live feed.'**
+  String get dashNotLive;
+
+  /// No description provided for @dashStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Last update: in progress'**
+  String get dashStale;
+
+  /// No description provided for @dashDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch disconnected. Current status unconfirmed.'**
+  String get dashDisconnected;
+
+  /// No description provided for @dashFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished on watch'**
+  String get dashFinished;
+
+  /// No description provided for @dashImportMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Report available after import from watch.'**
+  String get dashImportMatch;
+
+  /// No description provided for @dashSyncMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync match'**
+  String get dashSyncMatch;
+
+  /// No description provided for @dashProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional activity'**
+  String get dashProgress;
+
+  /// No description provided for @dashProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress.'**
+  String get dashProgressTitle;
+
+  /// No description provided for @dashTrainings.
+  ///
+  /// In en, this message translates to:
+  /// **'Training sessions'**
+  String get dashTrainings;
+
+  /// No description provided for @dashPerformance.
+  ///
+  /// In en, this message translates to:
+  /// **'View performance'**
+  String get dashPerformance;
+
+  /// No description provided for @dashFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First activity'**
+  String get dashFirst;
+
+  /// No description provided for @dashFirstTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparation starts here.'**
+  String get dashFirstTitle;
+
+  /// No description provided for @dashFirstHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a match or a training plan.'**
+  String get dashFirstHint;
+
+  /// No description provided for @dashUnpaired.
+  ///
+  /// In en, this message translates to:
+  /// **'No watch paired · Pair a watch'**
+  String get dashUnpaired;
+
+  /// No description provided for @dashNoReports.
+  ///
+  /// In en, this message translates to:
+  /// **'No reports yet.'**
+  String get dashNoReports;
+
+  /// No description provided for @dashReportReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Report available for review'**
+  String get dashReportReady;
+
+  /// No description provided for @dashReportLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing report'**
+  String get dashReportLoading;
+
+  /// No description provided for @dashReportSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Will appear when available.'**
+  String get dashReportSoon;
+
+  /// No description provided for @dashReportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Report temporarily unavailable'**
+  String get dashReportError;
+
+  /// No description provided for @dashReportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed data is retained.'**
+  String get dashReportSaved;
+
+  /// No description provided for @dashApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Report approved'**
+  String get dashApproved;
+
+  /// No description provided for @dashPartialReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial report available'**
+  String get dashPartialReport;
+
+  /// No description provided for @dashWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly activity'**
+  String get dashWeek;
+
+  /// No description provided for @dashDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible distance'**
+  String get dashDistance;
+
+  /// No description provided for @dashMeasured.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance recorded in recent eligible sessions.'**
+  String get dashMeasured;
+
+  /// No description provided for @dashNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded activities.'**
+  String get dashNone;
+
+  /// No description provided for @dashZero.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity recorded this week.'**
+  String get dashZero;
+
+  /// No description provided for @dashNoDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance unavailable for the recorded sessions.'**
+  String get dashNoDistance;
+
+  /// No description provided for @dashPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance available for {count} of {total} sessions.'**
+  String dashPartial(Object count, Object total);
+
+  /// No description provided for @dashUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity data temporarily unavailable.'**
+  String get dashUnavailable;
+
+  /// No description provided for @dashDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Mo Tu We Th Fr Sa Su'**
+  String get dashDays;
+
+  /// No description provided for @dashLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get dashLoading;
+
+  /// No description provided for @dashLoadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading data.'**
+  String get dashLoadTitle;
+
+  /// No description provided for @dashLoadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing your Home screen.'**
+  String get dashLoadHint;
+
+  /// No description provided for @dashLoadWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading weekly activity…'**
+  String get dashLoadWeek;
+
+  /// No description provided for @dashLoadReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading report…'**
+  String get dashLoadReport;
+
+  /// No description provided for @dashError.
+  ///
+  /// In en, this message translates to:
+  /// **'Data unavailable'**
+  String get dashError;
+
+  /// No description provided for @dashErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load data.'**
+  String get dashErrorTitle;
+
+  /// No description provided for @dashErrorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check data availability and try again.'**
+  String get dashErrorHint;
+
+  /// No description provided for @dashReportRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again after reloading.'**
+  String get dashReportRetry;
+
+  /// No description provided for @dashRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing · Last available data'**
+  String get dashRefresh;
+
+  /// No description provided for @dashLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch disconnected · Local data available'**
+  String get dashLocal;
+
+  /// No description provided for @dashSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get dashSyncing;
+
+  /// No description provided for @dashSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync failed · Data retained'**
+  String get dashSyncFailed;
+
+  /// No description provided for @dashSyncSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync successful · Data updated'**
+  String get dashSyncSuccess;
+
+  /// No description provided for @dashMatchDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Match in preparation'**
+  String get dashMatchDraft;
+
+  /// No description provided for @dashNoDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date not set'**
+  String get dashNoDate;
+
+  /// No description provided for @dashDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Local draft'**
+  String get dashDraft;
+
+  /// No description provided for @dashContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue preparation'**
+  String get dashContinue;
+
+  /// No description provided for @dashStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored on watch'**
+  String get dashStored;
+
+  /// No description provided for @dashTrainingDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan in preparation'**
+  String get dashTrainingDraft;
+
+  /// No description provided for @dashNewPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'New plan'**
+  String get dashNewPlan;
+
+  /// No description provided for @dashSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} main steps · Draft'**
+  String dashSteps(Object count);
+
+  /// No description provided for @dashEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue editing'**
+  String get dashEdit;
+
+  /// No description provided for @dashTrainingStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Training · Stored on watch'**
+  String get dashTrainingStored;
+
+  /// No description provided for @dashUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer unconfirmed · Check sync'**
+  String get dashUnconfirmed;
+
+  /// No description provided for @dashPlanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Planning temporarily unavailable'**
+  String get dashPlanning;
+
+  /// No description provided for @dashHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History totals unavailable'**
+  String get dashHistory;
+
+  /// No description provided for @dashConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to watch…'**
+  String get dashConnecting;
+
+  /// No description provided for @dashPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Match / Unconfirmed status'**
+  String get dashPast;
+
+  /// No description provided for @dashUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown status'**
+  String get dashUnknown;
+
+  /// No description provided for @dashWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for watch · Open SYNC'**
+  String get dashWaiting;
 }
 
 class _AppLocalizationsDelegate
