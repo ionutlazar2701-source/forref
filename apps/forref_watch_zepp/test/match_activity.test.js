@@ -104,3 +104,51 @@ test("very long custom halves remain bounded and a failed checkpoint can be retr
   assert.equal(saved.rows.length, 228);
   assert.equal(saved.rows.reduce((sum, row) => sum + row[2], 0), 2940);
 });
+
+test("152 device timeline persists HR, accepted movement, and break HR without adding playing minutes", () => {
+  fs.resetPlatformFiles();
+  let time = start;
+  const recorder = createMatchActivity(fs, () => time, "Amazfit Bip 6");
+  recorder.follow({ ...binding, period: 1, anchor: start, limit: 4500000 });
+  for (let i = 0; i <= 2700; i++) {
+    time = start + i * 1000;
+    recorder.heart(140 + i % 10);
+    if (i) recorder.movement(5, 1000);
+  }
+  recorder.follow({ ...binding, period: 1, anchor: null, limit: 4500000 });
+  time += 30000;
+  recorder.intervalHeart(120);
+  assert.ok(recorder.beforeReturn(binding));
+  const saved = readActivity(fs, binding);
+  assert.ok(saved.activity.length > 13000);
+  assert.equal(saved.detail.hr.length, 2702 * 8);
+  assert.equal(saved.detail.motion.length, 2700 * 12);
+  assert.equal(saved.detail.model, "Amazfit Bip 6");
+  assert.equal(saved.rows.reduce((sum, row) => sum + row[2], 0), 2701);
+  assert.equal(parseInt(saved.detail.hr.slice(-2), 36), 120);
+  const reopened = createMatchActivity(fs, () => time, "Amazfit Bip 6");
+  reopened.follow({ ...binding, period: 2, anchor: time, limit: 4500000 });
+  reopened.heart(131);
+  assert.ok(reopened.flush(true));
+  assert.equal(readActivity(fs, binding).detail.hr.length, 2703 * 8);
+});
+
+test("152 explicit gaps and saturation are not stationary observations", async () => {
+  const { motionWord, appendMotion, MOTION_CAP } = await import("../utils/physical_series.js");
+  assert.equal(motionWord(1000, 1000, 5), "0000rs0rs0dw");
+  assert.equal(motionWord(20000, 16000, 6), "");
+  assert.equal(motionWord(1000, 1000, 15), "");
+  const series = { motion: "0".repeat(MOTION_CAP) };
+  appendMotion(series, 1000, 1000, 5);
+  assert.equal(series.motionPartial, true);
+  assert.equal(series.motion.length, MOTION_CAP);
+});
+
+test("long sensor attachments retain the existing interoperable digest", async () => {
+  const { createHash } = await import("node:crypto");
+  const { sha256Hex } = await import("../utils/sha256_hex.js");
+  for (const n of [16383, 16384, 16439, 16440, 16448, 239999]) {
+    const data = "T".repeat(n);
+    assert.equal(sha256Hex(data), createHash("sha256").update(data).digest("hex"));
+  }
+});

@@ -465,3 +465,36 @@ test("long workout: bounded track preserves endpoints, real breaks and measured 
   assert.equal(points.filter(p => p === null).length, 1);
   points.forEach((p, i) => { if (p && points[i-1]) assert.ok(p[0] - points[i-1][0] <= 15000); });
 });
+
+test("152 sleep HR survives two hidden intervals without GPS, rejects invalid and post-finish readings", async t => {
+  const { item, time } = setup(t, {}, [180000]);
+  const { backgroundGps, replayPulse, clearGps } = await import("../utils/training_gps.js");
+  let notify;
+  let bpm;
+  const stop = backgroundGps({
+    readSchedule, trainingExecution, getSettings: () => ({screen: {status: 2}}),
+    HeartRate: class {
+      getCurrent() { return bpm; }
+      onCurrentChange(cb) { notify = cb; }
+      offCurrentChange() { notify = null; }
+    },
+  });
+  const result = [];
+  for (const minute of [0, 1]) {
+    for (let s = 1; s <= 60; s++) {
+      bpm = s === 5 ? 0 : 120 + s;
+      time.now = start + minute * 60000 + s * 1000;
+      notify();
+    }
+    replayPulse(item, start + minute * 60000, time.now, (ms, value) => result.push([ms, value]));
+  }
+  assert.equal(result.length, 118);
+  assert.deepEqual(result.at(-1), [120000, 180]);
+  time.now = start + 181000;
+  notify();
+  replayPulse(item, start + 120000, time.now, () => assert.fail());
+  clearGps(item.executionId);
+  replayPulse(item, start, time.now, () => assert.fail());
+  stop();
+  assert.equal(notify, null);
+});

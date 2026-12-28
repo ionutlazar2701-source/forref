@@ -306,14 +306,14 @@ Map<String, Object?> _refused(String reason) => {
 
 const maxSportingBody = 16384;
 // Watch training_store.js bounds the UTF-8 execution and GPS file separately.
-// Optional pulseV1 adds up to 46,000 ASCII bytes within the 160k read cap.
+// Optional pulseV1 adds up to 46,000 ASCII bytes and motionV1 adds up to 132,000. Only training may use both.
 const maxTrainingResultBody = 64000 + 48000 + 1024;
 const maxVoiceBody = 160000;
 
 Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
   final chunks = <int>[];
   await for (final chunk in request) {
-    if (chunk.length > maxVoiceBody - chunks.length) return null;
+    if (chunk.length > maxVoiceBody + 132000 - chunks.length) return null;
     chunks.addAll(chunk);
   }
   if (chunks.isEmpty) return null;
@@ -322,11 +322,15 @@ Future<Map<String, Object?>?> _readBody(HttpRequest request) async {
     if (decoded is! Map) return null;
     final execution = decoded['execution'];
     final pulse = execution is Map ? execution['pulseV1'] : null;
+    final motion = execution is Map ? execution['motionV1'] : null;
+    final motionBytes =
+        motion is String && motion.length <= 132000 ? motion.length : 0;
     final pulseBytes =
         pulse is String && pulse.length <= 46000 ? pulse.length : 0;
     final limit = switch (decoded['operation']) {
       'voice.transcribe' => maxVoiceBody,
-      'training.result.push' => maxTrainingResultBody + pulseBytes,
+      'training.result.push' =>
+        maxTrainingResultBody + pulseBytes + motionBytes,
       _ => maxSportingBody,
     };
     if (chunks.length > limit) return null;

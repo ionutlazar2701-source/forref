@@ -1,3 +1,5 @@
+import { appendMotion, deviceLabel } from "../../../utils/physical_series";
+import { metrics } from "../../../utils/chrome";
 import { recordPulse } from "../../../utils/training_pulse";
 import { cancelTrainingPress } from "../../../utils/training_press";
 import { screenMark } from "../../../utils/screen_trace";
@@ -22,7 +24,7 @@ import { createTrainingSensors } from "../../../utils/training_sensors";
 import { flushTrainingPulse, trainingPulseSeries, discardUnfinishedTraining, unfinishedSnapshot, liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
 import { trainingControls, trainingDots, trainingLive, trainingStatus } from "../../../utils/training_surface";
 
-import { clearGps, replayGps } from "../../../utils/training_gps";
+import { clearGps, replayGps, replayPulse } from "../../../utils/training_gps";
 
 function readId(params) {
   try { return (typeof params === "string" ? JSON.parse(params) : params)?.executionId; }
@@ -181,6 +183,10 @@ Page({
     if (this._body.anchor && this._body.anchor.elapsedMs >= point.elapsedMs) return;
     makeTrackRoom(this._body, this._points);
     const observed = observePosition(this._body, point, true);
+    const added = observed.body.distanceMeters - this._body.distanceMeters;
+    if (added > 0 && this._body.anchor) {
+      appendMotion(this._series, point.elapsedMs, point.elapsedMs - this._body.anchor.elapsedMs, added);
+    }
     this._body = observed.body;
     if (observed.broke && this._points.length && this._points[this._points.length - 1] != null) this._points.push(null);
     if (observed.point) this._points.push(observed.point);
@@ -221,6 +227,9 @@ Page({
       this._lastRead = session.startedAtUtc + (this._body.anchor?.elapsedMs ?? -1);
       screenMark("train-live.restored");
       this._series = trainingPulseSeries(session);
+      if (this._series && !this._series.device) {
+        try { this._series.device = deviceLabel(metrics()); } catch { /* Optional model. */ }
+      }
       this._sensors.start(bpm => {
         if (this._left || this._view?.status !== "running") return;
         const now = liveUtc();
@@ -264,6 +273,11 @@ Page({
     this._waiting = false;
     if (!view.paused && now - this._lastRead >= 1800) {
       // Consume actual fixes before auto-finish, once, in elapsed-time order.
+      if (this._series) {
+        const series = this._series;
+        replayPulse(session, session.startedAtUtc + series.last, view.finished ? view.finishedAtUtc : now,
+          (ms, bpm) => recordPulse(series, ms, bpm));
+      }
       replayGps(session, this._lastRead, view.finished ? view.finishedAtUtc : now,
         point => this.position(point));
     }

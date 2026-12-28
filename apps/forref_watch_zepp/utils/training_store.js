@@ -285,7 +285,8 @@ export function flushTrainingPulse(execution, series) {
   if (!series) return false;
   if (!series.dirty) return true;
   const { executionId, startedAtUtc } = execution;
-  const raw = JSON.stringify({ executionId, startedAtUtc, data: series.data, partial: series.partial });
+  const raw = JSON.stringify({ executionId, startedAtUtc, data: series.data, partial: series.partial,
+    motion: series.motion, motionPartial: series.motionPartial, device: series.device });
   if (!writeExchangeFile(fs, pulsePath(executionId), raw, PULSE_FILE_LIMIT)) return false;
   series.dirty = false;
   return true;
@@ -316,7 +317,9 @@ export function prepareTrainingResult(execution) {
     const series = decodePulse(pulse, execution);
     if (!series) return null;
     hashes.push(digest(pulse));
-    return { payload: { ...payload, pulseV1: series.data, pulsePartial: series.partial }, hashes };
+    const detail = series.motion || series.device || series.motionPartial ?
+      { motionV1: series.motion, motionPartial: series.motionPartial, deviceV1: series.device || "" } : {};
+    return { payload: { ...payload, pulseV1: series.data, pulsePartial: series.partial, ...detail }, hashes };
   } catch { return null; }
 }
 

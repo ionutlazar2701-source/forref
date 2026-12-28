@@ -79,6 +79,7 @@ class _PerformanceOverview extends StatelessWidget {
         title: Text('FORREF',
             style: colors.text(22, bold: true).copyWith(letterSpacing: 0.6)),
         actions: [
+          EvolutionButton(settings.season),
           ListenableBuilder(
             listenable: scope.sync,
             builder: (context, _) {

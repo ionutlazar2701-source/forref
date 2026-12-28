@@ -253,7 +253,19 @@ class TrainingSessionPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = _l(context);
     return Scaffold(
-        appBar: AppBar(title: Text(l.trainDetails)),
+        appBar: AppBar(title: Text(l.trainDetails), actions: [
+          IconButton(
+              tooltip: l.matchPhysical,
+              icon: const Icon(Icons.monitor_heart_outlined),
+              onPressed: () {
+                final record = _read(() => _library(context).byId[executionId]);
+                if (record != null) {
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) =>
+                          PhysicalSession(Session.training(record))));
+                }
+              })
+        ]),
         body: _refreshing(context, () {
           final record = _read(() => _library(context).byId[executionId]);
           if (record == null) return _body([_info(l.trainingUncertain)]);
@@ -911,7 +923,7 @@ class _PulsePainter extends CustomPainter {
       final current = Offset(size.width * sample.elapsedMs / wall,
           size.height * (230 - sample.bpm) / 200);
       if (last != null &&
-          sample.elapsedMs - previous <= 15000 &&
+          sample.elapsedMs - previous <= 5000 &&
           !breaks.any((p) => p >= previous && p <= sample.elapsedMs)) {
         canvas.drawLine(last, current, pen);
       }

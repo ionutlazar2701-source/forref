@@ -164,6 +164,7 @@ class MatchEvidence {
     required this.completed,
     required this.conflicted,
     this.fromWatch = false,
+    this.report,
     this.playingMs,
     this.activity,
     this.homeName,
@@ -178,6 +179,7 @@ class MatchEvidence {
   final bool official;
   final bool fromWatch;
   final int? playingMs;
+  final WatchMatchReport? report;
   final WatchMeasures? activity;
   final bool completed;
   final bool conflicted;

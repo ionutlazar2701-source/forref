@@ -465,7 +465,7 @@ export function createMatchTelemetry(options) {
       return view();
     }
     const step = advanceDistance(anchor, recentSpeeds, point);
-    if (step.added > 0) activity?.movement(step.added, elapsed - anchor.elapsedMs);
+    if (step.added > 0) activity?.movement(step.added, elapsed - anchor.elapsedMs, elapsed, body);
     anchor = step.anchor;
     recentSpeeds = step.recentSpeeds;
     if (step.added > 0 && openHalf === "first") {
@@ -489,8 +489,9 @@ export function createMatchTelemetry(options) {
       hrMark = body.elapsedMs;
     }
     hr = reduceHr(hr, body);
-    if (activity && openHalf && body.type === "sample" && hr.live && admitSample(body)) {
-      activity.heart(hr.bpm);
+    if (activity && body.type === "sample" && hr.live && admitSample(body)) {
+      if (openHalf) activity.heart(hr.bpm, body.elapsedMs);
+      else if (phase === "HALF_TIME" && activity.intervalHeart) activity.intervalHeart(hr.bpm, body.elapsedMs);
     }
     return view();
   }

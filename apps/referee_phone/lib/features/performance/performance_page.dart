@@ -1,3 +1,4 @@
+import '../../physical/pages.dart';
 import '../../precision.dart';
 import '../../account/mobile_format.dart';
 import 'dart:convert';
@@ -91,6 +92,7 @@ class _PerformancePageState extends State<PerformancePage> {
     final l = _local(context);
     return Scaffold(
       appBar: AppBar(title: Text(l.perfTitle), actions: [
+        EvolutionButton(_selection.season),
         IconButton(
             onPressed: _retry,
             icon: const Icon(Icons.refresh),

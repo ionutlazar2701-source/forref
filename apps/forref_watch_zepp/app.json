@@ -5,8 +5,8 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 150,
-      "name": "1.0.150"
+      "code": 152,
+      "name": "1.0.152"
     },
     "icon": "icon.png",
     "vender": "zepp",

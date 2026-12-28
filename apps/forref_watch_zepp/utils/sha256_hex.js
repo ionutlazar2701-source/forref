@@ -45,6 +45,15 @@ export function utf8Bytes(text) {
 }
 
 export function sha256Hex(text) {
+  // Long ASCII sensor attachments do not need two boxed arrays of bytes.
+  // Keep the existing UTF-8 conversion for all non-ASCII input.
+  if (text.length >= 16384 && text.length <= 300000 && !/[^\x00-\x7f]/.test(text)) {
+    const bytes = new Uint8Array(Math.ceil((text.length + 9) / 64) * 64);
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    bytes[text.length] = 128;
+    for (let i = 0; i < 4; i++) bytes[bytes.length - 1 - i] = (text.length * 8) >>> (8 * i);
+    return digestPadded(bytes);
+  }
   return sha256Of(utf8Bytes(text));
 }
 
@@ -64,6 +73,10 @@ export function sha256Of(input) {
     bytes.push((low >>> shift) & 0xff);
   }
 
+  return digestPadded(bytes);
+}
+
+function digestPadded(bytes) {
   let h0 = 0x6a09e667;
   let h1 = 0xbb67ae85;
   let h2 = 0x3c6ef372;

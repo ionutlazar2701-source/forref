@@ -158,7 +158,7 @@ class TrainingTrack {
       // bounds the combined position rounding error at 5 decimal places.
       if (previous != null &&
           (time - previous.time > 15000 ||
-              _meters(previous, fix) >
+              trainingFixMeters(previous, fix) >
                   12 * (time - previous.time) / 1000 + 1.6 ||
               pauses.any((pause) {
                 final began = pause['atUtc'] as int;
@@ -204,7 +204,7 @@ class TrainingTrack {
         final first = segment[i - 1];
         final last = segment[i];
         if (last.time > to) break;
-        distance += _meters(first, last);
+        distance += trainingFixMeters(first, last);
         elapsed += last.time - first.time;
       }
     }
@@ -218,7 +218,7 @@ class TrainingTrack {
   }
 }
 
-double _meters(TrainingFix a, TrainingFix b) {
+double trainingFixMeters(TrainingFix a, TrainingFix b) {
   const rad = math.pi / 180;
   final lat = math.sin((b.latitude - a.latitude) * rad / 2);
   final lon = math.sin((b.longitude - a.longitude) * rad / 2);

@@ -1,3 +1,5 @@
+import '../../physical/pages.dart';
+import '../../physical/session.dart';
 import '../account/account_page.dart' show TransferMonitor;
 import 'package:printing/printing.dart';
 import '../../precision.dart';
@@ -184,7 +186,23 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
               if (review.isRecorded) ...[
                 Builder(builder: (_) => _list(_events(review, l10n))),
                 Builder(builder: (_) => _list(_statistics(review, l10n))),
-                Builder(builder: (_) => _list(_physical(review, l10n))),
+                Builder(
+                    builder: (_) => _list([
+                          OutlinedButton.icon(
+                              icon: const Icon(Icons.monitor_heart_outlined),
+                              label: Text(l10n.matchPhysical),
+                              onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) => PhysicalSession(Session.match(
+                                          review.match.matchId,
+                                          '${homeLabel(review.match, l10n)} – ${awayLabel(review.match, l10n)}',
+                                          review.watch,
+                                          date: DateTime.tryParse(
+                                              review.match.date),
+                                          role: review.preparation?.role?.name,
+                                          level: review.match.competition))))),
+                          ..._physical(review, l10n)
+                        ])),
               ],
               _list([
                 MatchTrainingWarmup(

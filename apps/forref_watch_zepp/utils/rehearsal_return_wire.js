@@ -33,6 +33,7 @@ export function rehearsalReturnReply(params, answer) {
   if (!exact(answer, ["ok", "disposition", ...ids, ...seal, "next", ...(attachment ? ["activityHash"] : [])]) ||
       (attachment && answer.activityHash !== params.activityHash) ||
       answer.ok !== true || ![...ids, ...seal].every((key) => answer[key] === params[key])) return null;
+  if (attachment && params.activity.startsWith("P2|") && answer.disposition === "staged" && answer.next === 0) return answer;
   if (answer.disposition === "received" && answer.next === params.count) return answer;
   if (answer.disposition === "staged" && params.steps.length &&
       answer.next === params.offset + params.steps.length && answer.next < params.count) return answer;

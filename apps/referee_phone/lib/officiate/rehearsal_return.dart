@@ -54,6 +54,7 @@ final class RehearsalReturn {
   final ActiveWatchAssociation pairing;
   final _clock = Stopwatch()..start();
   _Upload? _stage;
+  final _physical = PhysicalUpload();
   int _admitted = 0;
 
   String get _file => '${root.path}/forref_rehearsal_replica_v1.sqlite';
@@ -163,11 +164,17 @@ final class RehearsalReturn {
           if (hasActivity) {
             final report = WatchMatchReport.fromVerifiedSteps(
                 issuance.document, storedSteps);
-            if (WatchActivity.parse(activity as String, report.periods) ==
-                null) {
+            String? assembled;
+            try {
+              assembled = _physical.accept((peer, seal), activity as String);
+            } on FormatException {
               return _refused('activity');
             }
-            if (_storeActivity(seal, activity)) onReceived();
+            if (assembled == null) return reply('staged', 0);
+            if (WatchActivity.parse(assembled, report.periods) == null) {
+              return _refused('activity');
+            }
+            if (_storeActivity(seal, assembled)) onReceived();
           }
           return reply('received', count);
         }
@@ -248,7 +255,7 @@ final class RehearsalReturn {
       return null;
     }
     final rows = db.select('''
-      SELECT head, digest, CASE WHEN length(payload) <= 13000 THEN payload END AS payload
+      SELECT head, digest, CASE WHEN length(payload) <= 240000 THEN payload END AS payload
       FROM watch_activity WHERE match_id = ?
     ''', [seal.matchId]);
     if (rows.isEmpty) return null;
@@ -618,3 +625,45 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
 
 Map<String, Object?> _refused(String reason) =>
     {'ok': false, 'disposition': 'refused', 'reason': reason};
+
+/// Bounded, ephemeral staging. A retry restarts at zero. No intermediate
+/// response authorizes deletion. Existing immutable storage checks the replay.
+class PhysicalUpload {
+  Object? _identity;
+  final _parts = <String>[];
+  String? accept(Object identity, String packet) {
+    if (!packet.startsWith('P2|')) return packet;
+    final pieces = packet.split('|');
+    if (pieces.length != 5 || !_hash.hasMatch(pieces[1])) {
+      throw const FormatException();
+    }
+    final index = int.tryParse(pieces[2]), count = int.tryParse(pieces[3]);
+    final chunk = pieces.last;
+    if (count == null ||
+        count < 2 ||
+        count > 24 ||
+        index == null ||
+        index < 0 ||
+        index >= count ||
+        chunk.isEmpty ||
+        chunk.length > 10000 ||
+        index < count - 1 && chunk.length != 10000) {
+      throw const FormatException();
+    }
+    final key = (identity, pieces[1], count);
+    if (index == 0) {
+      _identity = key;
+      _parts.clear();
+    }
+    if (key != _identity || index != _parts.length) {
+      throw const FormatException();
+    }
+    _parts.add(chunk);
+    if (index < count - 1) return null;
+    final result = _parts.join();
+    _parts.clear();
+    _identity = null;
+    if (core.sha256Hex(result) != pieces[1]) throw const FormatException();
+    return result;
+  }
+}

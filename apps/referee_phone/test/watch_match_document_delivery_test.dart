@@ -1,3 +1,4 @@
+import 'package:referee_phone/physical/session.dart' as physical;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -352,9 +353,70 @@ void main() {
     expect((await post({...data, 'activity': '[]'}))['reason'], 'activity');
     expect((await post(attachment('[[1,0,1,999,100,100,0,0,0]]')))['reason'], 'activity');
     expect(sync.watchReport(entry)!.activity, isNull);
-    expect((await post(data))['activityHash'], sha256Hex(raw));
-    expect((await post(data))['disposition'], 'received');
-    expect((await post(attachment(raw.replaceFirst('8000', '7000'))))['disposition'],
+    if (minutes == 45) {
+      // Stress the complete path, including the two stops, breaks and ET.
+      String word(int sec) => (sec * 1000).toRadixString(36).padLeft(6, '0');
+      final pressure = List.generate(171 * 60, (i) => '${word(i)}3c').join();
+      final motion = StringBuffer();
+      for (final (start, end) in [
+        (0, 45),
+        (60, 105),
+        (106, 108),
+        (109, 123),
+        (125, 126),
+        (127, 171)
+      ]) {
+        for (var sec = start * 60 + 1; sec <= end * 60; sec++) {
+          motion.write('${word(sec)}0rs0dw');
+        }
+      }
+      final all = jsonEncode({
+        'rows': jsonDecode(raw),
+        'detail': {
+          'origin': 0,
+          'hr': pressure,
+          'motion': motion.toString(),
+          'hrPartial': false,
+          'motionPartial': false,
+          'model': 'Amazfit Bip 6'
+        }
+      });
+      final digest = sha256Hex(all);
+      final count = (all.length / 10000).ceil();
+      expect(count, 20);
+      final packets = List.generate(
+          count,
+          (i) => attachment(
+              'P2|$digest|$i|$count|${all.substring(i * 10000, i == count - 1 ? all.length : (i + 1) * 10000)}'));
+      expect((await post(packets.last))['reason'], 'activity');
+      expect((await post(packets.first))['disposition'], 'staged');
+      expect((await post(packets[2]))['reason'], 'activity');
+      for (var attempt = 0; attempt < 2; attempt++) {
+        for (final packet in packets.take(count - 1)) {
+          expect((await post(packet))['disposition'], 'staged');
+        }
+        if (attempt == 0) expect(sync.watchReport(entry)!.activity, isNull);
+        expect((await post(packets.last))['disposition'], 'received');
+      }
+      final session = physical.Session.match(
+          match.matchId, 'Cup', sync.watchReport(entry)!);
+      expect(session.beats, hasLength(171 * 60));
+      expect(session.motion, hasLength(151 * 60));
+      expect(session.motion.last.cm, 500);
+      expect(
+          session.splits.where((p) => p.label.startsWith('H1')), hasLength(3));
+      expect(session.splits.where((p) => p.label.endsWith('AT')), isNotEmpty);
+      expect(session.phases.where((p) => p.kind == 'play'), hasLength(4));
+      expect(session.span, 171 * minute);
+      expect(session.active, report.playingMs);
+      expect(session.stops, hasLength(2));
+    } else {
+      expect((await post(data))['activityHash'], sha256Hex(raw));
+      expect((await post(data))['disposition'], 'received');
+    }
+    expect(
+        (await post(
+            attachment(raw.replaceFirst('8000', '7000'))))['disposition'],
         isNot('received'));
     expect(sync.watchReport(entry, physical: false)!.activity, isNull);
     final metrics = sync.watchReport(entry)!.activity!;
@@ -412,22 +474,37 @@ void main() {
     expect((await post(packet(matchId: match.matchId)))['disposition'], 'prepared');
     expect(matchUpdates, 2);
 
+    const seconds = 10800;
     final plan = {
       'schema': trainingPlanSchema,
       'planId': const Uuid().v4(),
       'revision': 1,
-      'name': 'Warm-up',
+      'name': 'Long session',
       'blocks': [
-        {'id': const Uuid().v4(), 'role': 'work', 'name': 'Jog', 'durationMs': 60000},
+        {'id': const Uuid().v4(), 'role': 'work', 'name': 'Run', 'durationMs': seconds * 1000},
       ],
     };
     const start = 1700000000000;
     final executionId = const Uuid().v4();
     final execution = endTraining(startTraining(plan, executionId, start)!,
-        start + 60000, 'completed')!;
+        start + seconds * 1000, 'completed')!;
+    final motion = List.generate(seconds, (i) =>
+        '${((i + 1) * 1000).toRadixString(36).padLeft(6, "0")}0rs0dw').join();
+    final pulse = (201000 + 110).toRadixString(36).padLeft(4, '0') * seconds;
+    execution.addAll({
+      'motionV1': motion,
+      'deviceV1': 'Amazfit Bip 6',
+      'motionPartial': false,
+      'pulseV1': pulse,
+      'pulsePartial': false
+    });
     final request = {...packet(), 'operation': 'training.result.push', 'execution': execution};
     final reply = await post(request);
     expect(reply['requestId'], request['requestId']);
+    expect((await post(request))['disposition'], 'duplicate');
+    final stored = sync.trainingStore!.readExecutions().single;
+    expect(stored['motionV1'], motion);
+    expect(stored['pulseV1'], pulse);
     expect(sync.currentTrainingReceipt?.executionId, executionId);
     expect(await sync.unpairVisualWatch(association), isTrue);
     expect(sync.currentTrainingReceipt, isNull);

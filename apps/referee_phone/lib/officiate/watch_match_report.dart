@@ -1,3 +1,4 @@
+import '../physical/series.dart';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -206,16 +207,53 @@ class WatchEvent {
 /// Minute buckets contain admitted observations only. An absent sample is
 /// never converted to zero. Coordinates are neither transmitted nor stored.
 class WatchActivity {
-  WatchActivity._(this.minutes);
+  WatchActivity._(this.minutes, this.detail);
+  final Map<String, dynamic>? detail;
   final List<List<int>> minutes;
   late final total = WatchMeasures(minutes);
   WatchMeasures period(int n) =>
       WatchMeasures(minutes.where((row) => row[0] == n));
 
   static WatchActivity? parse(String raw, List<WatchPeriod> periods) {
-    if (raw.length > 13000) return null;
+    if (raw.length > 240000) return null;
     try {
-      final data = jsonDecode(raw);
+      final envelope = jsonDecode(raw);
+      Map<String, dynamic>? detail;
+      if (envelope is Map) {
+        final d = envelope['detail'];
+        if (d is! Map<String, dynamic> ||
+            d['origin'] is! int ||
+            !validDevice(d['model']) ||
+            d['hrPartial'] is! bool ||
+            d['motionPartial'] is! bool ||
+            d['hr'] is! String ||
+            d['motion'] is! String) {
+          return null;
+        }
+        final low = d['minUsed'], high = d['maxUsed'];
+        if ((low != null || high != null) &&
+            (low is! int ||
+                high is! int ||
+                low < 0 ||
+                low > high ||
+                high > 255)) {
+          return null;
+        }
+        var last = 0;
+        for (final beat in observedPulse(d['hr'] as String)) {
+          if (beat.ms < last) return null;
+          last = beat.ms;
+        }
+        last = 0;
+        for (final e in movementEdges(d['motion'] as String)) {
+          if (e.from < last) return null;
+          last = e.to;
+        }
+        detail = d;
+      } else if (raw.length > 13000) {
+        return null;
+      }
+      final data = envelope is Map ? envelope['rows'] : envelope;
       if (data is! List || data.isEmpty || data.length > 240) return null;
       final rows = <List<int>>[];
       var last = -1;
@@ -250,7 +288,7 @@ class WatchActivity {
         last = p * 120 + m;
         rows.add(List<int>.unmodifiable(row));
       }
-      return WatchActivity._(List.unmodifiable(rows));
+      return WatchActivity._(List.unmodifiable(rows), detail);
     } on FormatException {
       return null;
     }

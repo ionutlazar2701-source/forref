@@ -1,7 +1,7 @@
 name: referee_phone
 description: Flutter phone shell. UI features are empty placeholders. See docs/.
 publish_to: none
-version: 1.0.151+151
+version: 1.0.152+152
 
 environment:
   sdk: ^3.6.0

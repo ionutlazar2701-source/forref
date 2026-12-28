@@ -113,6 +113,7 @@ class PerformanceSource {
           competition: competition == '' ? null : competition,
           official: official,
           fromWatch: watch != null,
+          report: watch,
           playingMs: watch?.playingMs,
           activity: watch?.activity?.total,
           completed: completed,

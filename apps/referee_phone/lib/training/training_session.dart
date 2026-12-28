@@ -1,3 +1,4 @@
+import '../physical/series.dart';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -689,7 +690,25 @@ bool validRecordedTraining(Map<String, Object?> execution) {
       (reason != 'completed' && reason != 'ended-early')) {
     return false;
   }
-  if (execution.containsKey('pulseV1') || execution.containsKey('pulsePartial')) {
+  if (['motionV1', 'motionPartial', 'deviceV1'].any(execution.containsKey)) {
+    final words = execution['motionV1'];
+    if (words is! String ||
+        execution['motionPartial'] is! bool ||
+        !validDevice(execution['deviceV1'])) {
+      return false;
+    }
+    try {
+      var cursor = 0;
+      for (final edge in movementEdges(words)) {
+        if (edge.from < cursor || edge.to > at - start) return false;
+        cursor = edge.to;
+      }
+    } on FormatException {
+      return false;
+    }
+  }
+  if (execution.containsKey('pulseV1') ||
+      execution.containsKey('pulsePartial')) {
     final data = execution['pulseV1'];
     if (data is! String || execution['pulsePartial'] is! bool) return false;
     try {

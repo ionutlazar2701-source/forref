@@ -1504,6 +1504,8 @@ test("150 train live consumes the service track through two sleeps and automatic
   const outcome = store.prepareTrainingResult(store.trainingExecution(item.executionId));
   assert.ok(outcome);
   const {track, metrics} = outcome.payload;
+  assert.equal(outcome.payload.motionV1.length, 59 * 12);
+  assert.equal(outcome.payload.motionPartial, false);
   assert.equal(track.length,60);
   assert.equal(track[0][0],0);
   assert.equal(track.at(-1)[0],118000);

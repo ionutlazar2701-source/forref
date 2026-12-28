@@ -86,7 +86,18 @@ async function confirmActivity(fs, expected, send, transfer) {
     return true;
   }
   const { activity, activityHash } = saved;
-  const answer = await send(0, [], { activity, activityHash });
+  let answer;
+  if (activity.length <= 13000) answer = await send(0, [], { activity, activityHash });
+  else {
+    // All parts remain bound to the committed journal and verified association.
+    // Only the final durable readback is a receipt.
+    const count = Math.ceil(activity.length / 10000);
+    for (let i = 0; i < count; i++) {
+      const part = "P2|" + activityHash + "|" + i + "|" + count + "|" + activity.slice(i * 10000, (i + 1) * 10000);
+      answer = await send(0, [], { activity: part, activityHash: sha256Hex(part) });
+      if (!answer || (i + 1 < count && answer.disposition !== "staged")) return false;
+    }
+  }
   const verified = answer?.disposition === "received" && readActivity(fs, expected)?.activityHash === activityHash;
   if (transfer && verified) transfer.activity = "received";
   return verified;
