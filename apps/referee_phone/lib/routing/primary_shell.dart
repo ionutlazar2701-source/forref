@@ -74,8 +74,10 @@ class _PrimaryShellState extends State<PrimaryShell> {
               const SizedBox.shrink(),
         ],
       ),
-      bottomNavigationBar: _selected == PrimaryDestination.home
+      bottomNavigationBar: _selected == PrimaryDestination.home ||
+              _selected == PrimaryDestination.train
           ? HomeNavigation(
+              selected: _selected.index,
               select: (index) => _select(PrimaryDestination.values[index]))
           : _selected == PrimaryDestination.performance &&
                   PerformancePage.refinedOverview

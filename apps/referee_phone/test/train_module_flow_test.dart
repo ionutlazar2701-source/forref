@@ -97,36 +97,78 @@ void main() {
     await tester.pumpWidget(application(const TrainingPage()));
     await tester.tap(find.text('New Training'));
     await tester.pumpAndSettle();
-    expect(find.text('Training Builder'), findsOneWidget);
+
+    expect(find.text('TRAINING BUILDER'), findsNWidgets(2));
     await tester.enterText(
-        find.widgetWithText(TextFormField, 'Plan name'), 'Offline intervals');
+        find.byKey(const Key('train-name')), 'Offline intervals');
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Category'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Intervals').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Add block'));
-    await tester.tap(find.text('Add block'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('00:30'));
-    await tester.tap(find.text('00:30'));
-    final submitBlock = find.widgetWithText(FilledButton, 'Add block');
-    await tester.scrollUntilVisible(submitBlock, 120,
-        scrollable: find
-            .byWidgetPredicate(
-                (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
-            .first);
-    await tester.tap(submitBlock);
+    await tester.tap(find.text('Add stage'));
     await tester.pumpAndSettle();
-    expect(find.text('Planned 00:30'), findsOneWidget);
-    await tester.ensureVisible(find.text('Save Draft'));
+    await tester.enterText(find.byType(TextFormField), '0');
+    await tester.pumpAndSettle();
+    expect(find.text('Duration must be positive.'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '30');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply stage'));
+    await tester.pumpAndSettle();
+    expect(find.text('00:30'), findsWidgets);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save Draft'));
     await tester.pumpAndSettle();
     expect(store.readDrafts().single['name'], 'Offline intervals');
-    await tester.tap(find.text('Save Session'));
+    await tester.tap(find.text('Save training'));
     await tester.pumpAndSettle();
-    expect(find.text('Training Plan Details'), findsOneWidget);
+    expect(find.text('TRAINING PLAN'), findsOneWidget);
     expect(store.readDrafts(), isEmpty);
     expect(store.readCatalog().single.name, 'Offline intervals');
+    expect(store.readExecutions(), isEmpty);
+  });
+
+  testWidgets(
+      'a template keeps its actual intervals, category and activity names on edit',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(application(const TrainingTemplatesPage()));
+    await tester.tap(find.text('Use').first);
+    await tester.pumpAndSettle();
+    expect(find.text('36:00'), findsOneWidget);
+    await tester.tap(find.text('Intervals'));
+    await tester.pumpAndSettle();
+    expect(find.text('EDIT INTERVALS'), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    expect(fields, findsNWidgets(3));
+    await tester.enterText(fields.first, '1');
+    await tester.pumpAndSettle();
+    expect(find.text('Choose between 2 and 30 repetitions.'), findsOneWidget);
+    expect(find.text('Apply stage'), findsNothing);
+    await tester.enterText(fields.first, '4');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply stage'));
+    await tester.pumpAndSettle();
+    expect(find.text('28:00'), findsOneWidget);
+    await tester.tap(find.text('Save training'));
+    await tester.pumpAndSettle();
+    expect(find.text('TRAINING PLAN'), findsOneWidget);
+    final saved = TrainingStore(root).readCatalog().single;
+    expect(saved.category, TrainingCategory.intervals);
+    final group = (saved.plan['blocks'] as List)[1] as Map;
+    expect(group['repetitions'], 4);
+    final children = (group['blocks'] as List).cast<Map>();
+    expect(children.map((b) => b['durationMs']), [180000, 60000]);
+    expect(children.map((b) => b['role']), ['work', 'recovery']);
+    final labels =
+        AppLocalizations.of(tester.element(find.byType(TrainingPlanPage)));
+    expect(children.map((b) => b['name']), [labels.trainRun, labels.trainWalk]);
     expect(store.readExecutions(), isEmpty);
   });
 
@@ -159,6 +201,8 @@ void main() {
     }
     await tester.pumpWidget(application(const TrainingHistoryPage()));
     expect(find.text('Recorded intervals'), findsNWidgets(2));
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byType(Checkbox).last);
@@ -166,6 +210,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Compare Sessions (2/2)'));
     await tester.tap(find.text('Compare Sessions (2/2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Session A'), findsNWidgets(3));
+    expect(find.text('Session B'), findsNWidgets(3));
+    await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
     expect(find.text('Reference Session'), findsWidgets);
     expect(find.text('Comparison Session'), findsWidgets);

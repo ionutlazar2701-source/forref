@@ -17,11 +17,54 @@ class _TrainingHistoryPageState extends State<TrainingHistoryPage> {
   String? _day;
   final _selection = <String>[];
 
+  bool _advanced = false;
+  List<TrainingRecording>? _previous;
   @override
   Widget build(BuildContext context) {
+    if (_advanced) return _filters(context);
+    return _refreshing(context, () => _list(),
+        waiting: () => _list(waiting: true));
+  }
+
+  Widget _list({bool waiting = false}) {
+    final all = waiting ? _previous : _read(() => _library(context).recordings);
+    if (!waiting && all != null) _previous = all;
+    final groups = <String, List<v.Item>>{};
+    for (final r in all ?? const <TrainingRecording>[]) {
+      if (widget.planId != null && r.planId != widget.planId) continue;
+      final month =
+          DateFormat('MMMM yyyy', _l(context).localeName).format(r.date);
+      (groups[month] ??= []).add((
+        name: r.name,
+        note:
+            '${_shortDate(context, r.date)} · ${_clockFor(r) ?? "—"} · ${_distance(context, r.recordedDistanceMeters)}',
+        open: () => _open<void>(context, TrainingSessionPage(r.id))
+      ));
+    }
+    return v.history(context,
+        groups: [
+          for (final e in groups.entries) (month: e.key, items: e.value)
+        ],
+        state: waiting
+            ? v.Load.waiting
+            : all == null
+                ? v.Load.failed
+                : v.Load.ready,
+        importing: waiting && groups.isNotEmpty,
+        more: () => setState(() => _advanced = true),
+        retry: () =>
+            setState(() => AppScope.of(context).trainingStore?.invalidate()),
+        compare: () => _open<void>(
+            context, TrainingComparisonPage(planId: widget.planId)));
+  }
+
+  Widget _filters(BuildContext context) {
     final l = _l(context);
     return Scaffold(
-        appBar: AppBar(title: Text(l.trainingHistory)),
+        appBar: AppBar(
+            leading:
+                BackButton(onPressed: () => setState(() => _advanced = false)),
+            title: Text(l.trainingHistory)),
         body: _refreshing(context, () {
           final all = _read(() => _library(context).recordings);
           final plans = _read(() => _library(context).plans);
@@ -245,10 +288,106 @@ class _RecordingTile extends StatelessWidget {
   }
 }
 
+String _distance(BuildContext context, num? meters) {
+  final unit = formatMobileDistance(context, 0).split(' ').last;
+  if (meters == null) return '— $unit';
+  final raw = formatMobileDistance(context, meters, digits: 1);
+  return meters != 0 && raw == formatMobileDistance(context, 0, digits: 1)
+      ? formatMobileDistance(context, meters)
+      : raw;
+}
+
+String? _clockFor(TrainingRecording r) =>
+    r.blocks.any((b) => b.activeMs != null)
+        ? formatTrainingClock(r.recorded)
+        : null;
+v.Reading _values(BuildContext c, TrainingRecording r) {
+  final hr = r.measures.heartRateAverage;
+  final meters = r.recordedDistanceMeters;
+  return (
+    distance: meters == null ? null : _distance(c, meters).split(' ').first,
+    heart: hr == null ? null : formatMobileHeartRate(c, hr).split(' ').first
+  );
+}
+
 class TrainingSessionPage extends StatelessWidget {
   const TrainingSessionPage(this.executionId, {super.key});
   final String executionId;
 
+  @override
+  Widget build(BuildContext context) {
+    void sync() => Navigator.of(context).pushNamed(AppRouter.devicesSyncPath);
+    void details() => _open<void>(context, _SessionDetails(executionId));
+    void compare() =>
+        _open<void>(context, TrainingComparisonPage(referenceId: executionId));
+    return _refreshing(context, () {
+      final r = _read(() => _library(context).byId[executionId]);
+      if (r == null) {
+        return v.session(context,
+            more: sync, sync: sync, compare: compare, details: details);
+      }
+      final plan = _read(() => _library(context).plans[r.planId]);
+      final current = plan != null &&
+          !plan.archived &&
+          trainingHash(plan.plan) == r.execution['planHash'];
+      final l = _l(context);
+      return v.session(context,
+          more: () => _options(context, [
+                (
+                  title: l.matchPhysical,
+                  go: () =>
+                      _open<void>(context, PhysicalSession(Session.training(r)))
+                ),
+                (title: l.trainDetails, go: details)
+              ]),
+          sync: sync,
+          details: details,
+          compare: compare,
+          original: current
+              ? () => _open<void>(context, TrainingPlanPage(r.planId))
+              : r.blocks.isEmpty
+                  ? null
+                  : () => _open<void>(
+                      context,
+                      v.Screen(heading: l.fmOriginal, children: [
+                        v.pad(v.stack(_timeline(
+                            context, r.blocks.map((b) => b.step).toList())))
+                      ])),
+          name: r.name,
+          date: _shortDate(context, r.date, year: true),
+          clock: _clockFor(r),
+          values: _values(context, r),
+          unit: _distance(context, null).split(' ').last,
+          interrupted: !r.completed,
+          partial: r.execution['pulsePartial'] == true,
+          chart: _overviewPulse(r));
+    },
+        waiting: () => v.session(context,
+            more: sync,
+            sync: sync,
+            details: details,
+            compare: compare,
+            state: v.Load.waiting));
+  }
+}
+
+Widget? _overviewPulse(TrainingRecording r) {
+  final data = r.execution['pulseV1'];
+  if (data is! String || data.isEmpty) return null;
+  final series = trainingPulseChanges(data).toList();
+  if (series.isEmpty) return null;
+  final wall =
+      math.max(1, ((r.execution['end'] as Map)['atUtc'] as int) - r.start);
+  final breaks = {
+    for (final pause in (r.execution['pauses'] as List).cast<Map>())
+      (pause['atUtc'] as int) - r.start
+  };
+  return v.pulseChart(series, wall, breaks);
+}
+
+class _SessionDetails extends StatelessWidget {
+  const _SessionDetails(this.executionId);
+  final String executionId;
   @override
   Widget build(BuildContext context) {
     final l = _l(context);
@@ -576,9 +715,10 @@ class _TrackPainter extends CustomPainter {
 
 class TrainingComparisonPage extends StatefulWidget {
   const TrainingComparisonPage(
-      {super.key, required this.referenceId, required this.comparisonId});
+      {super.key, this.referenceId = '', this.comparisonId = '', this.planId});
   final String referenceId;
   final String comparisonId;
+  final String? planId;
 
   @override
   State<TrainingComparisonPage> createState() => _TrainingComparisonPageState();
@@ -606,11 +746,113 @@ class _TrainingComparisonPageState extends State<TrainingComparisonPage> {
     });
   }
 
+  bool _advanced = false;
   @override
   Widget build(BuildContext context) {
+    if (_advanced) return _details(context);
+    return _refreshing(context, () => _view(),
+        waiting: () => _view(waiting: true));
+  }
+
+  Widget _view({bool waiting = false}) {
+    final library = waiting ? null : _read(() => _library(context));
+    final all = library == null
+        ? null
+        : _read(() => library.recordings
+            .where((r) => widget.planId == null || r.planId == widget.planId)
+            .toList());
+    final a = all == null ? null : library!.byId[_reference];
+    final b = all == null ? null : library!.byId[_comparison];
+    bool eligible(TrainingRecording x, TrainingRecording y) =>
+        x.id != y.id && x.planId == y.planId && x.hasSameStructure(y);
+    final anchor = a ?? b;
+    final status = waiting
+        ? v.PairState.waiting
+        : all == null
+            ? v.PairState.failed
+            : a != null && b != null
+                ? a.id == b.id
+                    ? v.PairState.same
+                    : eligible(a, b)
+                        ? v.PairState.ready
+                        : v.PairState.incompatible
+                : all.length < 2 ||
+                        anchor != null && !all.any((r) => eligible(anchor, r))
+                    ? v.PairState.insufficient
+                    : v.PairState.select;
+    v.Selection? choice(TrainingRecording? r) => r == null
+        ? null
+        : (
+            caption: '${r.name} · ${_shortDate(context, r.date)}',
+            values: _values(context, r)
+          );
+    String? difference;
+    bool hearts = false;
+    if (status == v.PairState.ready &&
+        a != null &&
+        b != null &&
+        a.completed &&
+        b.completed) {
+      final m1 = a.execution['metrics'], m2 = b.execution['metrics'];
+      hearts = m1 is Map &&
+          m2 is Map &&
+          m1['hrSamples'] == m2['hrSamples'] &&
+          a.measures.heartRateAverage != null &&
+          b.measures.heartRateAverage != null;
+      final first = a.fullyCoveredMovement, second = b.fullyCoveredMovement;
+      if (first != null &&
+          second != null &&
+          a.recordedDistanceMeters != null &&
+          b.recordedDistanceMeters != null) {
+        final delta = second.meters - first.meters;
+        difference = (delta > 0
+                ? '+'
+                : delta < 0
+                    ? '−'
+                    : '') +
+            _distance(context, delta.abs()).split(' ').first;
+      }
+    }
+    void pick(bool first) {
+      if (all == null) return;
+      final other = first ? b : a;
+      _select(
+          other == null
+              ? all
+              : all.where((item) => eligible(item, other)).toList(),
+          reference: first);
+    }
+
+    return v.comparison(context,
+        state: status,
+        a: choice(a),
+        b: choice(b),
+        difference: difference,
+        comparableHeart: hearts,
+        unit: _distance(context, null).split(' ').last,
+        pickA: () => pick(true),
+        pickB: () => pick(false),
+        more: () {
+          if (a != null && b != null && a.id != b.id) {
+            setState(() => _advanced = true);
+          } else if (all == null) {
+            setState(() => AppScope.of(context).trainingStore?.invalidate());
+          } else {
+            _options(context, [
+              (title: _l(context).trainReferenceSelect, go: () => pick(true)),
+              (title: _l(context).trainComparisonSelect, go: () => pick(false))
+            ]);
+          }
+        });
+  }
+
+  Widget _details(BuildContext context) {
     final l = _l(context);
     return Scaffold(
-        appBar: AppBar(title: Text(l.trainCompare)),
+        appBar: AppBar(
+            leading:
+                BackButton(onPressed: () => setState(() => _advanced = false)),
+            title: Text(l.trainCompare)),
         body: _refreshing(context, () {
           final all = _read(() => _library(context).recordings);
           if (all == null) return _body([_info(l.trainLocalError)]);

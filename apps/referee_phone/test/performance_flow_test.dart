@@ -109,6 +109,11 @@ void main() {
     await tester.tap(find.text('Afternoon intervals'));
     await tester.pumpAndSettle();
     expect(find.byType(TrainingSessionPage), findsOneWidget);
+    expect(find.text('RECORDED SESSION'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sources and coverage'));
+    await tester.pumpAndSettle();
     expect(find.text('Session Details'), findsOneWidget);
     expect(store.readExecutions().length, 1);
   });

@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart' show DateFormat;
+import 'training_views.dart' as v;
 import '../../physical/pages.dart';
 import '../../physical/session.dart';
 import '../account/account_page.dart' show TransferMonitor;
@@ -149,7 +151,7 @@ TrainingLibrary _library(BuildContext context) =>
     TrainingLibrary.forStore(_store(context));
 
 Widget _refreshing(BuildContext context, Widget Function() build,
-    {bool history = true}) {
+    {bool history = true, Widget Function()? waiting}) {
   final sync = AppScope.of(context).sync;
   return ListenableBuilder(
     listenable: Listenable.merge([sync, sync.trainingReceipts]),
@@ -164,7 +166,8 @@ Widget _refreshing(BuildContext context, Widget Function() build,
         builder: (_, snapshot) =>
             pending == null || snapshot.connectionState == ConnectionState.done
                 ? build()
-                : const Center(child: CircularProgressIndicator()),
+                : waiting?.call() ??
+                    const Center(child: CircularProgressIndicator()),
       );
     },
   );
@@ -184,106 +187,177 @@ class _TrainingPageState extends State<TrainingPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    PrimaryTabActivity.isActive(context);
+  Widget build(BuildContext context) =>
+      _refreshing(context, () => _view(), waiting: () => _view(waiting: true));
+
+  Widget _view({bool waiting = false}) {
     final l = _l(context);
-    return Scaffold(
-      appBar: brandBar(context),
-      body: _refreshing(context, () {
-        final plans = _read(() =>
-            _library(context).catalog.where((plan) => !plan.archived).toList());
-        final records = _read(() => _library(context).recordings);
-        final drafts = _read(() => _library(context).drafts);
-        final now = DateTime.now();
-        final today = trainingDay(now);
-        final scheduled = plans
-            ?.where((plan) => (plan.scheduledDay?.compareTo(today) ?? -1) >= 0)
-            .toList()
-          ?..sort((a, b) => a.scheduledDay!.compareTo(b.scheduledDay!));
-        final next = scheduled?.firstOrNull;
-        final week = DateTime(now.year, now.month, now.day - (now.weekday - 1));
-        final end = DateTime(week.year, week.month, week.day + 7);
-        final thisWeek = records
-            ?.where((r) => !r.date.isBefore(week) && r.date.isBefore(end))
-            .toList();
-        final links =
-            records == null ? null : _read(() => _library(context).links);
-        final linked = links?.values.toSet();
-        final independent = linked == null
-            ? null
-            : thisWeek?.where((r) => !linked.contains(r.id)).toList();
-        final warmups = linked == null
-            ? null
-            : thisWeek?.where((r) => linked.contains(r.id)).length;
-        final latest = records?.firstOrNull;
-        return _body([
-          Text(l.trainingTitle.toUpperCase(), style: display),
-          const SizedBox(height: 16),
-          if (next != null)
-            PrecisionPanel(label: l.trainNext, children: [
-              Text(_date(context, DateTime.parse(next.scheduledDay!)),
-                  style: const TextStyle(color: pale)),
-              const SizedBox(height: 12),
-              Text(next.name, style: display.copyWith(fontSize: 27)),
-              Text(_duration(l, _planDuration(next.plan)), style: metric),
-              DurationStrip(next.plan['blocks'] as List),
-              Text(_prep(context, next)),
-              const SizedBox(height: 12),
-              FilledButton(
-                  onPressed: () => _navigate(TrainingPlanPage(next.id)),
-                  child: Text(l.trainPlanDetails))
-            ])
-          else
-            _info(plans == null ? l.trainLocalError : l.trainNoNext),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-              onPressed: () => _navigate(
-                  const TrainingEditorPage(request: TrainingEditRequest())),
-              icon: const Icon(Icons.add),
-              label: Text(l.trainingNew)),
-          if (drafts == null)
-            _info(l.trainLocalError)
-          else
-            for (final draft in drafts.reversed)
-              _entry(
-                  Icons.edit_note,
-                  l.trainResume,
-                  () => _navigate(TrainingEditorPage(
-                      request: TrainingEditRequest(
-                          planId: draft['draftKey'] as String,
-                          fromDraft: true))),
-                  subtitle: (draft['name'] as String?)?.trim()),
-          _entry(Icons.folder_copy_outlined, l.trainPlans,
-              () => _navigate(const TrainingPlansPage())),
-          _entry(Icons.library_books_outlined, l.trainTemplates,
-              () => _navigate(const TrainingTemplatesPage())),
-          _entry(Icons.history, l.trainingHistory,
-              () => _navigate(const TrainingHistoryPage())),
-          _heading(context, l.trainWeek),
-          if (independent == null)
-            _info(l.trainLocalError)
-          else ...[
-            _info(l.integrityIndependentTraining),
-            _info(l.trainWeekSummary(
-                independent.length,
-                formatTrainingClock(independent.fold<int>(
-                    0, (total, r) => total + r.recorded)))),
-            if (warmups != null && warmups > 0)
-              _value(l.perfWarmCount, '$warmups'),
-          ],
-          for (var i = 0; i < 7; i++)
-            _weekDay(context, DateTime(week.year, week.month, week.day + i),
-                plans, independent, thisWeek, linked),
-          _heading(context, l.trainLatest),
-          if (latest != null)
-            _RecordingTile(
-                record: latest,
-                onTap: () => _navigate(TrainingSessionPage(latest.id)))
-          else
-            _info(records == null ? l.trainLocalError : l.trainNoRecord),
-        ]);
-      }),
-    );
+    final sync = AppScope.of(context).sync;
+    final plans = waiting
+        ? null
+        : _read(
+            () => _library(context).catalog.where((p) => !p.archived).toList());
+    final drafts = waiting ? null : _read(() => _library(context).drafts);
+    final target = sync.trainingListTarget;
+    final today = trainingDay(DateTime.now());
+    final upcoming = plans
+        ?.where((p) =>
+            p.scheduledDay != null && p.scheduledDay!.compareTo(today) >= 0)
+        .toList()
+      ?..sort((a, b) => a.scheduledDay!.compareTo(b.scheduledDay!));
+    v.Plan bind(SavedTraining p) =>
+        _planData(context, p, () => _navigate(TrainingPlanPage(p.id)));
+    final pending = !waiting && _hasPendingResults(context);
+    return v.Training(
+        plans: [
+          if (plans != null)
+            for (final p in plans) bind(p)
+        ],
+        next:
+            upcoming == null || upcoming.isEmpty ? null : bind(upcoming.first),
+        drafts: [
+          if (drafts != null)
+            for (final d in drafts.reversed)
+              (
+                title: (d['name'] as String?)?.trim() ?? '',
+                go: () => _navigate(TrainingEditorPage(
+                    request: TrainingEditRequest(
+                        planId: d['draftKey'] as String, fromDraft: true)))
+              ),
+          if (!waiting && drafts == null) (title: l.trainLocalError, go: _retry)
+        ],
+        state: waiting
+            ? v.Load.waiting
+            : plans == null
+                ? v.Load.failed
+                : v.Load.ready,
+        watchState: pending
+            ? v.Watch.finished
+            : target != null && sync.endpoint.isEmpty
+                ? v.Watch.offline
+                : null,
+        create: () =>
+            _navigate(const TrainingEditorPage(request: TrainingEditRequest())),
+        catalog: () => _navigate(const TrainingPlansPage()),
+        history: () => _navigate(const TrainingHistoryPage()),
+        library: () => _navigate(const TrainingTemplatesPage()),
+        retry: _retry,
+        paired: target != null,
+        watch: () => Navigator.pushNamed(context, AppRouter.devicesSyncPath),
+        account: () => Navigator.pushNamed(context, AppRouter.accountPath));
+  }
+
+  void _retry() =>
+      setState(() => AppScope.of(context).trainingStore?.invalidate());
+}
+
+bool _hasPendingResults(BuildContext c) {
+  final snapshot = AppScope.of(c).sync.inventory?.snapshot;
+  final summary = snapshot?['summary'];
+  if (summary is! Map || summary['sessionsPending'] == 0) return false;
+  final ids = snapshot?['recordings'];
+  final confirmed = _read(() => _library(c).byId);
+  return ids is List &&
+      confirmed != null &&
+      ids.any((id) => !confirmed.containsKey(id));
+}
+
+String _shortDate(BuildContext c, DateTime date, {bool year = false}) =>
+    DateFormat(year ? 'dd MMM yyyy' : 'dd MMM', _l(c).localeName)
+        .format(date)
+        .replaceAll('.', '')
+        .toUpperCase();
+
+v.Plan _planData(BuildContext c, SavedTraining p, VoidCallback open) {
+  final target = AppScope.of(c).sync.trainingListTarget;
+  return (
+    name: p.name,
+    blocks: (p.plan['blocks'] as List).cast<TrainingJson>(),
+    day: p.scheduledDay == null
+        ? null
+        : _shortDate(c, DateTime.parse(p.scheduledDay!), year: true),
+    open: open,
+    stored: target != null && _library(c).stateOf(p, target) == 'stored'
+  );
+}
+
+Future<void> _options(BuildContext context, List<v.Action> options) async {
+  final go = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      useSafeArea: true,
+      builder: (c) => SafeArea(
+              child: ListView(shrinkWrap: true, children: [
+            for (final option in options)
+              ListTile(
+                  title: Text(option.title),
+                  onTap: () => Navigator.pop(c, option.go))
+          ])));
+  if (context.mounted) go?.call();
+}
+
+v.Transfer _transfer(BuildContext c, SavedTraining p) {
+  final sync = AppScope.of(c).sync;
+  final target = sync.trainingListTarget;
+  if (p.archived) return v.Transfer.archived;
+  if (target == null) return v.Transfer.offline;
+  return switch (_library(c).stateOf(p, target)) {
+    'stored' => v.Transfer.stored,
+    'offered' => v.Transfer.pending,
+    'outdated' => v.Transfer.changed,
+    _ => v.Transfer.local
+  };
+}
+
+class _Week extends StatelessWidget {
+  const _Week();
+  @override
+  Widget build(BuildContext context) {
+    final l = _l(context);
+    final now = DateTime.now();
+    final plans = _read(
+        () => _library(context).catalog.where((p) => !p.archived).toList());
+    final records = _read(() => _library(context).recordings);
+    final week = DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    final end = DateTime(week.year, week.month, week.day + 7);
+    final thisWeek = records
+        ?.where((r) => !r.date.isBefore(week) && r.date.isBefore(end))
+        .toList();
+    final links = records == null ? null : _read(() => _library(context).links);
+    final linked = links?.values.toSet();
+    final independent = linked == null
+        ? null
+        : thisWeek?.where((r) => !linked.contains(r.id)).toList();
+    final warmups = linked == null
+        ? null
+        : thisWeek?.where((r) => linked.contains(r.id)).length;
+    final latest = records?.firstOrNull;
+
+    return v.Screen(heading: l.trainWeek, children: [
+      v.pad(v.stack([
+        _heading(context, l.trainWeek),
+        if (independent == null)
+          _info(l.trainLocalError)
+        else ...[
+          _info(l.integrityIndependentTraining),
+          _info(l.trainWeekSummary(
+              independent.length,
+              formatTrainingClock(
+                  independent.fold<int>(0, (total, r) => total + r.recorded)))),
+          if (warmups != null && warmups > 0)
+            _value(l.perfWarmCount, '$warmups'),
+        ],
+        for (var i = 0; i < 7; i++)
+          _weekDay(context, DateTime(week.year, week.month, week.day + i),
+              plans, independent, thisWeek, linked),
+        _heading(context, l.trainLatest),
+        if (latest != null)
+          _RecordingTile(
+              record: latest,
+              onTap: () => _open<void>(context, TrainingSessionPage(latest.id)))
+        else
+          _info(records == null ? l.trainLocalError : l.trainNoRecord),
+      ]))
+    ]);
   }
 }
 
@@ -337,7 +411,12 @@ class _TrainingPlansPageState extends State<TrainingPlansPage> {
   Widget build(BuildContext context) {
     final l = _l(context);
     return Scaffold(
-        appBar: AppBar(title: Text(l.trainPlans)),
+        appBar: AppBar(title: Text(l.trainPlans), actions: [
+          IconButton(
+              onPressed: () => _navigate(const _Week()),
+              tooltip: l.trainWeek,
+              icon: const Icon(Icons.calendar_today_outlined))
+        ]),
         body: _refreshing(context, () {
           final catalog = _read(() => _library(context).catalog);
           final byPlan = _read(() => _library(context).byPlan);
@@ -468,68 +547,78 @@ class _TrainingPlanPageState extends State<TrainingPlanPage> {
   @override
   Widget build(BuildContext context) {
     final l = _l(context);
-    return Scaffold(
-        appBar: AppBar(title: Text(l.trainPlanDetails)),
-        body: _refreshing(context, () {
-          final plan = _read(() => _library(context).plans[widget.id]);
-          final executions = _read(() =>
-              _library(context).byPlan[widget.id] ??
-              const <TrainingRecording>[]);
-          if (plan == null) return _body([_info(l.trainLocalError)]);
-          final state = _prep(context, plan);
-          return _body([
-            PrecisionPanel(label: l.trainPlanDetails, children: [
-              Text(plan.name, style: display.copyWith(fontSize: 26)),
-              Text(_duration(l, _planDuration(plan.plan)), style: metric),
-              DurationStrip(plan.plan['blocks'] as List)
-            ]),
-            _info(
-                '${trainingCategoryLabel(l, plan.category)} · ${_duration(l, _planDuration(plan.plan))}'),
-            _value(
-                l.trainSchedule,
-                plan.scheduledDay == null
-                    ? l.trainUnscheduled
-                    : _date(context, DateTime.parse(plan.scheduledDay!))),
-            _value(l.trainVersion, '${plan.plan['revision']}'),
-            _value(l.trainTarget, plan.archived ? l.trainArchived : state),
-            _value(
-                l.trainExecutions,
-                executions == null
-                    ? l.dataUnavailable
-                    : '${executions.length}'),
-            if (executions?.firstOrNull case final last?)
-              _value(l.trainLastExecution, _stamp(context, last.date)),
-            Wrap(spacing: 8, runSpacing: 4, children: [
-              if (!plan.archived) ...[
-                FilledButton(
-                    onPressed: () =>
-                        _navigate(TrainingPreparationPage(plan.id)),
-                    child: Text(state == l.trainOutdated
-                        ? l.trainPrepareUpdated
-                        : l.trainPrepare)),
-                OutlinedButton(
-                    onPressed: () => _navigate(TrainingEditorPage(
-                        request: TrainingEditRequest(
-                            planId: plan.id, returnToPlan: true))),
-                    child: Text(l.trainEdit)),
-              ],
-              OutlinedButton(
-                  onPressed: () => _navigate(TrainingEditorPage(
+
+    return _refreshing(context, () {
+      final plan = _read(() => _library(context).plans[widget.id]);
+      if (plan == null) {
+        return v.Screen(heading: l.trnDetails, children: [
+          v.pad(v.notice(l.trnPlanError, l.trainLocalError,
+              action: l.trnRetry,
+              onTap: () => setState(
+                  () => AppScope.of(context).trainingStore?.invalidate())))
+        ]);
+      }
+      final status = _transfer(context, plan);
+      final executions = _read(() =>
+          _library(context).byPlan[plan.id] ?? const <TrainingRecording>[]);
+      void review() => _navigate(TrainingPreparationPage(plan.id));
+      return v.plan(context,
+          data: _planData(
+              context,
+              plan,
+              () => _navigate(TrainingEditorPage(
+                  request: TrainingEditRequest(
+                      planId: plan.id, returnToPlan: true)))),
+          status: status,
+          send: () {
+            if (status == v.Transfer.offline) {
+              Navigator.of(context).pushNamed(AppRouter.devicesSyncPath);
+            } else if (status == v.Transfer.pending) {
+              _navigate(TransferMonitor(
+                  planId: plan.id, planHash: trainingHash(plan.plan)));
+            } else {
+              review();
+            }
+          },
+          history: () => _navigate(TrainingHistoryPage(planId: plan.id)),
+          more: () => _options(context, [
+                (
+                  title: l.trainPreview,
+                  go: () =>
+                      _navigate(v.Screen(heading: l.trainPreview, children: [
+                        v.pad(v.stack([
+                          _info(trainingCategoryLabel(l, plan.category)),
+                          _value(l.trainVersion, "${plan.plan['revision']}"),
+                          _value(
+                              l.trainTarget,
+                              plan.archived
+                                  ? l.trainArchived
+                                  : _prep(context, plan)),
+                          _value(
+                              l.trainExecutions,
+                              executions == null
+                                  ? l.dataUnavailable
+                                  : '${executions.length}'),
+                          if (executions?.firstOrNull case final last?)
+                            _value(l.trainLastExecution,
+                                _stamp(context, last.date)),
+                          ..._timeline(
+                              context,
+                              (plan.plan['blocks'] as List)
+                                  .cast<TrainingJson>())
+                        ]))
+                      ]))
+                ),
+                if (!plan.archived) (title: l.trainPrepare, go: review),
+                (
+                  title: l.trainDuplicate,
+                  go: () => _navigate(TrainingEditorPage(
                       request: TrainingEditRequest(
-                          seed: plan.plan, category: plan.category))),
-                  child: Text(l.trainDuplicate)),
-              OutlinedButton(
-                  onPressed: () =>
-                      _navigate(TrainingHistoryPage(planId: plan.id)),
-                  child: Text(l.trainViewExecutions)),
-              if (!plan.archived)
-                TextButton(onPressed: _archive, child: Text(l.trainArchive)),
-            ]),
-            _heading(context, l.trainPreview),
-            ..._timeline(
-                context, (plan.plan['blocks'] as List).cast<TrainingJson>()),
-          ]);
-        }));
+                          seed: plan.plan, category: plan.category)))
+                ),
+                if (!plan.archived) (title: l.trainArchive, go: _archive)
+              ]));
+    });
   }
 }
 
@@ -572,7 +661,7 @@ class TrainingPreparationPage extends StatefulWidget {
 }
 
 class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
-  bool _reviewed = false;
+  String? _reviewedHash;
   bool _sending = false;
   String? _result;
 
@@ -599,29 +688,50 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
   @override
   Widget build(BuildContext context) {
     final l = _l(context);
-    return Scaffold(
-        appBar: AppBar(title: Text(l.trainPrepare), actions: [
-          IconButton(
-              tooltip: l.accountSync,
-              icon: const Icon(Icons.watch_outlined),
-              onPressed: () =>
-                  Navigator.of(context).pushNamed(AppRouter.devicesSyncPath)),
-        ]),
-        body: _refreshing(context, () {
-          final saved = _read(() => _library(context).plans[widget.planId]);
-          if (saved == null) return _body([_info(l.trainLocalError)]);
-          final sync = AppScope.of(context).sync;
-          final target = sync.trainingWatchTarget;
-          final hash = trainingHash(saved.plan);
-          final issue = watchCompatibility(saved.plan);
-          final changed =
-              widget.expectedHash != null && widget.expectedHash != hash;
-          return _body([
-            PrecisionPanel(label: l.fmTransfer, children: [
-              Text(saved.name, style: display.copyWith(fontSize: 26)),
-              DurationStrip(saved.plan['blocks'] as List)
-            ]),
-            _info(_duration(l, _planDuration(saved.plan))),
+
+    void devices() =>
+        Navigator.of(context).pushNamed(AppRouter.devicesSyncPath);
+    return _refreshing(context, () {
+      final saved = _read(() => _library(context).plans[widget.planId]);
+      if (saved == null) {
+        return v.Screen(
+            heading: l.trnDetails, children: [v.pad(_info(l.trainLocalError))]);
+      }
+      final sync = AppScope.of(context).sync;
+      final target = sync.trainingWatchTarget;
+      final hash = trainingHash(saved.plan);
+      final issue = watchCompatibility(saved.plan);
+      final changed =
+          widget.expectedHash != null && widget.expectedHash != hash;
+
+      final status = _sending
+          ? v.Transfer.sending
+          : _result != null && _result != 'offered' && _result != 'stored'
+              ? v.Transfer.failed
+              : _transfer(context, saved);
+      final ready = _reviewedHash == hash &&
+          !_sending &&
+          issue == null &&
+          !changed &&
+          !saved.archived &&
+          sync.trainingExchangeAvailable &&
+          target != null;
+      return v.plan(context,
+          data: _planData(
+              context,
+              saved,
+              () => _open<void>(
+                  context,
+                  TrainingEditorPage(
+                      request: TrainingEditRequest(
+                          planId: saved.id, returnToPlan: true)))),
+          status: status,
+          enabled: ready || target == null,
+          more: devices,
+          send: target == null ? devices : () => _send(hash),
+          history: () =>
+              _open<void>(context, TrainingHistoryPage(planId: saved.id)),
+          review: [
             _value(l.trainVersion, '${saved.plan['revision']}'),
             _value(l.trainTarget, target?.installation ?? l.trainPairMissing),
             _info(!sync.trainingExchangeAvailable
@@ -633,28 +743,15 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
             if (saved.archived) _info(l.trainArchived),
             if (changed) _info(l.trainWarmupRevision),
             OutlinedButton(
-                onPressed: () => setState(() => _reviewed = true),
+                onPressed: () => setState(() => _reviewedHash = hash),
                 child: Text(l.trainReviewCompatibility)),
-            if (_reviewed)
+            if (_reviewedHash == hash)
               _info(switch (issue) {
                 'steps' => l.trainTooManySteps,
                 'storage' => l.trainWatchCapacity,
                 null => l.trainCompatible,
                 _ => l.trainInvalidPlan
               }),
-            FilledButton(
-                onPressed: !_reviewed ||
-                        _sending ||
-                        issue != null ||
-                        changed ||
-                        saved.archived ||
-                        !sync.trainingExchangeAvailable ||
-                        target == null
-                    ? null
-                    : () => _send(hash),
-                child: Text(_result == 'offline' || _result == 'storage'
-                    ? l.retryAction
-                    : l.trainingSend)),
             if (_result case final result?
                 when result != 'offered' && result != 'stored')
               _info(switch (result) {
@@ -666,7 +763,7 @@ class _TrainingPreparationPageState extends State<TrainingPreparationPage> {
                 _ => l.trainingNotSaved,
               }),
           ]);
-        }, history: false));
+    }, history: false);
   }
 }
 
@@ -776,42 +873,59 @@ class _TrainingTemplatesPageState extends State<TrainingTemplatesPage> {
   String _query = '';
   TrainingCategory? _filter;
 
+  bool _filters = false;
   @override
   Widget build(BuildContext context) {
     final l = _l(context);
-    final templates = _templates(l)
+    final models = _read(() => _templates(l)
         .where((t) =>
             (_filter == null || t.category == _filter) &&
             '${t.name} ${t.description}'.toLowerCase().contains(_query))
-        .toList();
-    return Scaffold(
-        appBar: AppBar(title: Text(l.trainTemplates)),
-        body: _body([
-          _search(l,
-              (value) => setState(() => _query = value.trim().toLowerCase())),
-          _categoryPicker(
-              l, _filter, (category) => setState(() => _filter = category),
-              filter: true),
-          if (templates.isEmpty) _info(l.trainNoResults),
-          for (final template in templates)
-            Card(
-                child: ExpansionTile(
-              title: Text(template.name),
-              subtitle: Text(
-                  '${trainingCategoryLabel(l, template.category)} · ${_duration(l, knownTrainingDuration(template.blocks))}\n${template.description}'),
-              children: [
-                ..._timeline(context, template.blocks),
-                TextButton(
-                    onPressed: () => _open<void>(
-                        context,
-                        TrainingEditorPage(
-                            request: TrainingEditRequest(seed: {
-                          'name': template.name,
-                          'blocks': template.blocks
-                        }, category: template.category))),
-                    child: Text(l.trainUseTemplate)),
-              ],
-            )),
-        ]));
+        .toList());
+    return v.templates(context,
+        more: () => setState(() => _filters = !_filters),
+        retry: () => setState(() {}),
+        state: models == null ? v.Load.failed : v.Load.ready,
+        filters: [
+          if (_filters)
+            v.pad(v.stack([
+              TextFormField(
+                  initialValue: _query,
+                  decoration: InputDecoration(labelText: l.trainSearch),
+                  onChanged: (s) =>
+                      setState(() => _query = s.trim().toLowerCase())),
+              _categoryPicker(
+                  l, _filter, (value) => setState(() => _filter = value),
+                  filter: true)
+            ]))
+        ],
+        create: () => _open<void>(
+            context, const TrainingEditorPage(request: TrainingEditRequest())),
+        items: [
+          if (models != null)
+            for (final t in models)
+              (
+                name: t.name,
+                note: '${v.duration(t.blocks)} min',
+                open: () => _open<void>(
+                    context,
+                    TrainingEditorPage(
+                        request: TrainingEditRequest(
+                            seed: {'name': t.name, 'blocks': t.blocks},
+                            category: t.category)))
+              )
+        ],
+        preview: (i) {
+          final t = models![i];
+          _open<void>(
+              context,
+              v.Screen(heading: t.name, children: [
+                v.pad(v.stack([
+                  _info(trainingCategoryLabel(l, t.category)),
+                  _info(t.description),
+                  ..._timeline(context, t.blocks)
+                ]))
+              ]));
+        });
   }
 }

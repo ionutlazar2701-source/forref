@@ -9,7 +9,8 @@ class TrainingEditorPage extends StatefulWidget {
 }
 
 class _TrainingEditorPageState extends State<TrainingEditorPage> {
-  final _form = GlobalKey<FormState>();
+  bool _saving = false;
+  bool _missing = false;
   final _name = TextEditingController();
   final _blocks = <TrainingJson>[];
   late String _id;
@@ -127,13 +128,17 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
       _draftVersion = trainingHash(body);
       setState(() => _dirty = false);
     }
-    _notice(context, persisted ? l.trainDraftSaved : l.trainingNotSaved);
+    // Leave the fixed save action usable immediately after saving a draft.
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 78),
+        content: Text(persisted ? l.trainDraftSaved : l.trainingNotSaved)));
     return persisted;
   }
 
-  void _save() {
+  void _commitPlan() {
     final l = _l(context);
-    if (_form.currentState?.validate() != true) return;
+
     if (_blocks.isEmpty || parseTrainingPlan(_plan) == null) {
       setState(() => _error =
           _blocks.isEmpty ? l.trainBlocksRequired : l.trainInvalidPlan);
@@ -207,12 +212,24 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
   Future<void> _editBlock({int? index, bool group = false}) async {
     final original = index == null ? null : _blocks[index];
     final editGroup = original?['role'] == 'repeat' || group;
+
+    final nested = original?['blocks'] as List?;
+    final complex = nested != null &&
+        (nested.length != 2 ||
+            nested.first['role'] != 'work' ||
+            nested.last['role'] != 'recovery' ||
+            nested.any((child) => child['durationMs'] == null));
     final saved = await _open<TrainingJson>(
         context,
-        editGroup
+        complex
             ? _GroupEditor(initial: original)
-            : _BlockEditor(
-                initial: original, warmup: widget.request.forWarmup));
+            : original != null && !editGroup && original['durationMs'] == null
+                ? _BlockEditor(
+                    initial: original, warmup: widget.request.forWarmup)
+                : _Stage(
+                    initial: original,
+                    warmup: widget.request.forWarmup,
+                    repeat: editGroup));
     if (saved == null || !mounted) return;
     _change(() {
       if (index == null) {
@@ -223,97 +240,218 @@ class _TrainingEditorPageState extends State<TrainingEditorPage> {
     });
   }
 
+  Future<void> _categoryDialog() async {
+    final l = _l(context);
+    final selected = await showModalBottomSheet<TrainingCategory>(
+        context: context,
+        useSafeArea: true,
+        builder: (c) => SafeArea(
+                child: ListView(shrinkWrap: true, children: [
+              ListTile(title: Text(l.trainCategory)),
+              for (final category in TrainingCategory.values)
+                ListTile(
+                    selected: _category == category,
+                    title: Text(trainingCategoryLabel(l, category)),
+                    onTap: () => Navigator.pop(c, category))
+            ])));
+    if (mounted && selected != null) _change(() => _category = selected);
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    if (_name.text.trim().isEmpty) {
+      setState(() => _missing = true);
+      return;
+    }
+    if (_blocks.isEmpty) return;
+    if (_category == null) await _categoryDialog();
+    if (!mounted || _category == null || _saving) return;
+    setState(() => _saving = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    try {
+      _commitPlan();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _optionsFor(int i) {
+    final l = _l(context);
+    _options(context, [
+      (title: l.trainEditBlock, go: () => _editBlock(index: i)),
+      if (_blocks.length < 12)
+        (
+          title: l.trainDuplicateBlock,
+          go: () => _change(() => _blocks.insert(i + 1, _copyBlock(_blocks[i])))
+        ),
+      (title: l.trainingRemove, go: () => _change(() => _blocks.removeAt(i)))
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = _l(context);
+    if (_unavailable) {
+      return v.Screen(
+          heading: l.trnBuilder, children: [v.pad(_info(l.trainLocalError))]);
+    }
     return PopScope<Object?>(
-      canPop: !_dirty || _exit,
-      onPopInvokedWithResult: (popped, result) {
-        if (!popped && !_exit) _back();
-      },
-      child: Scaffold(
-        appBar: AppBar(title: Text(l.trainBuilder)),
-        bottomNavigationBar: _unavailable
-            ? null
-            : SafeArea(
-                child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: OverflowBar(
-                        alignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                              onPressed: _draft, child: Text(l.trainDraft)),
-                          FilledButton(
-                              onPressed: _save, child: Text(l.trainSaveSession))
-                        ]))),
-        body: _unavailable
-            ? _body([_info(l.trainLocalError)])
-            : Form(
-                key: _form,
-                child: _body([
-                  if (_blocks.isNotEmpty)
-                    PrecisionPanel(label: l.trainPlanned, children: [
-                      Text(_duration(l, knownTrainingDuration(_blocks)),
-                          style: metric),
-                      DurationStrip(_blocks)
-                    ]),
-                  TextFormField(
-                    controller: _name,
-                    maxLength: 40,
-                    decoration: InputDecoration(labelText: l.trainingPlanName),
-                    onChanged: (_) => _change(() {}),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? l.trainNameRequired
-                        : null,
-                  ),
-                  _categoryPicker(
-                      l, _category, (value) => _change(() => _category = value),
-                      validator: (value) =>
-                          value == null ? l.trainCategoryRequired : null),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l.trainSchedule),
-                    subtitle: Text(_day == null
-                        ? l.trainUnscheduled
-                        : _date(context, _day!)),
-                    leading: const Icon(Icons.event_outlined),
-                    trailing: _day == null
-                        ? null
-                        : IconButton(
-                            tooltip: l.trainingRemove,
-                            icon: const Icon(Icons.clear),
-                            onPressed: () => _change(() => _day = null)),
-                    onTap: () async {
-                      final day = await _pickDay(context, _day);
-                      if (mounted && day != null) _change(() => _day = day);
-                    },
-                  ),
-                  _heading(context, l.trainPreview),
-                  if (_blocks.isNotEmpty)
-                    _info(l.trainingPlanned(
-                        _duration(l, knownTrainingDuration(_blocks)))),
-                  ..._editRows(context, _blocks,
-                      cap: 12,
-                      edit: (i) => _editBlock(index: i),
-                      update: _change),
-                  Wrap(spacing: 8, runSpacing: 4, children: [
-                    OutlinedButton.icon(
-                        onPressed:
-                            _blocks.length >= 12 ? null : () => _editBlock(),
-                        icon: const Icon(Icons.add),
-                        label: Text(l.trainingAddBlock)),
-                    OutlinedButton.icon(
-                        onPressed: _blocks.length >= 12
-                            ? null
-                            : () => _editBlock(group: true),
-                        icon: const Icon(Icons.repeat),
-                        label: Text(l.trainAddGroup)),
-                  ]),
-                  if (_error case final error?) _info(error),
-                ])),
-      ),
-    );
+        canPop: (!_dirty && !_saving) || _exit,
+        onPopInvokedWithResult: (popped, result) {
+          if (!popped && !_exit && !_saving) _back();
+        },
+        child: AbsorbPointer(
+            absorbing: _saving,
+            child: v.builder(context,
+                name: _name,
+                date: _day == null
+                    ? (_blocks.isEmpty
+                        ? MaterialLocalizations.of(context).dateHelpText
+                        : '—')
+                    : MaterialLocalizations.of(context)
+                        .formatCompactDate(_day!),
+                blocks: _blocks,
+                missing: _missing,
+                saving: _saving,
+                failure: _error,
+                pickDate: () async {
+                  final day = await _pickDay(context, _day);
+                  if (mounted && day != null) _change(() => _day = day);
+                },
+                add: () => _editBlock(),
+                save: _save,
+                change: (text) => _change(() => _missing = text.trim().isEmpty),
+                edit: (i) => _editBlock(index: i),
+                options: _optionsFor,
+                move: (i, j) =>
+                    _change(() => _blocks.insert(j, _blocks.removeAt(i))),
+                more: () => _options(context, [
+                      (title: l.trainDraft, go: _draft),
+                      (title: l.trainCategory, go: _categoryDialog),
+                      if (_day != null)
+                        (
+                          title: '${l.trainingRemove} · ${l.trainSchedule}',
+                          go: () => _change(() => _day = null)
+                        ),
+                      if (_blocks.length < 12)
+                        (
+                          title: l.trainAddGroup,
+                          go: () => _editBlock(group: true)
+                        ),
+                      for (final (i, b) in _blocks.indexed)
+                        (
+                          title: "${i + 1} · ${b['name']}",
+                          go: () => _optionsFor(i)
+                        )
+                    ]))));
+  }
+}
+
+class _Stage extends StatefulWidget {
+  const _Stage({this.initial, required this.warmup, required this.repeat});
+  final TrainingJson? initial;
+  final bool warmup, repeat;
+  @override
+  State<_Stage> createState() => _StageState();
+}
+
+class _StageState extends State<_Stage> {
+  late String _kind;
+  final _single = TextEditingController();
+  final _times = TextEditingController();
+  final _work = TextEditingController();
+  final _rest = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    final b = widget.initial;
+    _kind = b?['role'] as String? ??
+        (widget.repeat
+            ? 'repeat'
+            : widget.warmup
+                ? 'warmup'
+                : 'work');
+    final children = b?['blocks'] as List?;
+    _single.text = '${((b?['durationMs'] as int?) ?? 60000) ~/ 1000}';
+    _times.text = "${b?['repetitions'] ?? 5}";
+    _work.text =
+        "${children == null ? 240 : (children.first['durationMs'] as int) ~/ 1000}";
+    _rest.text =
+        "${children == null ? 120 : (children.last['durationMs'] as int) ~/ 1000}";
+  }
+
+  @override
+  void dispose() {
+    for (final f in [_single, _times, _work, _rest]) {
+      f.dispose();
+    }
+    super.dispose();
+  }
+
+  TrainingJson _value() {
+    final l = _l(context);
+    final b = widget.initial;
+    TrainingJson timed(
+        String role, TextEditingController field, TrainingJson? original) {
+      final name = original?['name'] as String?;
+      final rename = name == null || name == v.role(l, original?['role']);
+      return {
+        ...?original,
+        'id': original?['id'] ?? const Uuid().v4(),
+        'role': role,
+        'name': rename ? v.role(l, role) : name,
+        'durationMs': int.parse(field.text) * 1000
+      };
+    }
+
+    if (_kind != 'repeat') return timed(_kind, _single, b);
+    final children = (b?['blocks'] as List?)?.cast<TrainingJson>();
+    return {
+      ...?b,
+      'id': b?['id'] ?? const Uuid().v4(),
+      'name': b?['name'] ?? l.trainIntervals,
+      'role': 'repeat',
+      'repetitions': int.parse(_times.text),
+      'blocks': [
+        timed('work', _work, children?.first),
+        timed('recovery', _rest, children?.last)
+      ]
+    };
+  }
+
+  Future<void> _advanced() async {
+    final edited = _read(_value) ?? widget.initial;
+    final value = await _open<TrainingJson>(
+        context,
+        _kind == 'repeat'
+            ? _GroupEditor(initial: edited)
+            : _BlockEditor(initial: edited, warmup: widget.warmup));
+    if (mounted && value != null) Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = _l(context);
+    return v.editor(context,
+        kind: _kind,
+        editing: widget.initial != null,
+        more: _advanced,
+        pick: () => _options(context, [
+              for (final r in [
+                if (widget.initial == null || !widget.repeat) ...[
+                  'warmup',
+                  'work',
+                  'recovery',
+                  'cooldown'
+                ],
+                if (widget.initial == null || widget.repeat) 'repeat'
+              ])
+                (title: v.role(l, r), go: () => setState(() => _kind = r))
+            ]),
+        apply: () => Navigator.pop(context, _value()),
+        fields: _kind == 'repeat' ? [_times, _work, _rest] : [_single],
+        change: (_) => setState(() {}));
   }
 }
 

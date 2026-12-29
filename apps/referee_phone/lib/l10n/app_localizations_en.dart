@@ -3312,4 +3312,476 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dashWaiting => 'Waiting for watch · Open SYNC';
+
+  @override
+  String get trnTitle => 'Training';
+
+  @override
+  String get trnBrand => 'FORREF';
+
+  @override
+  String get trnTag => 'Preparation, structure, continuity.';
+
+  @override
+  String get trnOffline => 'Offline · local data available';
+
+  @override
+  String get trnNext => 'Next training';
+
+  @override
+  String get trnNew => 'New Training';
+
+  @override
+  String get trnView => 'View training';
+
+  @override
+  String get trnPlans => 'My plans';
+
+  @override
+  String get trnEmpty => 'No saved plans yet.';
+
+  @override
+  String get trnOnWatch => 'On watch';
+
+  @override
+  String get trnLibrary => 'Training library';
+
+  @override
+  String get trnModels => 'Reusable templates';
+
+  @override
+  String get trnHistory => 'History';
+
+  @override
+  String get trnRecords => 'Recorded sessions';
+
+  @override
+  String get trnFirst => 'Your first training';
+
+  @override
+  String get trnStart => 'Create a plan or start with a template.';
+
+  @override
+  String get trnNone => 'No scheduled session';
+
+  @override
+  String get trnRemain => 'Saved plans are still available.';
+
+  @override
+  String get trnReading => 'Loading plans…';
+
+  @override
+  String get trnNotYet => 'Data is not available yet.';
+
+  @override
+  String get trnListLoading => 'Loading list';
+
+  @override
+  String get trnListPending =>
+      'A temporary absence does not mean an empty list.';
+
+  @override
+  String get trnUnavailable => 'Data unavailable';
+
+  @override
+  String get trnScheduleError => 'We could not verify the schedule.';
+
+  @override
+  String get trnPlanError => 'Plans unavailable';
+
+  @override
+  String get trnRetained => 'Saved data has not been deleted.';
+
+  @override
+  String get trnRetry => 'Try again';
+
+  @override
+  String get trnActive => 'Training in progress';
+
+  @override
+  String trnLast(Object time) {
+    return 'Last watch update · $time. This is not a live feed.';
+  }
+
+  @override
+  String get trnUnconfirmed => 'Last status: in progress';
+
+  @override
+  String get trnDisconnected =>
+      'Watch disconnected. Current status unconfirmed.';
+
+  @override
+  String get trnFinished => 'Finished on watch';
+
+  @override
+  String get trnAfter => 'Results will appear after sync is confirmed.';
+
+  @override
+  String get trnStages => 'stages';
+
+  @override
+  String get trnStage => 'Stage';
+
+  @override
+  String get trnMain => 'main stages · Draft';
+
+  @override
+  String get trnDraftError => 'stages · Save unconfirmed';
+
+  @override
+  String get trnEffort => 'Effort';
+
+  @override
+  String get trnRecovery => 'Recovery';
+
+  @override
+  String get trnRepeats => 'repetitions';
+
+  @override
+  String get trnBuilder => 'Training Builder';
+
+  @override
+  String get trnPlanned => 'Planned duration';
+
+  @override
+  String get trnName => 'Plan name';
+
+  @override
+  String get trnExample => 'E.g. Repeated sprints';
+
+  @override
+  String get trnDate => 'Scheduled date (optional)';
+
+  @override
+  String get trnStructure => 'Training structure';
+
+  @override
+  String get trnTap => 'Tap to edit';
+
+  @override
+  String get trnAddFirst => 'Add the first stage to start.';
+
+  @override
+  String get trnAdd => 'Add stage';
+
+  @override
+  String get trnSave => 'Save training';
+
+  @override
+  String get trnCheck => 'Check details';
+
+  @override
+  String get trnSaveAgain => 'Retry save';
+
+  @override
+  String get trnSaving => 'Saving…';
+
+  @override
+  String get trnMissing => 'Enter a plan name.';
+
+  @override
+  String get trnEditor => 'Stage editor';
+
+  @override
+  String get trnEditStage => 'Edit stage';
+
+  @override
+  String get trnEditRepeat => 'Edit intervals';
+
+  @override
+  String get trnType => 'Stage type';
+
+  @override
+  String get trnSeconds => 'Duration (seconds)';
+
+  @override
+  String get trnRepeat => 'Repetitions';
+
+  @override
+  String get trnWorkSeconds => 'Effort per repetition (seconds)';
+
+  @override
+  String get trnRestSeconds => 'Recovery per repetition (seconds)';
+
+  @override
+  String get trnAlternating =>
+      'Alternating effort and recovery. Complex groups can be edited separately.';
+
+  @override
+  String get trnApply => 'Apply stage';
+
+  @override
+  String get trnPositive => 'Duration must be positive.';
+
+  @override
+  String get trnRepeatPositive => 'Repetitions must be positive.';
+
+  @override
+  String get trnRepeatRange => 'Choose between 2 and 30 repetitions.';
+
+  @override
+  String get trnWorkError => 'Check effort duration.';
+
+  @override
+  String get trnRestError => 'Check recovery duration.';
+
+  @override
+  String get trnRange => 'The maximum duration is 10,800 seconds.';
+
+  @override
+  String get trnPlan => 'Training plan';
+
+  @override
+  String get trnDetails => 'Plan details';
+
+  @override
+  String get trnUnscheduled => 'Unscheduled';
+
+  @override
+  String get trnLocal => 'Saved locally';
+
+  @override
+  String get trnSend => 'Send to watch';
+
+  @override
+  String get trnSending => 'Transfer in progress';
+
+  @override
+  String get trnBusy => 'Transferring…';
+
+  @override
+  String get trnNoWatch => 'Watch unavailable';
+
+  @override
+  String get trnConnect => 'Connect watch';
+
+  @override
+  String get trnFailed => 'Transfer failed';
+
+  @override
+  String get trnResend => 'Retry transfer';
+
+  @override
+  String get trnPending => 'Transfer unconfirmed';
+
+  @override
+  String get trnSync => 'Check sync';
+
+  @override
+  String get trnStored => 'Stored on watch · confirmed';
+
+  @override
+  String get trnAgain => 'Resend to watch';
+
+  @override
+  String get trnChanged => 'Local version changed';
+
+  @override
+  String get trnUpdate => 'Sync plan';
+
+  @override
+  String get trnEdit => 'Edit plan';
+
+  @override
+  String get trnExecutions => 'Execution history';
+
+  @override
+  String get trnSeparate => 'Recorded separately from the plan';
+
+  @override
+  String get trnTemplates => 'Training templates';
+
+  @override
+  String get trnBook => 'Library';
+
+  @override
+  String get trnAdapt => 'Structures you can customize.';
+
+  @override
+  String get trnExamples =>
+      'Examples only. These are not training prescriptions.';
+
+  @override
+  String get trnUse => 'Use';
+
+  @override
+  String get trnNoTemplate => 'No templates available';
+
+  @override
+  String get trnCustom => 'You can create your own plan.';
+
+  @override
+  String get trnLoadingTemplates => 'Loading templates…';
+
+  @override
+  String get trnChecking => 'Availability has not been verified yet.';
+
+  @override
+  String get trnBadTemplates => 'Templates unavailable';
+
+  @override
+  String get trnLibraryError => 'We could not verify the library.';
+
+  @override
+  String get trnNoSessions => 'No recorded sessions yet';
+
+  @override
+  String get trnImport => 'Results appear after confirmed watch import.';
+
+  @override
+  String get trnLoadingHistory => 'Loading history…';
+
+  @override
+  String get trnHistoryError => 'History unavailable';
+
+  @override
+  String get trnBadSessions => 'We could not verify the recorded sessions.';
+
+  @override
+  String get trnImporting => 'Import in progress';
+
+  @override
+  String get trnKept => 'Previously confirmed sessions remain visible.';
+
+  @override
+  String get trnRecorded => 'Recorded session';
+
+  @override
+  String get trnExecution => 'Recorded execution';
+
+  @override
+  String get trnSessionLabel => 'Session';
+
+  @override
+  String get trnSession => 'Session';
+
+  @override
+  String get trnInterrupted => 'Interrupted session';
+
+  @override
+  String get trnDistance => 'Distance';
+
+  @override
+  String get trnPulse => 'Average heart rate';
+
+  @override
+  String get trnPhysical => 'Physical summary';
+
+  @override
+  String get trnChart => 'Recorded heart rate · bpm / min';
+
+  @override
+  String get trnNoProfile => 'Heart rate profile unavailable';
+
+  @override
+  String get trnNoPulse => 'No eligible heart rate samples.';
+
+  @override
+  String get trnNoData =>
+      'The session exists but physical measurements are missing.';
+
+  @override
+  String get trnNoEstimate => 'No estimated or artificially filled curve.';
+
+  @override
+  String get trnInsufficient => 'Insufficient data to display a profile.';
+
+  @override
+  String get trnOriginal => 'Training plan';
+
+  @override
+  String get trnSee => 'View planned structure';
+
+  @override
+  String get trnLost => 'Original structure unavailable';
+
+  @override
+  String get trnSources => 'Sources and coverage';
+
+  @override
+  String get trnFromWatch => 'Recorded measurements';
+
+  @override
+  String get trnNoGps => 'Distance unavailable · heart rate available';
+
+  @override
+  String get trnNoHr => 'Heart rate unavailable · distance available';
+
+  @override
+  String get trnNeither => 'Physical data unavailable';
+
+  @override
+  String get trnPartial => 'Partial execution confirmed';
+
+  @override
+  String get trnInvalid => 'Unverified results';
+
+  @override
+  String get trnInvalidReason =>
+      'Session identity or integrity needs verification. Unconfirmed values are hidden.';
+
+  @override
+  String get trnCompareWith => 'Compare with another session';
+
+  @override
+  String get trnComparison => 'Comparison';
+
+  @override
+  String get trnCompare => 'Compare sessions';
+
+  @override
+  String get trnSelect => 'Select session';
+
+  @override
+  String get trnChoose => 'Choose two sessions';
+
+  @override
+  String get trnBoth => 'Results appear when both sessions are available.';
+
+  @override
+  String get trnNoOther => 'No other eligible session';
+
+  @override
+  String get trnNotEnough => 'Insufficient data';
+
+  @override
+  String get trnTwo => 'Two eligible executions are required.';
+
+  @override
+  String get trnDistinct => 'Choose distinct sessions';
+
+  @override
+  String get trnSame => 'A single execution cannot show change over time.';
+
+  @override
+  String get trnMeasured => 'Measured distance';
+
+  @override
+  String get trnDelta => 'Difference B − A. No physiological assessment.';
+
+  @override
+  String get trnNoDelta => 'The difference cannot be calculated.';
+
+  @override
+  String get trnNoHearts => 'Heart rate comparison unavailable for this pair.';
+
+  @override
+  String get trnContext =>
+      'Comparison of executions of the same plan. Check sources and methodology.';
+
+  @override
+  String get trnIncompatible => 'Comparison unavailable';
+
+  @override
+  String get trnMethod => 'Data or sources do not support a valid comparison.';
+
+  @override
+  String get trnLoadingPair => 'Loading sessions…';
+
+  @override
+  String get trnWait => 'Values have not been verified yet.';
+
+  @override
+  String get trnBadPair =>
+      'Differences cannot be calculated without valid data.';
 }

@@ -3320,4 +3320,478 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dashWaiting => 'În așteptarea ceasului · Deschide SYNC';
+
+  @override
+  String get trnTitle => 'Training';
+
+  @override
+  String get trnBrand => 'FORREF';
+
+  @override
+  String get trnTag => 'Pregătire, structură, continuitate.';
+
+  @override
+  String get trnOffline => 'Offline · date disponibile local';
+
+  @override
+  String get trnNext => 'Următorul antrenament';
+
+  @override
+  String get trnNew => 'Antrenament nou';
+
+  @override
+  String get trnView => 'Vezi antrenamentul';
+
+  @override
+  String get trnPlans => 'Planurile mele';
+
+  @override
+  String get trnEmpty => 'Nu ai încă planuri salvate.';
+
+  @override
+  String get trnOnWatch => 'Pe ceas';
+
+  @override
+  String get trnLibrary => 'Biblioteca de antrenamente';
+
+  @override
+  String get trnModels => 'Modele reutilizabile';
+
+  @override
+  String get trnHistory => 'Istoric';
+
+  @override
+  String get trnRecords => 'Sesiuni înregistrate';
+
+  @override
+  String get trnFirst => 'Primul tău antrenament';
+
+  @override
+  String get trnStart => 'Creează un plan sau pornește de la un model.';
+
+  @override
+  String get trnNone => 'Nicio sesiune programată';
+
+  @override
+  String get trnRemain => 'Planurile salvate rămân disponibile.';
+
+  @override
+  String get trnReading => 'Se încarcă planurile…';
+
+  @override
+  String get trnNotYet => 'Datele nu sunt încă disponibile.';
+
+  @override
+  String get trnListLoading => 'Se încarcă lista';
+
+  @override
+  String get trnListPending => 'Nu interpretăm lipsa temporară ca listă goală.';
+
+  @override
+  String get trnUnavailable => 'Date indisponibile';
+
+  @override
+  String get trnScheduleError => 'Nu putem verifica planificarea.';
+
+  @override
+  String get trnPlanError => 'Planuri indisponibile';
+
+  @override
+  String get trnRetained => 'Datele salvate nu sunt șterse.';
+
+  @override
+  String get trnRetry => 'Reîncearcă';
+
+  @override
+  String get trnActive => 'Antrenament în curs';
+
+  @override
+  String trnLast(Object time) {
+    return 'Ultima stare primită de la ceas · $time. Nu este transmisie live.';
+  }
+
+  @override
+  String get trnUnconfirmed => 'Ultima stare: în curs';
+
+  @override
+  String get trnDisconnected =>
+      'Ceas deconectat. Starea actuală nu este confirmată.';
+
+  @override
+  String get trnFinished => 'Finalizat pe ceas';
+
+  @override
+  String get trnAfter =>
+      'Rezultatele vor apărea după sincronizarea confirmată.';
+
+  @override
+  String get trnStages => 'etape';
+
+  @override
+  String get trnStage => 'Etapa';
+
+  @override
+  String get trnMain => 'etape principale · Ciornă';
+
+  @override
+  String get trnDraftError => 'etape · Salvare neconfirmată';
+
+  @override
+  String get trnEffort => 'Efort';
+
+  @override
+  String get trnRecovery => 'Recuperare';
+
+  @override
+  String get trnRepeats => 'repetări';
+
+  @override
+  String get trnBuilder => 'Training Builder';
+
+  @override
+  String get trnPlanned => 'Durată planificată';
+
+  @override
+  String get trnName => 'Numele planului';
+
+  @override
+  String get trnExample => 'Ex. Repeated sprints';
+
+  @override
+  String get trnDate => 'Data programată (opțional)';
+
+  @override
+  String get trnStructure => 'Structura antrenamentului';
+
+  @override
+  String get trnTap => 'Apasă pentru editare';
+
+  @override
+  String get trnAddFirst => 'Adaugă prima etapă pentru a începe.';
+
+  @override
+  String get trnAdd => 'Adaugă etapă';
+
+  @override
+  String get trnSave => 'Salvează antrenamentul';
+
+  @override
+  String get trnCheck => 'Verifică datele';
+
+  @override
+  String get trnSaveAgain => 'Reîncearcă salvarea';
+
+  @override
+  String get trnSaving => 'Se salvează…';
+
+  @override
+  String get trnMissing => 'Completează numele planului.';
+
+  @override
+  String get trnEditor => 'Editor etapă';
+
+  @override
+  String get trnEditStage => 'Editează etapa';
+
+  @override
+  String get trnEditRepeat => 'Editează intervalele';
+
+  @override
+  String get trnType => 'Tipul etapei';
+
+  @override
+  String get trnSeconds => 'Durata (secunde)';
+
+  @override
+  String get trnRepeat => 'Număr de repetări';
+
+  @override
+  String get trnWorkSeconds => 'Efort per repetare (secunde)';
+
+  @override
+  String get trnRestSeconds => 'Recuperare per repetare (secunde)';
+
+  @override
+  String get trnAlternating =>
+      'Alternanță efort / recuperare. Grupurile complexe pot fi rafinate separat.';
+
+  @override
+  String get trnApply => 'Aplică etapa';
+
+  @override
+  String get trnPositive => 'Durata trebuie să fie pozitivă.';
+
+  @override
+  String get trnRepeatPositive => 'Numărul de repetări trebuie să fie pozitiv.';
+
+  @override
+  String get trnRepeatRange => 'Alege între 2 și 30 de repetări.';
+
+  @override
+  String get trnWorkError => 'Verifică durata efortului.';
+
+  @override
+  String get trnRestError => 'Verifică durata recuperării.';
+
+  @override
+  String get trnRange => 'Durata maximă este de 10 800 de secunde.';
+
+  @override
+  String get trnPlan => 'Plan de antrenament';
+
+  @override
+  String get trnDetails => 'Plan details';
+
+  @override
+  String get trnUnscheduled => 'Neprogramat';
+
+  @override
+  String get trnLocal => 'Salvat local';
+
+  @override
+  String get trnSend => 'Trimite pe ceas';
+
+  @override
+  String get trnSending => 'Transfer în curs';
+
+  @override
+  String get trnBusy => 'Se transferă…';
+
+  @override
+  String get trnNoWatch => 'Ceas indisponibil';
+
+  @override
+  String get trnConnect => 'Conectează ceasul';
+
+  @override
+  String get trnFailed => 'Transfer nereușit';
+
+  @override
+  String get trnResend => 'Reîncearcă transferul';
+
+  @override
+  String get trnPending => 'Transfer neconfirmat';
+
+  @override
+  String get trnSync => 'Verifică sincronizarea';
+
+  @override
+  String get trnStored => 'Stocat pe ceas · confirmat';
+
+  @override
+  String get trnAgain => 'Retrimite pe ceas';
+
+  @override
+  String get trnChanged => 'Versiunea locală a fost modificată';
+
+  @override
+  String get trnUpdate => 'Sincronizează planul';
+
+  @override
+  String get trnEdit => 'Editează planul';
+
+  @override
+  String get trnExecutions => 'Istoricul execuțiilor';
+
+  @override
+  String get trnSeparate => 'Date înregistrate separat de plan';
+
+  @override
+  String get trnTemplates => 'Training templates';
+
+  @override
+  String get trnBook => 'Bibliotecă';
+
+  @override
+  String get trnAdapt => 'Modele de structură pe care le poți adapta.';
+
+  @override
+  String get trnExamples =>
+      'Exemple demonstrative, nu prescripții de antrenament.';
+
+  @override
+  String get trnUse => 'Folosește';
+
+  @override
+  String get trnNoTemplate => 'Niciun model disponibil';
+
+  @override
+  String get trnCustom => 'Poți crea un plan personalizat.';
+
+  @override
+  String get trnLoadingTemplates => 'Se încarcă modelele…';
+
+  @override
+  String get trnChecking => 'Disponibilitatea nu este încă verificată.';
+
+  @override
+  String get trnBadTemplates => 'Modele indisponibile';
+
+  @override
+  String get trnLibraryError => 'Nu putem verifica biblioteca.';
+
+  @override
+  String get trnNoSessions => 'Nu ai încă sesiuni înregistrate';
+
+  @override
+  String get trnImport =>
+      'Rezultatele apar după importul confirmat de pe ceas.';
+
+  @override
+  String get trnLoadingHistory => 'Se încarcă istoricul…';
+
+  @override
+  String get trnHistoryError => 'Istoric indisponibil';
+
+  @override
+  String get trnBadSessions => 'Nu putem confirma sesiunile înregistrate.';
+
+  @override
+  String get trnImporting => 'Import în curs';
+
+  @override
+  String get trnKept => 'Sesiunile confirmate anterior rămân afișate.';
+
+  @override
+  String get trnRecorded => 'Sesiune înregistrată';
+
+  @override
+  String get trnExecution => 'Execuție înregistrată';
+
+  @override
+  String get trnSessionLabel => 'Sesiunea';
+
+  @override
+  String get trnSession => 'Sesiune';
+
+  @override
+  String get trnInterrupted => 'Sesiune întreruptă';
+
+  @override
+  String get trnDistance => 'Distanță';
+
+  @override
+  String get trnPulse => 'Puls mediu';
+
+  @override
+  String get trnPhysical => 'Rezumat fizic';
+
+  @override
+  String get trnChart => 'Profil cardiac înregistrat · bpm / min';
+
+  @override
+  String get trnNoProfile => 'Profil cardiac indisponibil';
+
+  @override
+  String get trnNoPulse => 'Nu există eșantioane cardiace eligibile.';
+
+  @override
+  String get trnNoData => 'Sesiunea există, însă măsurătorile fizice lipsesc.';
+
+  @override
+  String get trnNoEstimate => 'Fără curbă estimată sau completată artificial.';
+
+  @override
+  String get trnInsufficient =>
+      'Datele disponibile nu permit afișarea profilului.';
+
+  @override
+  String get trnOriginal => 'Planul antrenamentului';
+
+  @override
+  String get trnSee => 'Vezi structura planificată';
+
+  @override
+  String get trnLost => 'Structura originală nu este disponibilă';
+
+  @override
+  String get trnSources => 'Surse și acoperire';
+
+  @override
+  String get trnFromWatch => 'Măsurători înregistrate';
+
+  @override
+  String get trnNoGps => 'Distanță indisponibilă · puls disponibil';
+
+  @override
+  String get trnNoHr => 'Puls indisponibil · distanță disponibilă';
+
+  @override
+  String get trnNeither => 'Date fizice indisponibile';
+
+  @override
+  String get trnPartial => 'Execuție parțială confirmată';
+
+  @override
+  String get trnInvalid => 'Rezultate nevalidate';
+
+  @override
+  String get trnInvalidReason =>
+      'Identitatea sau integritatea sesiunii trebuie verificată. Nu afișăm valori neconfirmate.';
+
+  @override
+  String get trnCompareWith => 'Compară cu o altă sesiune';
+
+  @override
+  String get trnComparison => 'Comparație';
+
+  @override
+  String get trnCompare => 'Compară sesiuni';
+
+  @override
+  String get trnSelect => 'Selectează sesiunea';
+
+  @override
+  String get trnChoose => 'Alege două sesiuni';
+
+  @override
+  String get trnBoth =>
+      'Rezultatele vor apărea când ambele sesiuni sunt disponibile.';
+
+  @override
+  String get trnNoOther => 'Nicio altă sesiune eligibilă';
+
+  @override
+  String get trnNotEnough => 'Date insuficiente';
+
+  @override
+  String get trnTwo => 'Sunt necesare două execuții eligibile.';
+
+  @override
+  String get trnDistinct => 'Alege sesiuni distincte';
+
+  @override
+  String get trnSame => 'Aceeași execuție nu reprezintă o comparație în timp.';
+
+  @override
+  String get trnMeasured => 'Distanță măsurată';
+
+  @override
+  String get trnDelta => 'Diferență B − A, nu evaluare fiziologică.';
+
+  @override
+  String get trnNoDelta => 'Diferența nu poate fi calculată.';
+
+  @override
+  String get trnNoHearts =>
+      'Comparația pulsului nu este disponibilă pentru ambele sesiuni.';
+
+  @override
+  String get trnContext =>
+      'Comparație între execuții ale aceluiași plan. Verifică sursele și metodologia.';
+
+  @override
+  String get trnIncompatible => 'Comparație indisponibilă';
+
+  @override
+  String get trnMethod => 'Datele sau sursele nu permit o comparație validă.';
+
+  @override
+  String get trnLoadingPair => 'Se încarcă sesiunile…';
+
+  @override
+  String get trnWait => 'Valorile nu sunt încă verificate.';
+
+  @override
+  String get trnBadPair => 'Nu putem calcula diferențele fără date valide.';
 }

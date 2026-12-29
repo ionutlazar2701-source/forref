@@ -6323,6 +6323,926 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for watch · Open SYNC'**
   String get dashWaiting;
+
+  /// No description provided for @trnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Training'**
+  String get trnTitle;
+
+  /// No description provided for @trnBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'FORREF'**
+  String get trnBrand;
+
+  /// No description provided for @trnTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparation, structure, continuity.'**
+  String get trnTag;
+
+  /// No description provided for @trnOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · local data available'**
+  String get trnOffline;
+
+  /// No description provided for @trnNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next training'**
+  String get trnNext;
+
+  /// No description provided for @trnNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Training'**
+  String get trnNew;
+
+  /// No description provided for @trnView.
+  ///
+  /// In en, this message translates to:
+  /// **'View training'**
+  String get trnView;
+
+  /// No description provided for @trnPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'My plans'**
+  String get trnPlans;
+
+  /// No description provided for @trnEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved plans yet.'**
+  String get trnEmpty;
+
+  /// No description provided for @trnOnWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'On watch'**
+  String get trnOnWatch;
+
+  /// No description provided for @trnLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Training library'**
+  String get trnLibrary;
+
+  /// No description provided for @trnModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Reusable templates'**
+  String get trnModels;
+
+  /// No description provided for @trnHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get trnHistory;
+
+  /// No description provided for @trnRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded sessions'**
+  String get trnRecords;
+
+  /// No description provided for @trnFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Your first training'**
+  String get trnFirst;
+
+  /// No description provided for @trnStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a plan or start with a template.'**
+  String get trnStart;
+
+  /// No description provided for @trnNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No scheduled session'**
+  String get trnNone;
+
+  /// No description provided for @trnRemain.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved plans are still available.'**
+  String get trnRemain;
+
+  /// No description provided for @trnReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading plans…'**
+  String get trnReading;
+
+  /// No description provided for @trnNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Data is not available yet.'**
+  String get trnNotYet;
+
+  /// No description provided for @trnListLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading list'**
+  String get trnListLoading;
+
+  /// No description provided for @trnListPending.
+  ///
+  /// In en, this message translates to:
+  /// **'A temporary absence does not mean an empty list.'**
+  String get trnListPending;
+
+  /// No description provided for @trnUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Data unavailable'**
+  String get trnUnavailable;
+
+  /// No description provided for @trnScheduleError.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not verify the schedule.'**
+  String get trnScheduleError;
+
+  /// No description provided for @trnPlanError.
+  ///
+  /// In en, this message translates to:
+  /// **'Plans unavailable'**
+  String get trnPlanError;
+
+  /// No description provided for @trnRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved data has not been deleted.'**
+  String get trnRetained;
+
+  /// No description provided for @trnRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get trnRetry;
+
+  /// No description provided for @trnActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Training in progress'**
+  String get trnActive;
+
+  /// No description provided for @trnLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last watch update · {time}. This is not a live feed.'**
+  String trnLast(Object time);
+
+  /// No description provided for @trnUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last status: in progress'**
+  String get trnUnconfirmed;
+
+  /// No description provided for @trnDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch disconnected. Current status unconfirmed.'**
+  String get trnDisconnected;
+
+  /// No description provided for @trnFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished on watch'**
+  String get trnFinished;
+
+  /// No description provided for @trnAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Results will appear after sync is confirmed.'**
+  String get trnAfter;
+
+  /// No description provided for @trnStages.
+  ///
+  /// In en, this message translates to:
+  /// **'stages'**
+  String get trnStages;
+
+  /// No description provided for @trnStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage'**
+  String get trnStage;
+
+  /// No description provided for @trnMain.
+  ///
+  /// In en, this message translates to:
+  /// **'main stages · Draft'**
+  String get trnMain;
+
+  /// No description provided for @trnDraftError.
+  ///
+  /// In en, this message translates to:
+  /// **'stages · Save unconfirmed'**
+  String get trnDraftError;
+
+  /// No description provided for @trnEffort.
+  ///
+  /// In en, this message translates to:
+  /// **'Effort'**
+  String get trnEffort;
+
+  /// No description provided for @trnRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery'**
+  String get trnRecovery;
+
+  /// No description provided for @trnRepeats.
+  ///
+  /// In en, this message translates to:
+  /// **'repetitions'**
+  String get trnRepeats;
+
+  /// No description provided for @trnBuilder.
+  ///
+  /// In en, this message translates to:
+  /// **'Training Builder'**
+  String get trnBuilder;
+
+  /// No description provided for @trnPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned duration'**
+  String get trnPlanned;
+
+  /// No description provided for @trnName.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan name'**
+  String get trnName;
+
+  /// No description provided for @trnExample.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g. Repeated sprints'**
+  String get trnExample;
+
+  /// No description provided for @trnDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled date (optional)'**
+  String get trnDate;
+
+  /// No description provided for @trnStructure.
+  ///
+  /// In en, this message translates to:
+  /// **'Training structure'**
+  String get trnStructure;
+
+  /// No description provided for @trnTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to edit'**
+  String get trnTap;
+
+  /// No description provided for @trnAddFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the first stage to start.'**
+  String get trnAddFirst;
+
+  /// No description provided for @trnAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add stage'**
+  String get trnAdd;
+
+  /// No description provided for @trnSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save training'**
+  String get trnSave;
+
+  /// No description provided for @trnCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check details'**
+  String get trnCheck;
+
+  /// No description provided for @trnSaveAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry save'**
+  String get trnSaveAgain;
+
+  /// No description provided for @trnSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get trnSaving;
+
+  /// No description provided for @trnMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a plan name.'**
+  String get trnMissing;
+
+  /// No description provided for @trnEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage editor'**
+  String get trnEditor;
+
+  /// No description provided for @trnEditStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit stage'**
+  String get trnEditStage;
+
+  /// No description provided for @trnEditRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit intervals'**
+  String get trnEditRepeat;
+
+  /// No description provided for @trnType.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage type'**
+  String get trnType;
+
+  /// No description provided for @trnSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration (seconds)'**
+  String get trnSeconds;
+
+  /// No description provided for @trnRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repetitions'**
+  String get trnRepeat;
+
+  /// No description provided for @trnWorkSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Effort per repetition (seconds)'**
+  String get trnWorkSeconds;
+
+  /// No description provided for @trnRestSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Recovery per repetition (seconds)'**
+  String get trnRestSeconds;
+
+  /// No description provided for @trnAlternating.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternating effort and recovery. Complex groups can be edited separately.'**
+  String get trnAlternating;
+
+  /// No description provided for @trnApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply stage'**
+  String get trnApply;
+
+  /// No description provided for @trnPositive.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration must be positive.'**
+  String get trnPositive;
+
+  /// No description provided for @trnRepeatPositive.
+  ///
+  /// In en, this message translates to:
+  /// **'Repetitions must be positive.'**
+  String get trnRepeatPositive;
+
+  /// No description provided for @trnRepeatRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose between 2 and 30 repetitions.'**
+  String get trnRepeatRange;
+
+  /// No description provided for @trnWorkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check effort duration.'**
+  String get trnWorkError;
+
+  /// No description provided for @trnRestError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check recovery duration.'**
+  String get trnRestError;
+
+  /// No description provided for @trnRange.
+  ///
+  /// In en, this message translates to:
+  /// **'The maximum duration is 10,800 seconds.'**
+  String get trnRange;
+
+  /// No description provided for @trnPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Training plan'**
+  String get trnPlan;
+
+  /// No description provided for @trnDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan details'**
+  String get trnDetails;
+
+  /// No description provided for @trnUnscheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Unscheduled'**
+  String get trnUnscheduled;
+
+  /// No description provided for @trnLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved locally'**
+  String get trnLocal;
+
+  /// No description provided for @trnSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to watch'**
+  String get trnSend;
+
+  /// No description provided for @trnSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer in progress'**
+  String get trnSending;
+
+  /// No description provided for @trnBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Transferring…'**
+  String get trnBusy;
+
+  /// No description provided for @trnNoWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch unavailable'**
+  String get trnNoWatch;
+
+  /// No description provided for @trnConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect watch'**
+  String get trnConnect;
+
+  /// No description provided for @trnFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer failed'**
+  String get trnFailed;
+
+  /// No description provided for @trnResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry transfer'**
+  String get trnResend;
+
+  /// No description provided for @trnPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer unconfirmed'**
+  String get trnPending;
+
+  /// No description provided for @trnSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Check sync'**
+  String get trnSync;
+
+  /// No description provided for @trnStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored on watch · confirmed'**
+  String get trnStored;
+
+  /// No description provided for @trnAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend to watch'**
+  String get trnAgain;
+
+  /// No description provided for @trnChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Local version changed'**
+  String get trnChanged;
+
+  /// No description provided for @trnUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync plan'**
+  String get trnUpdate;
+
+  /// No description provided for @trnEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit plan'**
+  String get trnEdit;
+
+  /// No description provided for @trnExecutions.
+  ///
+  /// In en, this message translates to:
+  /// **'Execution history'**
+  String get trnExecutions;
+
+  /// No description provided for @trnSeparate.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded separately from the plan'**
+  String get trnSeparate;
+
+  /// No description provided for @trnTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Training templates'**
+  String get trnTemplates;
+
+  /// No description provided for @trnBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get trnBook;
+
+  /// No description provided for @trnAdapt.
+  ///
+  /// In en, this message translates to:
+  /// **'Structures you can customize.'**
+  String get trnAdapt;
+
+  /// No description provided for @trnExamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Examples only. These are not training prescriptions.'**
+  String get trnExamples;
+
+  /// No description provided for @trnUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get trnUse;
+
+  /// No description provided for @trnNoTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'No templates available'**
+  String get trnNoTemplate;
+
+  /// No description provided for @trnCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'You can create your own plan.'**
+  String get trnCustom;
+
+  /// No description provided for @trnLoadingTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading templates…'**
+  String get trnLoadingTemplates;
+
+  /// No description provided for @trnChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Availability has not been verified yet.'**
+  String get trnChecking;
+
+  /// No description provided for @trnBadTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates unavailable'**
+  String get trnBadTemplates;
+
+  /// No description provided for @trnLibraryError.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not verify the library.'**
+  String get trnLibraryError;
+
+  /// No description provided for @trnNoSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded sessions yet'**
+  String get trnNoSessions;
+
+  /// No description provided for @trnImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Results appear after confirmed watch import.'**
+  String get trnImport;
+
+  /// No description provided for @trnLoadingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading history…'**
+  String get trnLoadingHistory;
+
+  /// No description provided for @trnHistoryError.
+  ///
+  /// In en, this message translates to:
+  /// **'History unavailable'**
+  String get trnHistoryError;
+
+  /// No description provided for @trnBadSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not verify the recorded sessions.'**
+  String get trnBadSessions;
+
+  /// No description provided for @trnImporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Import in progress'**
+  String get trnImporting;
+
+  /// No description provided for @trnKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Previously confirmed sessions remain visible.'**
+  String get trnKept;
+
+  /// No description provided for @trnRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded session'**
+  String get trnRecorded;
+
+  /// No description provided for @trnExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded execution'**
+  String get trnExecution;
+
+  String get trnSessionLabel;
+
+  /// No description provided for @trnSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Session'**
+  String get trnSession;
+
+  /// No description provided for @trnInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupted session'**
+  String get trnInterrupted;
+
+  /// No description provided for @trnDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get trnDistance;
+
+  /// No description provided for @trnPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Average heart rate'**
+  String get trnPulse;
+
+  /// No description provided for @trnPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical summary'**
+  String get trnPhysical;
+
+  /// No description provided for @trnChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded heart rate · bpm / min'**
+  String get trnChart;
+
+  /// No description provided for @trnNoProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate profile unavailable'**
+  String get trnNoProfile;
+
+  /// No description provided for @trnNoPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible heart rate samples.'**
+  String get trnNoPulse;
+
+  /// No description provided for @trnNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'The session exists but physical measurements are missing.'**
+  String get trnNoData;
+
+  /// No description provided for @trnNoEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'No estimated or artificially filled curve.'**
+  String get trnNoEstimate;
+
+  /// No description provided for @trnInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient data to display a profile.'**
+  String get trnInsufficient;
+
+  /// No description provided for @trnOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Training plan'**
+  String get trnOriginal;
+
+  /// No description provided for @trnSee.
+  ///
+  /// In en, this message translates to:
+  /// **'View planned structure'**
+  String get trnSee;
+
+  /// No description provided for @trnLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Original structure unavailable'**
+  String get trnLost;
+
+  /// No description provided for @trnSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources and coverage'**
+  String get trnSources;
+
+  /// No description provided for @trnFromWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded measurements'**
+  String get trnFromWatch;
+
+  /// No description provided for @trnNoGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance unavailable · heart rate available'**
+  String get trnNoGps;
+
+  /// No description provided for @trnNoHr.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate unavailable · distance available'**
+  String get trnNoHr;
+
+  /// No description provided for @trnNeither.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical data unavailable'**
+  String get trnNeither;
+
+  /// No description provided for @trnPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial execution confirmed'**
+  String get trnPartial;
+
+  /// No description provided for @trnInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Unverified results'**
+  String get trnInvalid;
+
+  /// No description provided for @trnInvalidReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Session identity or integrity needs verification. Unconfirmed values are hidden.'**
+  String get trnInvalidReason;
+
+  /// No description provided for @trnCompareWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare with another session'**
+  String get trnCompareWith;
+
+  /// No description provided for @trnComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparison'**
+  String get trnComparison;
+
+  /// No description provided for @trnCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare sessions'**
+  String get trnCompare;
+
+  /// No description provided for @trnSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select session'**
+  String get trnSelect;
+
+  /// No description provided for @trnChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose two sessions'**
+  String get trnChoose;
+
+  /// No description provided for @trnBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Results appear when both sessions are available.'**
+  String get trnBoth;
+
+  /// No description provided for @trnNoOther.
+  ///
+  /// In en, this message translates to:
+  /// **'No other eligible session'**
+  String get trnNoOther;
+
+  /// No description provided for @trnNotEnough.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient data'**
+  String get trnNotEnough;
+
+  /// No description provided for @trnTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Two eligible executions are required.'**
+  String get trnTwo;
+
+  /// No description provided for @trnDistinct.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose distinct sessions'**
+  String get trnDistinct;
+
+  /// No description provided for @trnSame.
+  ///
+  /// In en, this message translates to:
+  /// **'A single execution cannot show change over time.'**
+  String get trnSame;
+
+  /// No description provided for @trnMeasured.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured distance'**
+  String get trnMeasured;
+
+  /// No description provided for @trnDelta.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference B − A. No physiological assessment.'**
+  String get trnDelta;
+
+  /// No description provided for @trnNoDelta.
+  ///
+  /// In en, this message translates to:
+  /// **'The difference cannot be calculated.'**
+  String get trnNoDelta;
+
+  /// No description provided for @trnNoHearts.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate comparison unavailable for this pair.'**
+  String get trnNoHearts;
+
+  /// No description provided for @trnContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparison of executions of the same plan. Check sources and methodology.'**
+  String get trnContext;
+
+  /// No description provided for @trnIncompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparison unavailable'**
+  String get trnIncompatible;
+
+  /// No description provided for @trnMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Data or sources do not support a valid comparison.'**
+  String get trnMethod;
+
+  /// No description provided for @trnLoadingPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading sessions…'**
+  String get trnLoadingPair;
+
+  /// No description provided for @trnWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Values have not been verified yet.'**
+  String get trnWait;
+
+  /// No description provided for @trnBadPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Differences cannot be calculated without valid data.'**
+  String get trnBadPair;
 }
 
 class _AppLocalizationsDelegate

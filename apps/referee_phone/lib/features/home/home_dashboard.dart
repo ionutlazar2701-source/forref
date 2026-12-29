@@ -104,7 +104,8 @@ Widget _fit(Widget child) => FittedBox(
     fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child);
 
 class HomeNavigation extends StatelessWidget {
-  const HomeNavigation({super.key, required this.select});
+  const HomeNavigation({super.key, required this.select, this.selected = 0});
+  final int selected;
   final ValueChanged<int> select;
   @override
   Widget build(BuildContext context) {
@@ -129,7 +130,7 @@ class HomeNavigation extends StatelessWidget {
                       for (int i = 0; i < 4; i++)
                         Expanded(
                             child: Semantics(
-                                selected: i == 0,
+                                selected: i == selected,
                                 button: true,
                                 child: InkWell(
                                     key: ValueKey('home-tab-$i'),
@@ -140,15 +141,24 @@ class HomeNavigation extends StatelessWidget {
                                           Container(
                                               height: 3,
                                               width: 33.4,
-                                              color: i == 0 ? deep : null),
-                                          _gap(11.8),
-                                          _icon(names[i]),
-                                          _gap(3.8),
+                                              color:
+                                                  i == selected ? deep : null),
+                                          _gap(selected == 2 ? 10.3 : 11.8),
+                                          selected == 2
+                                              ? Image.asset(
+                                                  'assets/fmobile/training/${names[i]}.png',
+                                                  width: 24,
+                                                  height: 24,
+                                                  excludeFromSemantics: true)
+                                              : _icon(names[i]),
+                                          _gap(selected == 2 ? 2.3 : 3.8),
                                           _fit(Text(labels[i],
                                               style: _type(10, 14.5,
-                                                  weight: i == 0 ? 800 : 600,
-                                                  color:
-                                                      i == 0 ? deep : muted))),
+                                                  weight:
+                                                      i == selected ? 800 : 600,
+                                                  color: i == selected
+                                                      ? deep
+                                                      : muted))),
                                           _gap(10.4),
                                         ]))))
                     ])))));
