@@ -1,10 +1,10 @@
 // Identity logged at boot so a simulator trace can be matched to a commit.
-// For this uncommitted preview BUILD_REV identifies the last committed base before Universal Confirmation 1.0.153.
+// For this uncommitted preview BUILD_REV identifies the last committed base before the 1.0.155 distance display change.
 // Device App and Side Service both import this module, so one package has one id.
-export const BUILD_NAME = "watch-operational-153";
-export const BUILD_REV = "b5c7054fd8dfce873b2c2c765c4bade6bb3de5c8";
-export const BUILD_VERSION = "1.0.153";
-export const BUILD_CODE = 153;
+export const BUILD_NAME = "watch-operational-155";
+export const BUILD_REV = "9676046b962370f0d3222f932ef82713c8f225d8";
+export const BUILD_VERSION = "1.0.155";
+export const BUILD_CODE = 155;
 
 export function bootLine() {
   return "FORREF_LIVE002_BOOT build=" + BUILD_NAME + " rev=" + BUILD_REV + " version=" + BUILD_VERSION + " code=" + BUILD_CODE + "!";

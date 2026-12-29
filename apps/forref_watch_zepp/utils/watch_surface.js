@@ -7,6 +7,13 @@ export const regular = "fonts/inter-regular.ttf";
 export const medium = "fonts/watch-medium.ttf";
 export const semibold = "fonts/inter-semibold.ttf";
 
+// The live metrics show the unit separately. Round in metres first so
+// half steps such as 15 m display as 0.02 even on binary floating point.
+export function liveDistanceKm(meters) {
+  if (typeof meters !== "number" || !isFinite(meters) || meters < 0) return "—";
+  return (Math.round(meters / 10) / 100).toFixed(2);
+}
+
 export function textWidth(value, size, font) {
   try {
     const bounds = ui.getTextLayout(value, { text_size: size, font_name: font, wrapped: 0 });

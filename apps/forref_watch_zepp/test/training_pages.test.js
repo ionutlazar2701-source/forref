@@ -1049,7 +1049,7 @@ for (const round of [false, true]) test("W04 GPS indicator retains distance on l
     const heart = img("heart"), dot = img(signal ? "gps-ok" : "gps-lost");
     assert.deepEqual([heart.w, heart.h, heart.y], [20, 20, round ? 251 : 231]);
     assert.deepEqual([dot.w, dot.h, dot.y], [12, 12, round ? 255 : 235]);
-    for (const label of ["00:42", "148", "2.4", "Etapa 4 / 14", "RECUPERARE · 01:30"]) assert.ok(labels().includes(label), label);
+    for (const label of ["00:42", "148", "2.40", "Etapa 4 / 14", "RECUPERARE · 01:30"]) assert.ok(labels().includes(label), label);
     frames.push(frame);
   }
   assert.deepEqual(frames[0], frames[2]);

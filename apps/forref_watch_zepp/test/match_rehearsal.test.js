@@ -352,6 +352,31 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
   }
 });
 
+test("warm-up and live match show hundredths without moving or replacing the metrics", async () => {
+  const { matchMetrics } = await import("../utils/master_watch.js");
+  const { watchSurface } = await import("../utils/watch_surface.js");
+  const { clear } = await import("../utils/chrome.js");
+  for (const round of [false, true]) {
+    clear();
+    const m = round ? { width: 480, height: 480, originY: 0, round }
+      : { width: 390, height: 450, originY: 64, round };
+    const update = matchMetrics(watchSurface(m), 214, { distanceKnown: false, hrFresh: true, hrBpm: 142 });
+    const nodes = liveWidgets();
+    const number = nodes.find(n => n.props.text === "—");
+    const geometry = () => liveWidgets().map(({ props: p }) => [p.x, p.y, p.w, p.h]);
+    const positions = geometry();
+    for (const [meters, expected] of [[0, "0.00"], [15, "0.02"], [20, "0.02"], [150, "0.15"],
+      [2400, "2.40"], [9994, "9.99"], [9995, "10.00"], [12450, "12.45"], [null, "—"]]) {
+      update({ distanceKnown: meters != null, distanceMeters: meters, hrFresh: true, hrBpm: 142 });
+      assert.equal(number.props.text, expected);
+      assert.equal(number.props.text_size, expected.length > 4 ? 18 : 24);
+      assert.deepEqual(geometry(), positions);
+      assert.ok(liveWidgets().includes(number));
+    }
+    clear();
+  }
+});
+
 test("live match keeps heart rate, distance and GPS visible and follows the rehearsal clock", async () => {
   const id = start();
   const followed = [];
@@ -368,7 +393,7 @@ test("live match keeps heart rate, distance and GPS visible and follows the rehe
     tap("KICK-OFF");
     tap("Știința");
     tap("START GAME");
-    for (const text of ["142", "bpm", "0.1", "km"]) assert.ok(labels().includes(text));
+    for (const text of ["142", "bpm", "0.15", "km"]) assert.ok(labels().includes(text));
     assert.ok(liveWidgets().some(n => n.props.src === "ui/train-gps-ok.png" && n.visible));
     tap("Știința");
     tap("YELLOW CARD");

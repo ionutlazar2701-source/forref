@@ -4,7 +4,7 @@ import { paintBase } from "./chrome.js";
 import { initials, interCodeWidth, marker } from "./match_list_surface.js";
 import { localeChoice, t } from "./text.js";
 import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING } from "./theme.js";
-import { medium, regular, semibold, textWidth, watchSurface } from "./watch_surface.js";
+import { liveDistanceKm, medium, regular, semibold, textWidth, watchSurface } from "./watch_surface.js";
 
 export const muted = 0x969696;
 export const disabled = 0x737373;
@@ -155,18 +155,24 @@ export function matchMetrics(s, y, reading) {
   const ok = icon("gps-ok", x + 47, 12);
   const distance = label(x + 54, 54, "");
   label(x + 110, 30, "km", true);
-  let prev = {};
+  let prev = { size: 24 };
   const update = data => {
     const bpm = data.hrFresh ? String(Math.round(data.hrBpm)) : "—";
-    const km = data.distanceKnown ? (data.distanceMeters / 1000).toFixed(1) : "—";
+    const km = data.distanceKnown ? liveDistanceKm(data.distanceMeters) : "—";
     const gps = data.gpsState === "READY" || data.gpsState === "RECOVERED";
+    // Keep the 54 px slot, GPS and unit fixed. Fit only values longer than 9.99.
+    const size = km.length <= 4 ? 24 : km.length === 5 ? 18 : 15;
     if (bpm !== prev.bpm) heart.setProperty(ui.prop.TEXT, bpm);
-    if (km !== prev.km) distance.setProperty(ui.prop.TEXT, km);
+    if (size !== prev.size) {
+      distance.setProperty(ui.prop.MORE, { text: km, text_size: s.px(size) });
+    } else if (km !== prev.km) {
+      distance.setProperty(ui.prop.TEXT, km);
+    }
     if (gps !== prev.gps) {
       ok.setProperty(ui.prop.VISIBLE, gps);
       lost.setProperty(ui.prop.VISIBLE, !gps);
     }
-    prev = { bpm, km, gps };
+    prev = { bpm, km, gps, size };
   };
   update(reading);
   return update;

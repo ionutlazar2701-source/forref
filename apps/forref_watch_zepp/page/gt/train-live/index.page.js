@@ -1,5 +1,6 @@
 import { appendMotion, deviceLabel } from "../../../utils/physical_series";
 import { metrics } from "../../../utils/chrome";
+import { liveDistanceKm } from "../../../utils/watch_surface";
 import { recordPulse } from "../../../utils/training_pulse";
 import { cancelTrainingPress } from "../../../utils/training_press";
 import { screenMark } from "../../../utils/screen_trace";
@@ -35,7 +36,7 @@ function liveValues(view, bpm, record) {
   return {
     timer: formatTrainingClock(view.remainingMs == null ? view.elapsedMs : Math.ceil(view.remainingMs / 1000) * 1000),
     heart: String(bpm ?? "—"),
-    distance: record?.trackPoints >= 2 ? (record.distanceMeters / 1000).toFixed(1) : "—",
+    distance: record?.trackPoints >= 2 ? liveDistanceKm(record.distanceMeters) : "—",
   };
 }
 
