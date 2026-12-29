@@ -93,7 +93,7 @@ Widget _icon(String name, [double size = 21]) =>
     Image.asset('assets/fmobile/home/$name.png',
         width: size,
         height: size,
-        filterQuality: FilterQuality.none,
+        filterQuality: FilterQuality.medium,
         excludeFromSemantics: true);
 Widget _gap(double height) => SizedBox(height: height);
 Widget _label(String text, [Color color = muted]) => Text(text.toUpperCase(),

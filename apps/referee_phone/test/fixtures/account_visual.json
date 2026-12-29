@@ -1,0 +1,474 @@
+{
+  "A01": {
+    "name": "Profil neconfigurat",
+    "detail": "FORREF · Spațiul tău profesional"
+  },
+  "A02": {
+    "name": "Alex Popescu",
+    "detail": "FORREF · Spațiul tău profesional"
+  },
+  "A03": {
+    "name": "Profil indisponibil",
+    "detail": "Datele profilului nu pot fi citite"
+  },
+  "A04": {
+    "name": "Arbitru FORREF",
+    "detail": "Offline · profil salvat local"
+  },
+  "A05": {
+    "name": "Se încarcă profilul…",
+    "detail": "Datele nu sunt încă verificate"
+  },
+  "A06": {
+    "name": "Niciun ceas asociat",
+    "detail": "Configurează un dispozitiv",
+    "status": "Neasociat",
+    "action": "Asociază un ceas",
+    "contents": "Niciun dispozitiv asociat"
+  },
+  "A07": {
+    "name": "Amazfit Bip 6",
+    "detail": "Dispozitiv asociat",
+    "status": "Conectare în curs…",
+    "action": "Se conectează…",
+    "contents": "Meciuri și planuri salvate"
+  },
+  "A08": {
+    "name": "Amazfit Bip 6",
+    "detail": "Dispozitiv asociat",
+    "status": "Conectat",
+    "action": "Sincronizează",
+    "contents": "Meciuri și planuri salvate"
+  },
+  "A09": {
+    "name": "Amazfit Bip 6",
+    "detail": "Dispozitiv asociat",
+    "status": "Deconectat",
+    "action": "Reconectează ceasul",
+    "contents": "Ultima stocare confirmată"
+  },
+  "A10": {
+    "name": "Amazfit Bip 6",
+    "detail": "Ultimul dispozitiv asociat",
+    "status": "Conexiune neconfirmată",
+    "action": "Verifică conexiunea",
+    "contents": "Ultima stocare confirmată"
+  },
+  "A11": {
+    "name": "Amazfit Bip 6",
+    "detail": "Sincronizare în curs",
+    "status": "Conectat",
+    "action": "Se sincronizează…",
+    "contents": "Meciuri și planuri salvate"
+  },
+  "A12": {
+    "name": "Amazfit Bip 6",
+    "detail": "Ultimul transfer: confirmat",
+    "status": "Conexiune neconfirmată",
+    "action": "Sincronizează",
+    "contents": "Ultima stocare confirmată"
+  },
+  "A13": {
+    "name": "Amazfit Bip 6",
+    "detail": "Ultimul transfer: nereușit",
+    "status": "Conexiune neconfirmată",
+    "action": "Reîncearcă sincronizarea",
+    "contents": "Ultima stocare confirmată"
+  },
+  "A14": {
+    "name": "Amazfit Bip 6",
+    "detail": "Ultimul transfer: neconfirmat",
+    "status": "Conexiune neconfirmată",
+    "action": "Verifică sincronizarea",
+    "contents": "Ultima stocare confirmată"
+  },
+  "A15": {
+    "name": "Amazfit Bip 6",
+    "detail": "Dispozitiv asociat",
+    "status": "Bluetooth indisponibil",
+    "action": "Verifică Bluetooth",
+    "contents": "Ultima stocare confirmată"
+  },
+  "D01": {
+    "name": "Amazfit Bip 6",
+    "detail": "Acces Bluetooth nepermis",
+    "status": "Conexiune indisponibilă",
+    "action": "Verifică permisiunea",
+    "contents": "Ultima stocare confirmată"
+  },
+  "D02": {
+    "name": "Amazfit Bip 6",
+    "detail": "Ultima conectare nereușită",
+    "status": "Deconectat",
+    "action": "Reîncearcă conectarea",
+    "contents": "Ultima stocare confirmată"
+  },
+  "D03": {
+    "name": "Ceas asociat",
+    "detail": "Model indisponibil",
+    "status": "Conexiune neconfirmată",
+    "action": "Verifică conexiunea",
+    "contents": "Ultima stocare confirmată"
+  },
+  "D04": {
+    "name": "Amazfit Bip 6",
+    "detail": "Offline · conexiune locală disponibilă",
+    "status": "Conectat",
+    "action": "Sincronizează",
+    "contents": "Ultima stocare confirmată"
+  },
+  "D05": {
+    "name": "Amazfit Bip 6",
+    "detail": "Dispozitiv asociat",
+    "status": "Conectat",
+    "action": "Sincronizează",
+    "contents": "0 meciuri · 0 planuri confirmate"
+  },
+  "D06": {
+    "name": "Amazfit Bip 6",
+    "detail": "Dispozitiv asociat",
+    "status": "Conectat",
+    "action": "Sincronizează",
+    "contents": "Conținut neconfirmat"
+  },
+  "D07": {
+    "name": "Amazfit Bip 6",
+    "detail": "2 meciuri · 3 planuri pregătite local",
+    "status": "Conectat",
+    "action": "Sincronizează",
+    "contents": "Stocarea pe ceas nu este confirmată"
+  },
+  "D08": {
+    "name": "Amazfit Bip 6",
+    "detail": "Ultimul transfer: parțial confirmat",
+    "status": "Conectat",
+    "action": "Verifică sincronizarea",
+    "contents": "Ultima stocare confirmată"
+  },
+  "A16": {},
+  "A17": {},
+  "A18": {},
+  "A19": {},
+  "A20": {},
+  "A21": {
+    "title": "Niciun conținut confirmat",
+    "detail": "Nu există meciuri sau planuri confirmate pe ceas."
+  },
+  "A22": {
+    "title": "Se verifică informațiile…",
+    "detail": "Conținutul nu este încă verificat."
+  },
+  "A23": {
+    "title": "Conținut indisponibil",
+    "detail": "Nu putem confirma ce este stocat pe ceas."
+  },
+  "A24": {
+    "title": "Match warm-up",
+    "detail": "Ultima stocare confirmată · istoric"
+  },
+  "A25": {
+    "title": "Transfer neconfirmat",
+    "detail": "Nu afișăm planul ca stocat fără confirmare."
+  },
+  "A26": {
+    "title": "Preferințe ceas",
+    "detail": "Preferințele nu pot fi verificate. Se afișează numai ultima configurație confirmată, dacă există. Funcționalitate condiționată de specificația wearable."
+  },
+  "A27": {
+    "title": "Preferințe ceas",
+    "detail": "Ceasul nu este disponibil. Preferințele hardware nu pot fi citite sau modificate în această stare."
+  },
+  "A28": {
+    "title": "Aspect și limbă",
+    "detail": "Temă: Chalk Light. Limbă: Română. Dark Mode și alte limbi rămân pentru iterații ulterioare."
+  },
+  "A29": {
+    "title": "Aspect și limbă",
+    "detail": "Preferințele salvate nu pot fi citite momentan. Interfața păstrează configurația disponibilă."
+  },
+  "A30": {
+    "title": "Date și confidențialitate",
+    "detail": "Prototipul nu transmite date către servicii externe. Informațiile despre prelucrarea datelor din produsul final necesită validare înainte de lansare."
+  },
+  "A31": {
+    "title": "Date și confidențialitate",
+    "detail": "Informațiile de confidențialitate nu sunt disponibile momentan. Nu presupunem existența unui acord de partajare."
+  },
+  "A32": {
+    "title": "FORREF Mobile",
+    "detail": "FORREF Mobile · Athletic Precision. Informația despre versiune nu este disponibilă în acest moment."
+  },
+  "S01": {
+    "heading": "TRANSFER CĂTRE CEAS",
+    "headline": "TRIMITE PE CEAS",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "BVB — RMA",
+    "detail": "1 meci salvat local",
+    "instruction": "Deschide FORREF pe ceas și apasă SYNC.",
+    "hint": "Transferul începe când ceasul este disponibil."
+  },
+  "S02": {
+    "heading": "TRANSFER CĂTRE CEAS",
+    "headline": "TRIMITE PE CEAS",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Interval conditioning",
+    "detail": "1 plan salvat local",
+    "instruction": "Deschide FORREF pe ceas și apasă SYNC.",
+    "hint": "Transferul începe când ceasul este disponibil."
+  },
+  "S03": {
+    "heading": "TRANSFER CĂTRE CEAS",
+    "headline": "TRIMITE PE CEAS",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Meciuri și planuri",
+    "detail": "2 meciuri · 3 planuri",
+    "instruction": "Deschide FORREF pe ceas și apasă SYNC.",
+    "hint": "Conținutul rămâne salvat pe telefon."
+  },
+  "S04": {
+    "heading": "TRANSFER DE PE CEAS",
+    "headline": "PRIMEȘTE REZULTATE",
+    "label": "SINCRONIZARE",
+    "name": "Rezultate de pe ceas",
+    "detail": "Meciuri și antrenamente",
+    "instruction": "Deschide FORREF pe ceas și apasă SYNC.",
+    "hint": "Rezultatele vor fi verificate înainte de salvare."
+  },
+  "S05": {
+    "heading": "SINCRONIZARE",
+    "headline": "SINCRONIZARE",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Meciuri și antrenamente",
+    "detail": "Trimite planuri · primește rezultate",
+    "instruction": "Deschide FORREF pe ceas și apasă SYNC.",
+    "hint": "O singură sesiune de sincronizare."
+  },
+  "S06": {
+    "heading": "SINCRONIZARE",
+    "headline": "SINCRONIZARE",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Meciuri și antrenamente",
+    "detail": "Schimb de date",
+    "instruction": "Se stabilește conexiunea…",
+    "hint": "Transferul nu este încă confirmat."
+  },
+  "S07": {
+    "heading": "TRANSFER CĂTRE CEAS",
+    "headline": "TRIMITE PE CEAS",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "BVB — RMA",
+    "detail": "1 meci salvat local",
+    "instruction": "Se trimite meciul…",
+    "hint": "Așteptăm confirmarea stocării pe ceas."
+  },
+  "S08": {
+    "heading": "TRANSFER CĂTRE CEAS",
+    "headline": "TRIMITE PE CEAS",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Interval conditioning",
+    "detail": "1 plan salvat local",
+    "instruction": "Se trimite planul…",
+    "hint": "Așteptăm confirmarea stocării pe ceas."
+  },
+  "S09": {
+    "heading": "TRANSFER CĂTRE CEAS",
+    "headline": "TRIMITE PE CEAS",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Meciuri și planuri",
+    "detail": "2 meciuri · 3 planuri",
+    "instruction": "Se trimit datele…",
+    "hint": "Numărătoarea finală include numai transferuri confirmate."
+  },
+  "S10": {
+    "heading": "TRANSFER DE PE CEAS",
+    "headline": "PRIMEȘTE REZULTATE",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Rezultate de pe ceas",
+    "detail": "Meciuri și antrenamente",
+    "instruction": "Se primesc rezultatele…",
+    "hint": "Datele primite nu sunt încă validate."
+  },
+  "S11": {
+    "heading": "TRANSFER DE PE CEAS",
+    "headline": "PRIMEȘTE REZULTATE",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Rezultate de pe ceas",
+    "detail": "Verificare date",
+    "instruction": "Se verifică rezultatele…",
+    "hint": "Identitatea și integritatea datelor sunt în curs de verificare."
+  },
+  "S12": {
+    "heading": "TRANSFER DE PE CEAS",
+    "headline": "PRIMEȘTE REZULTATE",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Rezultate de pe ceas",
+    "detail": "Date în curs de salvare",
+    "instruction": "Se salvează rezultatele…",
+    "hint": "Confirmarea se transmite după salvarea validată."
+  },
+  "S13": {
+    "heading": "TRANSFER CĂTRE CEAS",
+    "headline": "TRIMITE PE CEAS",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Meciuri și planuri",
+    "detail": "Date transmise",
+    "instruction": "Așteptăm confirmarea…",
+    "hint": "Transmiterea nu echivalează cu stocarea confirmată."
+  },
+  "S14": {
+    "heading": "TRANSFER DE PE CEAS",
+    "headline": "PRIMEȘTE REZULTATE",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Rezultate de pe ceas",
+    "detail": "Date salvate pe telefon",
+    "instruction": "Se confirmă recepția…",
+    "hint": "Încheierea sesiunii nu este încă confirmată."
+  },
+  "S15": {
+    "heading": "SINCRONIZARE",
+    "headline": "SINCRONIZARE",
+    "label": "CONȚINUTUL TRANSFERULUI",
+    "name": "Meciuri și antrenamente",
+    "detail": "Trimite și primește",
+    "instruction": "Sincronizare în curs…",
+    "hint": "Fiecare direcție necesită confirmare explicită."
+  },
+  "S16": {
+    "title": "Transfer reușit",
+    "detail": "1 meci stocat pe ceas.",
+    "hint": "Stocare confirmată.",
+    "action": "Gata"
+  },
+  "S17": {
+    "title": "Transfer reușit",
+    "detail": "1 plan stocat pe ceas.",
+    "hint": "Stocare confirmată.",
+    "action": "Gata"
+  },
+  "S18": {
+    "title": "Transfer reușit",
+    "detail": "2 meciuri · 3 planuri trimise.",
+    "hint": "Toate stocările sunt confirmate.",
+    "action": "Gata"
+  },
+  "S19": {
+    "title": "Rezultate primite",
+    "detail": "1 meci salvat pe telefon.",
+    "hint": "Recepție și salvare confirmate.",
+    "action": "Gata"
+  },
+  "S20": {
+    "title": "Rezultate primite",
+    "detail": "1 antrenament salvat pe telefon.",
+    "hint": "Recepție și salvare confirmate.",
+    "action": "Gata"
+  },
+  "S21": {
+    "title": "Rezultate primite",
+    "detail": "2 meciuri · 3 antrenamente primite.",
+    "hint": "Toate salvările sunt confirmate.",
+    "action": "Gata"
+  },
+  "S22": {
+    "title": "Sincronizare reușită",
+    "detail": "Trimise: 2 meciuri · 3 planuri\nPrimite: 1 meci · 2 antrenamente",
+    "hint": "Ambele direcții confirmate.",
+    "action": "Gata"
+  },
+  "S23": {
+    "title": "Sincronizare încheiată",
+    "detail": "0 trimise · 0 primite",
+    "hint": "Ambele dispozitive confirmă lipsa datelor noi.",
+    "action": "Gata"
+  },
+  "S24": {
+    "title": "Ceasul nu a răspuns",
+    "detail": "Deschide FORREF pe ceas și apasă SYNC.",
+    "hint": "Niciun transfer confirmat în această încercare.",
+    "action": "Încearcă din nou"
+  },
+  "S25": {
+    "title": "Bluetooth indisponibil",
+    "detail": "Verifică Bluetooth și conexiunea cu ceasul.",
+    "hint": "Datele locale confirmate rămân salvate.",
+    "action": "Încearcă din nou"
+  },
+  "S26": {
+    "title": "Conexiune indisponibilă",
+    "detail": "Verifică permisiunea Bluetooth din sistem.",
+    "hint": "Transferul nu a început.",
+    "action": "Încearcă din nou"
+  },
+  "S27": {
+    "title": "Transfer nereușit",
+    "detail": "Ceasul a respins datele primite.",
+    "hint": "Nicio stocare nouă confirmată.",
+    "action": "Încearcă din nou"
+  },
+  "S28": {
+    "title": "Rezultate nevalidate",
+    "detail": "Datele nu pot fi asociate sau verificate.",
+    "hint": "Niciun rezultat nevalidat nu devine oficial.",
+    "action": "Încearcă din nou"
+  },
+  "S29": {
+    "title": "Stocare insuficientă",
+    "detail": "Salvarea nu a putut fi finalizată.",
+    "hint": "Datele confirmate anterior rămân păstrate.",
+    "action": "Încearcă din nou"
+  },
+  "S30": {
+    "title": "Transfer neconfirmat",
+    "detail": "Nu putem confirma stocarea pe ceas.",
+    "hint": "Nu marcăm elementele ca stocate.",
+    "action": "Verifică din nou"
+  },
+  "S31": {
+    "title": "Recepție neconfirmată",
+    "detail": "Salvarea sau confirmarea finală nu este verificată.",
+    "hint": "Nu ștergem datele sursă neconfirmate.",
+    "action": "Verifică din nou"
+  },
+  "S32": {
+    "title": "Transfer neconfirmat",
+    "detail": "Conexiunea s-a întrerupt în timpul transferului.",
+    "hint": "Rezultatul final nu poate fi dedus.",
+    "action": "Verifică din nou"
+  },
+  "S33": {
+    "title": "Sincronizare incompletă",
+    "detail": "Confirmate: 1 meci · 2 planuri\nNereușite: 1 plan",
+    "hint": "Datele confirmate rămân salvate.",
+    "action": "Încearcă din nou"
+  },
+  "S34": {
+    "title": "Sincronizare incompletă",
+    "detail": "Trimise și confirmate: 2 planuri\nPrimire: neconfirmată",
+    "hint": "Rezultatele direcțiilor sunt independente.",
+    "action": "Verifică din nou"
+  },
+  "S35": {
+    "title": "Sincronizare întreruptă",
+    "detail": "Operațiunea a fost întreruptă de utilizator.",
+    "hint": "Stocarea elementelor în curs rămâne neconfirmată.",
+    "action": "Verifică din nou"
+  },
+  "S36": {
+    "title": "Sincronizare anulată",
+    "detail": "Niciun transfer nu a început.",
+    "hint": "Datele locale rămân neschimbate.",
+    "action": "Gata"
+  },
+  "S37": {
+    "title": "Sincronizare încheiată",
+    "detail": "0 rezultate noi · 2 deja importate",
+    "hint": "Nicio duplicare a datelor confirmate.",
+    "action": "Gata"
+  },
+  "S38": {
+    "title": "Transfer nereușit",
+    "detail": "Versiunea sau formatul datelor nu este compatibil.",
+    "hint": "Datele existente rămân păstrate.",
+    "action": "Gata"
+  }
+}

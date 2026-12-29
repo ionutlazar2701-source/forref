@@ -7243,6 +7243,714 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Differences cannot be calculated without valid data.'**
   String get trnBadPair;
+
+  /// No description provided for @hubProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get hubProfile;
+
+  /// No description provided for @hubName.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get hubName;
+
+  /// No description provided for @hubReferee.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee profile'**
+  String get hubReferee;
+
+  /// No description provided for @hubUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile unavailable'**
+  String get hubUnknown;
+
+  /// No description provided for @hubCannotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the profile'**
+  String get hubCannotRead;
+
+  /// No description provided for @hubSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'FORREF · Your professional space'**
+  String get hubSpace;
+
+  /// No description provided for @hubDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices & Sync'**
+  String get hubDevices;
+
+  /// No description provided for @hubDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices & Sync'**
+  String get hubDeviceTitle;
+
+  /// No description provided for @hubDeviceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch and transfers'**
+  String get hubDeviceHint;
+
+  /// No description provided for @hubAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance and language'**
+  String get hubAppearance;
+
+  /// No description provided for @hubData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data controls'**
+  String get hubData;
+
+  /// No description provided for @hubBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'FORREF Mobile'**
+  String get hubBrand;
+
+  /// No description provided for @hubProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Athletic Precision'**
+  String get hubProduct;
+
+  /// No description provided for @hubNeedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your display name.'**
+  String get hubNeedName;
+
+  /// No description provided for @hubKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The entered name is still available.'**
+  String get hubKept;
+
+  /// No description provided for @hubSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get hubSave;
+
+  /// No description provided for @hubSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a device'**
+  String get hubSetup;
+
+  /// No description provided for @hubNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No watch paired'**
+  String get hubNone;
+
+  /// No description provided for @hubNoDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'No device paired'**
+  String get hubNoDevice;
+
+  /// No description provided for @hubPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair a watch'**
+  String get hubPair;
+
+  /// No description provided for @hubUnpaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Not paired'**
+  String get hubUnpaired;
+
+  /// No description provided for @hubPaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired watch'**
+  String get hubPaired;
+
+  /// No description provided for @hubNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model unavailable'**
+  String get hubNoModel;
+
+  /// No description provided for @hubLastDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Last paired device'**
+  String get hubLastDevice;
+
+  /// No description provided for @hubPairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get hubPairing;
+
+  /// No description provided for @hubDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get hubDisconnected;
+
+  /// No description provided for @hubReconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect watch'**
+  String get hubReconnect;
+
+  /// No description provided for @hubCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check connection'**
+  String get hubCheck;
+
+  /// No description provided for @hubUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection unconfirmed'**
+  String get hubUnconfirmed;
+
+  /// No description provided for @hubConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last transfer confirmed'**
+  String get hubConfirmed;
+
+  /// No description provided for @hubPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Last transfer partially confirmed'**
+  String get hubPartial;
+
+  /// No description provided for @hubPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Last transfer unconfirmed'**
+  String get hubPending;
+
+  /// No description provided for @hubSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get hubSync;
+
+  /// No description provided for @hubTransfers.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch transfers'**
+  String get hubTransfers;
+
+  /// No description provided for @hubLastStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Last confirmed storage'**
+  String get hubLastStored;
+
+  /// No description provided for @hubEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'0 matches · 0 plans confirmed'**
+  String get hubEmpty;
+
+  /// No description provided for @hubNoInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed content'**
+  String get hubNoInfo;
+
+  /// No description provided for @hubWatchPrefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch preferences'**
+  String get hubWatchPrefs;
+
+  /// No description provided for @hubPrefsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings and information'**
+  String get hubPrefsHint;
+
+  /// No description provided for @hubStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch contents'**
+  String get hubStored;
+
+  /// No description provided for @hubNoContent.
+  ///
+  /// In en, this message translates to:
+  /// **'No confirmed content'**
+  String get hubNoContent;
+
+  /// No description provided for @hubNoContentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches or plans confirmed on the watch.'**
+  String get hubNoContentHint;
+
+  /// No description provided for @hubUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents unavailable'**
+  String get hubUnavailable;
+
+  /// No description provided for @hubUnavailableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to confirm what is stored on the watch.'**
+  String get hubUnavailableHint;
+
+  /// No description provided for @hubPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Last confirmed storage · historical'**
+  String get hubPrevious;
+
+  /// No description provided for @hubMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed transfer'**
+  String get hubMissing;
+
+  /// No description provided for @hubMissingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Plans require explicit confirmation before they appear as stored.'**
+  String get hubMissingHint;
+
+  /// No description provided for @hubUnavailablePrefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch unavailable. Hardware settings cannot be read or changed in this state.'**
+  String get hubUnavailablePrefs;
+
+  /// No description provided for @hubNotChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences cannot be verified. Only the last confirmed settings are shown, if available.'**
+  String get hubNotChecked;
+
+  /// No description provided for @hubUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved settings cannot be read right now. The interface retains the available configuration.'**
+  String get hubUnreadable;
+
+  /// No description provided for @hubPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile and activity history are stored locally. You can review saved data, permissions and export options.'**
+  String get hubPrivacy;
+
+  /// No description provided for @hubPrivacyUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy information is currently unavailable. No consent to share is assumed.'**
+  String get hubPrivacyUnknown;
+
+  /// No description provided for @hubNoVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'FORREF Mobile · Athletic Precision. Version information is currently unavailable.'**
+  String get hubNoVersion;
+
+  /// No description provided for @hubClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get hubClose;
+
+  /// No description provided for @hubTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer to watch'**
+  String get hubTo;
+
+  /// No description provided for @hubFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer from watch'**
+  String get hubFrom;
+
+  /// No description provided for @hubSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to watch'**
+  String get hubSending;
+
+  /// No description provided for @hubReceiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive results'**
+  String get hubReceiving;
+
+  /// No description provided for @hubContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer contents'**
+  String get hubContent;
+
+  /// No description provided for @hubLocalMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'1 locally saved match'**
+  String get hubLocalMatch;
+
+  /// No description provided for @hubLocalPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'1 locally saved plan'**
+  String get hubLocalPlan;
+
+  /// No description provided for @hubResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch results'**
+  String get hubResults;
+
+  /// No description provided for @hubBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches and training'**
+  String get hubBoth;
+
+  /// No description provided for @hubOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open FORREF on your watch and press SYNC.'**
+  String get hubOpen;
+
+  /// No description provided for @hubWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the watch'**
+  String get hubWaiting;
+
+  /// No description provided for @hubWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer starts when the watch is available.'**
+  String get hubWhen;
+
+  /// No description provided for @hubVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Results will be verified before storage.'**
+  String get hubVerify;
+
+  /// No description provided for @hubAcknowledging.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for confirmation…'**
+  String get hubAcknowledging;
+
+  /// No description provided for @hubSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Data sent'**
+  String get hubSent;
+
+  /// No description provided for @hubStoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending does not confirm storage.'**
+  String get hubStoreHint;
+
+  /// No description provided for @hubOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer result'**
+  String get hubOutcome;
+
+  /// No description provided for @hubSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get hubSyncTitle;
+
+  /// No description provided for @hubSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer successful'**
+  String get hubSuccess;
+
+  /// No description provided for @hubSingleMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'1 match stored on the watch.'**
+  String get hubSingleMatch;
+
+  /// No description provided for @hubSinglePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'1 plan stored on the watch.'**
+  String get hubSinglePlan;
+
+  /// No description provided for @hubAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage confirmed.'**
+  String get hubAck;
+
+  /// No description provided for @hubReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Results received'**
+  String get hubReceived;
+
+  /// No description provided for @hubReceivedMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'1 match saved on this phone.'**
+  String get hubReceivedMatch;
+
+  /// No description provided for @hubReceivedPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'1 training session saved on this phone.'**
+  String get hubReceivedPlan;
+
+  /// No description provided for @hubReceiveAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt and storage confirmed.'**
+  String get hubReceiveAck;
+
+  /// No description provided for @hubSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync successful'**
+  String get hubSynced;
+
+  /// No description provided for @hubBothAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Both directions confirmed.'**
+  String get hubBothAck;
+
+  /// No description provided for @hubFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync complete'**
+  String get hubFinished;
+
+  /// No description provided for @hubZero.
+  ///
+  /// In en, this message translates to:
+  /// **'0 sent · 0 received'**
+  String get hubZero;
+
+  /// No description provided for @hubNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Both devices confirm there is no new data.'**
+  String get hubNothing;
+
+  /// No description provided for @hubAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get hubAgain;
+
+  /// No description provided for @hubDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get hubDone;
+
+  /// No description provided for @hubNoStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to confirm storage on the watch.'**
+  String get hubNoStorage;
+
+  /// No description provided for @hubNoStorageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Items have not been marked as stored.'**
+  String get hubNoStorageHint;
+
+  /// No description provided for @hubNoReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt unconfirmed'**
+  String get hubNoReceipt;
+
+  /// No description provided for @hubNoReceiptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage or final confirmation is unverified.'**
+  String get hubNoReceiptHint;
+
+  /// No description provided for @hubKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed source data is retained.'**
+  String get hubKeep;
+
+  /// No description provided for @hubDisconnectedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost during the transfer.'**
+  String get hubDisconnectedHint;
+
+  /// No description provided for @hubNoConclusion.
+  ///
+  /// In en, this message translates to:
+  /// **'Final outcome unknown.'**
+  String get hubNoConclusion;
+
+  /// No description provided for @hubIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync incomplete'**
+  String get hubIncomplete;
+
+  /// No description provided for @hubIncompleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Each direction is confirmed separately.'**
+  String get hubIncompleteHint;
+
+  /// No description provided for @hubConfirmedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed data is retained.'**
+  String get hubConfirmedOnly;
+
+  /// No description provided for @hubCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get hubCancel;
+
+  /// No description provided for @hubFillName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your name'**
+  String get hubFillName;
+
+  /// No description provided for @hubReceivedLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Data stored on the phone'**
+  String get hubReceivedLocal;
+
+  /// No description provided for @hubReturning.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming receipt…'**
+  String get hubReturning;
+
+  /// No description provided for @hubNotFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'The end of the session is not confirmed yet.'**
+  String get hubNotFinal;
+
+  /// No description provided for @hubDirections.
+  ///
+  /// In en, this message translates to:
+  /// **'Send and receive'**
+  String get hubDirections;
+
+  /// No description provided for @hubInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync in progress…'**
+  String get hubInProgress;
+
+  /// No description provided for @hubIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Each direction requires explicit confirmation.'**
+  String get hubIndependent;
+
+  /// No description provided for @hubVerifyPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get hubVerifyPair;
+
+  /// No description provided for @hubMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 match} other{{n} matches}}'**
+  String hubMatches(num n);
+
+  /// No description provided for @hubPlans.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 plan} other{{n} plans}}'**
+  String hubPlans(num n);
+
+  /// No description provided for @hubSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 training session} other{{n} training sessions}}'**
+  String hubSessions(num n);
+
+  /// No description provided for @hubSentSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent: {content}'**
+  String hubSentSummary(Object content);
+
+  /// No description provided for @hubReceivedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Received: {content}'**
+  String hubReceivedSummary(Object content);
+
+  /// No description provided for @hubStoredSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed: {content}'**
+  String hubStoredSummary(Object content);
+
+  /// No description provided for @hubSentBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'{content} sent.'**
+  String hubSentBatch(Object content);
+
+  /// No description provided for @hubSavedBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'{content} received.'**
+  String hubSavedBatch(Object content);
+
+  /// No description provided for @hubBatchAck.
+  ///
+  /// In en, this message translates to:
+  /// **'All items confirmed stored.'**
+  String get hubBatchAck;
+
+  /// No description provided for @hubBatchReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'All items confirmed saved.'**
+  String get hubBatchReceipt;
+
+  /// No description provided for @hubIncomingPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt unconfirmed'**
+  String get hubIncomingPending;
+
+  /// No description provided for @hubOutgoingAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent and confirmed: {content}'**
+  String hubOutgoingAck(Object content);
 }
 
 class _AppLocalizationsDelegate

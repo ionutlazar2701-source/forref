@@ -3794,4 +3794,408 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get trnBadPair => 'Nu putem calcula diferențele fără date valide.';
+
+  @override
+  String get hubProfile => 'Profil';
+
+  @override
+  String get hubName => 'Nume de afișare';
+
+  @override
+  String get hubReferee => 'Profil arbitru';
+
+  @override
+  String get hubUnknown => 'Profil indisponibil';
+
+  @override
+  String get hubCannotRead => 'Datele profilului nu pot fi citite';
+
+  @override
+  String get hubSpace => 'FORREF · Spațiul tău profesional';
+
+  @override
+  String get hubDevices => 'Dispozitive și Sync';
+
+  @override
+  String get hubDeviceTitle => 'Dispozitive & Sync';
+
+  @override
+  String get hubDeviceHint => 'Ceas și transferuri';
+
+  @override
+  String get hubAppearance => 'Aspect și limbă';
+
+  @override
+  String get hubData => 'Controlul datelor';
+
+  @override
+  String get hubBrand => 'FORREF Mobile';
+
+  @override
+  String get hubProduct => 'Athletic Precision';
+
+  @override
+  String get hubNeedName => 'Completează numele de afișare.';
+
+  @override
+  String get hubKept => 'Numele introdus rămâne disponibil.';
+
+  @override
+  String get hubSave => 'Salvează';
+
+  @override
+  String get hubSetup => 'Configurează un dispozitiv';
+
+  @override
+  String get hubNone => 'Niciun ceas asociat';
+
+  @override
+  String get hubNoDevice => 'Niciun dispozitiv asociat';
+
+  @override
+  String get hubPair => 'Asociază un ceas';
+
+  @override
+  String get hubUnpaired => 'Neasociat';
+
+  @override
+  String get hubPaired => 'Ceas asociat';
+
+  @override
+  String get hubNoModel => 'Model indisponibil';
+
+  @override
+  String get hubLastDevice => 'Ultimul dispozitiv asociat';
+
+  @override
+  String get hubPairing => 'Conectare în curs…';
+
+  @override
+  String get hubDisconnected => 'Deconectat';
+
+  @override
+  String get hubReconnect => 'Reconectează ceasul';
+
+  @override
+  String get hubCheck => 'Verifică conexiunea';
+
+  @override
+  String get hubUnconfirmed => 'Conexiune neconfirmată';
+
+  @override
+  String get hubConfirmed => 'Ultimul transfer: confirmat';
+
+  @override
+  String get hubPartial => 'Ultimul transfer: parțial confirmat';
+
+  @override
+  String get hubPending => 'Ultimul transfer: neconfirmat';
+
+  @override
+  String get hubSync => 'Sincronizează';
+
+  @override
+  String get hubTransfers => 'Transferuri pe ceas';
+
+  @override
+  String get hubLastStored => 'Ultima stocare confirmată';
+
+  @override
+  String get hubEmpty => '0 meciuri · 0 planuri confirmate';
+
+  @override
+  String get hubNoInfo => 'Conținut neconfirmat';
+
+  @override
+  String get hubWatchPrefs => 'Preferințe ceas';
+
+  @override
+  String get hubPrefsHint => 'Setări și informații';
+
+  @override
+  String get hubStored => 'Conținut pe ceas';
+
+  @override
+  String get hubNoContent => 'Niciun conținut confirmat';
+
+  @override
+  String get hubNoContentHint =>
+      'Nu există meciuri sau planuri confirmate pe ceas.';
+
+  @override
+  String get hubUnavailable => 'Conținut indisponibil';
+
+  @override
+  String get hubUnavailableHint => 'Nu putem confirma ce este stocat pe ceas.';
+
+  @override
+  String get hubPrevious => 'Ultima stocare confirmată · istoric';
+
+  @override
+  String get hubMissing => 'Transfer neconfirmat';
+
+  @override
+  String get hubMissingHint => 'Nu afișăm planul ca stocat fără confirmare.';
+
+  @override
+  String get hubUnavailablePrefs =>
+      'Ceasul nu este disponibil. Preferințele hardware nu pot fi citite sau modificate în această stare.';
+
+  @override
+  String get hubNotChecked =>
+      'Preferințele nu pot fi verificate. Se afișează numai ultima configurație confirmată, dacă există.';
+
+  @override
+  String get hubUnreadable =>
+      'Preferințele salvate nu pot fi citite momentan. Interfața păstrează configurația disponibilă.';
+
+  @override
+  String get hubPrivacy =>
+      'Profilul și istoricul activităților sunt stocate local. Poți verifica datele salvate, permisiunile și opțiunile de export.';
+
+  @override
+  String get hubPrivacyUnknown =>
+      'Informațiile de confidențialitate nu sunt disponibile momentan. Nu presupunem existența unui acord de partajare.';
+
+  @override
+  String get hubNoVersion =>
+      'FORREF Mobile · Athletic Precision. Informația despre versiune nu este disponibilă în acest moment.';
+
+  @override
+  String get hubClose => 'Închide';
+
+  @override
+  String get hubTo => 'Transfer către ceas';
+
+  @override
+  String get hubFrom => 'Transfer de pe ceas';
+
+  @override
+  String get hubSending => 'Trimite pe ceas';
+
+  @override
+  String get hubReceiving => 'Primește rezultate';
+
+  @override
+  String get hubContent => 'Conținutul transferului';
+
+  @override
+  String get hubLocalMatch => '1 meci salvat local';
+
+  @override
+  String get hubLocalPlan => '1 plan salvat local';
+
+  @override
+  String get hubResults => 'Rezultate de pe ceas';
+
+  @override
+  String get hubBoth => 'Meciuri și antrenamente';
+
+  @override
+  String get hubOpen => 'Deschide FORREF pe ceas și apasă SYNC.';
+
+  @override
+  String get hubWaiting => 'În așteptarea ceasului';
+
+  @override
+  String get hubWhen => 'Transferul începe când ceasul este disponibil.';
+
+  @override
+  String get hubVerify => 'Rezultatele vor fi verificate înainte de salvare.';
+
+  @override
+  String get hubAcknowledging => 'Așteptăm confirmarea…';
+
+  @override
+  String get hubSent => 'Date transmise';
+
+  @override
+  String get hubStoreHint =>
+      'Transmiterea nu echivalează cu stocarea confirmată.';
+
+  @override
+  String get hubOutcome => 'Rezultat transfer';
+
+  @override
+  String get hubSyncTitle => 'Sincronizare';
+
+  @override
+  String get hubSuccess => 'Transfer reușit';
+
+  @override
+  String get hubSingleMatch => '1 meci stocat pe ceas.';
+
+  @override
+  String get hubSinglePlan => '1 plan stocat pe ceas.';
+
+  @override
+  String get hubAck => 'Stocare confirmată.';
+
+  @override
+  String get hubReceived => 'Rezultate primite';
+
+  @override
+  String get hubReceivedMatch => '1 meci salvat pe telefon.';
+
+  @override
+  String get hubReceivedPlan => '1 antrenament salvat pe telefon.';
+
+  @override
+  String get hubReceiveAck => 'Recepție și salvare confirmate.';
+
+  @override
+  String get hubSynced => 'Sincronizare reușită';
+
+  @override
+  String get hubBothAck => 'Ambele direcții confirmate.';
+
+  @override
+  String get hubFinished => 'Sincronizare încheiată';
+
+  @override
+  String get hubZero => '0 trimise · 0 primite';
+
+  @override
+  String get hubNothing => 'Ambele dispozitive confirmă lipsa datelor noi.';
+
+  @override
+  String get hubAgain => 'Verifică din nou';
+
+  @override
+  String get hubDone => 'Gata';
+
+  @override
+  String get hubNoStorage => 'Nu putem confirma stocarea pe ceas.';
+
+  @override
+  String get hubNoStorageHint => 'Nu marcăm elementele ca stocate.';
+
+  @override
+  String get hubNoReceipt => 'Recepție neconfirmată';
+
+  @override
+  String get hubNoReceiptHint =>
+      'Salvarea sau confirmarea finală nu este verificată.';
+
+  @override
+  String get hubKeep => 'Nu ștergem datele sursă neconfirmate.';
+
+  @override
+  String get hubDisconnectedHint =>
+      'Conexiunea s-a întrerupt în timpul transferului.';
+
+  @override
+  String get hubNoConclusion => 'Rezultatul final nu poate fi dedus.';
+
+  @override
+  String get hubIncomplete => 'Sincronizare incompletă';
+
+  @override
+  String get hubIncompleteHint => 'Rezultatele direcțiilor sunt independente.';
+
+  @override
+  String get hubConfirmedOnly => 'Datele confirmate rămân salvate.';
+
+  @override
+  String get hubCancel => 'Anulează';
+
+  @override
+  String get hubFillName => 'Completează numele';
+
+  @override
+  String get hubReceivedLocal => 'Date salvate pe telefon';
+
+  @override
+  String get hubReturning => 'Se confirmă recepția…';
+
+  @override
+  String get hubNotFinal => 'Încheierea sesiunii nu este încă confirmată.';
+
+  @override
+  String get hubDirections => 'Trimite și primește';
+
+  @override
+  String get hubInProgress => 'Sincronizare în curs…';
+
+  @override
+  String get hubIndependent =>
+      'Fiecare direcție necesită confirmare explicită.';
+
+  @override
+  String get hubVerifyPair => 'Se conectează…';
+
+  @override
+  String hubMatches(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n de meciuri',
+      few: '$n meciuri',
+      one: '1 meci',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hubPlans(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n de planuri',
+      few: '$n planuri',
+      one: '1 plan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hubSessions(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n de antrenamente',
+      few: '$n antrenamente',
+      one: '1 antrenament',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hubSentSummary(Object content) {
+    return 'Trimise: $content';
+  }
+
+  @override
+  String hubReceivedSummary(Object content) {
+    return 'Primite: $content';
+  }
+
+  @override
+  String hubStoredSummary(Object content) {
+    return 'Confirmate: $content';
+  }
+
+  @override
+  String hubSentBatch(Object content) {
+    return '$content trimise.';
+  }
+
+  @override
+  String hubSavedBatch(Object content) {
+    return '$content primite.';
+  }
+
+  @override
+  String get hubBatchAck => 'Toate stocările sunt confirmate.';
+
+  @override
+  String get hubBatchReceipt => 'Toate salvările sunt confirmate.';
+
+  @override
+  String get hubIncomingPending => 'Primire: neconfirmată';
+
+  @override
+  String hubOutgoingAck(Object content) {
+    return 'Trimise și confirmate: $content';
+  }
 }

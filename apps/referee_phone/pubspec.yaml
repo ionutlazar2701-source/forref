@@ -45,6 +45,7 @@ flutter:
     - assets/fmobile/
     - assets/fmobile/home/
     - assets/fmobile/training/
+    - assets/fmobile/account/
   fonts:
     - family: BarlowCondensed
       fonts:

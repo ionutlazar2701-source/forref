@@ -3784,4 +3784,402 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get trnBadPair =>
       'Differences cannot be calculated without valid data.';
+
+  @override
+  String get hubProfile => 'Profile';
+
+  @override
+  String get hubName => 'Display name';
+
+  @override
+  String get hubReferee => 'Referee profile';
+
+  @override
+  String get hubUnknown => 'Profile unavailable';
+
+  @override
+  String get hubCannotRead => 'Could not read the profile';
+
+  @override
+  String get hubSpace => 'FORREF · Your professional space';
+
+  @override
+  String get hubDevices => 'Devices & Sync';
+
+  @override
+  String get hubDeviceTitle => 'Devices & Sync';
+
+  @override
+  String get hubDeviceHint => 'Watch and transfers';
+
+  @override
+  String get hubAppearance => 'Appearance and language';
+
+  @override
+  String get hubData => 'Data controls';
+
+  @override
+  String get hubBrand => 'FORREF Mobile';
+
+  @override
+  String get hubProduct => 'Athletic Precision';
+
+  @override
+  String get hubNeedName => 'Enter your display name.';
+
+  @override
+  String get hubKept => 'The entered name is still available.';
+
+  @override
+  String get hubSave => 'Save';
+
+  @override
+  String get hubSetup => 'Set up a device';
+
+  @override
+  String get hubNone => 'No watch paired';
+
+  @override
+  String get hubNoDevice => 'No device paired';
+
+  @override
+  String get hubPair => 'Pair a watch';
+
+  @override
+  String get hubUnpaired => 'Not paired';
+
+  @override
+  String get hubPaired => 'Paired watch';
+
+  @override
+  String get hubNoModel => 'Model unavailable';
+
+  @override
+  String get hubLastDevice => 'Last paired device';
+
+  @override
+  String get hubPairing => 'Connecting…';
+
+  @override
+  String get hubDisconnected => 'Disconnected';
+
+  @override
+  String get hubReconnect => 'Reconnect watch';
+
+  @override
+  String get hubCheck => 'Check connection';
+
+  @override
+  String get hubUnconfirmed => 'Connection unconfirmed';
+
+  @override
+  String get hubConfirmed => 'Last transfer confirmed';
+
+  @override
+  String get hubPartial => 'Last transfer partially confirmed';
+
+  @override
+  String get hubPending => 'Last transfer unconfirmed';
+
+  @override
+  String get hubSync => 'Sync';
+
+  @override
+  String get hubTransfers => 'Watch transfers';
+
+  @override
+  String get hubLastStored => 'Last confirmed storage';
+
+  @override
+  String get hubEmpty => '0 matches · 0 plans confirmed';
+
+  @override
+  String get hubNoInfo => 'Unconfirmed content';
+
+  @override
+  String get hubWatchPrefs => 'Watch preferences';
+
+  @override
+  String get hubPrefsHint => 'Settings and information';
+
+  @override
+  String get hubStored => 'Watch contents';
+
+  @override
+  String get hubNoContent => 'No confirmed content';
+
+  @override
+  String get hubNoContentHint => 'No matches or plans confirmed on the watch.';
+
+  @override
+  String get hubUnavailable => 'Contents unavailable';
+
+  @override
+  String get hubUnavailableHint =>
+      'Unable to confirm what is stored on the watch.';
+
+  @override
+  String get hubPrevious => 'Last confirmed storage · historical';
+
+  @override
+  String get hubMissing => 'Unconfirmed transfer';
+
+  @override
+  String get hubMissingHint =>
+      'Plans require explicit confirmation before they appear as stored.';
+
+  @override
+  String get hubUnavailablePrefs =>
+      'Watch unavailable. Hardware settings cannot be read or changed in this state.';
+
+  @override
+  String get hubNotChecked =>
+      'Preferences cannot be verified. Only the last confirmed settings are shown, if available.';
+
+  @override
+  String get hubUnreadable =>
+      'Saved settings cannot be read right now. The interface retains the available configuration.';
+
+  @override
+  String get hubPrivacy =>
+      'Your profile and activity history are stored locally. You can review saved data, permissions and export options.';
+
+  @override
+  String get hubPrivacyUnknown =>
+      'Privacy information is currently unavailable. No consent to share is assumed.';
+
+  @override
+  String get hubNoVersion =>
+      'FORREF Mobile · Athletic Precision. Version information is currently unavailable.';
+
+  @override
+  String get hubClose => 'Close';
+
+  @override
+  String get hubTo => 'Transfer to watch';
+
+  @override
+  String get hubFrom => 'Transfer from watch';
+
+  @override
+  String get hubSending => 'Send to watch';
+
+  @override
+  String get hubReceiving => 'Receive results';
+
+  @override
+  String get hubContent => 'Transfer contents';
+
+  @override
+  String get hubLocalMatch => '1 locally saved match';
+
+  @override
+  String get hubLocalPlan => '1 locally saved plan';
+
+  @override
+  String get hubResults => 'Watch results';
+
+  @override
+  String get hubBoth => 'Matches and training';
+
+  @override
+  String get hubOpen => 'Open FORREF on your watch and press SYNC.';
+
+  @override
+  String get hubWaiting => 'Waiting for the watch';
+
+  @override
+  String get hubWhen => 'Transfer starts when the watch is available.';
+
+  @override
+  String get hubVerify => 'Results will be verified before storage.';
+
+  @override
+  String get hubAcknowledging => 'Waiting for confirmation…';
+
+  @override
+  String get hubSent => 'Data sent';
+
+  @override
+  String get hubStoreHint => 'Sending does not confirm storage.';
+
+  @override
+  String get hubOutcome => 'Transfer result';
+
+  @override
+  String get hubSyncTitle => 'Sync';
+
+  @override
+  String get hubSuccess => 'Transfer successful';
+
+  @override
+  String get hubSingleMatch => '1 match stored on the watch.';
+
+  @override
+  String get hubSinglePlan => '1 plan stored on the watch.';
+
+  @override
+  String get hubAck => 'Storage confirmed.';
+
+  @override
+  String get hubReceived => 'Results received';
+
+  @override
+  String get hubReceivedMatch => '1 match saved on this phone.';
+
+  @override
+  String get hubReceivedPlan => '1 training session saved on this phone.';
+
+  @override
+  String get hubReceiveAck => 'Receipt and storage confirmed.';
+
+  @override
+  String get hubSynced => 'Sync successful';
+
+  @override
+  String get hubBothAck => 'Both directions confirmed.';
+
+  @override
+  String get hubFinished => 'Sync complete';
+
+  @override
+  String get hubZero => '0 sent · 0 received';
+
+  @override
+  String get hubNothing => 'Both devices confirm there is no new data.';
+
+  @override
+  String get hubAgain => 'Check again';
+
+  @override
+  String get hubDone => 'Done';
+
+  @override
+  String get hubNoStorage => 'Unable to confirm storage on the watch.';
+
+  @override
+  String get hubNoStorageHint => 'Items have not been marked as stored.';
+
+  @override
+  String get hubNoReceipt => 'Receipt unconfirmed';
+
+  @override
+  String get hubNoReceiptHint => 'Storage or final confirmation is unverified.';
+
+  @override
+  String get hubKeep => 'Unconfirmed source data is retained.';
+
+  @override
+  String get hubDisconnectedHint => 'Connection lost during the transfer.';
+
+  @override
+  String get hubNoConclusion => 'Final outcome unknown.';
+
+  @override
+  String get hubIncomplete => 'Sync incomplete';
+
+  @override
+  String get hubIncompleteHint => 'Each direction is confirmed separately.';
+
+  @override
+  String get hubConfirmedOnly => 'Confirmed data is retained.';
+
+  @override
+  String get hubCancel => 'Cancel';
+
+  @override
+  String get hubFillName => 'Enter your name';
+
+  @override
+  String get hubReceivedLocal => 'Data stored on the phone';
+
+  @override
+  String get hubReturning => 'Confirming receipt…';
+
+  @override
+  String get hubNotFinal => 'The end of the session is not confirmed yet.';
+
+  @override
+  String get hubDirections => 'Send and receive';
+
+  @override
+  String get hubInProgress => 'Sync in progress…';
+
+  @override
+  String get hubIndependent => 'Each direction requires explicit confirmation.';
+
+  @override
+  String get hubVerifyPair => 'Connecting…';
+
+  @override
+  String hubMatches(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n matches',
+      one: '1 match',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hubPlans(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n plans',
+      one: '1 plan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hubSessions(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n training sessions',
+      one: '1 training session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hubSentSummary(Object content) {
+    return 'Sent: $content';
+  }
+
+  @override
+  String hubReceivedSummary(Object content) {
+    return 'Received: $content';
+  }
+
+  @override
+  String hubStoredSummary(Object content) {
+    return 'Confirmed: $content';
+  }
+
+  @override
+  String hubSentBatch(Object content) {
+    return '$content sent.';
+  }
+
+  @override
+  String hubSavedBatch(Object content) {
+    return '$content received.';
+  }
+
+  @override
+  String get hubBatchAck => 'All items confirmed stored.';
+
+  @override
+  String get hubBatchReceipt => 'All items confirmed saved.';
+
+  @override
+  String get hubIncomingPending => 'Receipt unconfirmed';
+
+  @override
+  String hubOutgoingAck(Object content) {
+    return 'Sent and confirmed: $content';
+  }
 }

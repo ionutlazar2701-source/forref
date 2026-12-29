@@ -1,3 +1,7 @@
+import 'transfer_evidence.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
+import 'account_views.dart' as hub;
+import '../training/training_views.dart' as v;
 import '../../precision.dart';
 import 'dart:io';
 
@@ -23,6 +27,7 @@ import '../matches/match_review.dart';
 import '../training/training_pages.dart';
 
 part 'account_personal.dart';
+part 'account_sheets.dart';
 part 'account_devices.dart';
 part 'account_reliability.dart';
 part 'account_support.dart';
@@ -64,125 +69,138 @@ class _MyAccountPageState extends State<MyAccountPage> {
   Widget build(BuildContext context) {
     final l = _l(context);
     final scope = AppScope.of(context);
+    final store = _store(context);
     final year = DateTime.now().year;
-    var readError = false;
     RefereeProfile? profile;
     String? name;
+    var unavailable = store == null;
     try {
-      final store = _store(context);
       profile = store?.readProfile(year: year);
       name = profile?.fullName ?? store?.readLegacyName();
     } on Exception {
-      readError = true;
+      unavailable = true;
     }
-    final initials = name
-        ?.split(RegExp(r'\s+'))
-        .take(2)
-        .where((word) => word.isNotEmpty)
-        .map((word) => word.characters.first.toUpperCase())
-        .join();
-    return Scaffold(
-      appBar: AppBar(title: Text(l.accountTitle)),
-      body: ListenableBuilder(
-        listenable: scope.sync,
-        builder: (context, _) => _list([
-          Text(l.accountTitle.toUpperCase(), style: display),
-          const SizedBox(height: 16),
-          PrecisionPanel(label: l.accountProfile, children: [
-            ListTile(
-              textColor: Colors.white,
-              leading: CircleAvatar(
-                  child: initials == null || initials.isEmpty
-                      ? const Icon(Icons.person_outline)
-                      : Text(initials)),
-              title: Text(name ?? l.accountNoProfile),
-              subtitle: Text([
-                if (readError)
-                  l.accountReadFailed
-                else if (profile != null)
-                  l.accountLocal
-                else if (name != null)
-                  l.accountLegacy
-                else
-                  l.accountSelfDeclared,
-                if (profile?.role case final role?) _profileRole(l, role),
-                if (profile?.association case final association?
-                    when association.isNotEmpty)
-                  association,
-              ].join(' · ')),
-              trailing: IconButton(
-                tooltip: profile == null ? l.accountSetUp : l.accountEdit,
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _open(const RefereeProfilePage()),
-              ),
-              onTap: () => _open(const RefereeProfilePage()),
-            )
-          ]),
-          FutureBuilder(
-              future: _health,
-              builder: (context, snapshot) {
-                final sync = scope.sync;
-                final state = sync.visualPairing;
-                final health = snapshot.data;
-                final linkIssue = state?.associationState == 'uncertain' ||
-                    state?.status == 'offline';
-                final attention = linkIssue ||
-                    sync.watchActivityWriteFailed ||
-                    health?.conflicts.isNotEmpty == true ||
-                    health?.unreadable == true ||
-                    health?.pending == true;
-                if (!attention) return const SizedBox.shrink();
-                return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _heading(context, l.accountAttention),
-                      if (linkIssue)
-                        _entry(
-                            Icons.watch_outlined,
-                            state?.associationState == 'uncertain'
-                                ? l.watchVisualEvidenceUncertain
-                                : l.watchLinkOffline,
-                            () => _open(const DevicesSyncPage())),
-                      if (health?.pending == true)
-                        _entry(Icons.sync, l.accountPending,
-                            () => _open(const DevicesSyncPage())),
-                      if (health?.conflicts.isNotEmpty == true ||
-                          health?.unreadable == true ||
-                          sync.watchActivityWriteFailed)
-                        _entry(
-                            Icons.warning_amber_outlined,
-                            l.accountDiagnostics,
-                            () => _open(const DiagnosticsPage())),
-                    ]);
-              }),
-          _heading(context, l.accountPersonal),
-          _entry(Icons.badge_outlined, l.accountProfile,
-              () => _open(const RefereeProfilePage())),
-          _entry(Icons.palette_outlined, l.accountAppearance,
-              () => _open(const _AppearancePage())),
-          _heading(context, l.accountDevices),
-          _entry(Icons.watch_outlined, l.accountSync,
-              () => _open(const DevicesSyncPage())),
-          _entry(Icons.tune, l.accountWatchPrefs,
-              () => _open(const _WatchPreferencePage())),
-          _heading(context, l.accountDataSecurity),
-          _entry(Icons.privacy_tip_outlined, l.accountPrivacy,
-              () => _open(const _PrivacyPage())),
-          _entry(Icons.backup_outlined, l.accountBackup,
-              () => _open(const _BackupPage())),
-          _entry(Icons.health_and_safety_outlined, l.accountDiagnostics,
-              () => _open(const DiagnosticsPage())),
-          _heading(context, l.accountSupport),
-          _entry(Icons.menu_book_outlined, l.accountGuide,
-              () => _open(const FieldGuidePage())),
-          _entry(Icons.help_outline, l.accountSupport,
-              () => _open(const _SupportPage())),
-          _entry(Icons.info_outline, l.accountAbout,
-              () => _open(const _AboutPage())),
-        ]),
-      ),
-    );
+    final prefs = scope.presentation;
+    final settings = scope.account?.preferencesUnreadable == true
+        ? l.dataUnavailable
+        : '${_appearance(l, prefs.appearance)} · ${_language(l, prefs.language)}';
+    void edit() => _open(const RefereeProfilePage());
+    return hub.account(context,
+        name: unavailable ? l.hubUnknown : name ?? l.accountNoProfile,
+        description: unavailable
+            ? l.hubCannotRead
+            : profile == null && name != null
+                ? l.accountLegacy
+                : l.hubSpace,
+        version: l.hubProduct,
+        needsName: !unavailable && name == null,
+        unpaired: mobileWatchStatus(scope) == MobileWatchStatus.unconfigured,
+        settings: settings,
+        edit: edit,
+        profile: () async {
+          if (unavailable || profile == null && name != null) {
+            edit();
+            return;
+          }
+          final saved = await _sheet<bool>(
+              context, (_) => _QuickProfile(initial: profile),
+              guarded: true);
+          if (mounted && saved == true) {
+            setState(() {
+              _health = _runAvailableChecks(scope);
+            });
+          }
+        },
+        more: () => _sheet<void>(context,
+            (_) => hub.Panel(title: l.accountTitle, child: _options(scope, l))),
+        devices: () => _open(const DevicesSyncPage()),
+        appearance: () => _sheet<void>(
+            context,
+            (c) => hub.information(
+                c,
+                l.hubAppearance,
+                scope.account?.preferencesUnreadable == true
+                    ? l.hubUnreadable
+                    : [settings, _timeAndUnits(c)].join('\n'))),
+        privacy: () => _sheet<void>(
+            context,
+            (c) => hub.information(c, l.accountPrivacy,
+                scope.storageRoot == null ? l.hubPrivacyUnknown : l.hubPrivacy,
+                min: 76)),
+        about: () => _sheet<void>(context, (c) => _AboutSummary()));
   }
+
+  String _timeAndUnits(BuildContext c) {
+    final l = _l(c);
+    final prefs = AppScope.of(c).presentation;
+    return '${prefs.use24Hour ? l.account24 : l.account12} · ${prefs.units == MeasurementUnits.metric ? l.accountMetric : l.accountImperial}';
+  }
+
+  Widget _options(AppScope scope, AppLocalizations l) => ListenableBuilder(
+      listenable: scope.sync,
+      builder: (context, _) => v.stack([
+            FutureBuilder(
+                future: _health,
+                builder: (context, snapshot) {
+                  final sync = scope.sync;
+                  final state = sync.visualPairing;
+                  final health = snapshot.data;
+                  final linkIssue = state?.associationState == 'uncertain' ||
+                      state?.status == 'offline';
+                  final attention = linkIssue ||
+                      sync.watchActivityWriteFailed ||
+                      health?.conflicts.isNotEmpty == true ||
+                      health?.unreadable == true ||
+                      health?.pending == true;
+                  if (!attention) return const SizedBox.shrink();
+                  return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _heading(context, l.accountAttention),
+                        if (linkIssue)
+                          _entry(
+                              Icons.watch_outlined,
+                              state?.associationState == 'uncertain'
+                                  ? l.watchVisualEvidenceUncertain
+                                  : l.watchLinkOffline,
+                              () => _open(const DevicesSyncPage())),
+                        if (health?.pending == true)
+                          _entry(Icons.sync, l.accountPending,
+                              () => _open(const DevicesSyncPage())),
+                        if (health?.conflicts.isNotEmpty == true ||
+                            health?.unreadable == true ||
+                            sync.watchActivityWriteFailed)
+                          _entry(
+                              Icons.warning_amber_outlined,
+                              l.accountDiagnostics,
+                              () => _open(const DiagnosticsPage())),
+                      ]);
+                }),
+            _heading(context, l.accountPersonal),
+            _entry(Icons.badge_outlined, l.accountProfile,
+                () => _open(const RefereeProfilePage())),
+            _entry(Icons.palette_outlined, l.accountAppearance,
+                () => _open(const _AppearancePage())),
+            _heading(context, l.accountDevices),
+            _entry(Icons.watch_outlined, l.accountSync,
+                () => _open(const DevicesSyncPage())),
+            _entry(Icons.tune, l.accountWatchPrefs,
+                () => _open(const _WatchPreferencePage())),
+            _heading(context, l.accountDataSecurity),
+            _entry(Icons.privacy_tip_outlined, l.accountPrivacy,
+                () => _open(const _PrivacyPage())),
+            _entry(Icons.backup_outlined, l.accountBackup,
+                () => _open(const _BackupPage())),
+            _entry(Icons.health_and_safety_outlined, l.accountDiagnostics,
+                () => _open(const DiagnosticsPage())),
+            _heading(context, l.accountSupport),
+            _entry(Icons.menu_book_outlined, l.accountGuide,
+                () => _open(const FieldGuidePage())),
+            _entry(Icons.help_outline, l.accountSupport,
+                () => _open(const _SupportPage())),
+            _entry(Icons.info_outline, l.accountAbout,
+                () => _open(const _AboutPage())),
+          ]));
 }
 
 AppLocalizations _l(BuildContext context) => AppLocalizations.of(context);
