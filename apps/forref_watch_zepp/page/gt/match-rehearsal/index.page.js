@@ -4,8 +4,6 @@ import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
 import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
 import { back, push } from "@zos/router";
-import { syncMatchWarmup } from "../../../utils/training_sync";
-import { readWarmup } from "../../../utils/match_warmup";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { notifyPeriod, periodDeadline, schedulePeriod } from "../../../utils/match_alerts";
 import { activityPulse } from "../../../utils/activity_haptic";
@@ -22,7 +20,7 @@ import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils
 import { createReceivedMatchDocuments } from "../../../utils/received_match_documents";
 import { exchangeRehearsal, readRehearsalReceipt, removeRehearsalFromWatch } from "../../../utils/rehearsal_archive";
 import {
-  liveDigits, paintControls, paintCautions, paintCoinToss, paintFinalMatch, paintHalfTime, paintMatchDecision,
+  liveDigits, paintControls, paintCautions, paintCoinToss, paintFinalMatch, paintHalfTime, paintMatchConfirmation, paintMatchDecision,
   paintMatchRun, paintMatchStatus, paintMatchSync, paintPreMatch, paintStartMatch,
 } from "../../../utils/rehearsal_master_surface";
 import { paintEvent, paintMatchEvents, previousEvent } from "../../../utils/officiate_events";
@@ -125,7 +123,7 @@ function currentPeer() {
 Page({
   onInit(params) {
     screenMark("match-rehearsal.init");
-    try { this.matchId = JSON.parse(params)?.matchId; } catch { this.matchId = null; }
+    try { this.matchId = (typeof params === "string" ? JSON.parse(params) : params)?.matchId; } catch { this.matchId = null; }
     this.conditionBooted = false;
     this.timeAlerts = new Set();
     this.sheet = 1;
@@ -160,7 +158,7 @@ Page({
     this.open();
   },
   onShow() {
-    if (this.metrics && !this.opening && !this.view) this.open();
+    if (this.metrics && !this.opening && !this.view && !this.exit) this.open();
   },
   onHide() {
     // A temporary display sleep must not throw away the warm-up anchor.
@@ -350,15 +348,15 @@ Page({
     this.sheet = index;
     this.paint();
   },
-  open() {
+  open(selection) {
     this.choice = null;
     this.review = null;
     this.event = null;
     const opening = this.opening = {};
     clear();
-    const preview = takeSelection(this.matchId);
+    const preview = selection || takeSelection(this.matchId);
     const current = () => this.opening === opening;
-    const ready = (view, archived) => {
+    const present = (view, archived) => {
       const loaded = view.ok ? view : archived;
       // A stale row cannot route a tap to another configuration or issuer.
       if (preview?.documentHash && loaded?.ok && (
@@ -396,6 +394,28 @@ Page({
       if (view.ok) this.updatePeriodAlert(view.current, Date.now(), false);
       this.paint();
       screenMark(view.ok || archived?.ok ? "match-rehearsal.ready" : "match-rehearsal.blocked");
+    };
+    const ready = (view, archived) => {
+      if (!current()) return;
+      try {
+        present(view, archived);
+      } catch {
+        // A failed native widget must not leave the page blank or a partially
+        // painted action live. Retry goes through the verified reader again.
+        this.release();
+        clear();
+        screenMark("match-rehearsal.open-error");
+        const leave = this.exit = () => {
+          if (this.exit !== leave) return;
+          this.release();
+          back();
+        };
+        stack(this.metrics, t("rehearsalTitle"), [
+          { label: t("rehearsalUnavailable"), fitText: true, color: TEXT_WARNING },
+          { label: t("matchRetry"), action: () => { if (this.exit === leave) this.open(preview); } },
+          { label: t("back"), action: leave },
+        ]);
+      }
     };
     if (preview?.unstarted && documents.hasRecent(this.matchId)) {
       const view = rehearsal.preGame(this.matchId);
@@ -522,7 +542,8 @@ Page({
         if (receipt) ok = await removeRehearsalFromWatch({ ...options, receipt });
       } else {
         const info = rehearsal.exportFinished(this.matchId);
-        if (info) ok = await exchangeRehearsal({ ...options, info, confirmWarmup: syncMatchWarmup });
+        const confirmWarmup = appGlobalData(app)?.matchWarmup?.sync;
+        if (info && typeof confirmWarmup === "function") ok = await exchangeRehearsal({ ...options, info, confirmWarmup });
         else issue = "matchUncertain";
       }
     } catch { /* Reopening retries using local evidence and the phone replica. */ }
@@ -730,6 +751,13 @@ Page({
     const preGame = current.clock.phase === "READY" && (!current.kickoffTeamId || choice === "PRE");
     const guarded = (act) => (...args) => { if (active()) act(...args); };
     const choose = (next) => { this.choice = next; this.paint(); };
+    if (["END_FIRST_HALF", "FULL_TIME", "END_FIRST_HALF_AT_LIMIT", "FULL_TIME_AT_LIMIT", "FINISH"].includes(choice)) {
+      // The clock may have reached the stoppage limit while awaiting a tap.
+      if (!actions.includes(choice)) return choose(null);
+      paintMatchConfirmation(this.metrics, guarded(() => this.commit(shown, choice)), exit);
+      this.watchActive(shown, active, warning);
+      return;
+    }
     if (choice === "TOSS") {
       return paintCoinToss(this.metrics, header, [header.homeTeamId, header.awayTeamId].map(team => guarded(() => {
         if (team === current.kickoffTeamId) return choose(null);
@@ -764,7 +792,7 @@ Page({
           warmup: guarded(() => {
             const warmup = { matchId: this.matchId, phoneInstallationId: shown.phoneInstallationId,
               watchInstallationId: shown.binding.watchId };
-            const saved = readWarmup(this.matchId, warmup);
+            const saved = appGlobalData()?.matchWarmup?.read(this.matchId, warmup);
             if (!saved) return this.paint("trainUnreadable");
             if (saved.plan) {
               return push({ url: "page/gt/train-warm/index.page",

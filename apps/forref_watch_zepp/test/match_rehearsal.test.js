@@ -144,6 +144,7 @@ test("legacy KICK_OFF entries reopen played history without a new toss or score 
 
 register(new URL("./platform/zos_hooks.js", import.meta.url));
 
+const { matchWarmup } = await import("../utils/training_sync.js");
 let pages;
 async function loadPages() {
   if (!pages) {
@@ -157,7 +158,7 @@ async function loadPages() {
   return pages;
 }
 
-const app = { globalData: {} };
+const app = { globalData: { matchWarmup } };
 globalThis.getApp = () => app;
 
 const labels = () => liveWidgets().map(({ props }) => props?.text);
@@ -227,7 +228,7 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
   let requests = 0;
   let replyMode = "mismatch";
   const oldData = app.globalData;
-  app.globalData = {};
+  app.globalData = { matchWarmup };
   globalThis.testAppPlugin = () => ({
     onCreate() {
       connected++;
@@ -269,13 +270,20 @@ test("Finish exposes sync; only a bound receipt unlocks explicit, match-scoped c
   try {
     assert.ok(!labels().includes("SYNC MATCH"));
     tap("FINISH");
-    tap("FINISH");
+    tap("CONFIRM");
     assert.ok(labels().includes("SYNC MATCH"));
     assert.ok(!labels().includes("Remove from Watch"));
     assert.equal(connected, 0, "offline finish never opens the link");
     tap("SYNC MATCH");
     assert.ok(labels().includes("Ready to sync"));
+    delete app.globalData.matchWarmup;
     tap("SYNC NOW");
+    await settle();
+    assert.equal(requests, 0);
+    assert.ok(labels().includes("Status uncertain"));
+    assert.ok(!labels().includes("Remove from Watch"));
+    app.globalData.matchWarmup = matchWarmup;
+    tap("CHECK STATUS");
     assert.ok(labels().includes("Synchronizing…"));
     await settle();
     assert.ok(!labels().includes("Match synchronized"));
@@ -639,7 +647,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     assert.equal(store().load(id).current.events[0].shirtNumber, 5);
     swipe(GESTURE_RIGHT);
     tap("END 1H");
-    tap("END 1H");
+    tap("CONFIRM");
     page.onDestroy();
     page = open();
     tap("START 2ND HALF");
@@ -650,10 +658,10 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
     tap("✓");
     swipe(GESTURE_RIGHT);
     tap("END GAME");
-    tap("END GAME");
+    tap("CONFIRM");
     assert.ok(labels().includes("2ND HALF ENDED"));
     tap("FINISH");
-    tap("FINISH");
+    tap("CONFIRM");
     page.onDestroy();
     page = open();
     assert.ok(labels().includes("Știința") && labels().includes("Oaspeți"));
@@ -753,7 +761,7 @@ test("Romanian red-card reason screen is localized for a listed player", async (
   const ready = s.perform(id, s.load(id), "SELECT_KICKOFF", t0, awayTeamId);
   assert.ok(s.perform(id, ready, "START_GAME", t0).ok);
   t.mock.method(Date, "now", () => t0 + min);
-  app.globalData = { display: "A", localeTest: "ro-RO" };
+  app.globalData = { matchWarmup, display: "A", localeTest: "ro-RO" };
   const page = { ...spec };
   page.onInit(JSON.stringify({ matchId: id }));
   page.build();
@@ -768,7 +776,7 @@ test("Romanian red-card reason screen is localized for a listed player", async (
     assert.equal(s.load(id).current.lastDiscipline.discipline.code, "P_SERIOUS_FOUL");
   } finally {
     page.onDestroy();
-    app.globalData = {};
+    app.globalData = { matchWarmup };
   }
 });
 
@@ -1026,7 +1034,7 @@ test("the Home sync page sends finished match and training results and receives 
   await import("../page/gt/sync/index.page.js");
   const page = Object.create(spec);
   const original = app.globalData;
-  app.globalData = {};
+  app.globalData = { matchWarmup };
   globalThis.testAppPlugin = () => ({
     onCreate() {
       this.globalData.messaging = {
@@ -1133,7 +1141,7 @@ for (const round of [false, true]) for (const ro of [false, true]) {
     assert.ok(storeMatchPresentation(fs, id, assignmentHash, kits));
     const [, spec] = await loadPages();
     const initialData = app.globalData;
-    app.globalData = { display: "A", localeTest: ro ? "ro-RO" : "" };
+    app.globalData = { matchWarmup, display: "A", localeTest: ro ? "ro-RO" : "" };
     globalThis.testDeviceInfo = { round, screenShape: round ? 1 : 0, width: round ? 480 : 390, height: round ? 480 : 450 };
     let now = t0;
     let tick;
@@ -1321,6 +1329,9 @@ test("the first verified rows open directly after navigation even after a long l
   assert.equal(fs.directoryReadCount(), scans);
   globalThis.forrefDeferredTimer();
   globalThis.forrefDeferredTimer = null;
+  assert.equal(docs.hasRecent(matchId), true);
+  assert.equal(docs.hasRecent(second), false);
+  assert.equal(docs.readCached(watch, second).status, "miss");
   select.onHide();
   match.onInit(pushes.at(-1).params);
   match.build();
@@ -1758,6 +1769,18 @@ test("added-time controls, pause and the safety limit show continuous digits wit
     assert.ok(labels().some(text => text?.includes("75:00")));
     assert.ok(!labels().some(text => text?.includes("+")));
     assert.equal(writer.load(id).current.clock.phase, "FIRST_HALF_RUNNING");
+    tap("END 1ST HALF");
+    assert.deepEqual(labels().filter(Boolean), ["CONFIRM", "BACK"]);
+    tap("CONFIRM");
+    tap("START 2ND HALF");
+    now += 76 * min;
+    page.onHide();
+    page.onShow();
+    tap("FULL TIME");
+    assert.deepEqual(labels().filter(Boolean), ["CONFIRM", "BACK"]);
+    tap("CONFIRM");
+    assert.equal(writer.load(id).current.clock.phase, "FULL_TIME");
+    assert.equal(writer.load(id).current.finished, false);
   } finally { page.onDestroy(); }
 });
 
@@ -1922,7 +1945,7 @@ test("extra time keeps UTC anchors, the four event periods, stoppage and final r
     assert.ok(!labels().some(text => text?.includes("+")));
     swipe(GESTURE_RIGHT);
     tap("END ET 1");
-    tap("END ET 1");
+    tap("CONFIRM");
     assert.ok(labels().includes("EXTRA TIME BREAK") && labels().includes("00:00"));
     const whistle = now;
     now += 1700;
@@ -1961,7 +1984,7 @@ test("extra time keeps UTC anchors, the four event periods, stoppage and final r
     assert.ok(labels().includes("120:43"));
     swipe(GESTURE_RIGHT);
     tap("END ET 2");
-    tap("END ET 2");
+    tap("CONFIRM");
     reopen();
     assert.ok(labels().includes("120 MIN ENDED") && labels().includes("PENALTY KICKS"));
     assert.ok(!labels().includes("EXTRA TIME"));
@@ -1972,7 +1995,7 @@ test("extra time keeps UTC anchors, the four event periods, stoppage and final r
     tap("FULL TIME");
     swipe(GESTURE_RIGHT);
     tap("FULL TIME");
-    tap("FULL TIME");
+    tap("CONFIRM");
     reopen();
     assert.ok(labels().includes("1–1") && labels().includes("SYNC MATCH"));
     tap("MATCH EVENTS");
@@ -2320,4 +2343,133 @@ test("150 inventory publishes scoped last clock, score and preferences without a
   assert.equal(rehearsalDisplay(started.current, Date.now(), prefs), "29:00");
   assert.equal(rehearsalDisplay(started.current,t0+31*min,prefs),rehearsalFace(started.current,t0+31*min));
   assert.equal(journal.load(id).key, started.key);
+});
+
+test("FWATCH 08 uses two full halves with independent pressed labels in EN and RO", async t => {
+  await loadPages();
+  const { clear, metrics } = await import("../utils/chrome.js");
+  const { paintMatchConfirmation } = await import("../utils/rehearsal_master_surface.js");
+  const initial = app.globalData;
+  const device = globalThis.testDeviceInfo;
+  t.after(() => {
+    clear();
+    app.globalData = initial;
+    globalThis.testDeviceInfo = device;
+  });
+  for (const round of [false, true]) {
+    const width = round ? 480 : 390;
+    const height = round ? 480 : 450;
+    globalThis.testDeviceInfo = { width, height, screenShape: round ? 1 : 0 };
+    for (const ro of [false, true]) {
+      app.globalData = { display: "A", localeTest: ro ? "ro-RO" : "en-US" };
+      clear();
+      const calls = [];
+      paintMatchConfirmation(metrics(), () => calls.push(0), () => calls.push(1));
+      const lines = liveWidgets().filter(n => n.props.text).map(n => n.props);
+      const targets = liveWidgets().filter(n => n.props.click_func);
+      assert.deepEqual(lines.map(p => p.text), ro ? ["CONFIRMĂ", "ÎNAPOI"] : ["CONFIRM", "BACK"]);
+      assert.equal(targets.length, 2);
+      const colors = () => lines.map(p => p.color);
+      assert.deepEqual(colors(), [0xffffff, 0xffffff]);
+      for (const [i, hit] of targets.entries()) {
+        const { x, y, w, h } = hit.props;
+        assert.deepEqual([x, y, w, h], [0, i * height / 2, width, height / 2]);
+        const label = lines[i];
+        assert.equal(label.font, "fonts/inter-semibold.ttf");
+        assert.equal(label.text_size, round ? 56 : 54);
+        assert.equal(label.x + label.w / 2, width / 2);
+        assert.ok(Math.abs(label.y + label.h / 2 - (i + 0.5) * height / 2) <= 0.5);
+        for (const end of ["out", "up"]) {
+          hit.emit("down");
+          assert.deepEqual(colors(), i ? [0xffffff, 0x3fc3be] : [0x3fc3be, 0xffffff]);
+          hit.emit(end);
+          assert.deepEqual(colors(), [0xffffff, 0xffffff]);
+        }
+        assert.equal(calls.length, i);
+        hit.props.click_func();
+      }
+      assert.deepEqual(calls, [0, 1]);
+    }
+  }
+});
+
+test("Match List recovers from native render failure and reopens the verified match offline", async t => {
+  const matchId = start();
+  const [list, page] = (await loadPages()).map(spec => Object.create(spec));
+  t.after(() => {
+    delete globalThis.forrefRejectWidget;
+    page.onDestroy();
+    list.onDestroy();
+  });
+  list.onInit();
+  list.build();
+  list.openReceived(matchId);
+  list.onHide();
+  const route = pushes.at(-1);
+  assert.equal(route.url, "page/gt/match-rehearsal/index.page");
+  page.onInit(route.params);
+  globalThis.forrefRejectWidget = (_, props) => props.text === "KICK-OFF";
+  page.build();
+  assert.ok(labels().includes("RETRY") && labels().includes("BACK"));
+  assert.equal(page.view, null);
+  const retry = callback("RETRY");
+  delete globalThis.forrefRejectWidget;
+  retry();
+  assert.equal(page.matchId, matchId);
+  assert.ok(labels().includes("KICK-OFF"));
+  tap("KICK-OFF");
+  retry();
+  assert.ok(labels().includes("Știința"));
+  assert.equal(store().load(matchId).seq, 0);
+});
+
+test("a running match opens from the list without a native loading container, with single-use confirmations", async t => {
+  start();
+  const matchId = received("c", 45);
+  const live = journal(matchId, 2);
+  let now = t0 + 45 * min + 1;
+  t.mock.method(Date, "now", () => now);
+  const [list, page] = (await loadPages()).map(spec => Object.create(spec));
+  t.after(() => {
+    delete globalThis.forrefRejectWidget;
+    page.onDestroy();
+    list.onDestroy();
+  });
+  list.onInit();
+  list.build();
+  globalThis.forrefRejectWidget = (_, props) => props.modal === 1;
+  list.openReceived(matchId);
+  assert.deepEqual(labels().filter(Boolean), ["Loading match…"]);
+  list.onHide();
+  page.onInit(JSON.parse(pushes.at(-1).params));
+  page.build();
+  delete globalThis.forrefRejectWidget;
+  assert.equal(page.view.key, live.key);
+  assert.ok(labels().includes("45:00"));
+  swipe(GESTURE_RIGHT);
+  tap("END 1H");
+  assert.deepEqual(labels().filter(Boolean), ["CONFIRM", "BACK"]);
+  const cancelled = callback("CONFIRM");
+  tap("BACK");
+  cancelled();
+  assert.equal(store().load(matchId).key, live.key);
+  tap("END 1H");
+  const commit = callback("CONFIRM");
+  commit();
+  commit();
+  assert.equal(store().load(matchId).seq, 3);
+  assert.ok(labels().includes("START 2ND HALF"));
+  now += 15 * min;
+  tap("START 2ND HALF");
+  now += 45 * min;
+  swipe(GESTURE_RIGHT);
+  tap("END GAME");
+  tap("CONFIRM");
+  assert.equal(store().load(matchId).current.finished, false);
+  tap("FINISH");
+  tap("BACK");
+  assert.equal(store().exportFinished(matchId), null);
+  tap("FINISH");
+  tap("CONFIRM");
+  assert.equal(store().exportFinished(matchId).count, 6);
 });

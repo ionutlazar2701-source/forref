@@ -229,10 +229,21 @@ Page({
     screenMark("officiate.tap");
     const entry = recallMatchList()?.received.matches.find((item) => item.matchId === matchId);
     this._loadQueued = null;
+    // The list remains on the navigation stack. Retire its native viewport
+    // before allocating the match page. onShow rebuilds it from the index.
+    this._heading = this._listKey = null;
+    clear();
     beginLoading(this, this._metrics, false, () => {
+      receivedDocuments.keepSelected(matchId);
       previewSelection(entry);
       screenMark("officiate.route");
-      push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
+      try {
+        push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
+      } catch {
+        previewSelection(null);
+        dismissLoading(this);
+        if (!this._hidden && !this._closed) this.showList();
+      }
     });
     screenMark("officiate.label");
   },

@@ -19,6 +19,21 @@ export function dismissLoading(page) {
 
 export function paintLoading(page, m, workout, top = m.originY) {
   dismissLoading(page);
+  try {
+    return animatedLoading(page, m, workout, top);
+  } catch (error) {
+    if (workout) throw error;
+    // Keep the match route usable if Zepp cannot allocate a modal container.
+    dismissLoading(page);
+    const root = drawScreenWidget(ui.widget.TEXT, {
+      x: 0, y: top, w: m.width, h: m.height - top, text: t("loadingMatch"),
+      text_size: 28, color: TEXT_PRIMARY, align_h: ui.align.CENTER_H, align_v: ui.align.CENTER_V,
+    });
+    return page._loadingPanel = { root };
+  }
+}
+
+function animatedLoading(page, m, workout, top) {
   // Positions in Figma are relative to the whole display. Child positions
   // are relative to a viewport that excludes the Zepp status bar.
   const h = m.height - top;

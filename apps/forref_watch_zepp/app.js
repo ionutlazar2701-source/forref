@@ -2,6 +2,7 @@ import { setWakeUpRelaunch } from "@zos/display";
 import { bootLine } from "./utils/build_stamp";
 import { startForegroundClock, stopForegroundClock } from "./utils/clock_foreground_bind";
 import { attachMatchTelemetry, releaseMatchTelemetry } from "./utils/telemetry_bind";
+import { matchWarmup } from "./utils/training_sync";
 import { attachVoiceCapture } from "./utils/voice_bind";
 
 App({
@@ -10,6 +11,7 @@ App({
   },
   onCreate() {
     this.globalData = this.globalData || {};
+    this.globalData.matchWarmup = matchWarmup;
     this.globalData.clockEpoch = "e" + Date.now();
     console.log("FORREF_APP onCreate epoch=" + this.globalData.clockEpoch);
     console.log(bootLine());

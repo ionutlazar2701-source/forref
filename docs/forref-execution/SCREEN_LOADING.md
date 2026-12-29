@@ -17,6 +17,33 @@ Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and re
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
 
+### Watch match entry and period confirmation in 1.0.153
+
+When opening a received match, release the native list viewport and the other
+roster memos before routing. The selected memo still requires an exact local
+envelope read. Returning rebuilds the list from its index. The watch app
+provides the associated warm-up reader and sync callback so Zepp need not
+bundle the Train store in the match page. A missing callback cannot confirm
+delivery. There is no change to the recording or synchronization formats.
+
+If Zepp rejects the loading container, show a static localized loading label.
+If painting the selected state fails, retire the partial controls and offer
+Retry and Back. Retry keeps the original selection binding and rereads the
+journal. An invalid document or stale list row still cannot enable play.
+
+FWATCH page 08, component 210:328, covers the end of either half in regulation
+or extra time, the stoppage safety limit and the final Finish operation.
+The upper and lower halves are Confirm and Back. Only the pressed text turns
+turquoise. Back leaves the pending operation without a journal write.
+Closing the last period and finishing the match are still distinct actions.
+
+**LOCAL GATE REQUIRED**. On Bip 6 open a newly transferred fixture, reopen
+an active one offline, and consult a finished match. Check cancellation
+and a single commit at 45, 90, 105 and 120 minutes and at final Finish.
+Compare the native status bar and pressed labels with the reference.
+The compiled page size is a regression indicator. No firmware byte limit
+or physical-device failure cause is established by the host tests.
+
 ### Watch match review in 1.0.149
 
 On FMobile, open Matches → Recorded and select the match. The existing watch replica is read against its exact issuance and verified chain. A valid older return needs no retransmission. Home and the match list show the score and source, without decoding the activity attachment. Match details show the running score at each period end, the event sequence, team and period comparisons, and the watch report. A timed event shows the playing clock and local wall time. The clock excludes paused and suspended time. Extra time starts at 90 and 105 minutes. An emergency finish keeps the events but has no confirmed final duration or final score.

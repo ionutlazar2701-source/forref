@@ -185,6 +185,21 @@ export function paintHalfTime(m, face, { start, events, warning, summary, extraT
   return node;
 }
 
+// FWATCH 08 · Universal Confirmation (210:328). Each entire half is a
+// target. Only its foreground changes while held.
+export function paintMatchConfirmation(m, confirm, back) {
+  const s = screen(m);
+  const half = m.round ? 240 : 225;
+  const size = m.round ? 56 : 54;
+  const option = (y, key, action) => {
+    const box = s.lane(y + half / 2, Math.ceil(size * 1.1), s.width);
+    const label = s.line(box, t(key), size, { font: semibold, fit: false });
+    matchTarget(s, { x: 0, y, w: s.width, h: half }, action, [label]);
+  };
+  option(0, "confirmStep", confirm);
+  option(half, "back", back);
+}
+
 export function paintMatchDecision(m, header, current, { finish, startExtra, warning }) {
   const s = screen(m, t(current.extraTime ? "extraEnded" : "masterSecondEnded"));
   const summary = result(header, current).replace(" – ", "–");

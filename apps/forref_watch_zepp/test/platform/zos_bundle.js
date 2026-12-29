@@ -203,6 +203,7 @@ export function getLanguage() {
   return 2;
 }
 
+export function setWakeUpRelaunch() {}
 export function getSettings() {
   return { screen: { status: globalThis.forrefScreenStatus ?? 1 } };
 }

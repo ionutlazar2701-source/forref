@@ -70,3 +70,34 @@ test("Watch boot stays ZML-free and only explicit transport pages import its plu
   const side = readFileSync(join(root, "app-side/index.js"), "utf8");
   assert.equal(side.includes("@zeppos/zml/base-side"), true);
 });
+
+test("opening a match does not bundle the Train store or its synchronization stack", () => {
+  const files = [];
+  walkFile(join(root, "page/gt/match-rehearsal/index.page.js"), new Set(), files);
+  for (const name of ["training_store.js", "training_sync.js", "training_session.js"]) {
+    assert.ok(!files.includes(join(root, "utils", name)), name);
+  }
+});
+
+test("watch startup exposes the real warm-up hooks to separately bundled match pages", async t => {
+  const { register } = await import("node:module");
+  register(new URL("./platform/zos_hooks.js", import.meta.url));
+  let app;
+  globalThis.App = spec => { app = spec; };
+  globalThis.forrefDeferTimers = true;
+  globalThis.getApp = () => ({ _options: app });
+  t.after(() => {
+    app?.onDestroy();
+    delete globalThis.App;
+    delete globalThis.getApp;
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  await import("../app.js");
+  app.onCreate();
+  const { appGlobalData } = await import("../utils/state.js");
+  const { readWarmup } = await import("../utils/match_warmup.js");
+  const { syncMatchWarmup } = await import("../utils/training_sync.js");
+  assert.equal(appGlobalData().matchWarmup.read, readWarmup);
+  assert.equal(appGlobalData().matchWarmup.sync, syncMatchWarmup);
+});

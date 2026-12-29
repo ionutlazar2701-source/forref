@@ -7,6 +7,10 @@ import {
 } from "./training_store.js";
 import { TRAINING_PULL, TRAINING_RESULT, TRAINING_STORED } from "./training_wire.js";
 
+// Zepp bundles every page separately. Keep the Train store and plan parser
+// outside the match screen. Neither hook performs I/O until invoked.
+export const matchWarmup = { read: readWarmup, sync: syncMatchWarmup };
+
 export async function syncTraining(ask, isCurrent = () => true, matches = []) {
   const link = trainingLink();
   return exchangeTraining(ask, link, isCurrent, matches);

@@ -117,6 +117,12 @@ function measure(spec, expected, fromList, label) {
     painted ??= performance.now();
     drain();
     const stop = performance.now();
+    if (fromList === matches) {
+      assert.equal(instance.view?.ok, true);
+      assert.equal(instance.view.binding.matchId, id(label + 1));
+      assert.equal(instance.view.header.homeName, "Home " + (label + 1));
+      assert.equal(instance.view.seq, label === 0 ? 26 : 0);
+    }
     assert.ok(liveWidgets().some(({ props }) => props?.text?.includes(expected)));
     if (i >= 5) {
       firstPaint.push(painted - start);
@@ -136,6 +142,6 @@ systemLog(JSON.stringify({
   matches: measure(matches, "H1"),
   training: measure(train, "Training 1"),
   match: measure(match, "24", matches, 0),
-  newMatch: measure(match, "Home 2", matches, 1),
+  newMatch: measure(match, "H2 – A2", matches, 1),
   plan: measure(warm, "START", train, "Training 11"),
 }, null, 2));
