@@ -1,5 +1,17 @@
 # FORREF Watch Training Experience
 
+## Live Training display in FWatch 1.0.156
+
+Only the running Train page requests a longer screen timeout and suspends the wrist-down screen-off action. This includes timed recovery steps and manual blocks. Match warm-ups and Live Match keep their existing behavior. The page requests 60 seconds at a time and renews after 30 seconds from the existing refresh. Pause, completion, loss of timing evidence, hiding and leaving release the overrides. Resume and foreground return request them again. An unavailable display API cannot prevent session recording or control actions.
+
+On the first one-second refresh after five seconds of inactivity, Train scales its widget RGB values and icon opacity to 20%. The watch keeps its brightness and auto-brightness settings. A wrist lift, touch or swipe restores the original colors immediately. The final three seconds of a timed phase, the first five seconds of each phase and the Stop review remain fully legible. The status bar and the layout stay unchanged.
+
+The display policy is independent of the training clock, alarms, GPS filters, file format and synchronization. Zepp [excludes Geolocation from App Service](https://docs.zepp.com/docs/guides/framework/device/app-service/). If the OS still hides the page, the existing recovery path can use only captured fixes. The 4 m movement filter and 15 s gap rule still apply.
+
+**LOCAL GATE REQUIRED** on Amazfit Bip 6. Compare the same 15-minute outdoor route with stable positioning at start, then a 30-minute interval session and a 90-minute endurance session. Record battery change, accepted fixes, covered time and individual gaps. Check that lowering the wrist keeps the page active beyond a minute, lifting restores full colors during running, the first swipe opens Controls, the countdown vibrates, and Pause and exit restore normal screen behavior. Software tests use simulated wrist and sensor events. They cannot establish firmware behavior or power consumption.
+
+## Original v5 delivery
+
 This report describes the original v5 delivery. The subsequent
 [Training Correction Order 001](WATCH_TRAINING_CORRECTION_001.md) records the current timing policy and W04 layout.
 

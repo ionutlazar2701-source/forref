@@ -22,8 +22,9 @@ import {
   emptyTrainingBody, makeTrackRoom, metricsRecord, observeHeart, observePosition, bodyFromRecord, restoreAnchor,
 } from "../../../utils/training_metrics";
 import { createTrainingSensors } from "../../../utils/training_sensors";
+import { createTrainingDisplay } from "../../../utils/training_display";
 import { flushTrainingPulse, trainingPulseSeries, discardUnfinishedTraining, unfinishedSnapshot, liveTrainingReader, saveTrainingExecution, saveTrainingTrack, trainingExecution, trainingTrack } from "../../../utils/training_store";
-import { trainingControls, trainingDots, trainingLive, trainingStatus } from "../../../utils/training_surface";
+import { trainingControls, trainingDots, trainingInk, trainingLive, trainingStatus } from "../../../utils/training_surface";
 
 import { clearGps, replayGps, replayPulse } from "../../../utils/training_gps";
 
@@ -71,13 +72,16 @@ Page({
     this._bindOnWake = false;
     onKey({ callback: (key, event) => {
       if (key !== KEY_BACK || event !== KEY_EVENT_CLICK || this._left) return false;
+      if (this._display) this._display.wake();
       if (this._reviewDiscard) { this.cancelDiscard(); return true; }
       if (!this._view) return !!this._waiting && !this._blocked;
       if (this._confirmEnd) this.selectSheet(0);
       return true;
     } });
     onGesture({ callback: (gesture) => {
-      if (this._left || (gesture !== GESTURE_LEFT && gesture !== GESTURE_RIGHT)) return false;
+      if (this._left) return false;
+      if (this._display) this._display.wake();
+      if (gesture !== GESTURE_LEFT && gesture !== GESTURE_RIGHT) return false;
       // Bip 6 maps a horizontal swipe to Back. Keep the route during a
       // transient clock read, but allow Back on the recovery screen.
       if (!this._view) return !!this._waiting && !this._blocked;
@@ -112,6 +116,7 @@ Page({
     if (refresh) clearInterval(refresh.timer);
   },
   onHide() {
+    if (this._display) this._display.hide();
     this._bindOnWake = true;
     this._lastSwipe = this._panel = this._selectDot = null;
     cancelTrainingPress();
@@ -219,6 +224,8 @@ Page({
     this._active = session;
     if (session && !this._restored) {
       this._restored = true;
+      // Match warm-ups share this route but retain the system display policy.
+      if (!session.warmup) this._display = createTrainingDisplay();
       this._body = bodyFromRecord(session?.metrics);
       const track = trainingTrack(this._executionId);
       this._points = track?.points.slice() ?? [];
@@ -249,6 +256,7 @@ Page({
     const view = now === null ? null : projectTraining(session, now);
     this._view = view?.ok ? view : null;
     if (!this._view) {
+      if (this._display) this._display.stop();
       this.cancelAlertTimer();
       stopCountdown();
       this._prior = null;
@@ -285,6 +293,7 @@ Page({
     this._lastRead = now;
     if (view.finished) {
       this.cancelAlertTimer();
+      if (this._display) this._display.stop();
       const completed = endTraining(this.persist(session), now, "completed");
       const saved = completed && !this._pendingMetrics && !this._series?.dirty && saveTrainingExecution(completed);
       if (saved) {
@@ -298,6 +307,8 @@ Page({
       return;
     }
     this.alert(view, now);
+    // Let time-critical haptics run before updating the widget colors.
+    if (this._display) this._display.update(view, this._confirmEnd);
     this._cues.arm(session, view, now);
     if (!view.paused) {
       this.sample(session, now);
@@ -343,7 +354,10 @@ Page({
         const utc = this.observation(item, liveUtc());
         if (utc == null) return;
         const event = cueAt(item, projectTraining(item, utc), utc);
-        if (event?.cue === "approaching" && event.end === job.end) deliverCue(item, event, utc, "timer");
+        if (event?.cue === "approaching" && event.end === job.end) {
+          deliverCue(item, event, utc, "timer");
+          if (this._display) this._display.wake();
+        }
       }, Math.max(1, at - (liveUtc() ?? now)));
     } catch { this._countdown = null; } // The refresh still handles the current window.
   },
@@ -372,6 +386,7 @@ Page({
           Object.keys(values).every(name => setWidgetText(this._livePaint.nodes[name], values[name]))) return;
     }
     cancelTrainingPress();
+    if (this._display) this._display.bind(null);
     this._panel = this._selectDot = this._livePaint = null;
     this._paint = null;
     clear();
@@ -379,6 +394,7 @@ Page({
     const ticket = this._paint = {};
     const action = act => () => {
       if (this._left || this._paint !== ticket) return;
+      if (this._display) this._display.wake();
       this._lastSwipe = null;
       act();
     };
@@ -417,25 +433,30 @@ Page({
       stop: control(() => { this._confirmEnd = true; this.paint(); }),
       advance: control(() => this.apply(confirmTrainingStep)),
     };
+    const wake = this._display && this._display.wake;
+    let ink = wake && !view.paused ? trainingInk(wake) : null;
     if (!this._standalone || this._sheet === 1) {
-      this._livePaint = { key, nodes: trainingLive(m, view, values, this._gps) };
+      this._livePaint = { key, nodes: trainingLive(m, view, values, this._gps, ink) };
     }
     if (!this._standalone) {
-      this._panel = trainingControls(m, view, warning, commands, { visible: this._sheet === 0 });
+      this._panel = trainingControls(m, view, warning, commands, { visible: this._sheet === 0, ink });
       if (!this._panel) this._standalone = true;
     }
     if (this._standalone && this._sheet === 0) {
       if (this._livePaint) {
         clear();
         this._livePaint = null;
+        if (ink) ink = trainingInk(wake);
       }
-      trainingControls(m, view, warning, commands, { standalone: true });
+      trainingControls(m, view, warning, commands, { standalone: true, ink });
     }
     this._selectDot = trainingDots(m, this._sheet, index => {
       if (this._paint !== ticket) return;
+      if (wake) wake();
       this._lastSwipe = null;
       this.selectSheet(index);
-    });
+    }, ink);
+    if (this._display) this._display.bind(ink);
   },
 
   cancelDiscard() {

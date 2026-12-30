@@ -18,6 +18,7 @@ const live = [];
 export function resetWidgets() {
   live.splice(0, live.length);
   gestureHandler = null;
+  wristHandler = null;
   keyHandler = null;
   backs.splice(0, backs.length);
 }
@@ -177,7 +178,16 @@ export const GESTURE_LEFT = "left";
 export const GESTURE_RIGHT = "right";
 
 let gestureHandler = null;
+let wristHandler = null;
 let keyHandler = null;
+
+export const WRIST_MOTION_LIFT = 1;
+export function onWristMotion({ callback }) {
+  wristHandler = callback;
+}
+export function emitWrist(event) {
+  if (wristHandler) wristHandler(event);
+}
 
 export function onGesture(options) {
   gestureHandler = options && options.callback ? options.callback : null;
@@ -204,6 +214,18 @@ export function getLanguage() {
 }
 
 export function setWakeUpRelaunch() {}
+export function setPageBrightTime({ brightTime }) {
+  return globalThis.forrefDisplayCall?.("page", brightTime) ?? 0;
+}
+export function pauseDropWristScreenOff({ duration }) {
+  return globalThis.forrefDisplayCall?.("wrist", duration) ?? 0;
+}
+export function resetDropWristScreenOff() {
+  return globalThis.forrefDisplayCall?.("resetWrist") ?? 0;
+}
+export function resetPageBrightTime() {
+  return globalThis.forrefDisplayCall?.("resetPage") ?? 0;
+}
 export function getSettings() {
   return { screen: { status: globalThis.forrefScreenStatus ?? 1 } };
 }

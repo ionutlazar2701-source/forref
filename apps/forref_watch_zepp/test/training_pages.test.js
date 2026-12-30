@@ -5,7 +5,7 @@ import { register } from "node:module";
 import { directoryReadCount, platformFile, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
 import {
   Geolocation, HeartRate, Vibrator, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
-  backs, liveWidgets, pushes, replaces, resetWidgets,
+  backs, liveWidgets, pushes, replaces, resetWidgets, emitWrist, WRIST_MOTION_LIFT,
 } from "./platform/zos_bundle.js";
 import { inside } from "../utils/geometry.js";
 import { endTraining, parseTrainingPlan, projectTraining, startTraining, trainingHash } from "../utils/training_session.js";
@@ -72,6 +72,8 @@ async function setup(t, round = false) {
     : { width: 390, height: 450, round, screenShape: 0 };
   globalThis.forrefVibratorTypes = { CONTINUOUS: 21, PAUSE: 22 };
   const patterns = globalThis.forrefVibrationPatterns = [];
+  const display = [];
+  globalThis.forrefDisplayCall = (name, ms) => { display.push([name, ms]); };
   if (!specs) {
     specs = [];
     globalThis.Page = (spec) => specs.push(spec);
@@ -84,13 +86,14 @@ async function setup(t, round = false) {
   const timing = await import("../utils/training_runtime.js");
   t.after(() => {
     Date.now = originalNow;
+    delete globalThis.forrefDisplayCall;
     resetWidgets();
     resetPlatformFiles();
     for (const key of ["getApp", "testDeviceInfo", "forrefVibratorTypes", "forrefVibrationPatterns", "testAppPlugin",
       "forrefDeviceNow", "forrefPhoneTimeCallback"]) delete globalThis[key];
   });
   const sequence = () => patterns.map((pattern) => pattern.filter(({ type }) => type === 21).map(({ duration }) => duration));
-  return { pages: specs.map((spec) => Object.create(spec)), time, app, store, timing, sequence, refreshes };
+  return { pages: specs.map((spec) => Object.create(spec)), time, app, store, timing, sequence, refreshes, display };
 }
 
 function open(page, data) {
@@ -1335,8 +1338,10 @@ async function openCountdown(t) {
 
 test("Train starts one native 3-2-1 sequence without waiting for the next screen refresh", async t => {
   const { live, time, sequence, job } = await openCountdown(t);
+  assert.equal(live._livePaint.nodes.timer.props.color, 0x333333);
   time.now = start + 7000;
   job.callback();
+  assert.equal(live._livePaint.nodes.timer.props.color, 0xffffff);
   assert.deepEqual(sequence(), [[250, 250, 250]]);
   assert.deepEqual(globalThis.forrefVibrationPatterns[0].map(a => a.duration), [250, 750, 250, 750, 250]);
   for (const ms of [8100, 9200, 10000]) {
@@ -1429,7 +1434,7 @@ test("only the pinned warm-up leaves Train, updates stay bound to the verified m
 });
 
 test("offline match preview, live, resume and finish never expose the warm-up in Train", async t => {
-  const { pages: [list, preview, live], store, time } = await setup(t);
+  const { pages: [list, preview, live], store, time, display } = await setup(t);
   const { storeWarmup } = await import("../utils/match_warmup.js");
   const warmup = { matchId: id(550), watchInstallationId: scope.watchInstallationId,
     phoneInstallationId: scope.phoneInstallationId };
@@ -1458,6 +1463,7 @@ test("offline match preview, live, resume and finish never expose the warm-up in
   time.now += 27 * 60000;
   live.tick();
   assert.equal(store.trainingExecution(executionId).end.reason, "completed");
+  assert.deepEqual(display, [], "a match warm-up must retain normal Zepp display behavior");
   assert.deepEqual(store.trainingExecution(executionId).warmup, warmup);
   assert.equal(replaces.length, 2);
   open(Object.create(specs[0]));
@@ -1512,4 +1518,193 @@ test("150 train live consumes the service track through two sleeps and automatic
   assert.ok(track.every(p=>p!=null));
   assert.equal(metrics.trackPoints,60);
   assert.ok(metrics.distanceMeters > 300 && metrics.distanceMeters < 340);
+});
+
+async function openDisplay(t, round = false, blocks = [timed(2, "work", "Run", 120000)]) {
+  const state = await setup(t, round);
+  const { pages: [, , live], store, timing, time } = state;
+  const item = startTraining({ ...plan, blocks }, id(156), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  open(live, { executionId: item.executionId });
+  const tick = ms => { time.now = start + ms; live.tick(); };
+  return { ...state, live, tick, item, timer: () => live._livePaint.nodes.timer };
+}
+
+const holdDisplay = [["page", 60000], ["wrist", 60000]];
+const releaseDisplay = [["resetWrist", undefined], ["resetPage", undefined]];
+
+for (const round of [false, true]) test("156 Train dims in place, lift and first touch restore the original controls, round=" + round, async t => {
+  const { live, tick, timer, display, refreshes } = await openDisplay(t, round);
+  const initial = liveWidgets();
+  const clock = timer();
+  const heart = initial.find(n => n.props.src === "ui/train-heart.png");
+  const frame = () => trainFrame().map(n => [n.x, n.y, n.w, n.h, n.text_size, n.font]);
+  const geometry = frame();
+  assert.deepEqual(display, holdDisplay);
+  tick(4999);
+  assert.equal(clock.props.color, 0xffffff);
+  tick(5000);
+  assert.equal(clock.props.color, 0x333333);
+  assert.equal(heart.props.alpha, 51);
+  assert.deepEqual(frame(), geometry);
+  assert.equal(clock.props.text, "01:55");
+  emitWrist({ type: 0, motion: WRIST_MOTION_LIFT });
+  emitWrist({ type: 3, motion: WRIST_MOTION_LIFT + 1 });
+  assert.equal(clock.props.color, 0x333333);
+  emitWrist({ type: 3, motion: WRIST_MOTION_LIFT });
+  assert.equal(clock.props.color, 0xffffff);
+  assert.equal(heart.props.alpha, 255);
+  tick(10000);
+  assert.equal(clock.props.color, 0x333333);
+  clock.emit("down");
+  assert.equal(clock.props.color, 0xffffff);
+  tick(15000);
+  assert.equal(clock.props.color, 0x333333);
+  initial.find(n => n.type === "fill" && n.props.color === 0).emit("down");
+  assert.equal(clock.props.color, 0xffffff);
+  tick(20000);
+  assert.equal(clock.props.color, 0x333333);
+  assert.ok(emitGesture(GESTURE_LEFT));
+  assert.equal(clock.props.color, 0xffffff);
+  assert.equal(live._sheet, 0);
+  assert.ok(initial.every(node => liveWidgets().includes(node)));
+  const pause = liveWidgets().find(n => n.props.text === "PAUSE");
+  tick(25000);
+  assert.equal(pause.props.color, 0x333333);
+  pause.emit("down");
+  assert.equal(pause.props.color, 0x3fc3be);
+  pause.emit("up");
+  assert.equal(pause.props.color, 0xffffff);
+  pause.props.click_func();
+  assert.equal(live._view.paused, true);
+  assert.deepEqual(display, [...holdDisplay, ...releaseDisplay]);
+  tick(45000);
+  assert.equal(timer().props.color, 0xffffff);
+  click("RESUME");
+  assert.equal(live._sheet, 1);
+  assert.equal(timer().props.color, 0xffffff);
+  assert.deepEqual(display.slice(-2), holdDisplay);
+  tick(50000);
+  assert.equal(timer().props.color, 0x333333);
+  assert.equal(refreshes.size, 1);
+  const dot = liveWidgets().find(n => n.type === "button" && n.props.w === 40);
+  dot.emit("down");
+  assert.equal(timer().props.color, 0xffffff);
+  dot.emit("up");
+  dot.props.click_func();
+  click("STOP");
+  tick(56000);
+  assert.equal(liveWidgets().find(n => n.props.text === "Stop").props.color, 0xffffff);
+  click("Stop");
+  live.onDestroy();
+  assert.equal(refreshes.size, 0);
+  assert.deepEqual(display, [...holdDisplay, ...releaseDisplay, ...holdDisplay, ...releaseDisplay]);
+});
+
+test("156 Train lights the countdown, the next phase and manual stages independently of the clock", async t => {
+  const { live, tick, timer } = await openDisplay(t, false, [
+    timed(2, "work", "Run", 12000), timed(3, "recovery", "Walk", 10000),
+    { id: id(4), role: "work", name: "Open" },
+  ]);
+  for (const [ms, lit] of [[5000, false], [8999, false], [9000, true], [12000, true], [16999, true],
+    [17000, false], [19000, true], [22000, true], [27000, false]]) {
+    tick(ms);
+    assert.equal(timer().props.color, lit ? 0xffffff : 0x333333, String(ms));
+  }
+  assert.equal(timer().props.text, "00:05");
+  live.onDestroy();
+});
+
+test("156 Train releases both display settings on hide, time fault and teardown", async t => {
+  const { live, tick, display, time, timer } = await openDisplay(t);
+  tick(30000);
+  assert.deepEqual(display, [...holdDisplay, ...holdDisplay]);
+  live.onHide();
+  assert.deepEqual(display.slice(-2), releaseDisplay);
+  emitWrist({ type: 3, motion: WRIST_MOTION_LIFT });
+  time.now += 20000;
+  live.onShow();
+  assert.deepEqual(display.slice(-2), holdDisplay);
+  assert.equal(timer().props.color, 0xffffff);
+  tick(55000);
+  assert.equal(timer().props.color, 0x333333);
+  tick(54000);
+  assert.equal(live._view, null);
+  assert.deepEqual(display.slice(-2), releaseDisplay);
+  live.onDestroy();
+  assert.equal(display.length, 10);
+});
+
+test("156 changing GPS status while dim keeps the new widgets dim until a lift", async t => {
+  let valid = false;
+  t.mock.method(Geolocation.prototype, "getStatus", () => valid ? "A" : "V");
+  t.mock.method(Geolocation.prototype, "getLatitude", () => 44);
+  t.mock.method(Geolocation.prototype, "getLongitude", () => 26);
+  const { live, tick, timer, display } = await openDisplay(t);
+  tick(5000);
+  const old = timer();
+  valid = true;
+  tick(6000);
+  assert.notEqual(timer(), old);
+  assert.equal(timer().props.color, 0x333333);
+  const gps = liveWidgets().find(n => n.props.src === "ui/train-gps-ok.png");
+  assert.equal(gps.props.alpha, 51);
+  emitWrist({ type: 3, motion: WRIST_MOTION_LIFT });
+  assert.equal(timer().props.color, 0xffffff);
+  assert.equal(gps.props.alpha, 255);
+  live.onDestroy();
+  assert.deepEqual(display, [...holdDisplay, ...releaseDisplay]);
+});
+
+test("156 unavailable display overrides cannot block cues, controls or completion", async t => {
+  const { pages: [, , live], store, timing, time, sequence } = await setup(t);
+  globalThis.forrefDisplayCall = name => {
+    if (name === "page") throw new Error("display unavailable");
+    return 1;
+  };
+  const item = startTraining({ ...plan, blocks: [timed(2, "work", "Run", 10000)] }, id(156), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  open(live, { executionId: item.executionId });
+  assert.ok(emitGesture(GESTURE_LEFT));
+  assert.ok(action("PAUSE"));
+  time.now += 7000;
+  live.tick();
+  time.now += 3000;
+  live.tick();
+  assert.deepEqual(sequence(), [[250, 250, 250], [300, 300, 300]]);
+  assert.equal(store.trainingExecution(item.executionId).end.reason, "completed");
+});
+
+test("156 Train samples through 15 minutes of dim display, preserving a real GNSS outage", async t => {
+  const { pages: [, , live], store, timing, time, display, refreshes } = await setup(t);
+  const item = startTraining({ ...plan, blocks: [timed(2, "work", "Run", 900000)] }, id(156), start);
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  const seconds = () => (time.now - start) / 1000;
+  t.mock.method(Geolocation.prototype, "getStatus", () => seconds() > 400 && seconds() < 420 ? "V" : "A");
+  t.mock.method(Geolocation.prototype, "getLatitude", () => 44 + 2.5 * seconds() / 111195);
+  t.mock.method(Geolocation.prototype, "getLongitude", () => 26);
+  t.mock.method(HeartRate.prototype, "getCurrent", () => 132 + seconds() % 10);
+  open(live, { executionId: item.executionId });
+  const refresh = Array.from(refreshes.values())[0];
+  for (let second = 1; second <= 900; second++) {
+    time.now += 1000;
+    refresh.callback();
+    if (second % 60 === 0 && second < 900) {
+      assert.equal(live._livePaint.nodes.timer.props.color, 0x333333);
+      emitWrist({ type: 3, motion: WRIST_MOTION_LIFT });
+    }
+  }
+  const { payload } = store.prepareTrainingResult(store.trainingExecution(item.executionId));
+  assert.equal(payload.metrics.hrSamples, 900);
+  assert.equal(payload.metrics.trackPoints, 441);
+  assert.equal(payload.track.filter(row => row === null).length, 1);
+  const gap = payload.track.indexOf(null);
+  assert.deepEqual([payload.track[gap - 1][0], payload.track[gap + 1][0]], [400000, 420000]);
+  assert.equal(payload.metrics.distanceMeters, 2195);
+  assert.equal(display.filter(([name]) => name === "page").length, 30);
+  assert.deepEqual(display.slice(-2), releaseDisplay);
+  assert.equal(refreshes.size, 0);
 });

@@ -10,7 +10,7 @@ export function cancelTrainingPress() {
   if (release) release();
 }
 
-export function bindTrainingPress(button, paint) {
+export function bindTrainingPress(button, paint, wake) {
   if (!button.addEventListener || !ui.event) return;
   const update = down => {
     try { paint(down); } catch { /* Widget retired or firmware lacks live tint. */ }
@@ -21,6 +21,7 @@ export function bindTrainingPress(button, paint) {
     update(false);
   };
   button.addEventListener(ui.event.CLICK_DOWN, () => {
+    if (wake) wake();
     if (release === restore) return;
     cancelTrainingPress();
     release = restore;
@@ -30,7 +31,7 @@ export function bindTrainingPress(button, paint) {
   button.addEventListener(ui.event.MOVE_OUT, restore);
 }
 
-export function trainingButton(box, label, size, font, color, action, put = drawScreenWidget) {
+export function trainingButton(box, label, size, font, color, action, put = drawScreenWidget, wake) {
   let button;
   try {
     button = put(ui.widget.BUTTON, {
@@ -43,11 +44,11 @@ export function trainingButton(box, label, size, font, color, action, put = draw
       align_h: ui.align.CENTER_H, align_v: ui.align.CENTER_V });
     const hit = put(ui.widget.BUTTON, { ...box, normal_src: "ui/row-touch.png",
       press_src: "ui/row-touch.png", click_func: action });
-    bindTrainingPress(hit, down => line.setProperty(ui.prop.COLOR, down ? ACCENT : color));
+    bindTrainingPress(hit, down => line.setProperty(ui.prop.COLOR, down ? ACCENT : color), wake);
     return hit;
   }
   if (ui.prop.MORE != null) {
-    bindTrainingPress(button, down => button.setProperty(ui.prop.MORE, { ...box, color: down ? ACCENT : color }));
+    bindTrainingPress(button, down => button.setProperty(ui.prop.MORE, { ...box, color: down ? ACCENT : color }), wake);
   }
   return button;
 }

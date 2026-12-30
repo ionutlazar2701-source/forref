@@ -107,15 +107,13 @@ export function removeScreenWidget(node) {
 }
 
 export function paintBase(m) {
-  shellOwned.push(
-    hmUI.createWidget(hmUI.widget.FILL_RECT, {
-      x: 0,
-      y: m.originY,
-      w: m.width,
-      h: m.height - m.originY,
-      color: CANVAS,
-    })
-  );
+  return drawScreenWidget(hmUI.widget.FILL_RECT, {
+    x: 0,
+    y: m.originY,
+    w: m.width,
+    h: m.height - m.originY,
+    color: CANVAS,
+  });
 }
 
 export function setWidgetText(node, value) {
