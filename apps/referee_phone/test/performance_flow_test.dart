@@ -66,10 +66,17 @@ void main() {
       await db.listNewestFirst();
     });
     await tester.pumpAndSettle();
-    expect(find.text('Performance'), findsOneWidget);
+    expect(
+        find.text(
+            PerformancePage.refinedOverview ? 'PERFORMANCE' : 'Performance'),
+        findsOneWidget);
     sync.trainingReceipts.value++;
     await tester.runAsync(() => db.listNewestFirst());
     await tester.pumpAndSettle();
+    if (PerformancePage.refinedOverview) {
+      await tester.tap(find.byKey(const ValueKey('performance-period')));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('Last 8 weeks'));
     await tester.pumpAndSettle();
     if (PerformancePage.refinedOverview) {
@@ -81,6 +88,33 @@ void main() {
             (w) => w is Semantics && w.properties.selected == true),
       );
       expect(selected, findsOneWidget);
+      await tester.tap(find.text('Physical'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 min'), findsOneWidget);
+      expect(find.text('— bpm'), findsOneWidget);
+      sync.noteLink('offline');
+      await tester.pumpAndSettle();
+      expect(find.text('Offline · saved measurements'), findsOneWidget);
+      expect(find.text('1 min'), findsOneWidget);
+      final sources = find.text('View sources and coverage');
+      await tester.ensureVisible(sources);
+      await tester.pumpAndSettle();
+      await tester.tap(sources);
+      await tester.pumpAndSettle();
+      expect(find.text('SOURCES AND COVERAGE'), findsOneWidget);
+      expect(find.text('Measured duration, separate from planned duration'),
+          findsOneWidget);
+      Navigator.of(tester.element(find.text('SOURCES AND COVERAGE'))).pop();
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, 800));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Officiating'));
+      await tester.pumpAndSettle();
+      expect(find.text('No matches recorded in the selected period.'),
+          findsOneWidget);
+      await tester.tap(find.text('Overview'));
+      await tester.pumpAndSettle();
+      expect(find.text('Last 8 weeks'), findsOneWidget);
     } else {
       expect(
           tester
@@ -90,10 +124,12 @@ void main() {
           isTrue);
     }
     final overview = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('Training Performance'), 260,
-        scrollable: overview);
+    final training = PerformancePage.refinedOverview
+        ? find.byKey(const ValueKey('metric-training'))
+        : find.text('Training Performance');
+    await tester.scrollUntilVisible(training, 260, scrollable: overview);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Training Performance'));
+    await tester.tap(training);
     await tester.pumpAndSettle();
     expect(
         tester

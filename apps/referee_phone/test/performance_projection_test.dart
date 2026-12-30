@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:forref_match_core/forref_match_core.dart' as core;
 import 'package:referee_phone/features/performance/performance_match_events.dart';
 import 'package:referee_phone/features/performance/performance_projection.dart';
+import 'package:referee_phone/features/performance/performance_readout.dart';
 import 'package:referee_phone/training/training_review.dart';
 import 'package:referee_phone/training/training_session.dart';
 import 'package:referee_phone/training/training_store.dart';
@@ -52,6 +53,78 @@ MatchEvidence _match(
     );
 
 void main() {
+  final december =
+      PerformanceRange.recent(PerformancePeriod.month, DateTime(2026, 12, 8));
+
+  test(
+      'Performance distinguishes missing sources from empty and out-of-period history',
+      () {
+    PerformanceReadout view(
+            List<TrainingEvidence>? sessions, List<MatchEvidence>? matches) =>
+        PerformanceReadout.fromSnapshot(
+            PerformanceSnapshot(
+                training: sessions, matches: matches, warmups: {}),
+            december);
+    final first = view([], []);
+    expect(first.noHistory, isTrue);
+    expect(first.minutes, isNull);
+    expect(first.frequency, isNull);
+    expect(first.matches, 0);
+    expect(first.goals, isNull);
+    final empty = view([], [_match('old', day: DateTime.utc(2025))]);
+    expect(empty.emptyPeriod, isTrue);
+    expect(empty.minutes, 0);
+    expect(empty.frequency, 0);
+    final partial = view(null, [_match('A', role: PerformanceRole.unknown)]);
+    expect(partial.matches, 1);
+    expect(partial.sessions, isNull);
+    expect(partial.main, isNull);
+    expect(partial.assistant, isNull);
+    expect(partial.frequency, isNull);
+    expect(view(null, null).load, PerformanceLoad.error);
+  });
+
+  test(
+      'Performance keeps recorded zeros distinct from pending and incomplete event totals',
+      () {
+    const zero =
+        (known: Measurement.included(0), verified: Measurement.unavailable());
+    final a = _match('A',
+        role: PerformanceRole.assistant,
+        events: {for (final category in EventCategory.values) category: zero});
+    final b = _match('B', events: {
+      EventCategory.yellow: zero,
+      EventCategory.goal: (
+        known: const Measurement.included(3),
+        verified: const Measurement.pending()
+      )
+    });
+    PerformanceReadout view(List<MatchEvidence> matches,
+            {bool partial = false}) =>
+        PerformanceReadout.fromSnapshot(
+            PerformanceSnapshot(
+                training: [],
+                matches: matches,
+                warmups: {},
+                matchesPartiallyRead: partial),
+            december);
+    final single = view([a]);
+    expect(single.main, 0);
+    expect(single.assistant, 1);
+    expect(single.goals, 0);
+    expect(single.sendOffs, 0);
+    final mixed = view([a, b]);
+    expect(mixed.goals, 3);
+    expect(mixed.cautions, 0);
+    expect(mixed.sendOffs, isNull);
+    final incomplete = view([a, b], partial: true);
+    expect(incomplete.goals, isNull);
+    expect(incomplete.assistant, isNull);
+    expect(incomplete.matches, 2);
+    expect(incomplete.frequency, isNull);
+    expect(view([], partial: true).matches, isNull);
+  });
+
   test('rolling and explicit season use civil dates and the full denominator',
       () {
     final today = DateTime(2026, 12, 8, 23, 58);
@@ -246,6 +319,28 @@ void main() {
     expect(zero.distance.state, MeasurementState.included);
     expect(zero.distance.amount, 0);
     expect(zero.recording.recordedDistanceMeters, 0);
+    final readout = PerformanceReadout.fromSnapshot(
+        PerformanceSnapshot(
+            training: [qualified, sampledOnly, noGps, zero],
+            matches: [],
+            warmups: {'m': zero.recording.id}),
+        december,
+        load: PerformanceLoad.offline);
+    expect(readout.gps, SignalCoverage.partial);
+    expect(readout.distance!.meters, 132);
+    expect(readout.distance!.groups, [null, 132, null, null, null]);
+    expect(readout.heart, SignalCoverage.partial);
+    expect(readout.pulse, (448 / 3 + 120) / 2);
+    expect(readout.sessions, 3);
+    expect(readout.frequency, 3 / december.weeks);
+    expect(readout.minutes, 0.75);
+    final stationary = PerformanceReadout.fromSnapshot(
+        PerformanceSnapshot(training: [zero], matches: [], warmups: {}),
+        december);
+    expect(stationary.gps, SignalCoverage.available);
+    expect(stationary.distance!.meters, 0);
+    expect(stationary.distance!.groups, [null, 0, null, null, null]);
+    expect(stationary.heart, SignalCoverage.missing);
     expect(zero.speed.amount, 0);
   });
 

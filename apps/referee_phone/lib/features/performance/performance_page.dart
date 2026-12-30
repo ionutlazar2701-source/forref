@@ -17,6 +17,9 @@ import '../account/watch_status_ui.dart';
 import '../training/training_pages.dart';
 import '../../routing/primary_shell.dart';
 import '../../routing/screen_refresh.dart';
+import '../home/home_dashboard.dart' show HomeNavigation;
+import 'performance_views.dart';
+import 'performance_readout.dart';
 import 'performance_projection.dart';
 import 'performance_source.dart';
 
@@ -43,8 +46,8 @@ class _PerformancePageState extends State<PerformancePage> {
   late AppScope _scope;
   bool _loaded = false;
   bool _active = false;
-  final _reads = ScreenRefresh<PerformanceSnapshot>();
   int _series = 0;
+  final _reads = ScreenRefresh<PerformanceSnapshot>();
 
   @override
   void didChangeDependencies() {
@@ -136,13 +139,12 @@ class _PerformancePageState extends State<PerformancePage> {
         settings: _selection,
         data: _data,
         refresh: _retry,
-        series: _series,
-        selectSeries: (value) => setState(() => _series = value),
-        readOverview: (data, range) => _readOverview(context, data, range),
+        readOverview: (data, range, series) =>
+            _readOverview(context, data, range, series),
       );
 
-  _OverviewData _readOverview(
-      BuildContext context, PerformanceSnapshot data, PerformanceRange range) {
+  _OverviewData _readOverview(BuildContext context, PerformanceSnapshot data,
+      PerformanceRange range, int series) {
     final l = _local(context);
     final training = data.independent(range);
     final datedMatches = data.officiated(range);
@@ -154,9 +156,8 @@ class _PerformancePageState extends State<PerformancePage> {
         _matchRows(matches, (_) => const Measurement.included(1));
     final warmupMatches =
         _matchRows(matches, (entry) => data.warmupPresence(entry.id));
-    final measure = [l.perfDuration, l.perfSessions, l.perfMatches][_series];
-    final units =
-        _series == 0 ? PerformanceUnit.minutes : PerformanceUnit.count;
+    final measure = [l.perfDuration, l.perfSessions, l.perfMatches][series];
+    final units = series == 0 ? PerformanceUnit.minutes : PerformanceUnit.count;
     final bins = (range.days == 7
             ? List.generate(7, (i) {
                 final d = range.first.add(Duration(days: i));
@@ -164,7 +165,7 @@ class _PerformancePageState extends State<PerformancePage> {
               })
             : range.weeksInRange())
         .map((bin) {
-      final rows = (_series == 2 ? matchRecords : trainingRecords)
+      final rows = (series == 2 ? matchRecords : trainingRecords)
           ?.where((r) => bin.includes(r.date!))
           .toList();
       return _GraphPoint(
@@ -173,12 +174,12 @@ class _PerformancePageState extends State<PerformancePage> {
             measure,
             units,
             rows,
-            _series == 0
+            series == 0
                 ? l.perfDurationMethod
-                : _series == 1
+                : series == 1
                     ? l.perfTrainingScope
                     : l.perfMatchScope,
-            reduction: _series == 0 ? Reduction.sum : Reduction.count,
+            reduction: series == 0 ? Reduction.sum : Reduction.count,
             emptyIsZero: true,
           ),
           _MetricScope(bin));
@@ -209,7 +210,7 @@ class _PerformancePageState extends State<PerformancePage> {
 
   List<Widget> _overview(
       BuildContext context, PerformanceSnapshot data, PerformanceRange range) {
-    final readout = _readOverview(context, data, range);
+    final readout = _readOverview(context, data, range, _series);
     final l = _local(context);
     final view = _MetricScope(range);
     return [

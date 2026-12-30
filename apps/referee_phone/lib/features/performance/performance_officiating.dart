@@ -1,7 +1,8 @@
 part of 'performance_page.dart';
 
 class _OfficiatingPerformance extends StatefulWidget {
-  const _OfficiatingPerformance(this.data, this.settings);
+  const _OfficiatingPerformance(this.data, this.settings, {this.category});
+  final EventCategory? category;
   final PerformanceSnapshot data;
   final _PerformanceSettings settings;
 
@@ -11,9 +12,9 @@ class _OfficiatingPerformance extends StatefulWidget {
 }
 
 class _OfficiatingPerformanceState extends State<_OfficiatingPerformance> {
-  int _section = 0;
+  late int _section = widget.category == null ? 0 : 1;
   int _physical = 0;
-  EventCategory _event = EventCategory.goal;
+  late EventCategory _event = widget.category ?? EventCategory.goal;
 
   @override
   Widget build(BuildContext context) {

@@ -4198,4 +4198,297 @@ class AppLocalizationsRo extends AppLocalizations {
   String hubOutgoingAck(Object content) {
     return 'Trimise și confirmate: $content';
   }
+
+  @override
+  String get pViewProgress => 'Înțelege-ți evoluția.';
+
+  @override
+  String get pViewFirst => 'Începe să construiești istoricul tău.';
+
+  @override
+  String get pViewOverview => 'Overview';
+
+  @override
+  String get pViewFitness => 'Fizic';
+
+  @override
+  String get pViewMonth => 'Lună';
+
+  @override
+  String get pViewDistance => 'Distanță măsurată';
+
+  @override
+  String get pViewEligible => 'Activități cu GPS eligibil';
+
+  @override
+  String get pViewSourcesLink => 'Vezi sursele și acoperirea';
+
+  @override
+  String get pViewImport =>
+      'Primele măsurători vor apărea după importul unei activități.';
+
+  @override
+  String get pViewEmpty => 'Nicio activitate în perioada selectată';
+
+  @override
+  String get pViewConfirmed =>
+      'Nicio activitate confirmată în această perioadă.';
+
+  @override
+  String get pViewConfirmedPhysical =>
+      'Nicio activitate confirmată în perioada selectată.';
+
+  @override
+  String get pViewLoading => 'Se încarcă datele perioadei…';
+
+  @override
+  String get pViewReadError =>
+      'Date indisponibile temporar. Revino după reîncărcare.';
+
+  @override
+  String get pViewOffline => 'Offline · date salvate pe telefon';
+
+  @override
+  String get pViewRefreshing => 'Actualizare · ultimele date disponibile';
+
+  @override
+  String get pViewOneSource => 'Distanța agregată nu este disponibilă.';
+
+  @override
+  String get pViewNoGps =>
+      'Activitățile sunt înregistrate, dar distanța nu este disponibilă.';
+
+  @override
+  String get pViewPartialGps =>
+      'Unele activități nu au GPS eligibil. Totalul complet nu poate fi confirmat.';
+
+  @override
+  String get pViewPartialActivities => 'Date de activitate parțial disponibile';
+
+  @override
+  String get pViewProfessional => 'Activitate profesională';
+
+  @override
+  String get pViewPreparation => 'Pregătire fizică';
+
+  @override
+  String get pViewTime => 'Timp măsurat';
+
+  @override
+  String get pViewFrequency => 'Activități / săpt.';
+
+  @override
+  String get pViewWeek => 'S';
+
+  @override
+  String get pViewPhysical => 'Indicatori fizici';
+
+  @override
+  String get pViewEligibleSessions => '· sesiuni eligibile';
+
+  @override
+  String get pViewUnavailable => '· indisponibil';
+
+  @override
+  String get pViewPartial => '· acoperire parțială';
+
+  @override
+  String get pViewFirstPhysical => 'Nu există încă măsurători eligibile.';
+
+  @override
+  String get pViewNoPhysicalGps =>
+      'Distanța lipsește. Celelalte măsurători rămân disponibile.';
+
+  @override
+  String get pViewNoEligible => 'Nicio măsurătoare fizică eligibilă.';
+
+  @override
+  String get pViewPhysicalLoading => 'Se încarcă măsurătorile…';
+
+  @override
+  String get pViewPhysicalError => 'Măsurătorile nu pot fi citite momentan.';
+
+  @override
+  String get pViewPhysicalOffline => 'Offline · măsurători salvate';
+
+  @override
+  String get pViewMatches => 'Meciuri înregistrate';
+
+  @override
+  String get pViewEvents => 'Evenimente înregistrate';
+
+  @override
+  String get pViewCautions => 'Avertismente';
+
+  @override
+  String get pViewSendOffs => 'Eliminări';
+
+  @override
+  String get pViewDisclaimer =>
+      'Activitate documentată, nu scor al calității arbitrajului.';
+
+  @override
+  String get pViewNoMatches => 'Niciun meci înregistrat în perioada selectată.';
+
+  @override
+  String get pViewNoEvents => 'Numărul evenimentelor nu poate fi confirmat.';
+
+  @override
+  String get pViewAssistant =>
+      'Evenimentele sunt afișate numai dacă au fost primite.';
+
+  @override
+  String get pViewMatchError => 'Datele nu pot fi verificate momentan.';
+
+  @override
+  String get pViewMatchOffline => 'Offline · rapoarte salvate';
+
+  @override
+  String get pViewIncomplete => 'Unele rezultate nu sunt încă validate.';
+
+  @override
+  String get pViewReports => 'Rapoarte de meci';
+
+  @override
+  String get pViewReportHint => 'Analizează evenimentele';
+
+  @override
+  String get pViewCoverageHint => 'Înțelege ce includ cifrele';
+
+  @override
+  String get pViewCompare => 'Analiză între execuții comparabile';
+
+  @override
+  String get pViewHistory => 'Istoric activități';
+
+  @override
+  String get pViewHistoryHint => 'Vezi sesiunile înregistrate';
+
+  @override
+  String get pViewSources => 'Surse și metodologie';
+
+  @override
+  String get pViewOrigin => 'Proveniența datelor';
+
+  @override
+  String get pViewSourceHeader => 'Surse & metodologie';
+
+  @override
+  String get pViewCoverageInfo =>
+      'Aici vezi sursele datelor din perioada selectată și ce măsurători sunt disponibile.';
+
+  @override
+  String get pViewProvenance => 'Proveniența metricilor';
+
+  @override
+  String get pViewGpsAvailable => 'GPS · doar măsurători eligibile';
+
+  @override
+  String get pViewGpsNone => 'GPS · nicio măsurătoare eligibilă';
+
+  @override
+  String get pViewGpsPartial => 'GPS · acoperire parțială';
+
+  @override
+  String get pViewGpsEmpty => 'GPS · fără date';
+
+  @override
+  String get pViewHeartAvailable => 'Senzor cardiac · intervale eligibile';
+
+  @override
+  String get pViewHeartNone => 'Senzor cardiac · date indisponibile';
+
+  @override
+  String get pViewHeartPartial => 'Senzor cardiac · acoperire parțială';
+
+  @override
+  String get pViewHeartEmpty => 'Senzor cardiac · fără date';
+
+  @override
+  String get pViewClock => 'Timp';
+
+  @override
+  String get pViewDuration => 'Durată măsurată distinct de durata planificată';
+
+  @override
+  String get pViewDurationNone => 'Durată măsurată indisponibilă';
+
+  @override
+  String get pViewDurationEmpty => 'Durată măsurată · fără date';
+
+  @override
+  String get pViewMemory => 'Înregistrări admise din Match Memory';
+
+  @override
+  String get pViewMemoryWatch => 'Evenimente înregistrate pe ceas';
+
+  @override
+  String get pViewMemoryPartial => 'Match Memory · validare incompletă';
+
+  @override
+  String get pViewMemoryEmpty => 'Match Memory · fără date';
+
+  @override
+  String get pViewLimits => 'Ce nu putem concluziona';
+
+  @override
+  String get pViewLimitDetail =>
+      'Lipsa unei măsurători nu înseamnă zero. Numărul de avertismente nu măsoară calitatea arbitrului. Nu calculăm un scor de pregătire fizică sau profesională fără metodologie validată.';
+
+  @override
+  String get pViewConcept => 'Performance Insight · Concept';
+
+  @override
+  String get pViewEffort => 'Înțelege efortul.';
+
+  @override
+  String get pViewProposal =>
+      'Analiză asistată de AI, cu acordul tău explicit. Funcționalitate propusă.';
+
+  @override
+  String get pViewExplore => 'Explorează conceptul AI';
+
+  @override
+  String get pViewAiHeader => 'Analiză AI — concept';
+
+  @override
+  String get pViewAiStatus => 'Concept AI · neimplementat';
+
+  @override
+  String get pViewInsight => 'Performance Insight';
+
+  @override
+  String get pViewAiBrand => 'FORREF / AI';
+
+  @override
+  String get pViewAiTitle => 'Înțelege-ți performanța.';
+
+  @override
+  String get pViewAiHint =>
+      'Explicarea efortului măsurat și identificarea unor direcții de îmbunătățire.';
+
+  @override
+  String get pViewControl => 'Controlul datelor îți aparține.';
+
+  @override
+  String get pViewSharing =>
+      'În produsul propus, poți alege explicit să partajezi metricile eligibile pentru analiză.';
+
+  @override
+  String get pViewDemo => 'Acord demonstrativ pentru partajarea metricilor';
+
+  @override
+  String get pViewSimulate => 'Simulează acordul';
+
+  @override
+  String get pViewPrivacy =>
+      'Prototipul nu trimite date către ChatGPT sau alt serviciu și nu generează recomandări reale.';
+
+  @override
+  String get pViewInsufficient =>
+      'Nu există încă metrici eligibile pentru analiză. Nicio informație nu este transmisă.';
+
+  @override
+  String get pViewWithdrawn =>
+      'Acordul demonstrativ este retras. Nicio informație nu este transmisă.';
 }

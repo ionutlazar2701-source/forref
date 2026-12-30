@@ -44,254 +44,258 @@ class _OverviewColors {
       );
 }
 
-class _PerformanceOverview extends StatelessWidget {
-  const _PerformanceOverview({
-    required this.scope,
-    required this.settings,
-    required this.data,
-    required this.refresh,
-    required this.series,
-    required this.selectSeries,
-    required this.readOverview,
-  });
-
+class _PerformanceOverview extends StatefulWidget {
+  const _PerformanceOverview(
+      {required this.scope,
+      required this.settings,
+      required this.data,
+      required this.refresh,
+      required this.readOverview});
   final AppScope scope;
   final _PerformanceSettings settings;
   final Future<PerformanceSnapshot> data;
   final VoidCallback refresh;
-  final int series;
-  final ValueChanged<int> selectSeries;
-  final _OverviewData Function(PerformanceSnapshot, PerformanceRange)
+  final _OverviewData Function(PerformanceSnapshot, PerformanceRange, int)
       readOverview;
-
   @override
-  Widget build(BuildContext context) {
-    final colors = _OverviewColors(context);
+  State<_PerformanceOverview> createState() => _PerformanceOverviewState();
+}
+
+class _PerformanceOverviewState extends State<_PerformanceOverview> {
+  PerformanceSection section = PerformanceSection.overview;
+  _PerformanceSettings get settings => widget.settings;
+
+  Future<void> _period() async {
     final l = _local(context);
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
-        backgroundColor: colors.surface,
-        foregroundColor: colors.ink,
-        elevation: 0,
-        shape: Border(bottom: BorderSide(color: colors.line)),
-        title: Text('FORREF',
-            style: colors.text(22, bold: true).copyWith(letterSpacing: 0.6)),
-        actions: [
-          EvolutionButton(settings.season),
-          ListenableBuilder(
-            listenable: scope.sync,
-            builder: (context, _) {
-              final watch = mobileWatchStatus(scope);
-              return IconButton(
-                tooltip: l.accountSync,
-                onPressed: () => Navigator.of(context)
-                    .pushNamed(AppRouter.devicesSyncPath)
-                    .then((_) => refresh()),
-                icon: Badge(
-                  isLabelVisible: watch == MobileWatchStatus.attention,
-                  child: Icon(
-                      switch (watch) {
-                        MobileWatchStatus.unconfigured => Icons.watch_outlined,
-                        MobileWatchStatus.limited => Icons.watch,
-                        MobileWatchStatus.attention => Icons.watch_off_outlined,
-                      },
-                      semanticLabel: mobileWatchLabel(l, watch)),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: l.accountTitle,
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRouter.accountPath),
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: ListenableBuilder(
-          listenable: settings,
-          builder: (context, _) => FutureBuilder(
-            future: data,
-            builder: (context, snapshot) {
-              final available = snapshot.data;
-              final range = settings.range;
-              final result = available == null || range == null
-                  ? null
-                  : readOverview(available, range);
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-                children: [
-                  Semantics(
-                      header: true, child: Text(l.perfTitle, style: display)),
-                  const SizedBox(height: 16),
-                  _OverviewPills(
-                    items: [
-                      (l.perfFour, PerformancePeriod.fourWeeks),
-                      (l.perfEight, PerformancePeriod.eightWeeks),
-                      (l.perfSeason, PerformancePeriod.season),
-                      (l.homeWeek, PerformancePeriod.currentWeek),
-                      (l.fmMonth, PerformancePeriod.month),
-                    ],
-                    selected: settings.period,
-                    select: settings.select,
-                  ),
-                  const SizedBox(height: 8),
-                  if (range != null)
-                    Row(children: [
-                      Icon(Icons.calendar_today_outlined,
-                          size: 15, color: colors.action),
-                      const SizedBox(width: 8),
-                      Expanded(
-                          child: Text(_exactRange(context, range),
-                              style: colors.text(13, muted: true))),
-                    ]),
-                  if (settings.period == PerformancePeriod.season)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton.icon(
-                        onPressed: () => _pickSeason(context, settings),
-                        icon: const Icon(Icons.date_range_outlined, size: 18),
-                        label: Text(l.perfSeasonDates),
-                      ),
-                    ),
-                  if (settings.preferencesUnavailable)
-                    _OverviewNote(text: l.perfOffline),
-                  const SizedBox(height: 20),
-                  if (available == null)
-                    _OverviewState(
-                      title: snapshot.hasError
-                          ? l.perfOverviewUnavailable
-                          : l.perfOverviewLoading,
-                      icon: snapshot.hasError
-                          ? Icons.error_outline
-                          : Icons.hourglass_empty,
-                      trailing: snapshot.hasError
-                          ? IconButton(
-                              tooltip: l.retryAction,
-                              onPressed: refresh,
-                              icon: const Icon(Icons.refresh),
-                            )
-                          : null,
-                    )
-                  else if (result == null)
-                    _OverviewState(
-                        title: l.perfSeasonMissing,
-                        icon: Icons.date_range_outlined)
-                  else ...[
-                    _DistanceCard(available, range!),
-                    if (result.hasPeriodRecords) ...[
-                      _OverviewHeading(l.perfActivity),
-                      const SizedBox(height: 10),
-                      _OverviewMetrics(
-                          metrics: result.metrics, scope: _MetricScope(range)),
-                      const SizedBox(height: 20),
-                      _OverviewHeading(l.perfTimeline),
-                      const SizedBox(height: 10),
-                      _OverviewTimeline(
-                        points: result.bins,
-                        series: series,
-                        select: selectSeries,
-                        incompleteMatches: available.matchesPartiallyRead,
-                      ),
-                    ] else
-                      _OverviewState(
-                        title:
-                            result.unavailable || available.matchesPartiallyRead
+    final selected = await showModalBottomSheet<PerformancePeriod>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (sheet) => SingleChildScrollView(
+                child: SafeArea(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final period in PerformancePeriod.values)
+                ListTile(
+                    selected: period == settings.period,
+                    title: Text(periodName(l, period)),
+                    trailing: period == settings.period
+                        ? const Icon(Icons.check)
+                        : null,
+                    onTap: () => Navigator.pop(sheet, period)),
+              if (settings.season != null)
+                ListTile(
+                    title: Text(l.perfSeasonDates),
+                    onTap: () =>
+                        Navigator.pop(sheet, PerformancePeriod.season)),
+            ]))));
+    if (!mounted || selected == null) return;
+    if (selected == PerformancePeriod.season) {
+      await _pickSeason(context, settings);
+      if (!mounted || settings.season == null) return;
+    }
+    settings.select(selected);
+  }
+
+  /// All existing breakdowns remain reachable, including filters, source
+  /// records, period controls, weekly series and the physical history.
+  void _breakdown(PerformanceSnapshot data, {required bool distance}) {
+    final l = _local(context);
+    var series = 0;
+    _push(
+        context,
+        StatefulBuilder(
+            builder: (c, update) => Scaffold(
+                appBar: AppBar(
+                    title: Text(distance ? l.perfDistance : l.perfTimeline),
+                    actions: [EvolutionButton(settings.season)]),
+                body: ListenableBuilder(
+                    listenable: settings,
+                    builder: (c, _) {
+                      final range = settings.range;
+                      final result = range == null || distance
+                          ? null
+                          : widget.readOverview(data, range, series);
+                      return _list([
+                        _PeriodControl(settings: settings),
+                        if (range == null)
+                          _notice(l.perfSeasonMissing)
+                        else if (distance)
+                          _DistanceCard(data, range)
+                        else if (result != null) ...[
+                          if (!result.hasPeriodRecords)
+                            _notice(result.unavailable
                                 ? l.perfOverviewUnavailable
                                 : result.hasHistory
                                     ? l.perfOverviewNoPeriod
-                                    : l.perfOverviewNoHistory,
-                        icon:
-                            result.unavailable || available.matchesPartiallyRead
-                                ? Icons.info_outline
-                                : Icons.event_note_outlined,
-                      ),
-                    if (result.unavailable ||
-                        available.matchesPartiallyRead) ...[
-                      const SizedBox(height: 8),
-                      _OverviewNote(
-                          text: available.matchesPartiallyRead
-                              ? l.perfUndated
-                              : l.perfOffline),
-                    ],
-                  ],
-                  if (available != null) ...[
-                    const SizedBox(height: 22),
-                    _OverviewHeading(l.perfOverviewExplore),
-                    const SizedBox(height: 10),
-                    _OverviewPanel(children: [
-                      _OverviewLink(
-                        icon: Icons.timeline,
-                        title: l.perfTraining,
-                        subtitle: l.perfOverviewTrainingTopics,
-                        onTap: () => _push(
-                            context, _TrainingPerformance(available, settings)),
-                      ),
-                      Divider(
-                          height: 1,
-                          color: colors.line,
-                          indent: 14,
-                          endIndent: 14),
-                      _OverviewLink(
-                        icon: Icons.assignment_outlined,
-                        title: l.perfOfficiating,
-                        subtitle: l.perfOverviewOfficiatingTopics,
-                        onTap: () => _push(context,
-                            _OfficiatingPerformance(available, settings)),
-                      ),
-                    ]),
-                  ],
-                  if (result != null || snapshot.hasError) ...[
-                    const SizedBox(height: 22),
-                    _OverviewHeading(l.perfOverviewSources,
-                        trailing: IconButton(
-                          tooltip: l.retryAction,
-                          onPressed: refresh,
-                          icon: const Icon(Icons.refresh, size: 20),
-                        )),
-                    if (result != null)
-                      _OverviewPanel(children: [
-                        for (final (index, metric)
-                            in result.metrics.indexed) ...[
-                          if (index > 0)
-                            Divider(
-                                height: 1,
-                                color: colors.line,
-                                indent: 14,
-                                endIndent: 14),
-                          _OverviewLink(
-                            title: metric.title,
-                            subtitle: _coverageLine(l, metric.coverage),
-                            onTap: () => _push(context,
-                                _MetricDetails(metric, _MetricScope(range!))),
-                          ),
-                        ],
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-                          child: Text(l.perfOverviewMethod,
-                              style: colors.text(12, muted: true)),
-                        ),
-                      ]),
-                  ],
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
+                                    : l.perfOverviewNoHistory),
+                          if (data.matchesPartiallyRead) _notice(l.perfUndated),
+                          _OverviewMetrics(
+                              metrics: result.metrics,
+                              scope: _MetricScope(range)),
+                          _OverviewTimeline(
+                              points: result.bins,
+                              series: series,
+                              select: (value) => update(() => series = value),
+                              incompleteMatches: data.matchesPartiallyRead),
+                          _notice(l.perfOverviewMethod)
+                        ]
+                      ]);
+                    }))));
   }
+
+  void _more(OpenPerformance open) {
+    final l = _local(context);
+    showModalBottomSheet<PerformanceAction>(
+        context: context,
+        builder: (ctx) => SafeArea(
+                child: ListView(shrinkWrap: true, children: [
+              for (final item in [
+                (l.perfTraining, PerformanceAction.training),
+                (l.perfOfficiating, PerformanceAction.officiating),
+                (l.perfTimeline, PerformanceAction.timeline),
+                (l.retryAction, PerformanceAction.retry),
+              ])
+                ListTile(
+                    title: Text(item.$1),
+                    onTap: () => Navigator.pop(ctx, item.$2)),
+              EvolutionButton(settings.season)
+            ]))).then((action) {
+      if (mounted && action != null) open(action);
+    });
+  }
+
+  void _open(PerformanceAction action, PerformanceSnapshot? data,
+      PerformanceReadout facts) {
+    void open(PerformanceAction target) => _open(target, data, facts);
+    switch (action) {
+      case PerformanceAction.watch:
+        Navigator.of(context).pushNamed(AppRouter.devicesSyncPath).then((_) {
+          if (mounted) widget.refresh();
+        });
+      case PerformanceAction.account:
+        Navigator.of(context).pushNamed(AppRouter.accountPath);
+      case PerformanceAction.period:
+        _period();
+      case PerformanceAction.retry:
+        Navigator.popUntil(context, (route) => route == ModalRoute.of(context));
+        widget.refresh();
+      case PerformanceAction.compare:
+        _push(context, const TrainingComparisonPage());
+      case PerformanceAction.history:
+        Navigator.pushNamed(context, AppRouter.trainingHistoryPath);
+      case PerformanceAction.insight:
+        _push(
+            context,
+            PerformanceInsight(
+                hasEligible: facts.hasEligible,
+                more: () => open(PerformanceAction.sources)));
+      case PerformanceAction.sources:
+        _push(
+            context,
+            PerformanceSources(
+                facts: facts, open: open, more: () => _more(open)));
+      default:
+        if (data == null) {
+          if (!facts.loading) open(PerformanceAction.retry);
+          return;
+        }
+        if (settings.range == null) {
+          _period();
+          return;
+        }
+        switch (action) {
+          case PerformanceAction.timeline || PerformanceAction.distance:
+            _breakdown(data, distance: action == PerformanceAction.distance);
+          case PerformanceAction.duration || PerformanceAction.pulse:
+            final range = settings.range!;
+            final l = _local(context);
+            final sessions = data.independent(range);
+            final detail = action == PerformanceAction.duration
+                ? _Metric(
+                    l.perfDuration,
+                    PerformanceUnit.time,
+                    _trainingRows(sessions, (row) => row.duration),
+                    l.perfDurationMethod,
+                    emptyIsZero: facts.emptyPeriod)
+                : _Metric(
+                    l.trnPulse,
+                    PerformanceUnit.bpm,
+                    _trainingRows(sessions, (row) => row.heartAverage),
+                    l.perfHeartMethod,
+                    reduction: Reduction.mean);
+            _push(context, _MetricDetails(detail, _MetricScope(range)));
+          case PerformanceAction.training:
+            _push(context, _TrainingPerformance(data, settings));
+          case PerformanceAction.events ||
+                PerformanceAction.officiating ||
+                PerformanceAction.cautions ||
+                PerformanceAction.sendOffs:
+            final category = switch (action) {
+              PerformanceAction.cautions => EventCategory.yellow,
+              PerformanceAction.sendOffs => EventCategory.red,
+              PerformanceAction.events => EventCategory.goal,
+              _ => null
+            };
+            _push(context,
+                _OfficiatingPerformance(data, settings, category: category));
+          default:
+            break;
+        }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => FutureBuilder<PerformanceSnapshot>(
+          future: widget.data,
+          builder: (context, snapshot) {
+            final range = settings.range;
+            final data = snapshot.data;
+            final waiting = snapshot.connectionState != ConnectionState.done;
+            final sync = widget.scope.sync;
+            return ListenableBuilder(
+                listenable: sync,
+                builder: (context, _) {
+                  final offline = sync.link == 'offline' ||
+                      sync.visualPairing?.status == 'offline';
+                  final facts = range == null
+                      ? const PerformanceReadout(
+                          load: PerformanceLoad.seasonMissing)
+                      : data == null
+                          ? PerformanceReadout(
+                              load: waiting
+                                  ? PerformanceLoad.loading
+                                  : PerformanceLoad.error)
+                          : PerformanceReadout.fromSnapshot(data, range,
+                              load: waiting
+                                  ? PerformanceLoad.refreshing
+                                  : offline
+                                      ? PerformanceLoad.offline
+                                      : PerformanceLoad.ready);
+                  return PerformanceDashboard(
+                      section: section,
+                      select: (value) => setState(() => section = value),
+                      open: (action) => _open(action, data, facts),
+                      facts: facts,
+                      range: range,
+                      period: settings.period,
+                      settingsError: settings.preferencesUnavailable,
+                      paired: mobileWatchStatus(widget.scope) ==
+                              MobileWatchStatus.limited &&
+                          !offline &&
+                          sync.link != 'reconnecting',
+                      units: AppScope.of(context).presentation.units);
+                });
+          }));
 }
 
-String _exactRange(BuildContext context, PerformanceRange range) {
-  final format = DateFormat.yMMMd(_local(context).localeName);
-  return '${format.format(range.first)} – ${format.format(range.last)}';
+class PerformanceOverviewNavigation extends StatelessWidget {
+  const PerformanceOverviewNavigation({super.key, required this.select});
+  final ValueChanged<int> select;
+  @override
+  Widget build(BuildContext context) =>
+      HomeNavigation(selected: 3, select: select);
 }
 
 class _OverviewPills<T> extends StatelessWidget {
@@ -352,24 +356,6 @@ class _OverviewPills<T> extends StatelessWidget {
   }
 }
 
-class _OverviewHeading extends StatelessWidget {
-  const _OverviewHeading(this.title, {this.trailing});
-  final String title;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        Expanded(
-            child: Semantics(
-                header: true,
-                child: Text(title,
-                    style: _OverviewColors(context)
-                        .text(20, bold: true)
-                        .copyWith(letterSpacing: -.4)))),
-        if (trailing != null) trailing!,
-      ]);
-}
-
 class _OverviewPanel extends StatelessWidget {
   const _OverviewPanel({required this.children});
   final List<Widget> children;
@@ -389,30 +375,6 @@ class _OverviewPanel extends StatelessWidget {
   }
 }
 
-class _OverviewState extends StatelessWidget {
-  const _OverviewState(
-      {required this.title, required this.icon, this.trailing});
-  final String title;
-  final IconData icon;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = _OverviewColors(context);
-    return _OverviewPanel(children: [
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(children: [
-          Icon(icon, color: colors.action),
-          const SizedBox(width: 12),
-          Expanded(child: Text(title, style: colors.text(15, bold: true))),
-          if (trailing != null) trailing!,
-        ]),
-      ),
-    ]);
-  }
-}
-
 class _OverviewNote extends StatelessWidget {
   const _OverviewNote({required this.text});
   final String text;
@@ -427,52 +389,6 @@ class _OverviewNote extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: colors.text(13, muted: true))),
       ]),
-    );
-  }
-}
-
-class _OverviewLink extends StatelessWidget {
-  const _OverviewLink(
-      {this.icon,
-      required this.title,
-      required this.subtitle,
-      required this.onTap});
-  final IconData? icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = _OverviewColors(context);
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(children: [
-          if (icon != null) ...[
-            Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: colors.action.withValues(alpha: .08),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, color: colors.action, size: 21)),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(title, style: colors.text(14, bold: true)),
-                const SizedBox(height: 4),
-                Text(subtitle, style: colors.text(12, muted: true)),
-              ])),
-          const SizedBox(width: 8),
-          Icon(Icons.chevron_right, size: 19, color: colors.action),
-        ]),
-      ),
     );
   }
 }
@@ -722,118 +638,6 @@ class _OverviewTimeline extends StatelessWidget {
 }
 
 /// Installed only while the Overview is the active primary destination.
-class PerformanceOverviewNavigation extends StatelessWidget {
-  const PerformanceOverviewNavigation({super.key, required this.select});
-  final ValueChanged<int> select;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = _local(context);
-    final colors = _OverviewColors(context);
-    return Material(
-      color: colors.surface,
-      shape: Border(top: BorderSide(color: colors.line)),
-      child: SafeArea(
-        top: false,
-        child: Row(children: [
-          for (final (index, name) in [
-            l.homeTitle,
-            l.matchesTitle,
-            l.homeTrain,
-            l.perfTitle
-          ].indexed)
-            Expanded(
-                child: Semantics(
-              selected: index == 3,
-              button: true,
-              child: InkWell(
-                onTap: () => select(index),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      width: 40,
-                      height: 25,
-                      decoration: BoxDecoration(
-                        color: index == 3
-                            ? colors.action.withValues(alpha: .10)
-                            : null,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      alignment: Alignment.center,
-                      child: CustomPaint(
-                          size: const Size.square(21),
-                          painter: _OverviewNavGlyph(index,
-                              index == 3 ? colors.action : colors.secondary)),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(name,
-                        textAlign: TextAlign.center,
-                        style: colors.text(10,
-                            bold: index == 3, muted: index != 3)),
-                  ]),
-                ),
-              ),
-            )),
-        ]),
-      ),
-    );
-  }
-}
-
-class _OverviewNavGlyph extends CustomPainter {
-  const _OverviewNavGlyph(this.index, this.color);
-  final int index;
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.55
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    void line(double x, double y, double x2, double y2) =>
-        canvas.drawLine(Offset(x, y), Offset(x2, y2), paint);
-    void rect(double x, double y, double w, double h) => canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromLTWH(x, y, w, h), const Radius.circular(1.4)),
-        paint);
-    switch (index) {
-      case 0:
-        rect(1.5, 3.5, 18, 14);
-        line(10.5, 3.5, 10.5, 17.5);
-        canvas.drawCircle(const Offset(10.5, 10.5), 2.8, paint);
-        rect(1.5, 7.5, 3, 6);
-        rect(16.5, 7.5, 3, 6);
-      case 1:
-        rect(4.5, 3.5, 12, 16);
-        rect(7.5, 1.5, 6, 4);
-        line(7.5, 10, 13.5, 10);
-        line(7.5, 14, 12, 14);
-      case 2:
-        final path = Path()
-          ..moveTo(3.5, 16)
-          ..lineTo(9, 3)
-          ..quadraticBezierTo(10.5, 1.5, 12, 3)
-          ..lineTo(17.5, 16)
-          ..close();
-        canvas.drawPath(path, paint);
-        line(6.5, 10, 14.5, 10);
-        line(2.5, 19, 18.5, 19);
-      case 3:
-        line(2.5, 18.5, 19, 18.5);
-        line(5, 15, 5, 10);
-        line(10.5, 15, 10.5, 5);
-        line(16, 15, 16, 7);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_OverviewNavGlyph oldDelegate) =>
-      index != oldDelegate.index || color != oldDelegate.color;
-}
-
 class _DistanceCard extends StatefulWidget {
   const _DistanceCard(this.data, this.range);
   final PerformanceSnapshot data;
@@ -850,19 +654,10 @@ class _DistanceCardState extends State<_DistanceCard> {
     final labels = [l.fmAll, l.trainingTitle, l.matchesTitle, l.matchWarmup];
     final r = widget.range;
     final rows = distanceRows(widget.data, r, filter);
-    final measured = measuredDistance(rows);
-    final span = r.days <= 7
-        ? 1
-        : r.days <= 56
-            ? 7
-            : (r.days / 12).ceil();
-    final groups = List<num?>.filled((r.days / span).ceil(), null);
-    for (final row in rows) {
-      final index = calendarDay(row.date).difference(r.first).inDays ~/ span;
-      if (row.meters != null) {
-        groups[index] = (groups[index] ?? 0) + row.meters!;
-      }
-    }
+    final series = DistanceSeries(r, rows);
+    final measured = series.meters;
+    final span = series.span;
+    final groups = series.groups;
     final peak = groups.whereType<num>().fold<num>(1, math.max);
     final partial = rows.any((row) => row.partial || row.meters == null) ||
         (filter != DistanceSource.matches &&

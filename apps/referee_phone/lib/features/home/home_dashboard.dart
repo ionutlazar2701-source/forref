@@ -143,15 +143,24 @@ class HomeNavigation extends StatelessWidget {
                                               width: 33.4,
                                               color:
                                                   i == selected ? deep : null),
-                                          _gap(selected == 2 ? 10.3 : 11.8),
-                                          selected == 2
+                                          _gap(selected == 2 || selected == 3
+                                              ? 10.3
+                                              : 11.8),
+                                          selected == 2 || selected == 3
                                               ? Image.asset(
                                                   'assets/fmobile/training/${names[i]}.png',
+                                                  color: selected == 3
+                                                      ? (i == selected
+                                                          ? deep
+                                                          : muted)
+                                                      : null,
                                                   width: 24,
                                                   height: 24,
                                                   excludeFromSemantics: true)
                                               : _icon(names[i]),
-                                          _gap(selected == 2 ? 2.3 : 3.8),
+                                          _gap(selected == 2 || selected == 3
+                                              ? 2.3
+                                              : 3.8),
                                           _fit(Text(labels[i],
                                               style: _type(10, 14.5,
                                                   weight:

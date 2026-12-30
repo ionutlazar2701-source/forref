@@ -7951,6 +7951,558 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent and confirmed: {content}'**
   String hubOutgoingAck(Object content);
+
+  /// No description provided for @pViewProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand your progress.'**
+  String get pViewProgress;
+
+  /// No description provided for @pViewFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Start building your history.'**
+  String get pViewFirst;
+
+  /// No description provided for @pViewOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get pViewOverview;
+
+  /// No description provided for @pViewFitness.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical'**
+  String get pViewFitness;
+
+  /// No description provided for @pViewMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get pViewMonth;
+
+  /// No description provided for @pViewDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured distance'**
+  String get pViewDistance;
+
+  /// No description provided for @pViewEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities with eligible GPS'**
+  String get pViewEligible;
+
+  /// No description provided for @pViewSourcesLink.
+  ///
+  /// In en, this message translates to:
+  /// **'View sources and coverage'**
+  String get pViewSourcesLink;
+
+  /// No description provided for @pViewImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurements will appear once you import an activity.'**
+  String get pViewImport;
+
+  /// No description provided for @pViewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity in the selected period'**
+  String get pViewEmpty;
+
+  /// No description provided for @pViewConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'No confirmed activity in this period.'**
+  String get pViewConfirmed;
+
+  /// No description provided for @pViewConfirmedPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'No confirmed activity in the selected period.'**
+  String get pViewConfirmedPhysical;
+
+  /// No description provided for @pViewLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading period data…'**
+  String get pViewLoading;
+
+  /// No description provided for @pViewReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Data temporarily unavailable. Try again after reloading.'**
+  String get pViewReadError;
+
+  /// No description provided for @pViewOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · data saved on phone'**
+  String get pViewOffline;
+
+  /// No description provided for @pViewRefreshing.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating · last available data'**
+  String get pViewRefreshing;
+
+  /// No description provided for @pViewOneSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggregate distance unavailable.'**
+  String get pViewOneSource;
+
+  /// No description provided for @pViewNoGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities are recorded, but distance is unavailable.'**
+  String get pViewNoGps;
+
+  /// No description provided for @pViewPartialGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Some activities lack eligible GPS. The full total cannot be confirmed.'**
+  String get pViewPartialGps;
+
+  /// No description provided for @pViewPartialActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity data partially available'**
+  String get pViewPartialActivities;
+
+  /// No description provided for @pViewProfessional.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional activity'**
+  String get pViewProfessional;
+
+  /// No description provided for @pViewPreparation.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical preparation'**
+  String get pViewPreparation;
+
+  /// No description provided for @pViewTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured time'**
+  String get pViewTime;
+
+  /// No description provided for @pViewFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities / week'**
+  String get pViewFrequency;
+
+  /// No description provided for @pViewWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'W'**
+  String get pViewWeek;
+
+  /// No description provided for @pViewPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical indicators'**
+  String get pViewPhysical;
+
+  /// No description provided for @pViewEligibleSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'· eligible sessions'**
+  String get pViewEligibleSessions;
+
+  /// No description provided for @pViewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'· unavailable'**
+  String get pViewUnavailable;
+
+  /// No description provided for @pViewPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'· partial coverage'**
+  String get pViewPartial;
+
+  /// No description provided for @pViewFirstPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible measurements yet.'**
+  String get pViewFirstPhysical;
+
+  /// No description provided for @pViewNoPhysicalGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance is missing. Other measurements are still available.'**
+  String get pViewNoPhysicalGps;
+
+  /// No description provided for @pViewNoEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible physical measurements.'**
+  String get pViewNoEligible;
+
+  /// No description provided for @pViewPhysicalLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading measurements…'**
+  String get pViewPhysicalLoading;
+
+  /// No description provided for @pViewPhysicalError.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurements cannot be read at the moment.'**
+  String get pViewPhysicalError;
+
+  /// No description provided for @pViewPhysicalOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · saved measurements'**
+  String get pViewPhysicalOffline;
+
+  /// No description provided for @pViewMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded matches'**
+  String get pViewMatches;
+
+  /// No description provided for @pViewEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded events'**
+  String get pViewEvents;
+
+  /// No description provided for @pViewCautions.
+  ///
+  /// In en, this message translates to:
+  /// **'Cautions'**
+  String get pViewCautions;
+
+  /// No description provided for @pViewSendOffs.
+  ///
+  /// In en, this message translates to:
+  /// **'Send-offs'**
+  String get pViewSendOffs;
+
+  /// No description provided for @pViewDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded activity does not measure officiating quality.'**
+  String get pViewDisclaimer;
+
+  /// No description provided for @pViewNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches recorded in the selected period.'**
+  String get pViewNoMatches;
+
+  /// No description provided for @pViewNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Event totals cannot be confirmed.'**
+  String get pViewNoEvents;
+
+  /// No description provided for @pViewAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'Events are shown only when received.'**
+  String get pViewAssistant;
+
+  /// No description provided for @pViewMatchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Data cannot be checked right now.'**
+  String get pViewMatchError;
+
+  /// No description provided for @pViewMatchOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · saved reports'**
+  String get pViewMatchOffline;
+
+  /// No description provided for @pViewIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Some results have yet to be validated.'**
+  String get pViewIncomplete;
+
+  /// No description provided for @pViewReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Match reports'**
+  String get pViewReports;
+
+  /// No description provided for @pViewReportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyse events'**
+  String get pViewReportHint;
+
+  /// No description provided for @pViewCoverageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand what the numbers include'**
+  String get pViewCoverageHint;
+
+  /// No description provided for @pViewCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyse comparable sessions'**
+  String get pViewCompare;
+
+  /// No description provided for @pViewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity history'**
+  String get pViewHistory;
+
+  /// No description provided for @pViewHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'See recorded sessions'**
+  String get pViewHistoryHint;
+
+  /// No description provided for @pViewSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources and methodology'**
+  String get pViewSources;
+
+  /// No description provided for @pViewOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Data sources'**
+  String get pViewOrigin;
+
+  /// No description provided for @pViewSourceHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources & methodology'**
+  String get pViewSourceHeader;
+
+  /// No description provided for @pViewCoverageInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'See which sources and measurements are available for the selected period.'**
+  String get pViewCoverageInfo;
+
+  /// No description provided for @pViewProvenance.
+  ///
+  /// In en, this message translates to:
+  /// **'Metric sources'**
+  String get pViewProvenance;
+
+  /// No description provided for @pViewGpsAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS · eligible measurements only'**
+  String get pViewGpsAvailable;
+
+  /// No description provided for @pViewGpsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS · no eligible measurements'**
+  String get pViewGpsNone;
+
+  /// No description provided for @pViewGpsPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS · partial coverage'**
+  String get pViewGpsPartial;
+
+  /// No description provided for @pViewGpsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS · no data'**
+  String get pViewGpsEmpty;
+
+  /// No description provided for @pViewHeartAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart sensor · eligible intervals'**
+  String get pViewHeartAvailable;
+
+  /// No description provided for @pViewHeartNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart sensor · unavailable'**
+  String get pViewHeartNone;
+
+  /// No description provided for @pViewHeartPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart sensor · partial coverage'**
+  String get pViewHeartPartial;
+
+  /// No description provided for @pViewHeartEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart sensor · no data'**
+  String get pViewHeartEmpty;
+
+  /// No description provided for @pViewClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get pViewClock;
+
+  /// No description provided for @pViewDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured duration, separate from planned duration'**
+  String get pViewDuration;
+
+  /// No description provided for @pViewDurationNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured duration unavailable'**
+  String get pViewDurationNone;
+
+  /// No description provided for @pViewDurationEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured duration · no data'**
+  String get pViewDurationEmpty;
+
+  /// No description provided for @pViewMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted records from Match Memory'**
+  String get pViewMemory;
+
+  /// No description provided for @pViewMemoryWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Events recorded on the watch'**
+  String get pViewMemoryWatch;
+
+  /// No description provided for @pViewMemoryPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Match Memory · incomplete validation'**
+  String get pViewMemoryPartial;
+
+  /// No description provided for @pViewMemoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Match Memory · no data'**
+  String get pViewMemoryEmpty;
+
+  /// No description provided for @pViewLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Limits of interpretation'**
+  String get pViewLimits;
+
+  /// No description provided for @pViewLimitDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'A missing measurement does not mean zero. Caution counts do not measure referee quality. We do not calculate fitness or professional scores without a validated method.'**
+  String get pViewLimitDetail;
+
+  /// No description provided for @pViewConcept.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance Insight · Concept'**
+  String get pViewConcept;
+
+  /// No description provided for @pViewEffort.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand your effort.'**
+  String get pViewEffort;
+
+  /// No description provided for @pViewProposal.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed AI-assisted analysis with your explicit consent.'**
+  String get pViewProposal;
+
+  /// No description provided for @pViewExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore the AI concept'**
+  String get pViewExplore;
+
+  /// No description provided for @pViewAiHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'AI analysis — concept'**
+  String get pViewAiHeader;
+
+  /// No description provided for @pViewAiStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'AI concept · not implemented'**
+  String get pViewAiStatus;
+
+  /// No description provided for @pViewInsight.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance Insight'**
+  String get pViewInsight;
+
+  /// No description provided for @pViewAiBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'FORREF / AI'**
+  String get pViewAiBrand;
+
+  /// No description provided for @pViewAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Understand your performance.'**
+  String get pViewAiTitle;
+
+  /// No description provided for @pViewAiHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Explain measured effort and identify possible improvements.'**
+  String get pViewAiHint;
+
+  /// No description provided for @pViewControl.
+  ///
+  /// In en, this message translates to:
+  /// **'You control your data.'**
+  String get pViewControl;
+
+  /// No description provided for @pViewSharing.
+  ///
+  /// In en, this message translates to:
+  /// **'In the proposed product, you can explicitly choose to share eligible metrics for analysis.'**
+  String get pViewSharing;
+
+  /// No description provided for @pViewDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo consent to share metrics'**
+  String get pViewDemo;
+
+  /// No description provided for @pViewSimulate.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate consent'**
+  String get pViewSimulate;
+
+  /// No description provided for @pViewPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'This prototype sends no data to ChatGPT or any other service and generates no real recommendations.'**
+  String get pViewPrivacy;
+
+  /// No description provided for @pViewInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible metrics for analysis yet. No information is sent.'**
+  String get pViewInsufficient;
+
+  /// No description provided for @pViewWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo consent withdrawn. No information is sent.'**
+  String get pViewWithdrawn;
 }
 
 class _AppLocalizationsDelegate

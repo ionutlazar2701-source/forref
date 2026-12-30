@@ -4182,4 +4182,296 @@ class AppLocalizationsEn extends AppLocalizations {
   String hubOutgoingAck(Object content) {
     return 'Sent and confirmed: $content';
   }
+
+  @override
+  String get pViewProgress => 'Understand your progress.';
+
+  @override
+  String get pViewFirst => 'Start building your history.';
+
+  @override
+  String get pViewOverview => 'Overview';
+
+  @override
+  String get pViewFitness => 'Physical';
+
+  @override
+  String get pViewMonth => 'Month';
+
+  @override
+  String get pViewDistance => 'Measured distance';
+
+  @override
+  String get pViewEligible => 'Activities with eligible GPS';
+
+  @override
+  String get pViewSourcesLink => 'View sources and coverage';
+
+  @override
+  String get pViewImport =>
+      'Measurements will appear once you import an activity.';
+
+  @override
+  String get pViewEmpty => 'No activity in the selected period';
+
+  @override
+  String get pViewConfirmed => 'No confirmed activity in this period.';
+
+  @override
+  String get pViewConfirmedPhysical =>
+      'No confirmed activity in the selected period.';
+
+  @override
+  String get pViewLoading => 'Loading period data…';
+
+  @override
+  String get pViewReadError =>
+      'Data temporarily unavailable. Try again after reloading.';
+
+  @override
+  String get pViewOffline => 'Offline · data saved on phone';
+
+  @override
+  String get pViewRefreshing => 'Updating · last available data';
+
+  @override
+  String get pViewOneSource => 'Aggregate distance unavailable.';
+
+  @override
+  String get pViewNoGps =>
+      'Activities are recorded, but distance is unavailable.';
+
+  @override
+  String get pViewPartialGps =>
+      'Some activities lack eligible GPS. The full total cannot be confirmed.';
+
+  @override
+  String get pViewPartialActivities => 'Activity data partially available';
+
+  @override
+  String get pViewProfessional => 'Professional activity';
+
+  @override
+  String get pViewPreparation => 'Physical preparation';
+
+  @override
+  String get pViewTime => 'Measured time';
+
+  @override
+  String get pViewFrequency => 'Activities / week';
+
+  @override
+  String get pViewWeek => 'W';
+
+  @override
+  String get pViewPhysical => 'Physical indicators';
+
+  @override
+  String get pViewEligibleSessions => '· eligible sessions';
+
+  @override
+  String get pViewUnavailable => '· unavailable';
+
+  @override
+  String get pViewPartial => '· partial coverage';
+
+  @override
+  String get pViewFirstPhysical => 'No eligible measurements yet.';
+
+  @override
+  String get pViewNoPhysicalGps =>
+      'Distance is missing. Other measurements are still available.';
+
+  @override
+  String get pViewNoEligible => 'No eligible physical measurements.';
+
+  @override
+  String get pViewPhysicalLoading => 'Loading measurements…';
+
+  @override
+  String get pViewPhysicalError => 'Measurements cannot be read at the moment.';
+
+  @override
+  String get pViewPhysicalOffline => 'Offline · saved measurements';
+
+  @override
+  String get pViewMatches => 'Recorded matches';
+
+  @override
+  String get pViewEvents => 'Recorded events';
+
+  @override
+  String get pViewCautions => 'Cautions';
+
+  @override
+  String get pViewSendOffs => 'Send-offs';
+
+  @override
+  String get pViewDisclaimer =>
+      'Recorded activity does not measure officiating quality.';
+
+  @override
+  String get pViewNoMatches => 'No matches recorded in the selected period.';
+
+  @override
+  String get pViewNoEvents => 'Event totals cannot be confirmed.';
+
+  @override
+  String get pViewAssistant => 'Events are shown only when received.';
+
+  @override
+  String get pViewMatchError => 'Data cannot be checked right now.';
+
+  @override
+  String get pViewMatchOffline => 'Offline · saved reports';
+
+  @override
+  String get pViewIncomplete => 'Some results have yet to be validated.';
+
+  @override
+  String get pViewReports => 'Match reports';
+
+  @override
+  String get pViewReportHint => 'Analyse events';
+
+  @override
+  String get pViewCoverageHint => 'Understand what the numbers include';
+
+  @override
+  String get pViewCompare => 'Analyse comparable sessions';
+
+  @override
+  String get pViewHistory => 'Activity history';
+
+  @override
+  String get pViewHistoryHint => 'See recorded sessions';
+
+  @override
+  String get pViewSources => 'Sources and methodology';
+
+  @override
+  String get pViewOrigin => 'Data sources';
+
+  @override
+  String get pViewSourceHeader => 'Sources & methodology';
+
+  @override
+  String get pViewCoverageInfo =>
+      'See which sources and measurements are available for the selected period.';
+
+  @override
+  String get pViewProvenance => 'Metric sources';
+
+  @override
+  String get pViewGpsAvailable => 'GPS · eligible measurements only';
+
+  @override
+  String get pViewGpsNone => 'GPS · no eligible measurements';
+
+  @override
+  String get pViewGpsPartial => 'GPS · partial coverage';
+
+  @override
+  String get pViewGpsEmpty => 'GPS · no data';
+
+  @override
+  String get pViewHeartAvailable => 'Heart sensor · eligible intervals';
+
+  @override
+  String get pViewHeartNone => 'Heart sensor · unavailable';
+
+  @override
+  String get pViewHeartPartial => 'Heart sensor · partial coverage';
+
+  @override
+  String get pViewHeartEmpty => 'Heart sensor · no data';
+
+  @override
+  String get pViewClock => 'Time';
+
+  @override
+  String get pViewDuration =>
+      'Measured duration, separate from planned duration';
+
+  @override
+  String get pViewDurationNone => 'Measured duration unavailable';
+
+  @override
+  String get pViewDurationEmpty => 'Measured duration · no data';
+
+  @override
+  String get pViewMemory => 'Accepted records from Match Memory';
+
+  @override
+  String get pViewMemoryWatch => 'Events recorded on the watch';
+
+  @override
+  String get pViewMemoryPartial => 'Match Memory · incomplete validation';
+
+  @override
+  String get pViewMemoryEmpty => 'Match Memory · no data';
+
+  @override
+  String get pViewLimits => 'Limits of interpretation';
+
+  @override
+  String get pViewLimitDetail =>
+      'A missing measurement does not mean zero. Caution counts do not measure referee quality. We do not calculate fitness or professional scores without a validated method.';
+
+  @override
+  String get pViewConcept => 'Performance Insight · Concept';
+
+  @override
+  String get pViewEffort => 'Understand your effort.';
+
+  @override
+  String get pViewProposal =>
+      'Proposed AI-assisted analysis with your explicit consent.';
+
+  @override
+  String get pViewExplore => 'Explore the AI concept';
+
+  @override
+  String get pViewAiHeader => 'AI analysis — concept';
+
+  @override
+  String get pViewAiStatus => 'AI concept · not implemented';
+
+  @override
+  String get pViewInsight => 'Performance Insight';
+
+  @override
+  String get pViewAiBrand => 'FORREF / AI';
+
+  @override
+  String get pViewAiTitle => 'Understand your performance.';
+
+  @override
+  String get pViewAiHint =>
+      'Explain measured effort and identify possible improvements.';
+
+  @override
+  String get pViewControl => 'You control your data.';
+
+  @override
+  String get pViewSharing =>
+      'In the proposed product, you can explicitly choose to share eligible metrics for analysis.';
+
+  @override
+  String get pViewDemo => 'Demo consent to share metrics';
+
+  @override
+  String get pViewSimulate => 'Simulate consent';
+
+  @override
+  String get pViewPrivacy =>
+      'This prototype sends no data to ChatGPT or any other service and generates no real recommendations.';
+
+  @override
+  String get pViewInsufficient =>
+      'No eligible metrics for analysis yet. No information is sent.';
+
+  @override
+  String get pViewWithdrawn =>
+      'Demo consent withdrawn. No information is sent.';
 }

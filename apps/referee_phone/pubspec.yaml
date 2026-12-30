@@ -1,7 +1,7 @@
 name: referee_phone
 description: Flutter phone shell. UI features are empty placeholders. See docs/.
 publish_to: none
-version: 1.0.154+154
+version: 1.0.157+157
 
 environment:
   sdk: ^3.6.0
@@ -46,6 +46,7 @@ flutter:
     - assets/fmobile/home/
     - assets/fmobile/training/
     - assets/fmobile/account/
+    - assets/fmobile/performance/
   fonts:
     - family: BarlowCondensed
       fonts:
