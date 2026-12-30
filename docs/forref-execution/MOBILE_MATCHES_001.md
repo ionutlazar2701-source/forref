@@ -1,5 +1,47 @@
 # FMobile Matches Module 001
 
+## FMobile 1.0.158 · Matches and reports
+
+The [Matches reference](https://www.figma.com/design/6ds1SWAUwUDbTbMgGkieRM/FMobile?node-id=3-3) and [adjacent sheets](https://www.figma.com/design/6ds1SWAUwUDbTbMgGkieRM/FMobile?node-id=3-7) cover the register, preparation, details, last received status, match report, personal review, approval and print preview. This update changes the Flutter presentation. The match id, preparation snapshot, issuance lock, local receipt store, sporting records and approval keys retain their existing formats. FWatch retains sporting authority.
+
+* The register keeps the existing schedule order, result eligibility and search predicates. Tap the register heading to search and access the recorded filter. Pull down to refresh. A read failure preserves previously loaded rows.
+* Open the team slots to select or enter a team. The preparation menu includes local draft saving. Additional rules, fourth official, library actions and saved participant edits are available in their respective sections. Navigation from the fixture, rules and crew editors discards unapplied field changes. Roster edits go into the current draft. Saving does not initiate a Watch transfer.
+* Tap the fixture banner or open the menu for the latest received status. An offer, issuance or inventory entry alone cannot prove storage. Only the matching document acknowledgement allows the confirmed label. Without a matching inventory entry the UI describes the acknowledgement as historical evidence. The monitor remains available to check the transfer.
+* Recorded matches open the report. The main timeline filters sporting events. The menu provides full history, statistics, physical data, warm-up, provenance and report actions. A confirmed zero and missing evidence have distinct representations. The elapsed minutes in the effort strip come from recorded playing time when activity is present. Sensor coverage is separate. A missing heart rate does not erase measured distance.
+* A referee edits personal notes separately and must save changes before approving. The existing eligibility check and version re-read protect approval. PDF export rechecks the match and personal report. The print preview is a summary. The existing PDF contains the full event list and excludes physical measurements.
+
+### Visual verification
+
+Run the following from `apps/referee_phone` with the pinned SDK.
+
+```sh
+MATCHES_SCREENSHOTS=/tmp/forref-matches flutter test test/matches_visual_test.dart
+flutter test test/mobile_matches_flow_test.dart test/widget_test.dart test/home_flow_test.dart
+```
+
+The test renders the production widgets with isolated fixture values. Output filenames are zero-based. In the review gallery, M01 corresponds to file 0 and M83 to file 82. The Romanian captures use 390 × 844 including six taller scroll references, and a 320 × 568 viewport. The English layout test uses 430 × 932 with text at 150%. The tests check widget layout exceptions, scrolling, unconfirmed transfers, disabled actions and unavailable evidence. The navigation tests exercise local setup, filtering, search, reopening and absence of sporting controls.
+
+| Gallery | Coverage |
+| --- | --- |
+| M01–M17 | Main screens and populated variants |
+| M18–M23 | Full scrolling references |
+| M24–M33 | Register filters, empty states, loading, offline, error and mixed records |
+| M34–M46 | Validation, saving, unsaved changes, team library, fixture, rules, crew and rosters |
+| M47–M52 | Transfer states |
+| M53–M62 | Latest snapshot, result receipt, conflict and incomplete records |
+| M63–M71 | Timeline, filters, unidentified participants and activity availability |
+| M72–M79 | Review, approval and export |
+| M80–M83 | Team, player, official and saved-information sheets |
+
+### Differences and operational boundaries
+
+* M42, M52, M59 and M60 are visual fixtures. The native picker prevents invalid calendar dates, issuance freezes the configuration and the transport does not expose separate per-match receiving and interrupted progress. The production UI keeps the transfer monitor and does not infer a transition from silence.
+* The historical status uses the actual receipt date. Locked matches retain their edit restriction even when a design example shows an edit action. A draft can be previewed, while approval remains conditional on verified completion. The M73 status symbol follows the reference. Its text states that integrity is unconfirmed and the approval action is disabled.
+* Missing team colours and player roles are left unset. The three-character code label is guidance. Longer existing codes remain supported. Native date, time, colour input and print controls, font rasterization, localized text and wrapping can differ from the mockups. At 320 px a capture shows the initial viewport, with further content accessible by scrolling.
+* Widget screenshots and cloud tests do not certify physical transfer, printing on a real device or visual acceptance. These remain **LOCAL GATE REQUIRED** and subject to Founder review.
+
+## Historical implementation baseline
+
 Baseline `6e6d9dcee84007f4b03d6886d8f4a61a4a91cf6e` (PR #122). Both English and Romanian use the existing FMobile localization pipeline.
 
 ## Delivered screens

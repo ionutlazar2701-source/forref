@@ -50,11 +50,13 @@ void main() {
         await tester.runAsync(() => db.createMatchDraft(DateTime.now()));
     await select('Matches');
     expect(find.byType(MatchesPage), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey("match-search")));
+    await tester.pumpAndSettle();
     final search = find.descendant(
         of: find.byType(MatchesPage), matching: find.byType(TextField));
     await tester.enterText(search, 'North');
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await select('Train');
+    await select('Training');
     expect(find.byType(TrainingPage), findsOneWidget);
     await select('Performance');
     expect(find.byType(PerformancePage), findsOneWidget);

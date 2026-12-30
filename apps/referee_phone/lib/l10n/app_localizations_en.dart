@@ -4474,4 +4474,675 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pViewWithdrawn =>
       'Demo consent withdrawn. No information is sent.';
+
+  @override
+  String get mViewAll => 'All';
+
+  @override
+  String get mViewScheduled => 'Scheduled';
+
+  @override
+  String get mViewSubtitle => 'Your professional register.';
+
+  @override
+  String get mViewRegister => 'Match register';
+
+  @override
+  String get mViewSingle => 'match';
+
+  @override
+  String get mViewNone => 'No matches yet';
+
+  @override
+  String get mViewNoneInfo =>
+      'Prepare your first match to create a local record.';
+
+  @override
+  String get mViewNoNext => 'No scheduled matches';
+
+  @override
+  String get mViewNoNextInfo => 'Set up a new match or check your history.';
+
+  @override
+  String get mViewNoFinal => 'No finished matches';
+
+  @override
+  String get mViewNoFinalInfo =>
+      'Reports appear once results arrive from the watch.';
+
+  @override
+  String get mViewLoading => 'Loading register';
+
+  @override
+  String get mViewLoadingInfo => 'Reading local data.';
+
+  @override
+  String get mViewOffline => 'Offline · local data available';
+
+  @override
+  String get mViewError => 'Register unavailable';
+
+  @override
+  String get mViewErrorInfo =>
+      'Local data cannot be verified. Matches may still exist.';
+
+  @override
+  String get mViewPlanned => 'Scheduled · not sent';
+
+  @override
+  String get mViewOnWatch => 'On watch · confirmed';
+
+  @override
+  String get mViewWaiting => 'Waiting for watch results';
+
+  @override
+  String get mViewApproved => 'Approved report';
+
+  @override
+  String get mViewSetup => 'Match preparation';
+
+  @override
+  String get mViewIdentity => 'Match identity';
+
+  @override
+  String get mViewDraft => 'Local draft';
+
+  @override
+  String get mViewPrompt => 'Select teams to build the match sheet.';
+
+  @override
+  String get mViewDifferent => 'Select two different teams.';
+
+  @override
+  String get mViewRequired => 'Complete required fields';
+
+  @override
+  String get mViewReady => 'Ready to save locally.';
+
+  @override
+  String get mViewSaving => 'Saving';
+
+  @override
+  String get mViewInProgress => 'Saving the match sheet.';
+
+  @override
+  String get mViewSave => 'Saving…';
+
+  @override
+  String get mViewNotSaved => 'Save not confirmed';
+
+  @override
+  String get mViewFailure => 'Save failed. Your entries remain in the draft.';
+
+  @override
+  String get mViewRetry => 'Retry save';
+
+  @override
+  String get mViewUnsaved => 'Unsaved changes';
+
+  @override
+  String get mViewUnsavedHint =>
+      'Keep editing your draft or revert to the saved version.';
+
+  @override
+  String get mViewContinue => 'Continue editing';
+
+  @override
+  String get mViewDiscard => 'Discard changes';
+
+  @override
+  String get mViewFixture => 'Match information';
+
+  @override
+  String get mViewWhen => 'Date and time';
+
+  @override
+  String get mViewSelectDate => 'Select date and time';
+
+  @override
+  String get mViewCompetition => 'Competition';
+
+  @override
+  String get mViewMissing => 'Not filled in';
+
+  @override
+  String get mViewGround => 'Ground';
+
+  @override
+  String get mViewOptional => 'Optional';
+
+  @override
+  String get mViewConfig => 'Match configuration';
+
+  @override
+  String get mViewGameRules => 'Match rules';
+
+  @override
+  String get mViewHalfShort => 'min / half';
+
+  @override
+  String get mViewNoExtra => 'No extra time';
+
+  @override
+  String get mViewTeam => 'Referee team';
+
+  @override
+  String get mViewMain => 'Referee';
+
+  @override
+  String get mViewRosters => 'Team squads';
+
+  @override
+  String get mViewParticipants => 'participants';
+
+  @override
+  String get mViewPerson => 'person';
+
+  @override
+  String get mViewPeople => 'people';
+
+  @override
+  String get mViewLocal =>
+      'Saving does not automatically send data to the watch.';
+
+  @override
+  String get mViewSelect => 'Select team';
+
+  @override
+  String get mViewTeams => 'Teams';
+
+  @override
+  String get mViewSearch => 'Search library';
+
+  @override
+  String get mViewHint => 'Name or abbreviation';
+
+  @override
+  String get mViewNoTeam => 'No teams found';
+
+  @override
+  String get mViewSearchAgain => 'Check the name or add a new team.';
+
+  @override
+  String get mViewOpponent => 'The opposing team must be different.';
+
+  @override
+  String get mViewSelected => 'Team already selected';
+
+  @override
+  String get mViewNewTeam => 'Add team';
+
+  @override
+  String get mViewName => 'Name';
+
+  @override
+  String get mViewCode => 'Abbreviation (3 characters)';
+
+  @override
+  String get mViewColor => 'Colour';
+
+  @override
+  String get mViewAddSelect => 'Add and select';
+
+  @override
+  String get mViewDate => 'Date';
+
+  @override
+  String get mViewTime => 'Time';
+
+  @override
+  String get mViewExample => 'E.g. Fourth Division';
+
+  @override
+  String get mViewPlace => 'Ground / location (optional)';
+
+  @override
+  String get mViewRetain => 'These details are kept in the match draft.';
+
+  @override
+  String get mViewApply => 'Apply';
+
+  @override
+  String get mViewCheckDate => 'Check details';
+
+  @override
+  String get mViewInvalidDate => 'Enter a valid date and time before applying.';
+
+  @override
+  String get mViewRules => 'Rules';
+
+  @override
+  String get mViewDuration => 'Planned duration';
+
+  @override
+  String get mViewExplanation =>
+      'Two halves. Additional time is managed on the watch.';
+
+  @override
+  String get mViewHalf => 'Half length (min)';
+
+  @override
+  String get mViewExtra => 'Extra time';
+
+  @override
+  String get mViewExtraInfo => 'Two extra periods, if required.';
+
+  @override
+  String get mViewPenalties => 'Penalty shoot-out';
+
+  @override
+  String get mViewPenaltiesInfo => 'According to competition rules.';
+
+  @override
+  String get mViewCheck => 'Confirm the applicable competition rules.';
+
+  @override
+  String get mViewInvalidHalf => 'Enter a valid half duration.';
+
+  @override
+  String get mViewCheckRules => 'Check rules';
+
+  @override
+  String get mViewCrew => 'Crew';
+
+  @override
+  String get mViewRole => 'Your role';
+
+  @override
+  String get mViewAuthority =>
+      'Display identity does not confer match authority.';
+
+  @override
+  String get mViewSquads => 'Squads';
+
+  @override
+  String get mViewOfficials => 'Officials';
+
+  @override
+  String get mViewHosts => 'Home';
+
+  @override
+  String get mViewGuests => 'Away';
+
+  @override
+  String get mViewPlayers => 'Participants · optional';
+
+  @override
+  String get mViewStaff => 'Technical staff · optional';
+
+  @override
+  String get mViewNoPlayers => 'No players added.';
+
+  @override
+  String get mViewNoStaff => 'No officials added.';
+
+  @override
+  String get mViewAddPlayer => 'Add participant';
+
+  @override
+  String get mViewPlayer => 'Participant';
+
+  @override
+  String get mViewNumber => 'Number';
+
+  @override
+  String get mViewOptionalName => 'Name (optional)';
+
+  @override
+  String get mViewStatus => 'Status';
+
+  @override
+  String get mViewOfficial => 'Official';
+
+  @override
+  String get mViewJob => 'Role';
+
+  @override
+  String get mViewAdd => 'Add';
+
+  @override
+  String get mViewSaved => 'Saved locally';
+
+  @override
+  String get mViewSheet => 'Match sheet';
+
+  @override
+  String get mViewMinutes => 'minutes / half';
+
+  @override
+  String get mViewPlan => 'Training plan';
+
+  @override
+  String get mViewInfo => 'Saved information';
+
+  @override
+  String get mViewNoGround => 'No ground entered';
+
+  @override
+  String get mViewSend => 'Send to watch';
+
+  @override
+  String get mViewResend => 'Resend to watch';
+
+  @override
+  String get mViewStored => 'Stored on watch';
+
+  @override
+  String get mViewAvailable => 'Available on watch';
+
+  @override
+  String get mViewSending => 'Transferring';
+
+  @override
+  String get mViewSendingButton => 'Transferring…';
+
+  @override
+  String get mViewDisconnected => 'Watch unavailable';
+
+  @override
+  String get mViewConnect => 'Connect watch';
+
+  @override
+  String get mViewInterrupted => 'Transfer interrupted';
+
+  @override
+  String get mViewRetrySend => 'Retry transfer';
+
+  @override
+  String get mViewUnconfirmed => 'Unconfirmed status';
+
+  @override
+  String get mViewCheckSend => 'Check transfer status';
+
+  @override
+  String get mViewCheckTransfer => 'Check transfer';
+
+  @override
+  String get mViewDifferentVersions => 'Different versions';
+
+  @override
+  String get mViewUpdate => 'Update required';
+
+  @override
+  String get mViewPrevious =>
+      'The watch retains the previously confirmed version.';
+
+  @override
+  String get mViewSync => 'Sync version';
+
+  @override
+  String get mViewMatchStatus => 'Match status';
+
+  @override
+  String get mViewLastKnown => 'Last known status';
+
+  @override
+  String get mViewReceived => 'Received from watch';
+
+  @override
+  String get mViewPlaying => 'In progress';
+
+  @override
+  String get mViewBreak => 'Half-time';
+
+  @override
+  String get mViewSuspended => 'Suspended';
+
+  @override
+  String get mViewEnded => 'Finished';
+
+  @override
+  String get mViewOld => 'Historical information. It may no longer be current.';
+
+  @override
+  String get mViewSnapshot => 'Last reported value. This clock is not live.';
+
+  @override
+  String get mViewWatchOnly =>
+      'Official refereeing stays on the watch. The phone shows received data only.';
+
+  @override
+  String get mViewBack => 'Back to details';
+
+  @override
+  String get mViewPending => 'Official results have not arrived yet.';
+
+  @override
+  String get mViewUnknown => 'Unknown status';
+
+  @override
+  String get mViewNoStatus => 'No verified status';
+
+  @override
+  String get mViewUnknownHint => 'The current match status cannot be inferred.';
+
+  @override
+  String get mViewReceiving => 'Receiving results';
+
+  @override
+  String get mViewMemory => 'Report available after Match Memory validation.';
+
+  @override
+  String get mViewNotValidated => 'Results have not yet been validated.';
+
+  @override
+  String get mViewRetrySync => 'Retry sync';
+
+  @override
+  String get mViewConflict => 'Unverified data';
+
+  @override
+  String get mViewVerify => 'Identity or data integrity must be checked.';
+
+  @override
+  String get mViewDetails => 'View sync details';
+
+  @override
+  String get mViewReport => 'Match report';
+
+  @override
+  String get mViewPartial => 'Partial data';
+
+  @override
+  String get mViewIncomplete => 'Incomplete report';
+
+  @override
+  String get mViewNoGuess =>
+      'Missing scores and events cannot be inferred. Review is blocked.';
+
+  @override
+  String get mViewCheckSync => 'Check sync';
+
+  @override
+  String get mViewDraftReport => 'Draft for review';
+
+  @override
+  String get mViewSigned => 'Approved by referee';
+
+  @override
+  String get mViewTimeline => 'Match timeline';
+
+  @override
+  String get mViewEvents => 'Received events';
+
+  @override
+  String get mViewGoals => 'Goals';
+
+  @override
+  String get mViewSubs => 'Substitutions';
+
+  @override
+  String get mViewNoneHere => 'No events in this category';
+
+  @override
+  String get mViewNoneVerified => 'Received data confirms zero events.';
+
+  @override
+  String get mViewUnavailable => 'Events unavailable';
+
+  @override
+  String get mViewNotZero =>
+      'The number of events cannot be verified. This does not mean zero.';
+
+  @override
+  String get mViewAnonymous => 'Unconfirmed identity';
+
+  @override
+  String get mViewNo => 'No.';
+
+  @override
+  String get mViewPhysical => 'Physical effort';
+
+  @override
+  String get mViewMeasured => 'Recorded on watch';
+
+  @override
+  String get mViewNoMeasures => 'Measurements unavailable';
+
+  @override
+  String get mViewNoGps => 'Heart rate available · GPS ineligible';
+
+  @override
+  String get mViewDistance => 'Distance';
+
+  @override
+  String get mViewPulse => 'Average HR';
+
+  @override
+  String get mViewMeasuredTime => 'Measured time';
+
+  @override
+  String get mViewAnalysis => 'Physical analysis';
+
+  @override
+  String get mViewPerformance => 'Open Performance';
+
+  @override
+  String get mViewSources => 'Sources and coverage';
+
+  @override
+  String get mViewPreviewAction => 'Preview report';
+
+  @override
+  String get mViewReview => 'Report review';
+
+  @override
+  String get mViewSummary => 'Match summary';
+
+  @override
+  String get mViewRead =>
+      'Read the report and add your notes. Official events cannot be rewritten here.';
+
+  @override
+  String get mViewData => 'Data available';
+
+  @override
+  String get mViewValidate => 'Check data before approval.';
+
+  @override
+  String get mViewNotes => 'Add personal notes…';
+
+  @override
+  String get mViewNext => 'Continue to approval';
+
+  @override
+  String get mViewBlocked => 'Data integrity unconfirmed';
+
+  @override
+  String get mViewBlockedInfo => 'Events cannot be validated yet.';
+
+  @override
+  String get mViewNoApproval => 'Approval unavailable';
+
+  @override
+  String get mViewApproval => 'Approval';
+
+  @override
+  String get mViewApproveTitle => 'Report approval';
+
+  @override
+  String get mViewFinal => 'Final review';
+
+  @override
+  String get mViewConfirm => 'Referee confirmation';
+
+  @override
+  String get mViewRule =>
+      'Approval applies to the reviewed report version. It is not certification by the organiser.';
+
+  @override
+  String get mViewNoNotes => 'No notes added.';
+
+  @override
+  String get mViewAllowed => 'Approval is permitted once data is verified.';
+
+  @override
+  String get mViewEligible => 'The data required for review is available.';
+
+  @override
+  String get mViewApprove => 'Approve report';
+
+  @override
+  String get mViewApproving => 'Saving approval.';
+
+  @override
+  String get mViewProgress => 'Saving approval…';
+
+  @override
+  String get mViewNotApproved =>
+      'Approval was not saved. The report remains unapproved.';
+
+  @override
+  String get mViewRetryApproval => 'Retry approval';
+
+  @override
+  String get mViewPreviewReport => 'Report preview';
+
+  @override
+  String get mViewPreview => 'Preview';
+
+  @override
+  String get mViewObservations => 'Notes';
+
+  @override
+  String get mViewDraftOnly => 'Draft — not approved by the referee.';
+
+  @override
+  String get mViewPrint => 'Print preview';
+
+  @override
+  String get mViewPrintInfo => 'Check the report before export.';
+
+  @override
+  String get mViewExporting => 'Preparing export…';
+
+  @override
+  String get mViewExportFailed => 'Export could not be confirmed.';
+
+  @override
+  String get mViewInternal => 'Internal approval · no external certification';
+
+  @override
+  String get mViewReportApproved => 'Report approved by referee.';
+
+  @override
+  String get mViewOnePlayer => 'participant';
+
+  @override
+  String get mViewNoResults => 'No results';
+
+  @override
+  String get mViewReviewed => 'Finished · review report';
+
+  @override
+  String get mViewStoredInfo => 'Watch storage acknowledgement received.';
+
+  @override
+  String get mViewCaution => 'Caution';
+
+  @override
+  String get mViewRed => 'Sending-off';
+
+  @override
+  String get mViewSub => 'Substitution';
 }

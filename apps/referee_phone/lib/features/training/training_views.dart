@@ -141,13 +141,14 @@ class Screen extends StatelessWidget {
       this.watch,
       this.account,
       this.paired = false,
+      this.scrollable = false,
       this.headline,
       this.kicker,
       this.footer,
       required this.children});
   final String? heading, headline, kicker;
   final VoidCallback? more, watch, account;
-  final bool paired;
+  final bool paired, scrollable;
   final List<Widget> children;
   final Widget? footer;
   @override
@@ -161,6 +162,9 @@ class Screen extends StatelessWidget {
                 _header(context, heading, more, watch, account, paired),
                 Expanded(
                     child: ListView(
+                        physics: scrollable
+                            ? const AlwaysScrollableScrollPhysics()
+                            : null,
                         padding: const EdgeInsets.only(bottom: 24),
                         children: [
                       if (headline != null)

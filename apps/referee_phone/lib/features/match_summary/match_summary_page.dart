@@ -2,7 +2,10 @@ import '../../physical/pages.dart';
 import '../../physical/session.dart';
 import '../account/account_page.dart' show TransferMonitor;
 import 'package:printing/printing.dart';
-import '../../precision.dart';
+import '../training/training_views.dart' as v;
+import '../matches/match_views.dart' as m;
+import 'report_views.dart' as ui;
+import '../../account/account_store.dart' show MeasurementUnits;
 import 'report_document.dart';
 import '../../account/mobile_format.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +92,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   }
 
   Future<void> _offer() async {
+    if (_offering) return;
     final scope = AppScope.of(context);
     setState(() => _offering = true);
     String result;
@@ -112,118 +116,384 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return FutureBuilder(
+  Widget build(BuildContext context) => FutureBuilder(
       future: _loading,
-      builder: (context, snapshot) {
-        final review = snapshot.data;
-        if (review == null) {
-          return Scaffold(
-            appBar: AppBar(title: Text(l10n.matchDetails)),
-            body: Center(
-              child: switch (snapshot.connectionState) {
-                ConnectionState.none ||
-                ConnectionState.waiting =>
-                  const CircularProgressIndicator(),
-                _ when snapshot.hasError => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(l10n.matchLoadError),
-                      TextButton(
-                        onPressed: _refresh,
-                        child: Text(l10n.retryAction),
-                      ),
-                    ],
-                  ),
-                _ => Text(l10n.matchNotFound),
-              },
-            ),
-          );
+      builder: (c, s) {
+        final r = s.data, l = _l10n;
+        if (r == null) {
+          return v.Screen(
+              heading: l.matchDetails,
+              headline: l.matchDetails,
+              children: [
+                if (s.connectionState != ConnectionState.done)
+                  const LinearProgressIndicator()
+                else if (s.hasError)
+                  v.pad(m.message(l.matchLoadError, l.dataUnavailable,
+                      error: true, button: l.retryAction, go: _refresh))
+                else
+                  v.pad(m.body(l.matchNotFound))
+              ]);
         }
-        final tabs = review.isRecorded
-            ? [
-                l10n.matchOverview,
-                l10n.matchEvents,
-                l10n.matchStatistics,
-                l10n.matchPhysical,
-                l10n.matchWarmup,
-                l10n.matchReport,
-              ]
-            : [l10n.matchOverview, l10n.matchWarmup];
-        return DefaultTabController(
-          key: ValueKey(tabs.length),
-          initialIndex:
-              widget.openReport && review.isRecorded ? tabs.length - 1 : 0,
-          length: tabs.length,
-          child: Scaffold(
-            appBar: AppBar(
-              title: Text(l10n.matchDetails),
-              actions: [
-                if (!review.isRecorded)
-                  IconButton(
-                    tooltip: l10n.accountSync,
-                    onPressed: () async {
-                      await Navigator.of(context)
-                          .pushNamed(AppRouter.devicesSyncPath);
-                      _refresh();
-                    },
-                    icon: const Icon(Icons.watch_outlined),
-                  ),
-                IconButton(
-                  tooltip: l10n.retryAction,
-                  onPressed: _refresh,
-                  icon: const Icon(Icons.refresh),
-                ),
+        if (r.isRecorded) return _report(r, l);
+        return _details(r, l);
+      });
+  Future<void> _devices() async {
+    await Navigator.of(context).pushNamed(AppRouter.devicesSyncPath);
+    _refresh();
+  }
+
+  Future<void> _page(
+          String heading, List<Widget> Function(StateSetter) children) =>
+      Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+              builder: (_) => StatefulBuilder(
+                  builder: (c, update) => v.Screen(
+                          heading: heading,
+                          headline: heading,
+                          children: [
+                            for (final w in children(update)) v.pad(w)
+                          ]))));
+  void _warm(MatchReview r) => _page(
+      _l10n.matchWarmup,
+      (_) => [
+            MatchTrainingWarmup(
+                matchId: r.match.matchId,
+                canAssign: !r.isRecorded &&
+                    r.prepared &&
+                    r.hasDocumentScope &&
+                    !r.uncertainHistory)
+          ]);
+  void _physicalPage(MatchReview r) {
+    final l = _l10n;
+    Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PhysicalSession(Session.match(r.match.matchId,
+                '${homeLabel(r.match, l)} – ${awayLabel(r.match, l)}', r.watch,
+                date: DateTime.tryParse(r.match.date),
+                role: r.preparation?.role?.name,
+                level: r.match.competition))));
+  }
+
+  void _sources(MatchReview r) {
+    final l = _l10n;
+    _page(
+        l.mViewSources,
+        (_) => [
+              _coverage(r, l),
+              for (final line in [
+                l.perfEventsMethod,
+                l.watchPlayingMethod,
+                l.watchMeasuresMethod,
+                l.perfWarmMethod
+              ])
+                _notice(line),
+              if (r.watch != null && !r.usesWatch) ...[
+                _heading(l.watchSource),
+                _notice(l.watchJournal),
+                ..._watchResult(r, l),
+                for (final event in r.watch!.events)
+                  _watchEvent(r.match, watchReviewEvent(event), l)
               ],
-              bottom: TabBar(
-                isScrollable: true,
-                tabs: [for (final label in tabs) Tab(text: label)],
-              ),
-            ),
-            body: TabBarView(children: [
-              _list(_overview(review, l10n)),
-              if (review.isRecorded) ...[
-                Builder(builder: (_) => _list(_events(review, l10n))),
-                Builder(builder: (_) => _list(_statistics(review, l10n))),
-                Builder(
-                    builder: (_) => _list([
-                          OutlinedButton.icon(
-                              icon: const Icon(Icons.monitor_heart_outlined),
-                              label: Text(l10n.matchPhysical),
-                              onPressed: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                      builder: (_) => PhysicalSession(Session.match(
-                                          review.match.matchId,
-                                          '${homeLabel(review.match, l10n)} – ${awayLabel(review.match, l10n)}',
-                                          review.watch,
-                                          date: DateTime.tryParse(
-                                              review.match.date),
-                                          role: review.preparation?.role?.name,
-                                          level: review.match.competition))))),
-                          ..._physical(review, l10n)
-                        ])),
-              ],
-              _list([
-                MatchTrainingWarmup(
-                  matchId: widget.matchId,
-                  canAssign: !review.isRecorded &&
-                      review.prepared &&
-                      review.hasDocumentScope &&
-                      !review.uncertainHistory,
-                ),
-              ]),
-              if (review.isRecorded)
-                Builder(builder: (_) => _list(_report(review, l10n))),
-            ]),
-          ),
-        );
-      },
+              if (r.watch?.activity != null)
+                _measureCard(context, r.watch!.activity!.total, l)
+            ]);
+  }
+
+  Map<String, VoidCallback> _menu(MatchReview r, AppLocalizations l) => {
+        l.matchOverview: () => _page(l.matchOverview, (_) => _overview(r, l)),
+        l.mViewMatchStatus: () => Navigator.push<void>(
+            context, MaterialPageRoute(builder: (_) => _LastStatus(r))),
+        if (r.isRecorded) ...{
+          l.matchEvents: () =>
+              _page(l.matchEvents, (update) => _events(r, l, update)),
+          l.matchStatistics: () =>
+              _page(l.matchStatistics, (_) => _statistics(r, l)),
+          l.matchPhysical: () => _page(
+              l.matchPhysical,
+              (_) => [
+                    m.action(l.mViewAnalysis, () => _physicalPage(r)),
+                    ..._physical(r, l)
+                  ]),
+          l.matchWarmup: () => _warm(r)
+        },
+        l.accountSync: _devices,
+        l.retryAction: _refresh
+      };
+
+  Widget _details(MatchReview r, AppLocalizations l) {
+    final match = r.match, prep = r.preparation, kick = prep?.kickoffMinutes;
+    final date = DateTime.tryParse(match.date);
+    String fixture(bool year) => m.compose([
+          if (date != null) m.date(date, l, year: year) else m.dash,
+          kick == null
+              ? m.dash
+              : formatMobileTime(
+                  context, TimeOfDay(hour: kick ~/ 60, minute: kick % 60))
+        ], ' / ');
+    final stored = r.transfer == MatchTransferStatus.stored;
+    final inventory = AppScope.of(context).sync.inventory?.snapshot;
+    final listed = (inventory?['matches'] as List? ?? const [])
+        .any((entry) => entry['id'] == match.matchId);
+    final canSend = !_offering &&
+        (r.prepared || stored || r.transfer == MatchTransferStatus.issued) &&
+        r.transfer != MatchTransferStatus.uncertain;
+    final mode = _offering
+        ? ui.Transfer.sending
+        : _offerResult == 'offline' ||
+                _offerResult?.startsWith('association') == true
+            ? ui.Transfer.offline
+            : _offerResult != null
+                ? ui.Transfer.failed
+                : stored
+                    ? listed
+                        ? ui.Transfer.stored
+                        : ui.Transfer.acknowledged
+                    : r.transfer == MatchTransferStatus.unconfirmed
+                        ? ui.Transfer.local
+                        : ui.Transfer.waiting;
+    final notice = switch (_offerResult) {
+      'association' ||
+      'association-absent' ||
+      'association-mismatch' ||
+      'association-revoked' ||
+      'association-pending' =>
+        l.watchDocumentAssociation,
+      'capacity' => l.watchDocumentCapacity,
+      'recipient' => l.watchDocumentRecipient,
+      'offline' => l.watchLinkOffline,
+      null => !r.prepared && r.canEdit
+          ? l.matchWatchSaveFirst
+          : r.transfer == MatchTransferStatus.uncertain
+              ? l.dataUncertain
+              : null,
+      _ => l.matchWatchUnavailable
+    };
+    final crew = match.crew;
+    final rules = r.rules;
+    final names = [
+      for (final entry in [
+        (l.mViewMain, crew.referee),
+        (l.crewAr1, crew.assistant1),
+        (l.crewAr2, crew.assistant2),
+        (l.crewFourth, crew.fourthOfficial)
+      ])
+        if (entry.$2 != null) m.compose([entry.$1, entry.$2!.name])
+    ];
+    final facts = [
+      m.compose(
+          [fixture(true), match.competition, match.venue ?? l.mViewNoGround]),
+      m.compose([
+        l.mViewRules,
+        '${match.settings.halfDurationSeconds ~/ 60} ${l.mViewMinutes}',
+        if (rules is CompetitionRulesFound) ...[
+          formatLabel(rules.rules.additionalPlayingPhase, l),
+          if (rules.rules.penaltyShootOutAfterMatchEnd) l.mViewPenalties
+        ] else
+          l.matchUnknownRules
+      ]),
+      m.compose([l.mViewCrew, _role(r, l), ...names], '\n'),
+      m.compose([
+        for (final pair in [
+          (homeLabel(match, l), match.squads.home.players),
+          (awayLabel(match, l), match.squads.away.players)
+        ])
+          m.compose([
+            pair.$1,
+            if (pair.$2.isEmpty) m.dash,
+            ...pair.$2.map(playerLabel)
+          ])
+      ], '\n'),
+      m.compose([
+        for (final pair in [
+          (homeLabel(match, l), prep?.homeOfficials),
+          (awayLabel(match, l), prep?.awayOfficials)
+        ])
+          m.compose([
+            pair.$1,
+            if (pair.$2?.isNotEmpty != true) m.dash,
+            if (pair.$2 != null)
+              for (final person in pair.$2!)
+                m.compose([person.role, person.name])
+          ])
+      ], '\n')
+    ];
+    void last() => Navigator.push<void>(
+        context, MaterialPageRoute(builder: (_) => _LastStatus(r)));
+    return ui.details(l,
+        sides: _sides(r, l),
+        day: fixture(false),
+        date: fixture(true),
+        competition: match.competition ?? m.dash,
+        role: _role(r, l),
+        duration: match.settings.halfDurationSeconds ~/ 60,
+        players:
+            match.squads.home.players.length + match.squads.away.players.length,
+        officials: prep == null
+            ? null
+            : prep.homeOfficials.length + prep.awayOfficials.length,
+        transfer: mode,
+        notice: notice,
+        scope: r.hasDocumentScope,
+        draft: !r.prepared,
+        more: () => m.menu(context, {
+              ..._menu(r, l),
+              if (canSend && r.hasDocumentScope) l.matchPrepareForWatch: _offer
+            }),
+        status: last,
+        view: (i) => m.info(context, l.mViewInfo, facts[i]),
+        edit: r.hasDocumentScope && r.canEdit && !_offering ? _edit : null,
+        send: mode == ui.Transfer.offline
+            ? _devices
+            : mode == ui.Transfer.waiting || mode == ui.Transfer.acknowledged
+                ? () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            TransferMonitor(matchId: widget.matchId)))
+                : canSend
+                    ? _offer
+                    : null,
+        warmup: () => _warm(r));
+  }
+
+  ui.Moment _moment(MatchReview r, ReviewEvent event, AppLocalizations l) {
+    final w = event.watch, sides = _sides(r, l);
+    String identity(String player) =>
+        int.tryParse(player) == null ? player : '${l.mViewNo} $player';
+    final label = event.teamId == r.match.teams.home.teamId
+        ? sides.$1.code
+        : event.teamId == r.match.teams.away.teamId
+            ? sides.$2.code
+            : null;
+    return (
+      kind: event.kind,
+      time: event.minute == null ? m.dash : '${event.minute}′',
+      title: event.secondCaution
+          ? l.matchSecondCautionDismissal
+          : switch (event.kind) {
+              ReviewEventKind.yellow => l.mViewCaution,
+              ReviewEventKind.red => l.mViewRed,
+              ReviewEventKind.substitution => l.mViewSub,
+              _ => _eventTitle(event, l)
+            },
+      description: m.compose([
+        label,
+        if (w != null) ...[
+          if (w.teamOfficial) l.watchOfficial,
+          if (w.player.isNotEmpty || w.incoming.isNotEmpty)
+            m.compose([
+              if (w.player.isNotEmpty) identity(w.player),
+              if (w.incoming.isNotEmpty) identity(w.incoming)
+            ], ' → ')
+          else if (event.kind != ReviewEventKind.incident)
+            l.mViewAnonymous,
+          if (w.phase == 'PRE') l.watchBefore
+        ] else
+          ...event.details,
+        if (event.incomplete) l.incomplete
+      ]),
+      open: () => m.info(context, l.matchEvents, _line(r.match, event, l))
     );
   }
 
-  Widget _list(List<Widget> children) =>
-      ListView(padding: const EdgeInsets.all(16), children: children);
+  Widget _report(MatchReview r, AppLocalizations l) {
+    final root = AppScope.of(context).storageRoot;
+    final store = root == null ? null : ReportStore(root, r.match.matchId);
+    PersonalReport? current;
+    try {
+      current = store?.read();
+    } on Exception {
+      current = null;
+    }
+    final saved = current;
+    final approved = saved?.approved != null &&
+        canApprove(r) &&
+        saved!.matches(reportKey(r));
+    final day = DateTime.tryParse(r.match.date);
+    final uncertain = r.uncertainHistory || r.recordConflict;
+    final ui.Summary data = (
+      teams: _sides(r, l),
+      score: m.score(uncertain || r.abandoned ? null : r.displayScore),
+      role: _role(r, l),
+      competition: r.match.competition ?? m.dash,
+      date: day == null ? m.dash : m.date(day, l),
+      moments: [
+        for (final e in r.events)
+          if (e.kind != ReviewEventKind.lifecycle) _moment(r, e, l)
+      ]
+    );
+    Future<void> open(bool preview) async {
+      if (store == null || saved == null) return;
+      await Navigator.push<void>(
+          context,
+          MaterialPageRoute(
+              builder: (_) => _ReviewPage(
+                  r,
+                  [for (final e in r.events) _line(r.match, e, l)],
+                  store,
+                  saved,
+                  data,
+                  preview)));
+      _refresh();
+    }
+
+    final measures = r.watch?.activity?.total;
+    final meters = measures?.meters;
+    // This is elapsed time recorded by FWatch, never the planned duration.
+    // Suppress it in the activity strip if neither signal was observed.
+    final playing =
+        meters == null && measures?.bpm == null ? null : r.watch?.playingMs;
+    final distance = meters == null
+        ? null
+        : formatMobileDistance(context, meters,
+                digits: meters > 0 && meters < 100 ? null : 1)
+            .split(' ');
+    final hasResult = r.displayScore != null && !uncertain && !r.abandoned;
+    final verifiedEmpty = hasResult &&
+        (r.usesWatch && canApprove(r) ||
+            _reportFilter == 1 &&
+                r.eventStatistics[EventCategory.goal]?.verified.amount == 0);
+    final canRead = store != null && saved != null;
+    return ui.report(l, data,
+        measures: (
+          distance: distance?.first,
+          unit: distance?.last ??
+              (AppScope.of(context).presentation.units ==
+                      MeasurementUnits.metric
+                  ? 'km'
+                  : 'mi'),
+          pulse: measures?.bpm?.toString(),
+          minutes: playing == null
+              ? null
+              : playing > 0 && playing < 60000
+                  ? '<1'
+                  : '${playing ~/ 60000}'
+        ),
+        more: () => m.menu(context, {
+              ..._menu(r, l),
+              if (canRead) ...{
+                l.fmReview: () => open(false),
+                l.mViewPreviewAction: () => open(true)
+              }
+            }),
+        physical: () => _physicalPage(r),
+        sources: () => _sources(r),
+        review: canRead ? () => open(approved) : null,
+        filter: _reportFilter,
+        select: (i) => setState(() => _reportFilter = i),
+        verifiedEmpty: verifiedEmpty,
+        approved: approved,
+        partial: !hasResult && data.moments.isEmpty,
+        state: hasResult ? null : reviewStatus(r, l),
+        coverage: r.usesWatch
+            ? null
+            : r.officialHistory
+                ? l.perfKnownEvents
+                : l.matchLegacyEvents,
+        sync: _devices);
+  }
 
   Widget _heading(String label) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 8),
@@ -348,15 +618,6 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
     final rules =
         rulesEvidence is CompetitionRulesFound ? rulesEvidence.rules : null;
     return [
-      PrecisionPanel(label: reviewStatus(review, l10n), children: [
-        Text('${homeLabel(match, l10n)}  –  ${awayLabel(match, l10n)}',
-            style: display.copyWith(fontSize: 26)),
-        Text(match.date)
-      ]),
-      if (!review.isRecorded) ...[
-        _LastStatus(review),
-        _notice(l10n.fmExtra),
-      ],
       if (review.isRecorded) ..._result(review, l10n),
       ..._fixture(review, l10n),
       _heading(l10n.competitionFormatTitle),
@@ -409,43 +670,9 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
         transferLabel(review.transfer, l10n),
         l10n,
       ),
-      if (_offerResult != null)
-        _notice(switch (_offerResult) {
-          'association' ||
-          'association-absent' ||
-          'association-mismatch' ||
-          'association-revoked' ||
-          'association-pending' =>
-            l10n.watchDocumentAssociation,
-          'capacity' => l10n.watchDocumentCapacity,
-          'recipient' => l10n.watchDocumentRecipient,
-          'offline' => l10n.watchLinkOffline,
-          _ => l10n.matchWatchUnavailable,
-        }),
-      if (!review.isRecorded && review.hasDocumentScope) ...[
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (review.canEdit)
-            OutlinedButton(
-              onPressed: _offering ? null : _edit,
-              child: Text(l10n.matchEdit),
-            )
-          else
-            Text(l10n.matchLocked),
-          FilledButton.icon(
-            onPressed: !_offering &&
-                    (review.prepared ||
-                        review.transfer == MatchTransferStatus.stored ||
-                        review.transfer == MatchTransferStatus.issued) &&
-                    review.transfer != MatchTransferStatus.uncertain
-                ? _offer
-                : null,
-            icon: const Icon(Icons.watch_outlined),
-            label: Text(l10n.matchPrepareForWatch),
-          )
-        ]),
-        if (!review.prepared && review.canEdit) Text(l10n.matchWatchSaveFirst),
+      if (!review.isRecorded) ...[
+        _notice(l10n.fmExtra),
         Text(l10n.matchLocalOnlyFields),
-        const SizedBox(height: 8),
       ],
     ];
   }
@@ -540,13 +767,15 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
                               : l10n.matchOfficialRecordsMissing,
             );
 
-  List<Widget> _events(MatchReview review, AppLocalizations l10n) {
+  List<Widget> _events(
+      MatchReview review, AppLocalizations l10n, StateSetter update) {
     final match = review.match;
     return [
       _coverage(review, l10n),
       if (review.events.isNotEmpty) ...[
         if (review.officialHistory) _notice(l10n.integrityEventLog),
         DropdownButtonFormField<ReviewEventKind?>(
+          isExpanded: true,
           initialValue: _eventKind,
           decoration: InputDecoration(labelText: l10n.matchEventType),
           items: [
@@ -554,7 +783,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
             for (final kind in ReviewEventKind.values)
               DropdownMenuItem(value: kind, child: Text(_kind(kind, l10n))),
           ],
-          onChanged: (kind) => setState(() => _eventKind = kind),
+          onChanged: (kind) => update(() => _eventKind = kind),
         ),
         if (review.usesWatch)
           DropdownButtonFormField<int?>(
@@ -568,7 +797,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
                     value: period.number,
                     child: Text(_period(l10n, period.number))),
             ],
-            onChanged: (period) => setState(() => _eventPeriod = period),
+            onChanged: (period) => update(() => _eventPeriod = period),
           ),
         DropdownButtonFormField<String?>(
           isExpanded: true,
@@ -582,7 +811,7 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
                 child: Text(teamLabel(match, team.teamId, l10n)),
               ),
           ],
-          onChanged: (team) => setState(() => _eventTeam = team),
+          onChanged: (team) => update(() => _eventTeam = team),
         ),
       ],
       if (!review.events.any(_matchesFilter))
@@ -668,12 +897,6 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
   }
 
   int _reportFilter = 0;
-  bool _include(ReviewEvent e) => switch (_reportFilter) {
-        1 => e.kind == ReviewEventKind.goal,
-        2 => e.kind == ReviewEventKind.yellow || e.kind == ReviewEventKind.red,
-        3 => e.kind == ReviewEventKind.substitution,
-        _ => true
-      };
   String _line(Match m, ReviewEvent event, AppLocalizations l) {
     if (event.watch != null) {
       final (title, details) = _watchText(m, event, l);
@@ -688,62 +911,4 @@ class _MatchSummaryPageState extends State<MatchSummaryPage> {
       if (event.incomplete) l.incomplete
     ].join(' · ');
   }
-
-  List<Widget> _report(MatchReview review, AppLocalizations l10n) => [
-        _heading(l10n.matchReport),
-        PrecisionPanel(label: review.match.date, children: [
-          Text(
-              '${homeLabel(review.match, l10n)}  ${review.displayScore == null ? '–' : _score(review.displayScore!)}  ${awayLabel(review.match, l10n)}',
-              style: display.copyWith(fontSize: 26)),
-          const SizedBox(height: 12),
-          Text(reviewStatus(review, l10n))
-        ]),
-        _ReviewLink(review: review, lines: [
-          for (final e in review.events) _line(review.match, e, l10n)
-        ]),
-        ExpansionTile(
-            title: Text(l10n.matchDetails),
-            children: [..._fixture(review, l10n), ..._result(review, l10n)]),
-        ExpansionTile(title: Text(l10n.perfMethodology), children: [
-          for (final line in [
-            l10n.perfEventsMethod,
-            l10n.watchPlayingMethod,
-            l10n.watchMeasuresMethod,
-            l10n.perfWarmMethod
-          ])
-            _notice(line)
-        ]),
-        _heading(l10n.matchEvents),
-        _coverage(review, l10n),
-        Wrap(children: [
-          for (final entry in [
-            l10n.matchAllEvents,
-            _kind(ReviewEventKind.goal, l10n),
-            l10n.fmDiscipline,
-            _kind(ReviewEventKind.substitution, l10n)
-          ].indexed)
-            ChoiceChip(
-                label: Text(entry.$2),
-                selected: _reportFilter == entry.$1,
-                onSelected: (_) => setState(() => _reportFilter = entry.$1))
-        ]),
-        if (!review.events.any(_include)) _notice(l10n.matchNoEvents),
-        for (final event in review.events.where(_include))
-          _eventTile(review.match, event, l10n),
-        Builder(
-            builder: (ctx) => TextButton(
-                onPressed: () => DefaultTabController.of(ctx).animateTo(3),
-                child: Text(l10n.matchPhysical))),
-        if (review.watch != null && !review.usesWatch) ...[
-          _heading(l10n.watchSource),
-          _notice(l10n.watchJournal),
-          ..._watchResult(review, l10n),
-          for (final event in review.watch!.events)
-            _watchEvent(review.match, watchReviewEvent(event), l10n),
-        ],
-        if (review.watch?.activity != null) ...[
-          _heading(l10n.matchPhysical),
-          _measureCard(context, review.watch!.activity!.total, l10n),
-        ],
-      ];
 }

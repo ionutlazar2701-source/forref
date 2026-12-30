@@ -1,4 +1,7 @@
-import '../../precision.dart';
+import '../matches/match_views.dart' as m;
+import '../training/training_views.dart' as v;
+import 'preparation_views.dart' as ui;
+import 'package:intl/intl.dart';
 import '../../account/account_store.dart';
 import '../../account/mobile_format.dart';
 import '../../routing/app_router.dart';
@@ -26,7 +29,13 @@ class MatchSetupPage extends StatefulWidget {
 }
 
 class _MatchSetupPageState extends State<MatchSetupPage> {
-  final _form = GlobalKey<FormState>();
+  bool _dirty = false, _invalid = false, _failed = false;
+  bool _datePicked = false;
+  void _changed() => setState(() {
+        _dirty = true;
+        _invalid = false;
+        _failed = false;
+      });
   final _home = _TeamDraft();
   final _away = _TeamDraft();
   final _competition = TextEditingController();
@@ -179,7 +188,21 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
       return;
     }
     _confirming = confirmed;
-    if (!_form.currentState!.validate()) return;
+    final error = _validateTeam(_home.name.text) ??
+        _validateTeam(_away.name.text) ??
+        _validateMinutes(_half.text) ??
+        (_format == core.AdditionalPlayingPhaseDisposition.noneRequired
+            ? null
+            : _validateMinutes(_extra.text)) ??
+        _validateColor(_home.primary.text) ??
+        _validateColor(_home.secondary.text) ??
+        _validateColor(_away.primary.text) ??
+        _validateColor(_away.secondary.text);
+    if (error != null) {
+      setState(() => _invalid = true);
+      _notify(error);
+      return;
+    }
     final scope = AppScope.of(context);
     final db = scope.database;
     final match = snapshot.match;
@@ -258,6 +281,7 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         setState(() {
           _editable = editable;
           _saving = false;
+          _failed = true;
         });
         _notify(
             error is ConfigurationFrozen && error.reason == 'preparation-stale'
@@ -300,59 +324,6 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
         ),
       ),
     );
-  }
-
-  Future<LibraryTeam?> _chooseTeam() async {
-    try {
-      final choices = _library?.readTeams() ?? [];
-      if (choices.isEmpty) {
-        _notify(_l10n.matchLibraryEmpty);
-        return null;
-      }
-      var query = '';
-      return await showModalBottomSheet<LibraryTeam>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          builder: (ctx) => StatefulBuilder(
-              builder: (ctx, update) => Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      20, 18, 20, MediaQuery.viewInsetsOf(ctx).bottom),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(_l10n.matchTeamLibrary,
-                        style: Theme.of(ctx).textTheme.headlineSmall),
-                    TextField(
-                        decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search),
-                            labelText: _l10n.fmTeamSearch),
-                        onChanged: (v) =>
-                            update(() => query = v.trim().toLowerCase())),
-                    Flexible(
-                        child: ListView(shrinkWrap: true, children: [
-                      for (final team in choices)
-                        if ([team.name, team.kit.abbreviation ?? '']
-                            .any((v) => v.toLowerCase().contains(query)))
-                          ListTile(
-                              title: Text(team.name),
-                              subtitle: Text(team.kit.abbreviation ?? ''),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => Navigator.pop(ctx, team))
-                    ]))
-                  ]))));
-    } catch (_) {
-      _notify(_l10n.dataUncertain);
-      return null;
-    }
-  }
-
-  Future<void> _selectTeam(_TeamDraft team) async {
-    final selected = await _chooseTeam();
-    if (!mounted || selected == null) return;
-    setState(() {
-      team.libraryId = selected.id;
-      team.name.text = selected.name;
-      team.applyKit(selected.kit);
-    });
   }
 
   void _saveTeam(_TeamDraft team) {
@@ -419,191 +390,6 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
     }
   }
 
-  Future<void> _editPlayer(
-    _TeamDraft team, {
-    Player? original,
-    Player? seed,
-  }) async {
-    final initial = original ?? seed;
-    final l10n = _l10n;
-    final form = GlobalKey<FormState>();
-    String name = initial?.name ?? '';
-    String shirt = initial?.shirtNumber?.toString() ?? '';
-    PlayerRole? role = initial?.role;
-    final result = await showDialog<Player>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.addPlayer),
-        content: SingleChildScrollView(
-          child: Form(
-            key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  initialValue: name,
-                  maxLength: 80,
-                  decoration: InputDecoration(labelText: l10n.playerName),
-                  onChanged: (value) => name = value.trim(),
-                  validator: (_) => name.isEmpty && shirt.isEmpty
-                      ? l10n.matchPlayerRequired
-                      : null,
-                ),
-                TextFormField(
-                  initialValue: shirt,
-                  decoration: InputDecoration(labelText: l10n.playerNumber),
-                  keyboardType: TextInputType.number,
-                  onChanged: (value) => shirt = value.trim(),
-                  validator: (_) {
-                    if (shirt.isEmpty) return null;
-                    final value = int.tryParse(shirt);
-                    if (value == null || value < 1 || value > 99) {
-                      return l10n.matchValidNumber;
-                    }
-                    if (team.players.any(
-                      (p) =>
-                          p.playerId != original?.playerId &&
-                          p.shirtNumber == value,
-                    )) {
-                      return l10n.matchDuplicateNumber;
-                    }
-                    return null;
-                  },
-                ),
-                DropdownButtonFormField<PlayerRole?>(
-                  initialValue: role,
-                  decoration: InputDecoration(labelText: l10n.matchRoleLeft),
-                  items: [
-                    DropdownMenuItem(
-                      value: null,
-                      child: Text(l10n.matchUnspecified),
-                    ),
-                    for (final item in PlayerRole.values)
-                      DropdownMenuItem(
-                        value: item,
-                        child: Text(playerRoleLabel(item, l10n)),
-                      ),
-                  ],
-                  onChanged: (value) => role = value,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.back),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (!form.currentState!.validate()) return;
-              Navigator.pop(
-                context,
-                Player(
-                  playerId: original?.playerId ?? clientId(),
-                  shirtNumber: int.tryParse(shirt),
-                  name: name.isEmpty ? null : name,
-                  role: role,
-                ),
-              );
-            },
-            child: Text(MaterialLocalizations.of(context).okButtonLabel),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || result == null) return;
-    setState(() {
-      if (original == null) {
-        team.players.add(result);
-      } else {
-        team.players[team.players.indexOf(original)] = result;
-      }
-    });
-  }
-
-  Future<void> _editOfficial(
-    _TeamDraft team, {
-    TeamOfficial? original,
-    TeamOfficial? seed,
-  }) async {
-    final initial = original ?? seed;
-    final l10n = _l10n;
-    final form = GlobalKey<FormState>();
-    String name = initial?.name ?? '';
-    String role = initial?.role ?? '';
-    final result = await showDialog<TeamOfficial>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.matchAddOfficial),
-        content: SingleChildScrollView(
-          child: Form(
-            key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  initialValue: name,
-                  maxLength: 80,
-                  decoration: InputDecoration(labelText: l10n.playerName),
-                  onChanged: (value) => name = value.trim(),
-                  validator: (_) {
-                    if (name.isEmpty) return l10n.matchOfficialRequired;
-                    if (team.officials.any(
-                      (o) =>
-                          o.id != original?.id &&
-                          o.name.toLowerCase() == name.toLowerCase() &&
-                          o.role.toLowerCase() == role.toLowerCase(),
-                    )) {
-                      return l10n.matchDuplicateOfficial;
-                    }
-                    return null;
-                  },
-                ),
-                TextFormField(
-                  initialValue: role,
-                  maxLength: 80,
-                  decoration: InputDecoration(
-                    labelText: l10n.matchOfficialRole,
-                  ),
-                  onChanged: (value) => role = value.trim(),
-                  validator: (_) =>
-                      role.isEmpty ? l10n.matchOfficialRequired : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.back),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (form.currentState!.validate()) {
-                Navigator.pop(
-                  context,
-                  TeamOfficial(original?.id ?? clientId(), name, role),
-                );
-              }
-            },
-            child: Text(MaterialLocalizations.of(context).okButtonLabel),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || result == null) return;
-    setState(() {
-      if (original == null) {
-        team.officials.add(result);
-      } else {
-        team.officials[team.officials.indexOf(original)] = result;
-      }
-    });
-  }
-
   Future<void> _useProfile() async {
     final selected = _role;
     final scope = AppScope.of(context);
@@ -623,33 +409,6 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
       if (mounted) _notify(l10n.accountReadFailed);
     }
   }
-
-  Widget _heading(String label) => Padding(
-        padding: const EdgeInsets.only(top: 24, bottom: 8),
-        child: Text(label, style: Theme.of(context).textTheme.titleLarge),
-      );
-
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    String? Function(String?)? validator,
-    int? length,
-    bool number = false,
-  }) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: TextFormField(
-          controller: controller,
-          enabled: !_saving,
-          maxLength: length,
-          keyboardType: number ? TextInputType.number : TextInputType.text,
-          decoration: InputDecoration(
-            labelText: label,
-            border: const OutlineInputBorder(),
-          ),
-          validator: validator,
-        ),
-      );
 
   Widget _palette(TextEditingController field, String label) =>
       ValueListenableBuilder(
@@ -686,309 +445,427 @@ class _MatchSetupPageState extends State<MatchSetupPage> {
                                       : Colors.white)
                               : null))
               ]));
-  List<Widget> _teamFields(_TeamDraft team, String label) => [
-        _field(team.name, label, validator: _validateTeam, length: 80),
-        _field(team.abbreviation, _l10n.matchAbbreviation, length: 12),
-        _field(
-          team.primary,
-          '${_l10n.matchPrimaryKit} · ${_l10n.matchColourHex}',
-          validator: _validateColor,
-        ),
-        _palette(team.primary, _l10n.matchPrimaryKit),
-        _field(
-          team.secondary,
-          '${_l10n.matchSecondaryKit} · ${_l10n.matchColourHex}',
-          validator: _validateColor,
-        ),
-        _palette(team.secondary, _l10n.matchSecondaryKit),
-        if (_library != null)
-          Wrap(
-            children: [
-              TextButton(
-                onPressed: _saving ? null : () => _selectTeam(team),
-                child: Text(_l10n.matchUseLibraryTeam),
-              ),
-              TextButton(
-                onPressed: _saving ? null : () => _saveTeam(team),
-                child: Text(_l10n.matchSaveLibraryTeam),
-              ),
-            ],
-          ),
-      ];
+  Future<LibraryTeam?> _chooseTeam({_TeamDraft? forSide}) async {
+    final l = _l10n;
+    List<LibraryTeam> teams;
+    try {
+      teams = _library?.readTeams() ?? [];
+    } catch (_) {
+      _notify(l.dataUncertain);
+      teams = [];
+    }
+    if (forSide == null && teams.isEmpty) {
+      _notify(l.matchLibraryEmpty);
+      return null;
+    }
+    var query = '';
+    final isHome = forSide == _home;
+    final opponent = forSide == null ? '' : (isHome ? _away : _home).name.text;
+    return Navigator.push<LibraryTeam>(
+        context,
+        MaterialPageRoute(
+            builder: (c) => StatefulBuilder(builder: (c, update) {
+                  Future<void> edit(bool existing) async {
+                    if (forSide == null) {
+                      Navigator.pop(c);
+                      return;
+                    }
+                    if (await _teamSheet(forSide, existing, opponent) &&
+                        c.mounted) {
+                      Navigator.pop(c);
+                    }
+                  }
 
-  List<Widget> _roster(_TeamDraft team, String label) => [
-        _heading(label),
-        for (final player in team.players)
-          ListTile(
-            title: Text(playerLabel(player)),
-            subtitle: player.role == null
-                ? null
-                : Text(playerRoleLabel(player.role!, _l10n)),
-            onTap: _saving ? null : () => _editPlayer(team, original: player),
-            trailing: IconButton(
-              tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-              onPressed: _saving
-                  ? null
-                  : () => setState(() => team.players.remove(player)),
-              icon: const Icon(Icons.remove_circle_outline),
-            ),
-          ),
-        Wrap(
-          children: [
-            TextButton(
-              onPressed: _saving ? null : () => _editPlayer(team),
-              child: Text(_l10n.addPlayer),
-            ),
-            if (_library != null)
-              TextButton(
-                onPressed: _saving ? null : () => _choosePlayer(team),
-                child: Text(_l10n.matchLibraryPlayer),
-              ),
-          ],
-        ),
-        _heading(_l10n.matchTeamOfficials),
-        for (final official in team.officials)
-          ListTile(
-            title: Text(official.name),
-            subtitle: Text(official.role),
-            onTap:
-                _saving ? null : () => _editOfficial(team, original: official),
-            trailing: IconButton(
-              tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-              onPressed: _saving
-                  ? null
-                  : () => setState(() => team.officials.remove(official)),
-              icon: const Icon(Icons.remove_circle_outline),
-            ),
-          ),
-        Wrap(
-          children: [
-            TextButton(
-              onPressed: _saving ? null : () => _editOfficial(team),
-              child: Text(_l10n.matchAddOfficial),
-            ),
-            if (_library != null)
-              TextButton(
-                onPressed: _saving ? null : () => _chooseOfficial(team),
-                child: Text(_l10n.matchLibraryOfficial),
-              ),
-          ],
-        ),
+                  return ui.choose(l,
+                      home: isHome,
+                      teams: [
+                        for (final item in teams) m.Side(item.name, item.kit)
+                      ],
+                      opponent: opponent,
+                      query: query,
+                      search: (x) => update(() => query = x),
+                      more: () => m.menu(c, {
+                            if (forSide != null) ...{
+                              l.mViewNewTeam: () => edit(false),
+                              if (forSide.name.text.isNotEmpty) ...{
+                                l.matchEdit: () => edit(true),
+                                if (_library != null)
+                                  l.matchSaveLibraryTeam: () =>
+                                      _saveTeam(forSide)
+                              }
+                            },
+                            l.back: () => Navigator.pop(c)
+                          }),
+                      add: forSide == null ? null : () => edit(false),
+                      pick: (i) => Navigator.pop(c, teams[i]));
+                })));
+  }
+
+  Future<void> _selectTeam(bool home) async {
+    final team = home ? _home : _away;
+    final item = await _chooseTeam(forSide: team);
+    if (!mounted || item == null) return;
+    team.name.text = item.name;
+    team.libraryId = item.id;
+    team.applyKit(item.kit);
+    _changed();
+  }
+
+  Future<bool> _teamSheet(
+      _TeamDraft team, bool existing, String opponent) async {
+    final edited = await ui.editTeam(context,
+        side: existing ? m.Side(team.name.text, team.kit) : null,
+        opponent: opponent,
+        otherCode: (team == _home ? _away : _home).abbreviation.text,
+        colour: _colour);
+    if (edited == null || !mounted) return false;
+    team.name.text = edited.name;
+    team.applyKit(edited.kit!);
+    if (!existing) team.libraryId = null;
+    _changed();
+    return true;
+  }
+
+  Future<String?> _colour(String? initial) async {
+    final controller = TextEditingController(text: initial),
+        key = GlobalKey<FormState>();
+    final l = _l10n;
+    ModalRoute<Object?>? route;
+    final selected = await m.sheet<String>(context, l.matchColourHex, (ctx) {
+      route = ModalRoute.of(ctx);
+      return [
+        Form(
+            key: key,
+            child: m.input(l.matchColourHex,
+                controller: controller, validate: _validateColor)),
+        _palette(controller, l.mViewColor),
+        m.action(l.mViewApply, () {
+          if (key.currentState!.validate()) {
+            Navigator.pop(ctx, controller.text);
+          }
+        })
       ];
+    });
+    // The sheet is still painted while the close animation runs.
+    await route?.completed;
+    controller.dispose();
+    return selected;
+  }
+
+  Future<void> _editPlayer(_TeamDraft team,
+      {Player? original, Player? seed}) async {
+    final result = await ui.editPlayer(context, team.players,
+        original: original,
+        seed: seed,
+        remove: (ctx) => _remove(ctx, () => team.players.remove(original)));
+    if (!mounted || result == null) return;
+    if (original == null) {
+      team.players.add(result);
+    } else {
+      team.players[team.players.indexOf(original)] = result;
+    }
+    _changed();
+  }
+
+  Widget _remove(BuildContext ctx, VoidCallback remove) => TextButton(
+      onPressed: () {
+        remove();
+        _changed();
+        Navigator.pop(ctx);
+      },
+      child: Text(MaterialLocalizations.of(ctx).deleteButtonTooltip));
+  Future<void> _editOfficial(_TeamDraft team,
+      {TeamOfficial? original, TeamOfficial? seed}) async {
+    final result = await ui.editOfficial(context, team.officials,
+        original: original,
+        seed: seed,
+        remove: (ctx) => _remove(ctx, () => team.officials.remove(original)));
+    if (!mounted || result == null) return;
+    if (original == null) {
+      team.officials.add(result);
+    } else {
+      team.officials[team.officials.indexOf(original)] = result;
+    }
+    _changed();
+  }
+
+  String _roleLabel(RefereeRole? role) => role == null
+      ? _l10n.matchUnspecified
+      : role == RefereeRole.referee
+          ? _l10n.mViewMain
+          : refereeRoleLabel(role, _l10n);
+  Future<void> _open(int page) async {
+    final l = _l10n, staff = page == 4;
+    var index = 0,
+        expanded = _crew[RefereeRole.fourthOfficial]!.text.isNotEmpty;
+    final before = (_date, _datePicked, _kickoff, _role, _format, _penalties);
+    final fields = {
+      for (final f in [_competition, _venue, _half, _extra, ..._crew.values])
+        f: f.text
+    };
+    const extra = core
+            .AdditionalPlayingPhaseDisposition.additionalPlayingPhaseRequired,
+        none = core.AdditionalPlayingPhaseDisposition.noneRequired;
+    final applied = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+            builder: (c) => StatefulBuilder(builder: (c, update) {
+                  final team = index == 0 ? _home : _away;
+                  void refresh() {
+                    if (c.mounted) update(() {});
+                  }
+
+                  Future<void> edit([int? i]) async {
+                    if (staff) {
+                      await _editOfficial(team,
+                          original: i == null ? null : team.officials[i]);
+                    } else {
+                      await _editPlayer(team,
+                          original: i == null ? null : team.players[i]);
+                    }
+                    refresh();
+                  }
+
+                  final invalid = page == 1 &&
+                      (_validateMinutes(_half.text) != null ||
+                          _format != none &&
+                              _validateMinutes(_extra.text) != null);
+                  final menus = <String, VoidCallback>{
+                    if (page == 0)
+                      l.matchClear: () => update(() => _kickoff = null),
+                    if (page == 1) ...{
+                      for (final option
+                          in core.AdditionalPlayingPhaseDisposition.values)
+                        formatLabel(option, l): () =>
+                            update(() => _format = option),
+                      l.matchRuleset: () => m.info(
+                          c,
+                          l.matchRuleset,
+                          _rules!.rulesetId == 'ifab'
+                              ? 'IFAB'
+                              : l.matchUnknownRules),
+                      if (_format != none)
+                        l.matchExtraTimeLength: () =>
+                            update(() => expanded = true)
+                    },
+                    if (page == 2) ...{
+                      l.crewFourth: () => update(() => expanded = true),
+                      if (_library != null && _role != null)
+                        l.matchSelectMyself: () async {
+                          await _useProfile();
+                          refresh();
+                        }
+                    },
+                    if (page > 2 && _library != null) ...{
+                      if (staff)
+                        l.matchLibraryOfficial: () async {
+                          await _chooseOfficial(team);
+                          refresh();
+                        }
+                      else
+                        l.matchLibraryPlayer: () async {
+                          await _choosePlayer(team);
+                          refresh();
+                        },
+                      l.matchSaveLibraryTeam: () => _saveTeam(team)
+                    },
+                    l.back: () => Navigator.maybePop(c)
+                  };
+                  return ui.config(l, page,
+                      invalid: invalid,
+                      more: () => m.menu(c, menus),
+                      apply: () {
+                        if (invalid) {
+                          ScaffoldMessenger.of(c).showSnackBar(
+                              SnackBar(content: Text(l.matchValidDuration)));
+                          return;
+                        }
+                        Navigator.pop(c, true);
+                      },
+                      children: switch (page) {
+                        0 => ui.fixture(l,
+                              date: DateFormat('dd/MM/yyyy', l.localeName)
+                                  .format(_date),
+                              time: _kickoff == null
+                                  ? '--:--'
+                                  : formatMobileTime(c, _kickoff!),
+                              competition: _competition,
+                              venue: _venue, pickDate: () async {
+                            final min = DateTime(1900), max = DateTime(2200);
+                            final next = await showDatePicker(
+                                context: c,
+                                initialDate: _date.isBefore(min)
+                                    ? min
+                                    : _date.isAfter(max)
+                                        ? max
+                                        : _date,
+                                firstDate: min,
+                                lastDate: max);
+                            if (next != null && c.mounted) {
+                              update(() {
+                                _date = next;
+                                _datePicked = true;
+                              });
+                            }
+                          }, pickTime: () async {
+                            final next = await pickMobileTime(c,
+                                initial: _kickoff ?? TimeOfDay.now());
+                            if (next != null && c.mounted) {
+                              update(() => _kickoff = next);
+                            }
+                          }),
+                        1 => ui.rules(l,
+                            half: _half,
+                            total: _validateMinutes(_half.text) == null
+                                ? int.parse(_half.text.trim()) * 2
+                                : null,
+                            extra: _format == none
+                                ? false
+                                : _format == extra
+                                    ? true
+                                    : null,
+                            penalties: _penalties,
+                            changed: refresh,
+                            toggle: (b) =>
+                                update(() => _format = b ? extra : none),
+                            shootout: (b) => update(() => _penalties = b),
+                            extraField:
+                                _format == extra || expanded && _format != none
+                                    ? v.stack([
+                                        v.gap(12),
+                                        m.input(l.matchExtraTimeLength,
+                                            controller: _extra,
+                                            number: true,
+                                            change: (_) => refresh()),
+                                        v.small(l.matchExtraTimeLocal)
+                                      ])
+                                    : null),
+                        2 => ui.crewFields(l, _role, _crew, _roleLabel,
+                            (r) => update(() => _role = r),
+                            expanded: expanded),
+                        _ => ui.roster(l,
+                            staff: staff,
+                            index: index,
+                            select: (i) => update(() => index = i),
+                            people: staff
+                                ? [
+                                    for (final o in team.officials)
+                                      m.compose([o.role, o.name])
+                                  ]
+                                : [
+                                    for (final p in team.players)
+                                      m.compose([
+                                        if (p.shirtNumber != null)
+                                          '${l.mViewNo} ${p.shirtNumber}',
+                                        p.name,
+                                        if (p.role != null)
+                                          playerRoleLabel(p.role!, l)
+                                      ])
+                                  ],
+                            edit: edit,
+                            add: () => edit())
+                      });
+                })));
+    if (!mounted || page >= 3) return;
+    if (applied != true) {
+      _date = before.$1;
+      _datePicked = before.$2;
+      _kickoff = before.$3;
+      _role = before.$4;
+      _format = before.$5;
+      _penalties = before.$6;
+      for (final e in fields.entries) {
+        e.key.text = e.value;
+      }
+    } else if (before !=
+            (_date, _datePicked, _kickoff, _role, _format, _penalties) ||
+        fields.entries.any((e) => e.key.text != e.value)) {
+      _changed();
+    }
+  }
+
+  Future<void> _leave() async {
+    if (_saving) return;
+    final ok = await showDialog<bool>(
+        barrierColor: const Color(0x7d000000),
+        context: context,
+        builder: (ctx) => Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            shape: const RoundedRectangleBorder(),
+            child: ui.unsaved(_l10n, () => Navigator.pop(ctx, false),
+                () => Navigator.pop(ctx, true))));
+    if (mounted && ok == true) Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = _l10n;
+    final l = _l10n;
     if (_loading || !_editable) {
-      return Scaffold(
-        appBar: AppBar(title: Text(l10n.setupTitle)),
-        body: Center(
-          child: _loading
-              ? const CircularProgressIndicator()
-              : Text(_error ?? l10n.matchLocked),
-        ),
-      );
+      return v.Screen(heading: l.newMatch, headline: l.mViewSetup, children: [
+        if (_loading)
+          const LinearProgressIndicator()
+        else
+          v.pad(m.body(_error ?? l.matchLocked))
+      ]);
     }
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.setupTitle), actions: [
-        IconButton(
-            tooltip: l10n.accountSync,
-            icon: const Icon(Icons.watch_outlined),
-            onPressed: () =>
-                Navigator.of(context).pushNamed(AppRouter.devicesSyncPath)),
-      ]),
-      body: Form(
-        key: _form,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.setupTitle.toUpperCase(), style: display),
-              const SizedBox(height: 16),
-              ListenableBuilder(
-                  listenable: Listenable.merge([_home.name, _away.name]),
-                  builder: (ctx, _) =>
-                      PrecisionPanel(label: l10n.matchFixture, children: [
-                        Row(children: [
-                          for (final pair in [
-                            (_home, l10n.homeTeam),
-                            (_away, l10n.awayTeam)
-                          ])
-                            Expanded(
-                                child: OutlinedButton(
-                                    onPressed: _library == null || _saving
-                                        ? null
-                                        : () => _selectTeam(pair.$1),
-                                    child: Text(
-                                        pair.$1.name.text.isEmpty
-                                            ? pair.$2
-                                            : pair.$1.name.text,
-                                        maxLines: 3,
-                                        overflow: TextOverflow.ellipsis)))
-                        ])
-                      ])),
-              _heading(l10n.matchFixture),
-              ..._teamFields(_home, l10n.homeTeam),
-              const Divider(),
-              ..._teamFields(_away, l10n.awayTeam),
-              _field(_competition, l10n.competition),
-              _field(_venue, l10n.venue),
-              ListTile(
-                title: Text(l10n.date),
-                subtitle: Text(
-                  MaterialLocalizations.of(context).formatFullDate(_date),
+    final editing = _snapshot!.preparation != null;
+    final complete =
+        _home.name.text.trim().isNotEmpty && _away.name.text.trim().isNotEmpty;
+    final rules = switch (_format) {
+      core.AdditionalPlayingPhaseDisposition.noneRequired => l.mViewNoExtra,
+      core.AdditionalPlayingPhaseDisposition.additionalPlayingPhaseRequired =>
+        l.mViewExtra,
+      _ => formatLabel(_format, l)
+    };
+    return PopScope(
+        canPop: !_dirty && !_saving,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _leave();
+        },
+        child: AbsorbPointer(
+            absorbing: _saving,
+            child: ui.preparation(l,
+                sides: (
+                  m.Side(_home.name.text, _home.kit),
+                  m.Side(_away.name.text, _away.kit)
                 ),
-                trailing: const Icon(Icons.calendar_today_outlined),
-                onTap: _saving
-                    ? null
-                    : () async {
-                        final min = DateTime(1900);
-                        final max = DateTime(2200);
-                        final initial = _date.isBefore(min)
-                            ? min
-                            : _date.isAfter(max)
-                                ? max
-                                : _date;
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: initial,
-                          firstDate: min,
-                          lastDate: max,
-                        );
-                        if (mounted && picked != null) {
-                          setState(() => _date = picked);
-                        }
-                      },
-              ),
-              ListTile(
-                title: Text(l10n.matchKickoffTime),
-                subtitle: Text(
-                  _kickoff == null
-                      ? l10n.matchOptionalNotSupplied
-                      : formatMobileTime(context, _kickoff!),
-                ),
-                trailing: _kickoff == null
-                    ? const Icon(Icons.schedule)
-                    : IconButton(
-                        tooltip: l10n.matchClear,
-                        onPressed: _saving
-                            ? null
-                            : () => setState(() => _kickoff = null),
-                        icon: const Icon(Icons.clear),
-                      ),
-                onTap: _saving
-                    ? null
-                    : () async {
-                        final picked = await pickMobileTime(
-                          context,
-                          initial: _kickoff ?? TimeOfDay.now(),
-                        );
-                        if (mounted && picked != null) {
-                          setState(() => _kickoff = picked);
-                        }
-                      },
-              ),
-              _heading(l10n.competitionFormatTitle),
-              ListTile(
-                title: Text(l10n.matchRuleset),
-                subtitle: Text(
-                  _rules!.rulesetId == 'ifab' ? 'IFAB' : l10n.matchUnknownRules,
-                ),
-              ),
-              _field(
-                _half,
-                l10n.halfLength,
-                validator: _validateMinutes,
-                number: true,
-              ),
-              DropdownButtonFormField<core.AdditionalPlayingPhaseDisposition>(
-                initialValue: _format,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: l10n.competitionFormatTitle,
-                ),
-                items: [
-                  for (final value
-                      in core.AdditionalPlayingPhaseDisposition.values)
-                    DropdownMenuItem(
-                      value: value,
-                      child: Text(formatLabel(value, l10n)),
-                    ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _format = value!),
-              ),
-              if (_format !=
-                  core.AdditionalPlayingPhaseDisposition.noneRequired) ...[
-                const SizedBox(height: 12),
-                _field(
-                  _extra,
-                  l10n.matchExtraTimeLength,
-                  validator: _validateMinutes,
-                  number: true,
-                ),
-                Text(l10n.matchExtraTimeLocal),
-              ],
-              CheckboxListTile(
-                title: Text(l10n.penaltyShootOutAfterMatchEnd),
-                value: _penalties,
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _penalties = value ?? false),
-              ),
-              _heading(l10n.matchCrew),
-              DropdownButtonFormField<RefereeRole?>(
-                initialValue: _role,
-                decoration: InputDecoration(labelText: l10n.matchMyRole),
-                items: [
-                  DropdownMenuItem(
-                    value: null,
-                    child: Text(l10n.matchUnspecified),
-                  ),
-                  for (final role in RefereeRole.values)
-                    DropdownMenuItem(
-                      value: role,
-                      child: Text(refereeRoleLabel(role, l10n)),
-                    ),
-                ],
-                onChanged:
-                    _saving ? null : (value) => setState(() => _role = value),
-              ),
-              if (_library != null)
-                TextButton(
-                  onPressed: _role == null || _saving ? null : _useProfile,
-                  child: Text(l10n.matchSelectMyself),
-                ),
-              const SizedBox(height: 12),
-              for (final role in RefereeRole.values)
-                _field(_crew[role]!, refereeRoleLabel(role, l10n), length: 80),
-              ..._roster(_home, l10n.squadHome),
-              ..._roster(_away, l10n.squadAway),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            TextButton(
-              onPressed: _saving ? null : () => _save(confirmed: false),
-              child: Text(l10n.matchSaveDraft),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton(
-                onPressed: _saving ? null : () => _save(confirmed: true),
-                child: Text(l10n.matchSave),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+                state: _saving
+                    ? ui.SaveState.saving
+                    : _failed
+                        ? ui.SaveState.failed
+                        : _invalid
+                            ? ui.SaveState.invalid
+                            : complete
+                                ? ui.SaveState.ready
+                                : ui.SaveState.draft,
+                time: _kickoff == null && !editing && !_datePicked
+                    ? l.mViewSelectDate
+                    : m.compose([
+                        m.date(_date, l),
+                        if (_kickoff != null)
+                          formatMobileTime(context, _kickoff!)
+                      ]),
+                competition: _competition.text,
+                ground: _venue.text,
+                rules: m.compose(['${_half.text} ${l.mViewHalfShort}', rules]),
+                role: _roleLabel(_role),
+                players: _home.players.length + _away.players.length,
+                officials: _home.officials.length + _away.officials.length,
+                edit: editing,
+                open: _open,
+                team: _selectTeam,
+                save: () => _save(confirmed: true),
+                more: () => m.menu(context, {
+                      l.matchSaveDraft: () => _save(confirmed: false),
+                      for (final t in [_home, _away])
+                        if (t.name.text.isNotEmpty)
+                          m.compose([l.matchEdit, t.name.text]): () =>
+                              _teamSheet(t, true,
+                                  (t == _home ? _away : _home).name.text),
+                      l.accountSync: () => Navigator.pushNamed(
+                          context, AppRouter.devicesSyncPath)
+                    }))));
   }
 }
 

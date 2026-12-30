@@ -1,9 +1,9 @@
-import '../../precision.dart';
+import 'match_views.dart' as m;
+import '../match_summary/report_document.dart';
+import '../training/training_views.dart' as v;
 import '../../account/mobile_format.dart';
 import 'package:flutter/material.dart';
-import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app_scope.dart';
-import 'package:referee_phone/infrastructure/match_preparation/match_preparation.dart';
 import 'package:referee_phone/l10n/app_localizations.dart';
 import 'package:referee_phone/l10n/match_labels.dart';
 import 'package:referee_phone/routing/app_router.dart';
@@ -30,6 +30,8 @@ class _MatchesPageState extends State<MatchesPage> {
   late MatchListFilter _filter = widget.filter;
   bool _loading = true;
   bool _failed = false;
+  final _approved = <String, bool>{};
+  bool _searching = false;
   bool _creating = false;
   int _revision = 0;
   bool _active = false;
@@ -87,6 +89,9 @@ class _MatchesPageState extends State<MatchesPage> {
         );
       });
       if (!mounted || revision != _revision) return;
+      for (final r in reviews) {
+        if (index < 0 || changed == r.match.matchId) _readApproval(r);
+      }
       setState(() {
         _matches = reviews;
         _loading = false;
@@ -110,17 +115,37 @@ class _MatchesPageState extends State<MatchesPage> {
     if (!mounted) return;
     if (opened) {
       _search.clear();
+      _searching = false;
       _filter = MatchListFilter.all;
       await _reload();
     }
     if (mounted) setState(() => _creating = false);
   }
 
-  Future<void> _open(Match match) async {
+  // The list projection includes the returned watch version, but omits
+  // detailed official events. Only verify keys with the complete inputs.
+  void _readApproval(MatchReview r) {
+    final id = r.match.matchId, root = AppScope.of(context).storageRoot;
+    _approved.remove(id);
+    if (root == null || !r.usesWatch || !canApprove(r)) return;
+    try {
+      _approved[id] = ReportStore(root, id).read().matches(reportKey(r));
+    } on Exception {
+      // An unreadable personal review cannot invalidate match evidence.
+    }
+  }
+
+  Future<void> _open(MatchReview item) async {
+    final match = item.match;
     await Navigator.of(context)
         .pushNamed(AppRouter.matchSummary, arguments: match.matchId);
     // The matchUpdates listener already handles saves and receipts.
-    if (mounted && _failed) await _reload();
+    if (!mounted) return;
+    if (_failed) {
+      await _reload();
+    } else if (_matches.contains(item) && item.usesWatch) {
+      setState(() => _readApproval(item));
+    }
   }
 
   bool _matchesSearch(MatchReview review) {
@@ -163,162 +188,109 @@ class _MatchesPageState extends State<MatchesPage> {
         );
       });
     final recorded = visible.where((review) => review.isRecorded).toList();
-    final labels = {
-      MatchListFilter.all: l10n.allMatches,
-      MatchListFilter.upcoming: l10n.upcomingMatches,
-      MatchListFilter.finished: l10n.fmFinished,
-      MatchListFilter.recorded: l10n.recordedMatches,
-    };
-    return Scaffold(
-      appBar: brandBar(context,
-          section: l10n.matchesTitle, add: _creating ? null : _newMatch),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _reload,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  if (_failed)
-                    ListTile(
-                      title: Text(l10n.matchLoadError),
-                      trailing: TextButton(
-                        onPressed: _reload,
-                        child: Text(l10n.retryAction),
-                      ),
-                    ),
-                  if (_matches.isEmpty && !_failed)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 48),
-                      child: Center(child: Text(l10n.emptyMatches)),
-                    ),
-                  if (_matches.isNotEmpty) ...[
-                    TextField(
-                      controller: _search,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search),
-                        labelText: l10n.searchMatches,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final entry in labels.entries)
-                          ChoiceChip(
-                            label: Text(entry.value),
-                            selected: entry.key == _filter,
-                            onSelected: (_) =>
-                                setState(() => _filter = entry.key),
-                          ),
-                      ],
-                    ),
-                    if (visible.isEmpty)
-                      ListTile(title: Text(l10n.noMatchingFixtures)),
-                    if (upcoming.isNotEmpty)
-                      ..._section(l10n.upcomingMatches, upcoming),
-                    if (recorded.isNotEmpty)
-                      ..._section(l10n.recordedMatches, recorded),
-                  ],
-                ],
-              ),
-            ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _creating ? null : _newMatch,
-        icon: const Icon(Icons.add),
-        label: Text(l10n.newMatch),
-      ),
-    );
+    final sync = AppScope.of(context).sync;
+
+    return ListenableBuilder(
+        listenable: sync,
+        builder: (c, _) {
+          final paired = sync.trainingListTarget != null;
+          final snapshot = sync.inventory?.snapshot;
+          final seen = {
+            for (final row in snapshot?['matches'] as List? ?? const [])
+              row['id']
+          };
+          final pending = {
+            for (final row in snapshot?['matches'] as List? ?? const [])
+              if (row['status']?['phase'] == 'FULL_TIME') row['id']
+          };
+          return m.register(l10n,
+              filter: _filter.index,
+              selectTab: (i) =>
+                  setState(() => _filter = MatchListFilter.values[i]),
+              create: _creating ? null : _newMatch,
+              paired: paired,
+              offline: paired && sync.endpoint.isEmpty && _matches.isNotEmpty,
+              watch: () =>
+                  Navigator.pushNamed(context, AppRouter.devicesSyncPath),
+              account: () =>
+                  Navigator.pushNamed(context, AppRouter.accountPath),
+              reload: _reload,
+              loading: _loading,
+              failed: _failed,
+              search: () => setState(() => _searching = true),
+              searchBox: !_searching
+                  ? null
+                  : v.stack([
+                      TextField(
+                          autofocus: true,
+                          controller: _search,
+                          style: v.type(14, 20),
+                          onChanged: (_) => setState(() {}),
+                          decoration: m.decoration(
+                              hint: l10n.searchMatches,
+                              trailing: IconButton(
+                                  tooltip: l10n.matchClear,
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () => setState(() {
+                                        _search.clear();
+                                        _searching = false;
+                                      })))),
+                      v.tap(
+                          Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: m.heading(l10n.recordedMatches)),
+                          () => setState(
+                              () => _filter = MatchListFilter.recorded))
+                    ]),
+              matches: [
+                for (final r in [...upcoming, ...recorded])
+                  _row(r, l10n, pending.contains(r.match.matchId),
+                      seen.contains(r.match.matchId))
+              ]);
+        });
   }
 
-  List<Widget> _section(String name, List<MatchReview> fixtures) => [
-        Padding(
-          padding: const EdgeInsets.only(top: 18, bottom: 8),
-          child: Text(name, style: Theme.of(context).textTheme.titleLarge),
-        ),
-        for (final review in fixtures)
-          _MatchCard(review: review, onOpen: () => _open(review.match)),
-      ];
-}
-
-class _MatchCard extends StatelessWidget {
-  const _MatchCard({required this.review, required this.onOpen});
-
-  final MatchReview review;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final match = review.match;
-    final prep = review.preparation;
-    final score = review.displayScore;
-    final date = DateTime.tryParse(match.date);
-    final time = prep?.kickoffMinutes;
-    final meta = [
-      if (date != null)
-        MaterialLocalizations.of(context).formatCompactDate(date),
-      if (time != null)
-        formatMobileTime(
-            context, TimeOfDay(hour: time ~/ 60, minute: time % 60)),
-      if (match.competition != null) match.competition!,
-      if (prep?.role case final role?) refereeRoleLabel(role, l10n),
-    ];
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _teamLine(
-                homeLabel(match, l10n),
-                prep?.homeKit,
-                score?.$1,
-              ),
-              _teamLine(
-                awayLabel(match, l10n),
-                prep?.awayKit,
-                score?.$2,
-              ),
-              if (meta.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(meta.join(' · ')),
-                ),
-              Text(
-                '${reviewStatus(review, l10n)} · ${transferLabel(review.transfer, l10n)}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
+  m.RegisterRow _row(
+      MatchReview r, AppLocalizations l, bool pending, bool seen) {
+    final prep = r.preparation, match = r.match, time = prep?.kickoffMinutes;
+    final valid = !r.recordConflict && !r.uncertainHistory && !r.abandoned;
+    final status = r.isRecorded
+        ? valid && r.displayScore != null
+            ? switch (_approved[match.matchId]) {
+                true => l.mViewApproved,
+                false => l.mViewReviewed,
+                _ => l.mViewReport
+              }
+            : reviewStatus(r, l)
+        : pending
+            ? l.mViewWaiting
+            : r.transfer == MatchTransferStatus.stored
+                ? seen
+                    ? l.mViewOnWatch
+                    : l.fmStored
+                : r.transfer != MatchTransferStatus.unconfirmed
+                    ? transferLabel(r.transfer, l)
+                    : r.prepared
+                        ? l.mViewPlanned
+                        : l.mViewDraft;
+    return (
+      day: DateTime.tryParse(match.date),
+      teams: (
+        m.Side(homeLabel(match, l), prep?.homeKit),
+        m.Side(awayLabel(match, l), prep?.awayKit)
       ),
+      result: m.score(valid ? r.displayScore : null),
+      recorded: r.isRecorded,
+      status: status,
+      info: m.compose([
+        match.competition,
+        if (time != null)
+          formatMobileTime(
+              context, TimeOfDay(hour: time ~/ 60, minute: time % 60))
+      ]),
+      go: () => _open(r)
     );
   }
-
-  Widget _teamLine(String name, TeamKit? kit, int? goals) => Row(
-        children: [
-          for (final color
-              in [kit?.primary, kit?.secondary].whereType<String>())
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: KitColour(value: color),
-            ),
-          Expanded(
-            child:
-                Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ),
-          if (goals != null)
-            Text('$goals', style: const TextStyle(fontWeight: FontWeight.w700)),
-        ],
-      );
 }
 
 class KitColour extends StatelessWidget {

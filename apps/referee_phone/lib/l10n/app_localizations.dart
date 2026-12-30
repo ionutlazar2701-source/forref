@@ -8503,6 +8503,1320 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Demo consent withdrawn. No information is sent.'**
   String get pViewWithdrawn;
+
+  /// No description provided for @mViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get mViewAll;
+
+  /// No description provided for @mViewScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get mViewScheduled;
+
+  /// No description provided for @mViewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your professional register.'**
+  String get mViewSubtitle;
+
+  /// No description provided for @mViewRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Match register'**
+  String get mViewRegister;
+
+  /// No description provided for @mViewSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'match'**
+  String get mViewSingle;
+
+  /// No description provided for @mViewNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches yet'**
+  String get mViewNone;
+
+  /// No description provided for @mViewNoneInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare your first match to create a local record.'**
+  String get mViewNoneInfo;
+
+  /// No description provided for @mViewNoNext.
+  ///
+  /// In en, this message translates to:
+  /// **'No scheduled matches'**
+  String get mViewNoNext;
+
+  /// No description provided for @mViewNoNextInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a new match or check your history.'**
+  String get mViewNoNextInfo;
+
+  /// No description provided for @mViewNoFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'No finished matches'**
+  String get mViewNoFinal;
+
+  /// No description provided for @mViewNoFinalInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports appear once results arrive from the watch.'**
+  String get mViewNoFinalInfo;
+
+  /// No description provided for @mViewLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading register'**
+  String get mViewLoading;
+
+  /// No description provided for @mViewLoadingInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading local data.'**
+  String get mViewLoadingInfo;
+
+  /// No description provided for @mViewOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · local data available'**
+  String get mViewOffline;
+
+  /// No description provided for @mViewError.
+  ///
+  /// In en, this message translates to:
+  /// **'Register unavailable'**
+  String get mViewError;
+
+  /// No description provided for @mViewErrorInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Local data cannot be verified. Matches may still exist.'**
+  String get mViewErrorInfo;
+
+  /// No description provided for @mViewPlanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled · not sent'**
+  String get mViewPlanned;
+
+  /// No description provided for @mViewOnWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'On watch · confirmed'**
+  String get mViewOnWatch;
+
+  /// No description provided for @mViewWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for watch results'**
+  String get mViewWaiting;
+
+  /// No description provided for @mViewApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved report'**
+  String get mViewApproved;
+
+  /// No description provided for @mViewSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Match preparation'**
+  String get mViewSetup;
+
+  /// No description provided for @mViewIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Match identity'**
+  String get mViewIdentity;
+
+  /// No description provided for @mViewDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Local draft'**
+  String get mViewDraft;
+
+  /// No description provided for @mViewPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Select teams to build the match sheet.'**
+  String get mViewPrompt;
+
+  /// No description provided for @mViewDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'Select two different teams.'**
+  String get mViewDifferent;
+
+  /// No description provided for @mViewRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete required fields'**
+  String get mViewRequired;
+
+  /// No description provided for @mViewReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to save locally.'**
+  String get mViewReady;
+
+  /// No description provided for @mViewSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving'**
+  String get mViewSaving;
+
+  /// No description provided for @mViewInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the match sheet.'**
+  String get mViewInProgress;
+
+  /// No description provided for @mViewSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get mViewSave;
+
+  /// No description provided for @mViewNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Save not confirmed'**
+  String get mViewNotSaved;
+
+  /// No description provided for @mViewFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed. Your entries remain in the draft.'**
+  String get mViewFailure;
+
+  /// No description provided for @mViewRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry save'**
+  String get mViewRetry;
+
+  /// No description provided for @mViewUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get mViewUnsaved;
+
+  /// No description provided for @mViewUnsavedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing your draft or revert to the saved version.'**
+  String get mViewUnsavedHint;
+
+  /// No description provided for @mViewContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue editing'**
+  String get mViewContinue;
+
+  /// No description provided for @mViewDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes'**
+  String get mViewDiscard;
+
+  /// No description provided for @mViewFixture.
+  ///
+  /// In en, this message translates to:
+  /// **'Match information'**
+  String get mViewFixture;
+
+  /// No description provided for @mViewWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Date and time'**
+  String get mViewWhen;
+
+  /// No description provided for @mViewSelectDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Select date and time'**
+  String get mViewSelectDate;
+
+  /// No description provided for @mViewCompetition.
+  ///
+  /// In en, this message translates to:
+  /// **'Competition'**
+  String get mViewCompetition;
+
+  /// No description provided for @mViewMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not filled in'**
+  String get mViewMissing;
+
+  /// No description provided for @mViewGround.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground'**
+  String get mViewGround;
+
+  /// No description provided for @mViewOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get mViewOptional;
+
+  /// No description provided for @mViewConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Match configuration'**
+  String get mViewConfig;
+
+  /// No description provided for @mViewGameRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Match rules'**
+  String get mViewGameRules;
+
+  /// No description provided for @mViewHalfShort.
+  ///
+  /// In en, this message translates to:
+  /// **'min / half'**
+  String get mViewHalfShort;
+
+  /// No description provided for @mViewNoExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'No extra time'**
+  String get mViewNoExtra;
+
+  /// No description provided for @mViewTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee team'**
+  String get mViewTeam;
+
+  /// No description provided for @mViewMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee'**
+  String get mViewMain;
+
+  /// No description provided for @mViewRosters.
+  ///
+  /// In en, this message translates to:
+  /// **'Team squads'**
+  String get mViewRosters;
+
+  /// No description provided for @mViewParticipants.
+  ///
+  /// In en, this message translates to:
+  /// **'participants'**
+  String get mViewParticipants;
+
+  /// No description provided for @mViewPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'person'**
+  String get mViewPerson;
+
+  /// No description provided for @mViewPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'people'**
+  String get mViewPeople;
+
+  /// No description provided for @mViewLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving does not automatically send data to the watch.'**
+  String get mViewLocal;
+
+  /// No description provided for @mViewSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select team'**
+  String get mViewSelect;
+
+  /// No description provided for @mViewTeams.
+  ///
+  /// In en, this message translates to:
+  /// **'Teams'**
+  String get mViewTeams;
+
+  /// No description provided for @mViewSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search library'**
+  String get mViewSearch;
+
+  /// No description provided for @mViewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or abbreviation'**
+  String get mViewHint;
+
+  /// No description provided for @mViewNoTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'No teams found'**
+  String get mViewNoTeam;
+
+  /// No description provided for @mViewSearchAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the name or add a new team.'**
+  String get mViewSearchAgain;
+
+  /// No description provided for @mViewOpponent.
+  ///
+  /// In en, this message translates to:
+  /// **'The opposing team must be different.'**
+  String get mViewOpponent;
+
+  /// No description provided for @mViewSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Team already selected'**
+  String get mViewSelected;
+
+  /// No description provided for @mViewNewTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Add team'**
+  String get mViewNewTeam;
+
+  /// No description provided for @mViewName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get mViewName;
+
+  /// No description provided for @mViewCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Abbreviation (3 characters)'**
+  String get mViewCode;
+
+  /// No description provided for @mViewColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get mViewColor;
+
+  /// No description provided for @mViewAddSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and select'**
+  String get mViewAddSelect;
+
+  /// No description provided for @mViewDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get mViewDate;
+
+  /// No description provided for @mViewTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get mViewTime;
+
+  /// No description provided for @mViewExample.
+  ///
+  /// In en, this message translates to:
+  /// **'E.g. Fourth Division'**
+  String get mViewExample;
+
+  /// No description provided for @mViewPlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Ground / location (optional)'**
+  String get mViewPlace;
+
+  /// No description provided for @mViewRetain.
+  ///
+  /// In en, this message translates to:
+  /// **'These details are kept in the match draft.'**
+  String get mViewRetain;
+
+  /// No description provided for @mViewApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get mViewApply;
+
+  /// No description provided for @mViewCheckDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Check details'**
+  String get mViewCheckDate;
+
+  /// No description provided for @mViewInvalidDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid date and time before applying.'**
+  String get mViewInvalidDate;
+
+  /// No description provided for @mViewRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Rules'**
+  String get mViewRules;
+
+  /// No description provided for @mViewDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Planned duration'**
+  String get mViewDuration;
+
+  /// No description provided for @mViewExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Two halves. Additional time is managed on the watch.'**
+  String get mViewExplanation;
+
+  /// No description provided for @mViewHalf.
+  ///
+  /// In en, this message translates to:
+  /// **'Half length (min)'**
+  String get mViewHalf;
+
+  /// No description provided for @mViewExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra time'**
+  String get mViewExtra;
+
+  /// No description provided for @mViewExtraInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Two extra periods, if required.'**
+  String get mViewExtraInfo;
+
+  /// No description provided for @mViewPenalties.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalty shoot-out'**
+  String get mViewPenalties;
+
+  /// No description provided for @mViewPenaltiesInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'According to competition rules.'**
+  String get mViewPenaltiesInfo;
+
+  /// No description provided for @mViewCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the applicable competition rules.'**
+  String get mViewCheck;
+
+  /// No description provided for @mViewInvalidHalf.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid half duration.'**
+  String get mViewInvalidHalf;
+
+  /// No description provided for @mViewCheckRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Check rules'**
+  String get mViewCheckRules;
+
+  /// No description provided for @mViewCrew.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew'**
+  String get mViewCrew;
+
+  /// No description provided for @mViewRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Your role'**
+  String get mViewRole;
+
+  /// No description provided for @mViewAuthority.
+  ///
+  /// In en, this message translates to:
+  /// **'Display identity does not confer match authority.'**
+  String get mViewAuthority;
+
+  /// No description provided for @mViewSquads.
+  ///
+  /// In en, this message translates to:
+  /// **'Squads'**
+  String get mViewSquads;
+
+  /// No description provided for @mViewOfficials.
+  ///
+  /// In en, this message translates to:
+  /// **'Officials'**
+  String get mViewOfficials;
+
+  /// No description provided for @mViewHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get mViewHosts;
+
+  /// No description provided for @mViewGuests.
+  ///
+  /// In en, this message translates to:
+  /// **'Away'**
+  String get mViewGuests;
+
+  /// No description provided for @mViewPlayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Participants · optional'**
+  String get mViewPlayers;
+
+  /// No description provided for @mViewStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical staff · optional'**
+  String get mViewStaff;
+
+  /// No description provided for @mViewNoPlayers.
+  ///
+  /// In en, this message translates to:
+  /// **'No players added.'**
+  String get mViewNoPlayers;
+
+  /// No description provided for @mViewNoStaff.
+  ///
+  /// In en, this message translates to:
+  /// **'No officials added.'**
+  String get mViewNoStaff;
+
+  /// No description provided for @mViewAddPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Add participant'**
+  String get mViewAddPlayer;
+
+  /// No description provided for @mViewPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Participant'**
+  String get mViewPlayer;
+
+  /// No description provided for @mViewNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number'**
+  String get mViewNumber;
+
+  /// No description provided for @mViewOptionalName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (optional)'**
+  String get mViewOptionalName;
+
+  /// No description provided for @mViewStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get mViewStatus;
+
+  /// No description provided for @mViewOfficial.
+  ///
+  /// In en, this message translates to:
+  /// **'Official'**
+  String get mViewOfficial;
+
+  /// No description provided for @mViewJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Role'**
+  String get mViewJob;
+
+  /// No description provided for @mViewAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get mViewAdd;
+
+  /// No description provided for @mViewSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved locally'**
+  String get mViewSaved;
+
+  /// No description provided for @mViewSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Match sheet'**
+  String get mViewSheet;
+
+  /// No description provided for @mViewMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'minutes / half'**
+  String get mViewMinutes;
+
+  /// No description provided for @mViewPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Training plan'**
+  String get mViewPlan;
+
+  /// No description provided for @mViewInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved information'**
+  String get mViewInfo;
+
+  /// No description provided for @mViewNoGround.
+  ///
+  /// In en, this message translates to:
+  /// **'No ground entered'**
+  String get mViewNoGround;
+
+  /// No description provided for @mViewSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to watch'**
+  String get mViewSend;
+
+  /// No description provided for @mViewResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend to watch'**
+  String get mViewResend;
+
+  /// No description provided for @mViewStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored on watch'**
+  String get mViewStored;
+
+  /// No description provided for @mViewAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available on watch'**
+  String get mViewAvailable;
+
+  /// No description provided for @mViewSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Transferring'**
+  String get mViewSending;
+
+  /// No description provided for @mViewSendingButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Transferring…'**
+  String get mViewSendingButton;
+
+  /// No description provided for @mViewDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch unavailable'**
+  String get mViewDisconnected;
+
+  /// No description provided for @mViewConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect watch'**
+  String get mViewConnect;
+
+  /// No description provided for @mViewInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer interrupted'**
+  String get mViewInterrupted;
+
+  /// No description provided for @mViewRetrySend.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry transfer'**
+  String get mViewRetrySend;
+
+  /// No description provided for @mViewUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed status'**
+  String get mViewUnconfirmed;
+
+  /// No description provided for @mViewCheckSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Check transfer status'**
+  String get mViewCheckSend;
+
+  /// No description provided for @mViewCheckTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Check transfer'**
+  String get mViewCheckTransfer;
+
+  /// No description provided for @mViewDifferentVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Different versions'**
+  String get mViewDifferentVersions;
+
+  /// No description provided for @mViewUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update required'**
+  String get mViewUpdate;
+
+  /// No description provided for @mViewPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'The watch retains the previously confirmed version.'**
+  String get mViewPrevious;
+
+  /// No description provided for @mViewSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync version'**
+  String get mViewSync;
+
+  /// No description provided for @mViewMatchStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Match status'**
+  String get mViewMatchStatus;
+
+  /// No description provided for @mViewLastKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Last known status'**
+  String get mViewLastKnown;
+
+  /// No description provided for @mViewReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received from watch'**
+  String get mViewReceived;
+
+  /// No description provided for @mViewPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get mViewPlaying;
+
+  /// No description provided for @mViewBreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Half-time'**
+  String get mViewBreak;
+
+  /// No description provided for @mViewSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get mViewSuspended;
+
+  /// No description provided for @mViewEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get mViewEnded;
+
+  /// No description provided for @mViewOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical information. It may no longer be current.'**
+  String get mViewOld;
+
+  /// No description provided for @mViewSnapshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Last reported value. This clock is not live.'**
+  String get mViewSnapshot;
+
+  /// No description provided for @mViewWatchOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Official refereeing stays on the watch. The phone shows received data only.'**
+  String get mViewWatchOnly;
+
+  /// No description provided for @mViewBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to details'**
+  String get mViewBack;
+
+  /// No description provided for @mViewPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Official results have not arrived yet.'**
+  String get mViewPending;
+
+  /// No description provided for @mViewUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown status'**
+  String get mViewUnknown;
+
+  /// No description provided for @mViewNoStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'No verified status'**
+  String get mViewNoStatus;
+
+  /// No description provided for @mViewUnknownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The current match status cannot be inferred.'**
+  String get mViewUnknownHint;
+
+  /// No description provided for @mViewReceiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving results'**
+  String get mViewReceiving;
+
+  /// No description provided for @mViewMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Report available after Match Memory validation.'**
+  String get mViewMemory;
+
+  /// No description provided for @mViewNotValidated.
+  ///
+  /// In en, this message translates to:
+  /// **'Results have not yet been validated.'**
+  String get mViewNotValidated;
+
+  /// No description provided for @mViewRetrySync.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry sync'**
+  String get mViewRetrySync;
+
+  /// No description provided for @mViewConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Unverified data'**
+  String get mViewConflict;
+
+  /// No description provided for @mViewVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity or data integrity must be checked.'**
+  String get mViewVerify;
+
+  /// No description provided for @mViewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View sync details'**
+  String get mViewDetails;
+
+  /// No description provided for @mViewReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Match report'**
+  String get mViewReport;
+
+  /// No description provided for @mViewPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial data'**
+  String get mViewPartial;
+
+  /// No description provided for @mViewIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Incomplete report'**
+  String get mViewIncomplete;
+
+  /// No description provided for @mViewNoGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing scores and events cannot be inferred. Review is blocked.'**
+  String get mViewNoGuess;
+
+  /// No description provided for @mViewCheckSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Check sync'**
+  String get mViewCheckSync;
+
+  /// No description provided for @mViewDraftReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft for review'**
+  String get mViewDraftReport;
+
+  /// No description provided for @mViewSigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by referee'**
+  String get mViewSigned;
+
+  /// No description provided for @mViewTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Match timeline'**
+  String get mViewTimeline;
+
+  /// No description provided for @mViewEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Received events'**
+  String get mViewEvents;
+
+  /// No description provided for @mViewGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'Goals'**
+  String get mViewGoals;
+
+  /// No description provided for @mViewSubs.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitutions'**
+  String get mViewSubs;
+
+  /// No description provided for @mViewNoneHere.
+  ///
+  /// In en, this message translates to:
+  /// **'No events in this category'**
+  String get mViewNoneHere;
+
+  /// No description provided for @mViewNoneVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Received data confirms zero events.'**
+  String get mViewNoneVerified;
+
+  /// No description provided for @mViewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Events unavailable'**
+  String get mViewUnavailable;
+
+  /// No description provided for @mViewNotZero.
+  ///
+  /// In en, this message translates to:
+  /// **'The number of events cannot be verified. This does not mean zero.'**
+  String get mViewNotZero;
+
+  /// No description provided for @mViewAnonymous.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed identity'**
+  String get mViewAnonymous;
+
+  /// No description provided for @mViewNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No.'**
+  String get mViewNo;
+
+  /// No description provided for @mViewPhysical.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical effort'**
+  String get mViewPhysical;
+
+  /// No description provided for @mViewMeasured.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded on watch'**
+  String get mViewMeasured;
+
+  /// No description provided for @mViewNoMeasures.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurements unavailable'**
+  String get mViewNoMeasures;
+
+  /// No description provided for @mViewNoGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate available · GPS ineligible'**
+  String get mViewNoGps;
+
+  /// No description provided for @mViewDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get mViewDistance;
+
+  /// No description provided for @mViewPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Average HR'**
+  String get mViewPulse;
+
+  /// No description provided for @mViewMeasuredTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured time'**
+  String get mViewMeasuredTime;
+
+  /// No description provided for @mViewAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'Physical analysis'**
+  String get mViewAnalysis;
+
+  /// No description provided for @mViewPerformance.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Performance'**
+  String get mViewPerformance;
+
+  /// No description provided for @mViewSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources and coverage'**
+  String get mViewSources;
+
+  /// No description provided for @mViewPreviewAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview report'**
+  String get mViewPreviewAction;
+
+  /// No description provided for @mViewReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Report review'**
+  String get mViewReview;
+
+  /// No description provided for @mViewSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Match summary'**
+  String get mViewSummary;
+
+  /// No description provided for @mViewRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the report and add your notes. Official events cannot be rewritten here.'**
+  String get mViewRead;
+
+  /// No description provided for @mViewData.
+  ///
+  /// In en, this message translates to:
+  /// **'Data available'**
+  String get mViewData;
+
+  /// No description provided for @mViewValidate.
+  ///
+  /// In en, this message translates to:
+  /// **'Check data before approval.'**
+  String get mViewValidate;
+
+  /// No description provided for @mViewNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Add personal notes…'**
+  String get mViewNotes;
+
+  /// No description provided for @mViewNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to approval'**
+  String get mViewNext;
+
+  /// No description provided for @mViewBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Data integrity unconfirmed'**
+  String get mViewBlocked;
+
+  /// No description provided for @mViewBlockedInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Events cannot be validated yet.'**
+  String get mViewBlockedInfo;
+
+  /// No description provided for @mViewNoApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval unavailable'**
+  String get mViewNoApproval;
+
+  /// No description provided for @mViewApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval'**
+  String get mViewApproval;
+
+  /// No description provided for @mViewApproveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report approval'**
+  String get mViewApproveTitle;
+
+  /// No description provided for @mViewFinal.
+  ///
+  /// In en, this message translates to:
+  /// **'Final review'**
+  String get mViewFinal;
+
+  /// No description provided for @mViewConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Referee confirmation'**
+  String get mViewConfirm;
+
+  /// No description provided for @mViewRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval applies to the reviewed report version. It is not certification by the organiser.'**
+  String get mViewRule;
+
+  /// No description provided for @mViewNoNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes added.'**
+  String get mViewNoNotes;
+
+  /// No description provided for @mViewAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval is permitted once data is verified.'**
+  String get mViewAllowed;
+
+  /// No description provided for @mViewEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'The data required for review is available.'**
+  String get mViewEligible;
+
+  /// No description provided for @mViewApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve report'**
+  String get mViewApprove;
+
+  /// No description provided for @mViewApproving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving approval.'**
+  String get mViewApproving;
+
+  /// No description provided for @mViewProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving approval…'**
+  String get mViewProgress;
+
+  /// No description provided for @mViewNotApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval was not saved. The report remains unapproved.'**
+  String get mViewNotApproved;
+
+  /// No description provided for @mViewRetryApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry approval'**
+  String get mViewRetryApproval;
+
+  /// No description provided for @mViewPreviewReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report preview'**
+  String get mViewPreviewReport;
+
+  /// No description provided for @mViewPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get mViewPreview;
+
+  /// No description provided for @mViewObservations.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get mViewObservations;
+
+  /// No description provided for @mViewDraftOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft — not approved by the referee.'**
+  String get mViewDraftOnly;
+
+  /// No description provided for @mViewPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print preview'**
+  String get mViewPrint;
+
+  /// No description provided for @mViewPrintInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the report before export.'**
+  String get mViewPrintInfo;
+
+  /// No description provided for @mViewExporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing export…'**
+  String get mViewExporting;
+
+  /// No description provided for @mViewExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export could not be confirmed.'**
+  String get mViewExportFailed;
+
+  /// No description provided for @mViewInternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal approval · no external certification'**
+  String get mViewInternal;
+
+  /// No description provided for @mViewReportApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Report approved by referee.'**
+  String get mViewReportApproved;
+
+  /// No description provided for @mViewOnePlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'participant'**
+  String get mViewOnePlayer;
+
+  /// No description provided for @mViewNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get mViewNoResults;
+
+  /// No description provided for @mViewReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished · review report'**
+  String get mViewReviewed;
+
+  /// No description provided for @mViewStoredInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch storage acknowledgement received.'**
+  String get mViewStoredInfo;
+
+  /// No description provided for @mViewCaution.
+  ///
+  /// In en, this message translates to:
+  /// **'Caution'**
+  String get mViewCaution;
+
+  /// No description provided for @mViewRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending-off'**
+  String get mViewRed;
+
+  /// No description provided for @mViewSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Substitution'**
+  String get mViewSub;
 }
 
 class _AppLocalizationsDelegate

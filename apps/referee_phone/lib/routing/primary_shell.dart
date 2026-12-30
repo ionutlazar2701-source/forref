@@ -75,6 +75,7 @@ class _PrimaryShellState extends State<PrimaryShell> {
         ],
       ),
       bottomNavigationBar: _selected == PrimaryDestination.home ||
+              _selected == PrimaryDestination.matches ||
               _selected == PrimaryDestination.train
           ? HomeNavigation(
               selected: _selected.index,

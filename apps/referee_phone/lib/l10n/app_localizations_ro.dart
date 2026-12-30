@@ -4491,4 +4491,681 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get pViewWithdrawn =>
       'Acordul demonstrativ este retras. Nicio informație nu este transmisă.';
+
+  @override
+  String get mViewAll => 'Toate';
+
+  @override
+  String get mViewScheduled => 'Programate';
+
+  @override
+  String get mViewSubtitle => 'Registrul tău profesional.';
+
+  @override
+  String get mViewRegister => 'Registru meciuri';
+
+  @override
+  String get mViewSingle => 'meci';
+
+  @override
+  String get mViewNone => 'Nu ai încă meciuri';
+
+  @override
+  String get mViewNoneInfo =>
+      'Pregătește primul meci pentru a crea fișa locală.';
+
+  @override
+  String get mViewNoNext => 'Niciun meci programat';
+
+  @override
+  String get mViewNoNextInfo =>
+      'Poți configura un meci nou sau consulta istoricul.';
+
+  @override
+  String get mViewNoFinal => 'Niciun meci finalizat';
+
+  @override
+  String get mViewNoFinalInfo =>
+      'Rapoartele apar după primirea rezultatelor de pe ceas.';
+
+  @override
+  String get mViewLoading => 'Se încarcă registrul';
+
+  @override
+  String get mViewLoadingInfo => 'Datele locale sunt în curs de citire.';
+
+  @override
+  String get mViewOffline => 'Offline · date disponibile local';
+
+  @override
+  String get mViewError => 'Registru indisponibil';
+
+  @override
+  String get mViewErrorInfo =>
+      'Nu putem verifica datele locale. Nu înseamnă că nu există meciuri.';
+
+  @override
+  String get mViewPlanned => 'Programat · netransmis';
+
+  @override
+  String get mViewOnWatch => 'Pe ceas · confirmat';
+
+  @override
+  String get mViewWaiting => 'Rezultate așteptate de pe ceas';
+
+  @override
+  String get mViewApproved => 'Raport aprobat';
+
+  @override
+  String get mViewSetup => 'Pregătire meci';
+
+  @override
+  String get mViewIdentity => 'Identitatea meciului';
+
+  @override
+  String get mViewDraft => 'Ciornă locală';
+
+  @override
+  String get mViewPrompt =>
+      'Selectează echipele pentru a construi fișa meciului.';
+
+  @override
+  String get mViewDifferent => 'Selectează două echipe diferite.';
+
+  @override
+  String get mViewRequired => 'Completează datele obligatorii';
+
+  @override
+  String get mViewReady => 'Fișă pregătită pentru salvare locală.';
+
+  @override
+  String get mViewSaving => 'Salvare în curs';
+
+  @override
+  String get mViewInProgress => 'Fișa este în curs de salvare.';
+
+  @override
+  String get mViewSave => 'Se salvează…';
+
+  @override
+  String get mViewNotSaved => 'Salvare neconfirmată';
+
+  @override
+  String get mViewFailure =>
+      'Salvarea a eșuat. Datele introduse rămân în ciornă.';
+
+  @override
+  String get mViewRetry => 'Reîncearcă salvarea';
+
+  @override
+  String get mViewUnsaved => 'Modificări nesalvate';
+
+  @override
+  String get mViewUnsavedHint =>
+      'Păstrează ciorna sau revino la versiunea salvată.';
+
+  @override
+  String get mViewContinue => 'Continuă editarea';
+
+  @override
+  String get mViewDiscard => 'Renunță la modificări';
+
+  @override
+  String get mViewFixture => 'Datele meciului';
+
+  @override
+  String get mViewWhen => 'Data și ora';
+
+  @override
+  String get mViewSelectDate => 'Selectează data și ora';
+
+  @override
+  String get mViewCompetition => 'Competiție';
+
+  @override
+  String get mViewMissing => 'Necompletat';
+
+  @override
+  String get mViewGround => 'Teren';
+
+  @override
+  String get mViewOptional => 'Opțional';
+
+  @override
+  String get mViewConfig => 'Configurația meciului';
+
+  @override
+  String get mViewGameRules => 'Regulile meciului';
+
+  @override
+  String get mViewHalfShort => 'min / repriză';
+
+  @override
+  String get mViewNoExtra => 'Fără prelungiri';
+
+  @override
+  String get mViewTeam => 'Brigada de arbitri';
+
+  @override
+  String get mViewMain => 'Arbitru central';
+
+  @override
+  String get mViewRosters => 'Loturile echipelor';
+
+  @override
+  String get mViewParticipants => 'participanți';
+
+  @override
+  String get mViewPerson => 'persoană';
+
+  @override
+  String get mViewPeople => 'persoane';
+
+  @override
+  String get mViewLocal => 'Salvarea nu trimite automat datele pe ceas.';
+
+  @override
+  String get mViewSelect => 'Selectare echipă';
+
+  @override
+  String get mViewTeams => 'Echipe';
+
+  @override
+  String get mViewSearch => 'Caută în bibliotecă';
+
+  @override
+  String get mViewHint => 'Nume sau abreviere';
+
+  @override
+  String get mViewNoTeam => 'Nicio echipă găsită';
+
+  @override
+  String get mViewSearchAgain => 'Verifică numele sau adaugă o echipă nouă.';
+
+  @override
+  String get mViewOpponent => 'Echipa adversă trebuie să fie diferită.';
+
+  @override
+  String get mViewSelected => 'Echipa deja aleasă';
+
+  @override
+  String get mViewNewTeam => 'Adaugă echipă';
+
+  @override
+  String get mViewName => 'Nume';
+
+  @override
+  String get mViewCode => 'Abreviere (3 caractere)';
+
+  @override
+  String get mViewColor => 'Culoare';
+
+  @override
+  String get mViewAddSelect => 'Adaugă și selectează';
+
+  @override
+  String get mViewDate => 'Data';
+
+  @override
+  String get mViewTime => 'Ora';
+
+  @override
+  String get mViewExample => 'Ex. Liga a IV-a';
+
+  @override
+  String get mViewPlace => 'Teren / locație (opțional)';
+
+  @override
+  String get mViewRetain =>
+      'Aceste informații sunt păstrate în ciorna meciului.';
+
+  @override
+  String get mViewApply => 'Aplică';
+
+  @override
+  String get mViewCheckDate => 'Verifică datele';
+
+  @override
+  String get mViewInvalidDate =>
+      'Introdu o dată și o oră valide înainte de aplicare.';
+
+  @override
+  String get mViewRules => 'Reguli';
+
+  @override
+  String get mViewDuration => 'Durata planificată';
+
+  @override
+  String get mViewExplanation =>
+      'Două reprize. Timpul suplimentar se gestionează pe ceas.';
+
+  @override
+  String get mViewHalf => 'Durata unei reprize (min)';
+
+  @override
+  String get mViewExtra => 'Prelungiri';
+
+  @override
+  String get mViewExtraInfo => 'Două reprize suplimentare, dacă sunt necesare.';
+
+  @override
+  String get mViewPenalties => 'Lovituri de departajare';
+
+  @override
+  String get mViewPenaltiesInfo => 'Conform regulamentului competiției.';
+
+  @override
+  String get mViewCheck => 'Confirmă regulile aplicabile competiției.';
+
+  @override
+  String get mViewInvalidHalf => 'Durata unei reprize trebuie să fie validă.';
+
+  @override
+  String get mViewCheckRules => 'Verifică regulile';
+
+  @override
+  String get mViewCrew => 'Brigada';
+
+  @override
+  String get mViewRole => 'Rolul tău';
+
+  @override
+  String get mViewAuthority =>
+      'Identitatea de afișare nu acordă autoritate asupra meciului.';
+
+  @override
+  String get mViewSquads => 'Loturi';
+
+  @override
+  String get mViewOfficials => 'Oficiali';
+
+  @override
+  String get mViewHosts => 'Gazde';
+
+  @override
+  String get mViewGuests => 'Oaspeți';
+
+  @override
+  String get mViewPlayers => 'Participanți · opțional';
+
+  @override
+  String get mViewStaff => 'Personal tehnic · opțional';
+
+  @override
+  String get mViewNoPlayers => 'Nu ai adăugat jucători.';
+
+  @override
+  String get mViewNoStaff => 'Nu ai adăugat oficiali.';
+
+  @override
+  String get mViewAddPlayer => 'Adaugă participant';
+
+  @override
+  String get mViewPlayer => 'Participant';
+
+  @override
+  String get mViewNumber => 'Număr';
+
+  @override
+  String get mViewOptionalName => 'Nume (opțional)';
+
+  @override
+  String get mViewStatus => 'Statut';
+
+  @override
+  String get mViewOfficial => 'Oficial';
+
+  @override
+  String get mViewJob => 'Rol';
+
+  @override
+  String get mViewAdd => 'Adaugă';
+
+  @override
+  String get mViewSaved => 'Salvat local';
+
+  @override
+  String get mViewSheet => 'Fișa meciului';
+
+  @override
+  String get mViewMinutes => 'minute / repriză';
+
+  @override
+  String get mViewPlan => 'Plan de antrenament';
+
+  @override
+  String get mViewInfo => 'Informații salvate';
+
+  @override
+  String get mViewNoGround => 'Teren necompletat';
+
+  @override
+  String get mViewSend => 'Trimite pe ceas';
+
+  @override
+  String get mViewResend => 'Retrimite pe ceas';
+
+  @override
+  String get mViewStored => 'Stocat pe ceas';
+
+  @override
+  String get mViewAvailable => 'Disponibil pe ceas';
+
+  @override
+  String get mViewSending => 'Transfer în curs';
+
+  @override
+  String get mViewSendingButton => 'Se transferă…';
+
+  @override
+  String get mViewDisconnected => 'Ceas indisponibil';
+
+  @override
+  String get mViewConnect => 'Conectează ceasul';
+
+  @override
+  String get mViewInterrupted => 'Transfer întrerupt';
+
+  @override
+  String get mViewRetrySend => 'Reîncearcă transferul';
+
+  @override
+  String get mViewUnconfirmed => 'Stare neconfirmată';
+
+  @override
+  String get mViewCheckSend => 'Verifică starea transferului';
+
+  @override
+  String get mViewCheckTransfer => 'Verifică transferul';
+
+  @override
+  String get mViewDifferentVersions => 'Versiuni diferite';
+
+  @override
+  String get mViewUpdate => 'Actualizare necesară';
+
+  @override
+  String get mViewPrevious => 'Ceasul păstrează versiunea confirmată anterior.';
+
+  @override
+  String get mViewSync => 'Sincronizează versiunea';
+
+  @override
+  String get mViewMatchStatus => 'Stare meci';
+
+  @override
+  String get mViewLastKnown => 'Ultima stare cunoscută';
+
+  @override
+  String get mViewReceived => 'Primit de la ceas';
+
+  @override
+  String get mViewPlaying => 'În desfășurare';
+
+  @override
+  String get mViewBreak => 'Pauză';
+
+  @override
+  String get mViewSuspended => 'Suspendat';
+
+  @override
+  String get mViewEnded => 'Finalizat';
+
+  @override
+  String get mViewOld => 'Informație istorică. Poate să nu mai fie actuală.';
+
+  @override
+  String get mViewSnapshot =>
+      'Ultima valoare raportată. Nu este cronometru live.';
+
+  @override
+  String get mViewWatchOnly =>
+      'Arbitrajul oficial rămâne pe ceas. Telefonul afișează numai date primite.';
+
+  @override
+  String get mViewBack => 'Înapoi la detalii';
+
+  @override
+  String get mViewPending => 'Rezultatele oficiale nu au fost încă primite.';
+
+  @override
+  String get mViewUnknown => 'Stare necunoscută';
+
+  @override
+  String get mViewNoStatus => 'Nu există stare verificată';
+
+  @override
+  String get mViewUnknownHint => 'Nu deducem starea actuală a meciului.';
+
+  @override
+  String get mViewReceiving => 'Se primesc rezultatele';
+
+  @override
+  String get mViewMemory => 'Raportul apare după validarea Match Memory.';
+
+  @override
+  String get mViewNotValidated => 'Rezultatele nu sunt încă validate.';
+
+  @override
+  String get mViewRetrySync => 'Reîncearcă sincronizarea';
+
+  @override
+  String get mViewConflict => 'Date nevalidate';
+
+  @override
+  String get mViewVerify =>
+      'Identitatea sau integritatea datelor trebuie verificată.';
+
+  @override
+  String get mViewDetails => 'Vezi detalii sincronizare';
+
+  @override
+  String get mViewReport => 'Raport de meci';
+
+  @override
+  String get mViewPartial => 'Date parțiale';
+
+  @override
+  String get mViewIncomplete => 'Raport incomplet';
+
+  @override
+  String get mViewNoGuess =>
+      'Nu deducem scorul sau evenimentele lipsă. Verificarea este blocată.';
+
+  @override
+  String get mViewCheckSync => 'Verifică sincronizarea';
+
+  @override
+  String get mViewDraftReport => 'Ciornă pentru verificare';
+
+  @override
+  String get mViewSigned => 'Aprobat de arbitru';
+
+  @override
+  String get mViewTimeline => 'Cronologia meciului';
+
+  @override
+  String get mViewEvents => 'Evenimente primite';
+
+  @override
+  String get mViewGoals => 'Goluri';
+
+  @override
+  String get mViewSubs => 'Înlocuiri';
+
+  @override
+  String get mViewNoneHere => 'Niciun eveniment în această categorie';
+
+  @override
+  String get mViewNoneVerified =>
+      'Zero evenimente confirmate de datele primite.';
+
+  @override
+  String get mViewUnavailable => 'Evenimente indisponibile';
+
+  @override
+  String get mViewNotZero =>
+      'Nu putem confirma numărul de evenimente. Nu înseamnă zero.';
+
+  @override
+  String get mViewAnonymous => 'Identitate neconfirmată';
+
+  @override
+  String get mViewNo => 'Nr.';
+
+  @override
+  String get mViewPhysical => 'Efort fizic';
+
+  @override
+  String get mViewMeasured => 'Înregistrat pe ceas';
+
+  @override
+  String get mViewNoMeasures => 'Măsurători indisponibile';
+
+  @override
+  String get mViewNoGps => 'Puls disponibil · GPS neeligibil';
+
+  @override
+  String get mViewDistance => 'Distanță';
+
+  @override
+  String get mViewPulse => 'Puls mediu';
+
+  @override
+  String get mViewMeasuredTime => 'Timp măsurat';
+
+  @override
+  String get mViewAnalysis => 'Analiză fizică';
+
+  @override
+  String get mViewPerformance => 'Deschide Performance';
+
+  @override
+  String get mViewSources => 'Surse și acoperire';
+
+  @override
+  String get mViewPreviewAction => 'Previzualizează raportul';
+
+  @override
+  String get mViewReview => 'Verificare raport';
+
+  @override
+  String get mViewSummary => 'Rezumat meci';
+
+  @override
+  String get mViewRead =>
+      'Citește raportul și adaugă observațiile tale. Evenimentele oficiale nu pot fi rescrise aici.';
+
+  @override
+  String get mViewData => 'Date disponibile';
+
+  @override
+  String get mViewValidate => 'Verifică datele înainte de aprobare.';
+
+  @override
+  String get mViewNotes => 'Adaugă observații personale…';
+
+  @override
+  String get mViewNext => 'Continuă către aprobare';
+
+  @override
+  String get mViewBlocked => 'Integritatea datelor neconfirmată';
+
+  @override
+  String get mViewBlockedInfo => 'Evenimentele nu se pot valida încă.';
+
+  @override
+  String get mViewNoApproval => 'Aprobare indisponibilă';
+
+  @override
+  String get mViewApproval => 'Aprobare';
+
+  @override
+  String get mViewApproveTitle => 'Aprobare raport';
+
+  @override
+  String get mViewFinal => 'Revizuire finală';
+
+  @override
+  String get mViewConfirm => 'Confirmarea arbitrului';
+
+  @override
+  String get mViewRule =>
+      'Aprobarea privește versiunea verificată a raportului. Nu este certificare a organizatorului.';
+
+  @override
+  String get mViewNoNotes => 'Nicio observație adăugată.';
+
+  @override
+  String get mViewAllowed => 'Aprobarea este permisă după verificarea datelor.';
+
+  @override
+  String get mViewEligible => 'Datele necesare verificării sunt disponibile.';
+
+  @override
+  String get mViewApprove => 'Aprobă raportul';
+
+  @override
+  String get mViewApproving => 'Aprobarea este în curs de salvare.';
+
+  @override
+  String get mViewProgress => 'Se salvează aprobarea…';
+
+  @override
+  String get mViewNotApproved =>
+      'Aprobarea nu a fost salvată. Raportul rămâne neaprobat.';
+
+  @override
+  String get mViewRetryApproval => 'Reîncearcă aprobarea';
+
+  @override
+  String get mViewPreviewReport => 'Previzualizare raport';
+
+  @override
+  String get mViewPreview => 'Previzualizare';
+
+  @override
+  String get mViewObservations => 'Observații';
+
+  @override
+  String get mViewDraftOnly => 'Ciornă — neaprobată de arbitru.';
+
+  @override
+  String get mViewPrint => 'Tipărește previzualizarea';
+
+  @override
+  String get mViewPrintInfo => 'Verifică raportul înainte de export.';
+
+  @override
+  String get mViewExporting => 'Se pregătește exportul…';
+
+  @override
+  String get mViewExportFailed => 'Exportul nu a putut fi confirmat.';
+
+  @override
+  String get mViewInternal => 'Aprobare internă · fără certificare externă';
+
+  @override
+  String get mViewReportApproved => 'Raport aprobat de arbitru.';
+
+  @override
+  String get mViewOnePlayer => 'participant';
+
+  @override
+  String get mViewNoResults => 'Niciun rezultat';
+
+  @override
+  String get mViewReviewed => 'Finalizat · raport de verificat';
+
+  @override
+  String get mViewStoredInfo => 'Confirmare de stocare primită de la ceas.';
+
+  @override
+  String get mViewCaution => 'Avertisment';
+
+  @override
+  String get mViewRed => 'Eliminare';
+
+  @override
+  String get mViewSub => 'Înlocuire';
 }

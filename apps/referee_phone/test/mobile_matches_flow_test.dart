@@ -40,16 +40,22 @@ void main() {
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
-    expect(find.text('Match setup'), findsOneWidget);
-    final home = find.widgetWithText(TextFormField, 'Home team');
-    final away = find.widgetWithText(TextFormField, 'Away team');
+    expect(find.text('MATCH PREPARATION'), findsOneWidget);
     await tester.tap(find.text('Save match'));
     await tester.pumpAndSettle();
     expect(find.text('Enter a team name of up to 80 characters'), findsWidgets);
-    await tester.ensureVisible(home);
-    await tester.enterText(home, 'North');
-    await tester.ensureVisible(away);
-    await tester.enterText(away, 'South');
+    Future<void> team(String side, String name) async {
+      await tester.tap(find.text(side));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add team'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('team-name')), name);
+      await tester.tap(find.text('Add and select'));
+      await tester.pumpAndSettle();
+    }
+
+    await team('Home team', 'North');
+    await team('Away team', 'South');
     await tester.tap(find.text('Save match'));
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)));
@@ -59,12 +65,30 @@ void main() {
     final match = stored!.single;
     expect(match.events, isEmpty);
     expect(match.teams.home.name, 'North');
-    expect(find.text('Upcoming matches'), findsWidgets);
+    expect(find.text('Scheduled'), findsWidgets);
+    await tester.tap(find.text('Completed'));
+    await tester.pumpAndSettle();
+    expect(find.text('North'), findsNothing);
+    expect(find.text('No finished matches'), findsOneWidget);
+    expect(find.text('New Match'), findsNothing);
+    await tester.tap(find.text('Scheduled'));
+    await tester.pumpAndSettle();
+    expect(find.text('North'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('match-search')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Unknown team');
+    await tester.pumpAndSettle();
+    expect(find.text('North'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'south');
+    await tester.pumpAndSettle();
+    expect(find.text('North'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('North'));
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
-    expect(find.text('Match details'), findsOneWidget);
+    expect(find.text('MATCH DETAILS'), findsWidgets);
     expect(find.text('Kick-off'), findsNothing);
     expect(find.text('Start match'), findsNothing);
     final context = tester.element(find.byType(Scaffold));
@@ -77,14 +101,14 @@ void main() {
         (w) => w is Scrollable && w.axisDirection == AxisDirection.down);
     await tester.scrollUntilVisible(find.text('Edit match'), 250,
         scrollable: overview.first);
-    expect(find.text('Prepare for Watch'), findsOneWidget);
+    expect(find.text('Send to watch'), findsOneWidget);
 
     Navigator.of(context)
         .pushNamed(AppRouter.liveMatch, arguments: match.matchId);
     await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
-    expect(find.text('Match details'), findsOneWidget);
+    expect(find.text('MATCH DETAILS'), findsWidgets);
     expect(find.text('Kick-off'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
