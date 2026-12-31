@@ -56,6 +56,7 @@ async function load(path) {
 }
 const matches = await load("../page/gt/select/index.page.js");
 const train = await load("../page/gt/train/index.page.js");
+const entry = await load("../page/gt/match-entry/index.page.js");
 const match = await load("../page/gt/match-rehearsal/index.page.js");
 const warm = await load("../page/gt/train-warm/index.page.js");
 
@@ -113,8 +114,18 @@ function measure(spec, expected, fromList, label) {
       drain();
       assert.equal(routes.length, 1);
       source.onHide();
+      if (fromList === matches) {
+        source.onDestroy();
+        assert.equal(routes[0].url, "page/gt/match-entry/index.page");
+        const hop = Object.create(entry);
+        hop.onInit(routes[0].params);
+        hop.build();
+        drain();
+        hop.onDestroy();
+        assert.equal(routes.at(-1).url, "page/gt/match-rehearsal/index.page");
+      }
     }
-    instance.onInit?.(routes[0]?.params);
+    instance.onInit?.(routes.at(-1)?.params);
     instance.build();
     painted ??= performance.now();
     drain();
@@ -132,7 +143,7 @@ function measure(spec, expected, fromList, label) {
       scans.push(fs.directoryReadCount() - before);
     }
     instance.onDestroy?.();
-    source?.onDestroy();
+    if (fromList !== matches) source?.onDestroy();
   }
   return {
     firstPaintP50ms: percentile(firstPaint, 0.50), firstPaintP95ms: percentile(firstPaint, 0.95),

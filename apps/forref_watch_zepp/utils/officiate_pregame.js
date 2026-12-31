@@ -4,7 +4,7 @@ import { activityPulse } from "./activity_haptic.js";
 import { setWidgetText } from "./chrome.js";
 import { command, matchDots, matchMetrics, matchRows, matchTarget, mono, screen, sides } from "./master_watch.js";
 import { formatElapsed } from "./match_clock.js";
-import { t } from "./text.js";
+import { t } from "./match_text.js";
 import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING } from "./theme.js";
 import { emptyTrainingBody, observePosition } from "./training_metrics.js";
 import { createTrainingSensors } from "./training_sensors.js";

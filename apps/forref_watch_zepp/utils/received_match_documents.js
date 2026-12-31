@@ -93,12 +93,13 @@ export function createReceivedMatchDocuments(fs, { indexOnSync = false } = {}) {
       storeIndexRow(fs, row);
       return row;
     },
-    // Drop only memoized copies of other rosters before loading the match
-    // bundle. Originals stay on disk and are checked again on every read.
+    // Do not carry a full roster through module evaluation. Only a small
+    // verified envelope can take the pre-game shortcut. This is a cache
+    // budget, not an admission limit. All originals stay on disk.
     keepSelected(id) {
       const data = memory();
       if (data.receivedDocuments) {
-        data.receivedDocuments = Object.freeze(data.receivedDocuments.filter(row => row.matchId === id));
+        data.receivedDocuments = Object.freeze(data.receivedDocuments.filter(row => row.matchId === id && row.text.length <= 4096));
       }
     },
     hasRecent: (id) => memory().receivedDocuments?.some(row => row.matchId === id),

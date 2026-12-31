@@ -1,7 +1,7 @@
 import * as ui from "@zos/ui";
 import { drawScreenWidget, ownsScreenWidget, removeScreenWidget } from "./chrome.js";
 import { afterPaint } from "./screen_yield.js";
-import { t } from "./text.js";
+import { t } from "./entry_text.js";
 import { CANVAS, TEXT_PRIMARY } from "./theme.js";
 import { semibold } from "./watch_surface.js";
 

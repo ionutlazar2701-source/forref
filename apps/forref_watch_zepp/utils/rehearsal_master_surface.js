@@ -3,7 +3,7 @@ import { bindTrainingPress } from "./training_press.js";
 import { blue, bold, command, disabled, matchDots, matchRows, matchTarget, mono, muted, matchWarning, matchMetrics, result, ro, score,
   screen, sides, stripe, teamLabel, teamLine } from "./master_watch.js";
 import { teamParticipants, YELLOW } from "./rehearsal_discipline.js";
-import { t } from "./text.js";
+import { t } from "./match_text.js";
 import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING } from "./theme.js";
 import { medium, regular, semibold, textWidth } from "./watch_surface.js";
 

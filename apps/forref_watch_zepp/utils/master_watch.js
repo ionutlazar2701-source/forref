@@ -2,7 +2,7 @@ import * as ui from "@zos/ui";
 import { bindTrainingPress } from "./training_press.js";
 import { paintBase } from "./chrome.js";
 import { initials, interCodeWidth, marker } from "./match_list_surface.js";
-import { localeChoice, t } from "./text.js";
+import { localeChoice, t } from "./match_text.js";
 import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING } from "./theme.js";
 import { liveDistanceKm, medium, regular, semibold, textWidth, watchSurface } from "./watch_surface.js";
 

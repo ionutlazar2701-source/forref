@@ -29,7 +29,7 @@ import { cancelTrainingPress } from "../../../utils/training_press";
 import { matchDots, result, sides } from "../../../utils/master_watch";
 import { readMatchPresentation } from "../../../utils/match_presentation";
 import { REHEARSAL_LAW12_VERSION, YELLOW } from "../../../utils/rehearsal_discipline";
-import { localeChoice, t } from "../../../utils/text";
+import { localeChoice, t } from "../../../utils/match_text";
 import { TEXT_WARNING } from "../../../utils/theme";
 import { createVoiceSession, readTranscript } from "../../../utils/voice_capture";
 import { interpretVoiceEvent } from "../../../utils/voice_event";
@@ -122,6 +122,7 @@ function currentPeer() {
 
 Page({
   onInit(params) {
+    console.log("FORREF_OPEN detail-init");
     screenMark("match-rehearsal.init");
     try {
       const selection = typeof params === "string" ? JSON.parse(params) : params;
@@ -356,7 +357,7 @@ Page({
     this.release();
     // Other entry points (including Provision) still own a real back stack.
     if (this.fromList) {
-      try { return replace({ url: "page/gt/select/index.page" }); }
+      try { return replace({ url: "page/gt/match-entry/index.page", params: '{"list":true}' }); }
       catch { /* The parent is Home if Zepp cannot reopen the list. */ }
     }
     back();
@@ -404,6 +405,7 @@ Page({
       screenMark("match-rehearsal.presentation");
       if (view.ok) this.updatePeriodAlert(view.current, Date.now(), false);
       this.paint();
+      console.log(view.ok || archived?.ok ? "FORREF_OPEN detail-ready" : "FORREF_OPEN detail-blocked");
       screenMark(view.ok || archived?.ok ? "match-rehearsal.ready" : "match-rehearsal.blocked");
     };
     const failed = () => {

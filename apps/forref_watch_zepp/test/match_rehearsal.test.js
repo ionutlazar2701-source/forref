@@ -152,11 +152,27 @@ async function loadPages() {
     globalThis.Page = (spec) => pages.push(spec);
     await import("../page/gt/select/index.page.js");
     await import("../page/gt/match-rehearsal/index.page.js");
+    await import("../page/gt/match-entry/index.page.js");
   }
   resetWidgets();
   pushes.splice(0, pushes.length);
   replaces.length = 0;
   return pages;
+}
+
+function passEntry() {
+  const request = replaces.at(-1);
+  assert.equal(request.url, "page/gt/match-entry/index.page");
+  const entry = Object.create(pages[2]);
+  entry.onInit(request.params);
+  entry.build();
+  if (globalThis.forrefDeferTimers) {
+    const run = globalThis.forrefDeferredTimer;
+    globalThis.forrefDeferredTimer = null;
+    run();
+  }
+  entry.onDestroy();
+  return replaces.at(-1);
 }
 
 const app = { globalData: { matchWarmup } };
@@ -591,7 +607,7 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   assert.equal(labels().includes("NEXT"), false);
   assert.equal(labels().includes("PREVIOUS"), false);
   tap("Ș");
-  assert.deepEqual(replaces.at(-1), {
+  assert.deepEqual(passEntry(), {
     url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId: id, fromList: true }),
   });
   const open = () => {
@@ -1368,7 +1384,7 @@ test("the first verified rows open directly after navigation even after a long l
   assert.equal(docs.hasRecent(second), false);
   assert.equal(docs.readCached(watch, second).status, "miss");
   select.onHide();
-  match.onInit(replaces.at(-1).params);
+  match.onInit(passEntry().params);
   match.build();
   assert.equal(globalThis.forrefDeferredTimer, null);
   assert.equal(match.view.seq, 0);
@@ -1475,7 +1491,7 @@ test("a stale list row cannot enable controls and is repaired from the selected 
   list.onInit();
   list.build();
   list.openReceived(id);
-  page.onInit(replaces.at(-1).params);
+  page.onInit(passEntry().params);
   page.build();
   assert.equal(page.view.reason, "stale-index");
   assert.ok(!labels().includes("KICK-OFF"));
@@ -2440,7 +2456,7 @@ test("Match List recovers from native render failure and reopens the verified ma
   list.build();
   list.openReceived(matchId);
   list.onHide();
-  const route = replaces.at(-1);
+  const route = passEntry();
   assert.equal(route.url, "page/gt/match-rehearsal/index.page");
   page.onInit(route.params);
   globalThis.forrefRejectWidget = (_, props) => props.text === "KICK-OFF";
@@ -2476,7 +2492,7 @@ test("a running match opens from the list without a native loading container, wi
   list.openReceived(matchId);
   assert.deepEqual(labels().filter(Boolean), ["Loading match…"]);
   list.onHide();
-  page.onInit(JSON.parse(replaces.at(-1).params));
+  page.onInit(JSON.parse(passEntry().params));
   page.build();
   delete globalThis.forrefRejectWidget;
   assert.equal(page.view.key, live.key);
@@ -2543,12 +2559,12 @@ for (const finished of [false, true]) {
     assert.ok(labels().includes("Loading match…"), "keep the last outgoing frame until replacement");
     assert.equal(list._loadingPanel.timer, null);
     list.onDestroy();
-    page.onInit(replaces[0].params);
+    page.onInit(passEntry().params);
     page.build();
     assert.equal(page.view.key, original.key);
     assert.ok(labels().includes(finished ? "SYNC MATCH" : "KICK-OFF"));
     swipe(GESTURE_RIGHT);
-    assert.equal(replaces.at(-1).url, "page/gt/select/index.page");
+    assert.equal(passEntry().url, "page/gt/select/index.page");
     assert.equal(backs.length, 0);
     page.onDestroy();
     const fresh = Object.create(listSpec);
@@ -2604,4 +2620,70 @@ test("159 interrupted reader reports failure even after a yield", async t => {
   assert.equal(failures, 0);
   globalThis.forrefDeferredTimer();
   assert.equal(failures, 1);
+});
+
+test("match entry ignores stale timers, supports cancellation and rejects invalid selections", async t => {
+  const matchId = start();
+  const [, , spec] = await loadPages();
+  const params = JSON.stringify({ matchId, fromList: true });
+  const scans = fs.directoryReadCount();
+  const writes = fs.fileWriteCount();
+  globalThis.forrefDeferTimers = true;
+  t.after(() => {
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  const open = input => {
+    replaces.length = 0;
+    const entry = Object.create(spec);
+    entry.onInit(input);
+    entry.build();
+    assert.ok(labels().includes("Loading match…"));
+    return entry;
+  };
+  const entry = open(params);
+  const stale = globalThis.forrefDeferredTimer;
+  entry.onHide();
+  entry.onShow();
+  stale();
+  assert.equal(replaces.length, 0);
+  globalThis.forrefDeferredTimer();
+  assert.deepEqual(replaces, [{ url: "page/gt/match-rehearsal/index.page", params }]);
+  entry.onDestroy();
+  for (const action of ["cancel", "swipe", "invalid", "destroy"]) {
+    const hop = open(action === "invalid" ? "{" : params);
+    const late = globalThis.forrefDeferredTimer;
+    if (action === "swipe") swipe(GESTURE_RIGHT);
+    if (action === "cancel") assert.equal(emitKey(KEY_BACK, KEY_EVENT_CLICK), true);
+    if (action === "destroy") hop.onDestroy();
+    late();
+    assert.deepEqual(replaces, action === "destroy" ? [] : [{ url: "page/gt/select/index.page" }]);
+    if (action !== "destroy") hop.onDestroy();
+  }
+  assert.equal(fs.directoryReadCount(), scans);
+  assert.equal(fs.fileWriteCount(), writes);
+});
+
+test("large roster is evicted during route changes and reread intact on the detail page", async t => {
+  start();
+  const players = Array.from({ length: 22 }, (_, i) =>
+    player("p" + i, i < 11 ? homeTeamId : awayTeamId, "Participant Name " + i, i + 1));
+  const id = received("c", 45, "Brașov", "Sibiu", players);
+  const original = docs.read(watch, id);
+  assert.equal(docs.hasRecent(id), true);
+  const [listSpec, pageSpec] = await loadPages();
+  const list = Object.create(listSpec);
+  const page = Object.create(pageSpec);
+  t.after(() => page.onDestroy());
+  list.onInit();
+  list.build();
+  list.openReceived(id);
+  list.onDestroy();
+  assert.equal(docs.hasRecent(id), false);
+  page.onInit(passEntry().params);
+  page.build();
+  assert.equal(page.view.ok, true);
+  assert.ok(labels().includes("KICK-OFF"));
+  assert.deepEqual(page.view.header.participants, original.header.participants);
+  assert.deepEqual(docs.read(watch, id), original);
 });

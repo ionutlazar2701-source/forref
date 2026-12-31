@@ -2,7 +2,7 @@ import * as ui from "@zos/ui";
 import { blue, command, matchDots, matchRows, matchTarget, mono, muted, result, screen, sides, stripe, symbols, teamLabel, teamLine } from "./master_watch.js";
 import { minute, paintMatchSelector, paintReason } from "./rehearsal_master_surface.js";
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, teamParticipants, YELLOW } from "./rehearsal_discipline.js";
-import { t } from "./text.js";
+import { t } from "./match_text.js";
 import { TEXT_PRIMARY, TEXT_SECONDARY } from "./theme.js";
 import { medium, regular, semibold, textWidth } from "./watch_surface.js";
 

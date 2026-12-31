@@ -71,6 +71,20 @@ test("Watch boot stays ZML-free and only explicit transport pages import its plu
   assert.equal(side.includes("@zeppos/zml/base-side"), true);
 });
 
+test("the loading route and match pages stay within their Officiate dependencies", () => {
+  for (const route of ["select", "match-entry", "match-rehearsal"]) {
+    const files = [];
+    walkFile(join(root, "page/gt", route, "index.page.js"), new Set(), files);
+    const excluded = ["text.js"];
+    if (route !== "match-rehearsal") excluded.push("match_text.js");
+    if (route === "match-entry") {
+      excluded.push("device_messaging.js", "received_match_documents.js", "match_rehearsal.js",
+        "training_store.js", "match_list_surface.js", "rehearsal_master_surface.js", "assignment_store.js");
+    }
+    for (const name of excluded) assert.ok(!files.includes(join(root, "utils", name)), route + " imported " + name);
+  }
+});
+
 test("opening a match does not bundle the Train store or its synchronization stack", () => {
   const files = [];
   walkFile(join(root, "page/gt/match-rehearsal/index.page.js"), new Set(), files);

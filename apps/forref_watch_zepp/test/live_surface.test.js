@@ -5,7 +5,8 @@ import { layoutLive, controlsOk } from "../utils/geometry.js";
 
 const live = readFileSync(new URL("../page/gt/live/index.page.js", import.meta.url), "utf8");
 const controls = readFileSync(new URL("../page/gt/controls/index.page.js", import.meta.url), "utf8");
-const text = readFileSync(new URL("../utils/text.js", import.meta.url), "utf8");
+const text = ["entry_text", "match_text", "text"].map(name =>
+  readFileSync(new URL("../utils/" + name + ".js", import.meta.url), "utf8")).join("\n");
 const ready = readFileSync(new URL("../page/gt/ready/index.page.js", import.meta.url), "utf8");
 const stamp = readFileSync(new URL("../utils/build_stamp.js", import.meta.url), "utf8");
 const session = readFileSync(new URL("../utils/live_session.js", import.meta.url), "utf8");

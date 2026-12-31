@@ -23,6 +23,7 @@ const ROUTES = [
   "page/gt/ready/index.page",
   "page/gt/toss/index.page",
   "page/gt/match-live/index.page",
+  "page/gt/match-entry/index.page",
   "page/gt/match-rehearsal/index.page",
   "page/gt/goal/index.page",
   "page/gt/match-controls/index.page",
@@ -170,8 +171,8 @@ test("the launcher icon is the official mark for each screen shape", () => {
 test("the manifest still has the current routes and each one paints through the shared shell", () => {
   assert.deepEqual(appJson.targets.gt.module.page.pages, ROUTES);
   assert.equal(appJson.app.appId, 29566);
-  assert.equal(appJson.app.version.name, "1.0.159");
-  assert.equal(appJson.app.version.code, 159);
+  assert.equal(appJson.app.version.name, "1.0.160");
+  assert.equal(appJson.app.version.code, 160);
   for (const route of ROUTES) {
     const source = readFileSync(new URL("../" + route + ".js", import.meta.url), "utf8");
     assert.equal(["stack(", "scrollList(", "paintBase(", "trainingStatus("].some((helper) => source.includes(helper)), true, route);

@@ -17,6 +17,45 @@ Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and re
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
 
+### Received match loading on Bip 6 in 1.0.160
+
+A 1.0.159 device trace recorded an out-of-memory error during evaluation of
+the match page, before any detail-page initialization was logged. This can
+affect both new and completed matches. The trace also shows a toPrimitive
+error in app.js. Its cause is still unconfirmed.
+
+The direct replacement described below now uses two router replacements.
+The list hands a match ID to a small loading page. That page paints the same
+localized panel, waits one frame (32 ms requested), then opens the detail.
+This gives Zepp a chance to release the list before loading the larger page.
+Back at the match root takes the reverse path. Back during the handoff or
+invalid input returns to the list. Neither route adds a back-stack entry.
+
+The list drops its rows on replacement. Only the selected preview and at most
+one cached document envelope of up to 4,096 characters survive the handoff.
+Larger rosters remain on disk and are read again. This cache budget does not
+limit admissible document sizes. The usual installation, document, receipt
+and journal checks still precede any action. Train completion and transfer
+rules are unchanged.
+
+Each route now imports only the translation tables it needs. Zeus CLI 1.10.3
+produced these uncompressed Bip 6 page bytecode sizes in bytes. They measure
+packaged code, not device RAM.
+
+| Route | 1.0.159 | 1.0.160 |
+| --- | ---: | ---: |
+| Home | 78,849 | 34,932 |
+| Match List | 164,068 | 120,320 |
+| Loading handoff | — | 11,479 |
+| Match detail | 240,192 | 213,622 |
+
+On an actual Bip 6, open a received new fixture and a finished fixture
+awaiting transfer, return to the list and repeat without restarting.
+Check the teams and result against the original records. The expected
+FORREF_OPEN log sequence is `load-detail`, `detail-init`, `detail-ready`.
+An unverifiable selection must remain blocked (`detail-blocked`).
+These markers contain no match or player identifiers.
+
 ### Watch match entry and training completion in 1.0.159
 
 A received match tap retires the list reader immediately. The next UI turn

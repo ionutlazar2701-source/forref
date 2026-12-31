@@ -35,7 +35,11 @@ export function takeSelection(matchId) {
   return row && { homeName: row.homeName, awayName: row.awayName };
 }
 
+export function releaseListRows() {
+  view = null;
+}
+
 export function forgetMatchList() {
   previewSelection(null);
-  view = null;
+  releaseListRows();
 }

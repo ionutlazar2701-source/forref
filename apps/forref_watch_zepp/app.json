@@ -5,8 +5,8 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 159,
-      "name": "1.0.159"
+      "code": 160,
+      "name": "1.0.160"
     },
     "icon": "icon.png",
     "vender": "zepp",
@@ -43,6 +43,7 @@
             "page/gt/ready/index.page",
             "page/gt/toss/index.page",
             "page/gt/match-live/index.page",
+            "page/gt/match-entry/index.page",
             "page/gt/match-rehearsal/index.page",
             "page/gt/goal/index.page",
             "page/gt/match-controls/index.page",

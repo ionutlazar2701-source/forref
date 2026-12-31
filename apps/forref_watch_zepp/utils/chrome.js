@@ -3,7 +3,7 @@ import { getDeviceInfo, SCREEN_SHAPE_ROUND } from "@zos/device";
 import { onKey, KEY_BACK, KEY_EVENT_CLICK } from "@zos/interaction";
 import { back } from "@zos/router";
 import { SQUARE_STATUS_BAR, SAFE_MARGIN, inside, layoutStack, place } from "./geometry";
-import { localeChoice } from "./text";
+import { localeChoice } from "./entry_text";
 import { ACCENT, CANVAS, TEXT_PRIMARY, TEXT_WARNING, styleFor } from "./theme";
 import { installationLineSize } from "./installation_label";
 

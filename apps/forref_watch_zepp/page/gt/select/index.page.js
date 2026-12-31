@@ -11,7 +11,7 @@ import { probeHistoricalFile } from "../../../utils/historical_evidence";
 import { bindBack, clear, logDevice, ownsScreenWidget, paintBase, setWidgetText, stack } from "../../../utils/chrome";
 import { matchListSurface } from "../../../utils/match_list_surface";
 import { presentationName, readMatchPresentation } from "../../../utils/match_presentation";
-import { previewSelection, recallMatchList, rememberMatchList } from "../../../utils/match_list_view";
+import { releaseListRows, previewSelection, recallMatchList, rememberMatchList } from "../../../utils/match_list_view";
 import { afterPaint, readInSlices } from "../../../utils/screen_yield";
 import { attachDeviceMessaging } from "../../../utils/device_messaging";
 import { durablePath, readDurableInstallation, readDurableText } from "../../../utils/installation_continuity";
@@ -22,7 +22,7 @@ import { createReceivedMatchDocuments } from "../../../utils/received_match_docu
 import { readRehearsalReceipt, receiptName, rehearsalStepName } from "../../../utils/rehearsal_archive";
 import { CONTROLLED_ACTIVATION_FILE, readControlledActivation } from "../../../utils/selected_gate";
 import { startControlledActivation } from "../../../utils/selected_entry";
-import { t } from "../../../utils/text";
+import { t } from "../../../utils/entry_text";
 import { TEXT_WARNING } from "../../../utils/theme";
 
 const receivedFiles = { readFileSync, readdirSync, statSync, writeFileSync };
@@ -90,7 +90,11 @@ Page({
     else dismissLoading(this);
     this._loadQueued = null;
   },
-  onDestroy() { this.onHide(); this._closed = true; },
+  onDestroy() {
+    this.onHide();
+    this._closed = true;
+    if (this._replacing) releaseListRows();
+  },
   onShow() {
     if (!this._metrics || this._closed) return;
     if (this._matchId || this._busy) { this._hidden = false; return; }
@@ -250,10 +254,10 @@ Page({
             receivedDocuments.keepSelected(matchId);
             previewSelection(entry);
             screenMark("officiate.route");
-            // Do not leave the list bundle and native roster views stacked
-            // under the largest Zepp page. Return builds a fresh list.
+            // Zepp can evaluate the incoming module before disposing of this
+            // page. Replace through a small, independent loading route.
             this._replacing = true;
-            replace({ url: "page/gt/match-rehearsal/index.page",
+            replace({ url: "page/gt/match-entry/index.page",
               params: JSON.stringify({ matchId, fromList: true }) });
           } catch { failed(); }
         });

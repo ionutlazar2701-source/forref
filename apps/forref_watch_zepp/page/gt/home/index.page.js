@@ -8,7 +8,7 @@ import { push } from "@zos/router";
 import { logDevice, bindBack, clear, paintBase, drawScreenWidget, textAt } from "../../../utils/chrome";
 import { labelTarget } from "../../../utils/watch_surface";
 import { layoutSyncHome } from "../../../utils/geometry";
-import { t, language } from "../../../utils/text";
+import { t, language } from "../../../utils/entry_text";
 import { TEXT_PRIMARY, TEXT_SECONDARY } from "../../../utils/theme";
 
 const primaryFont = "fonts/home-inter-bold.ttf";

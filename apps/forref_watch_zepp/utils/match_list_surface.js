@@ -1,5 +1,5 @@
 import * as ui from "@zos/ui";
-import { t } from "./text.js";
+import { t } from "./entry_text.js";
 import { ACCENT, TEXT_PRIMARY, TEXT_SECONDARY, TEXT_WARNING } from "./theme.js";
 import { medium, textWidth, watchSurface } from "./watch_surface.js";
 
