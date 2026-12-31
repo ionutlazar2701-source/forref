@@ -1,7 +1,7 @@
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "@zos/fs";
-import { beginLoading, dismissLoading, paintLoading } from "../../../utils/navigation_loading";
-import { back, push } from "@zos/router";
+import { beginLoading, dismissLoading, freezeLoading, paintLoading } from "../../../utils/navigation_loading";
+import { back, push, replace } from "@zos/router";
 import { onGesture, GESTURE_RIGHT } from "@zos/interaction";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { readOperationalCatalogue } from "../../../utils/assignment_catalogue";
@@ -86,7 +86,8 @@ Page({
   },
   onHide() {
     this._hidden = true;
-    dismissLoading(this);
+    if (this._replacing) freezeLoading(this);
+    else dismissLoading(this);
     this._loadQueued = null;
   },
   onDestroy() { this.onHide(); this._closed = true; },
@@ -94,6 +95,7 @@ Page({
     if (!this._metrics || this._closed) return;
     if (this._matchId || this._busy) { this._hidden = false; return; }
     if (this._hidden) {
+      this._replacing = false;
       this._hidden = false;
       this._showReady = true;
       this.paint();
@@ -229,23 +231,35 @@ Page({
     screenMark("officiate.tap");
     const entry = recallMatchList()?.received.matches.find((item) => item.matchId === matchId);
     this._loadQueued = null;
-    // The list remains on the navigation stack. Retire its native viewport
-    // before allocating the match page. onShow rebuilds it from the index.
-    this._heading = this._listKey = null;
-    clear();
-    beginLoading(this, this._metrics, false, () => {
-      receivedDocuments.keepSelected(matchId);
-      previewSelection(entry);
-      screenMark("officiate.route");
+    // Native row buttons belong to the scroll container. Deleting their
+    // parent inside click_func can destroy the event target mid-dispatch.
+    const pending = this._opening = {};
+    const failed = () => {
+      this._replacing = false;
+      previewSelection(null);
+      dismissLoading(this);
+      if (!this._hidden && !this._closed) this.showList();
+    };
+    afterPaint(() => {
+      if (this._opening !== pending || this._hidden || this._closed) return;
+      this._opening = this._heading = this._listKey = null;
       try {
-        push({ url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId }) });
-      } catch {
-        previewSelection(null);
-        dismissLoading(this);
-        if (!this._hidden && !this._closed) this.showList();
-      }
+        clear();
+        beginLoading(this, this._metrics, false, () => {
+          try {
+            receivedDocuments.keepSelected(matchId);
+            previewSelection(entry);
+            screenMark("officiate.route");
+            // Do not leave the list bundle and native roster views stacked
+            // under the largest Zepp page. Return builds a fresh list.
+            this._replacing = true;
+            replace({ url: "page/gt/match-rehearsal/index.page",
+              params: JSON.stringify({ matchId, fromList: true }) });
+          } catch { failed(); }
+        });
+        screenMark("officiate.label");
+      } catch { failed(); }
     });
-    screenMark("officiate.label");
   },
   openMatch(matchId) {
     if (this._opening || this._hidden || this._closed) return;

@@ -94,6 +94,7 @@ export function clearDigits() {
 
 export function drawScreenWidget(kind, properties) {
   const node = hmUI.createWidget(kind, properties);
+  if (!node) throw new Error("Screen widget unavailable");
   shellOwned.push(node);
   return node;
 }

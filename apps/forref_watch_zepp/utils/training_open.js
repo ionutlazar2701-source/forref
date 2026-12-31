@@ -1,5 +1,5 @@
 import { push } from "@zos/router";
-import { beginLoading, dismissLoading } from "./navigation_loading.js";
+import { beginLoading, dismissLoading, freezeLoading } from "./navigation_loading.js";
 import { readInSlices } from "./screen_yield.js";
 import { appGlobalData } from "./state.js";
 import { readWarmup } from "./match_warmup.js";
@@ -56,12 +56,7 @@ export function hideTrainingOpen(page) {
   // A committed push can hide the source before the destination is built.
   // Leave the last painted frame intact rather than exposing the old list.
   if (!page._departing) return dismissLoading(page);
-  const panel = page._loadingPanel;
-  if (panel) panel.stopped = true;
-  if (panel?.timer != null && typeof clearTimeout === "function") {
-    clearTimeout(panel.timer);
-    panel.timer = null;
-  }
+  freezeLoading(page);
 }
 
 export function previewPlan(planId, warmup) {

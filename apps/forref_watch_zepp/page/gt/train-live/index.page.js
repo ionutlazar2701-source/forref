@@ -168,6 +168,9 @@ Page({
     clearGps(session.executionId);
     endTrainingTiming(session.executionId);
     this.release();
+    // The closed files are now authoritative. Drop the live copies before
+    // Zepp starts loading the result page and its transport bundle.
+    this._series = this._points = this._active = this._readLive = null;
     if (cue) trainingPulse(cue);
     if (session.warmup) return back();
     replace({ url: "page/gt/train-done/index.page", params: JSON.stringify({ executionId: session.executionId }) });
@@ -197,7 +200,7 @@ Page({
     if (observed.broke && this._points.length && this._points[this._points.length - 1] != null) this._points.push(null);
     if (observed.point) this._points.push(observed.point);
   },
-  persist(session) {
+  persist(session, finishing = false) {
     if (!session || session.end) return session;
     this._pendingMetrics = false;
     flushTrainingPulse(session, this._series);
@@ -208,7 +211,10 @@ Page({
       if (!saveTrainingTrack(session.executionId, this._points, this._savedPoints === this._points.length)) return session;
       this._savedPoints = this._points.length;
     }
-    const saved = saveTrainingExecution({ ...session, metrics: record });
+    // Auto-finish writes the terminal state and metrics together. A failed
+    // track/pulse write still defers that commit to the next tick.
+    const snapshot = { ...session, metrics: record };
+    const saved = finishing ? snapshot : saveTrainingExecution(snapshot);
     this._pendingMetrics = !saved;
     return saved || session;
   },
@@ -294,7 +300,7 @@ Page({
     if (view.finished) {
       this.cancelAlertTimer();
       if (this._display) this._display.stop();
-      const completed = endTraining(this.persist(session), now, "completed");
+      const completed = endTraining(this.persist(session, true), now, "completed");
       const saved = completed && !this._pendingMetrics && !this._series?.dirty && saveTrainingExecution(completed);
       if (saved) {
         deliverCue(session, cueAt(session, view, now), now, "page");

@@ -13,9 +13,34 @@ Both apps can open local activities while the peer is offline. The following opt
 | Live training and results | The initial validated execution feeds the first tick. Duplicate show callbacks reuse the active refresh. | Time is projected on each tick. A checkpoint skips a track write only if a fresh read matches every serialized byte, including breaks. Execution and timing evidence are still persisted. Submission and removal recheck the selected result. |
 | Sync | The page shows the current phase and checks for cancellation between groups. | A directory inventory skips replay for unstarted matches. Every journal candidate still passes full validation. Each message and acknowledgement keeps its normal identity and durability checks. |
 
-Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and results, and match entry. It renders localized Inter SemiBold 32 text and three exported 70 × 14 pulse phases at 480 ms intervals. The watch switches frames without interpolating opacity. The rectangular surface and the shared background start below the 64 px native status bar. W06 Settings uses 33/18 px menu copy and 29 px nested options, with measured wrapping. The source requests a 32 ms yield for a visible frame. Data readiness controls dismissal. Version 1.0.137 keeps the same Loading panel on Home until all Train summaries are ready. When a row is tapped, the list keeps its title and replaces only its body with Loading. The selected plan and execution inventory or the finished result are prepared before navigation. The destination consumes the data once for that visit and selection. Live timing and sensor reads remain on the live page. Returning to the list reads fresh summaries before showing any rows. It ignores repeated taps and cancels pending navigation on hide or destruction. The destination keeps its existing validation and can show controls immediately once ready. The timer is simulated in Node, so its delay is excluded from benchmark durations.
+Watch 1.0.136 uses Figma 118:155 on Home, both lists, the workout preview and results, and match entry. It renders localized Inter SemiBold 32 text and three exported 70 × 14 pulse phases at 480 ms intervals. The watch switches frames without interpolating opacity. The rectangular surface and the shared background start below the 64 px native status bar. W06 Settings uses 33/18 px menu copy and 29 px nested options, with measured wrapping. The source requests a 32 ms yield for a visible frame. Data readiness controls dismissal. Version 1.0.137 keeps the same Loading panel on Home until all Train summaries are ready. When a row is tapped, the list keeps its title and replaces only its body with Loading. The selected plan and execution inventory or a finished result summary are prepared before navigation. The destination consumes the data once for that visit and selection. Live timing and sensor reads remain on the live page. Returning to the list reads fresh summaries before showing any rows. It ignores repeated taps and cancels pending navigation on hide or destruction. The destination keeps its existing validation and can show controls immediately once ready. The timer is simulated in Node, so its delay is excluded from benchmark durations.
 
 The display reader yields after eight units or the first unit that takes the group over eight milliseconds. A single platform read or hash can exceed the budget. If the native timer is unavailable the page uses setTimeout. Only failure of both schedulers falls back to synchronous execution. Page tickets suppress late callbacks. The document memo compares exact stored envelopes and both IDs. It retains up to three entries with 24,000 total envelope characters and 20,000 per entry. These limits exclude parsed objects. The live training memo lasts one visit and requires an identical read of at most 16,000 characters.
+
+### Watch match entry and training completion in 1.0.159
+
+A received match tap retires the list reader immediately. The next UI turn
+releases the native viewport after the button callback has returned. The
+loading panel gets one frame before the match route replaces the list route.
+On a committed handoff, the list freezes its last loading frame on hide.
+Back from the root of that match reconstructs the list. Direct entries keep
+their original caller. Hiding the list cancels either pending timer. Reader
+and paint failures invalidate partial actions and allow a fresh verified read.
+
+On automatic completion the watch flushes the track and signal files before
+saving the terminal execution with its metrics. It releases the live buffers
+before opening the result screen. A pending result uses the recorded end reason
+and delivery state. If the first read fails, the page retries once after a
+frame and ignores callbacks from a hidden visit. Confirmed results also
+require exact on-disk digests.
+Neither the route nor its button callbacks retain a parsed trajectory.
+Transfer and deletion validate the full recording independently.
+
+**LOCAL GATE REQUIRED**. On a Bip 6 open a newly received match and a finished
+match awaiting sync while offline. Check KICK-OFF, SYNC MATCH, Back to the
+list, a second open and the unchanged score and events. Run a timed workout
+through its automatic end with pulse and GPS, then try the result screen
+and Home Sync with distinct sessions. Check the phone history after restart.
 
 ### Watch match entry and period confirmation in 1.0.153
 

@@ -9,6 +9,16 @@ import { semibold } from "./watch_surface.js";
 // The 320 ms hold and 160 ms transition determine cadence, never readiness.
 const PHASE_MS = 320 + 160;
 
+// Keep the last complete frame visible while Zepp switches pages. Stop
+// callbacks, but leave native widget disposal to the outgoing route.
+export function freezeLoading(page) {
+  const panel = page._loadingPanel;
+  if (!panel) return;
+  panel.stopped = true;
+  if (panel.timer != null && typeof clearTimeout === "function") clearTimeout(panel.timer);
+  panel.timer = null;
+}
+
 export function dismissLoading(page) {
   const panel = page._loadingPanel;
   page._opening = page._loadingPanel = null;

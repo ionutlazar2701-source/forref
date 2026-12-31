@@ -15,6 +15,23 @@ function rotr(x, n) {
   return ((x >>> n) | (x << (32 - n))) >>> 0;
 }
 
+// Count bytes without allocating a boxed number for every byte of a
+// persisted execution. Follow the same surrogate handling as utf8Bytes.
+export function utf8Length(text) {
+  let length = text.length;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) continue;
+    if (code < 0x800) { length++; continue; }
+    length += 2;
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) i++;
+    }
+  }
+  return length;
+}
+
 export function utf8Bytes(text) {
   const out = [];
   for (let i = 0; i < text.length; i += 1) {

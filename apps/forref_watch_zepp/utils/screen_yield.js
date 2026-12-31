@@ -30,14 +30,20 @@ export function afterPaint(work, delay = 1) {
 // Yield between bounded groups of independent reads. Cancellation invalidates
 // the whole view, never just the remaining steps. With no native timer, drain
 // iteratively so a long journal cannot overflow the call stack.
-export function readInSlices(iterator, current, publish) {
+export function readInSlices(iterator, current, publish, failed) {
   function run() {
     let resumed = true;
     while (current()) {
       const start = Date.now();
       let count = 0;
       do {
-        const part = iterator.next(resumed);
+        let part;
+        try { part = iterator.next(resumed); }
+        catch (error) {
+          if (!failed) throw error;
+          if (current()) failed(error);
+          return;
+        }
         resumed = false;
         if (part.done) {
           if (current()) publish(part.value);

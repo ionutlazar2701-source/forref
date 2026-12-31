@@ -1,3 +1,4 @@
+import { trainingTransferTimeout } from "./training_wire.js";
 import { messagingAlive, messagingReady } from "./provision_identity.js";
 
 // Publishes one ZML messaging object onto the running app. The plugin is
@@ -169,7 +170,7 @@ export async function requestWithLinkRecovery({
     const messaging = attachDeviceMessaging(app, plugin, visit);
     if (messaging) {
       try {
-        const reply = await messaging.request(message, { timeout });
+        const reply = await messaging.request(message, { timeout: trainingTransferTimeout(message, timeout) });
         if (!owned()) return { ok: false, disposition: "refused", reason: "stale" };
         // A refusal from the phone is final. A Side Service transport error
         // can mean the phone listener is starting, so keep a healthy BLE link.

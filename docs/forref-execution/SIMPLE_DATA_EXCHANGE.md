@@ -13,6 +13,18 @@ Use paired debug builds. Keep FMobile and Zepp open on the Android phone and run
 - **Match returns.** Only finished rehearsals return over this connection. The phone keeps these separate from official Match Memory. Neither a configuration receipt nor a rehearsal grants permission to record an official match.
 - **Training.** Plans travel in batches. The phone keeps each offered revision pending until the watch confirms it. Results can include up to 1,200 GPS fixes. The phone refuses receipt if advertised fixes are missing. To keep the result on the watch, sync from the training result screen. Home Sync removes results it sends after the phone confirms receipt.
 
+In watch 1.0.159 the execution file can use the existing 64,000-byte
+receiver allowance for runtime pauses, measurements and the end timestamp.
+The 16,000-character plan admission limit and sensor file limits are unchanged.
+The watch allows extra BLE time for large training results, up to 60 seconds
+per attempt. The phone bridge deadline and one-retry policy are unchanged.
+
+Sync looks up the current Zepp link visit in either supported app data location.
+An unavailable attachment blocks submission. A missing or mismatched reply
+keeps the result retryable. Only a matching received or duplicate receipt
+enables local deletion from the result screen. Check status can reread a
+temporarily unavailable result without discarding the local files.
+
 **LOCAL GATE REQUIRED.** On paired Android and Bip 6 hardware, interrupt Bluetooth during transfer and again during confirmation. Reconnect and retry. Check for one configuration per match, one execution with the full track in Training History and no loss of unconfirmed results. Verify that pending plans resume and a configuration opens offline. The original build report follows.
 
 ## What this build does

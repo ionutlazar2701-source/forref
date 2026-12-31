@@ -1,4 +1,4 @@
-import { utf8Bytes } from "./sha256_hex.js";
+import { utf8Length } from "./sha256_hex.js";
 
 // Strict read-back for bounded exchange files. No descriptor or append API.
 // Only absence reported by both observations is eligible for a first write.
@@ -22,7 +22,7 @@ export function readExchangeFile(fs, path, limit, utf8 = false) {
     try { text = fs.readFileSync({ path, options: encoding }); }
     catch (error) { if (!missing(error)) throw error; }
     if (stat === undefined && text === undefined) return { status: "absent" };
-    const size = typeof text === "string" && (utf8 ? utf8Bytes(text).length :
+    const size = typeof text === "string" && (utf8 ? utf8Length(text) :
       !/[^\x00-\x7f]/.test(text) && text.length);
     if (stat && size === stat.size) {
       return { status: "read", text };

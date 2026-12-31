@@ -6,7 +6,7 @@ import { bindBack, clear, logDevice, removeScreenWidget, stack } from "../../../
 import { afterPaint, readInSlices } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
 import { paintPreparedPlans, trainingPlanDuration } from "../../../utils/training_list";
-import { prepareTrainingResult, trainingExecution, trainingListRows } from "../../../utils/training_store";
+import { trainingResultSummary, trainingListRows } from "../../../utils/training_store";
 import { TEXT_WARNING } from "../../../utils/theme";
 import { trainingStatus } from "../../../utils/training_surface";
 
@@ -77,9 +77,7 @@ Page({
       openTraining(this, this._metrics, page, params, function* () {
         if (page === "train-warm") return yield* trainingPreview(params.planId);
         if (page === "train-done") {
-          const item = trainingExecution(params.executionId);
-          yield;
-          return { result: item?.end ? prepareTrainingResult(item) : null };
+          return { summary: trainingResultSummary(params.executionId) };
         }
         // Live owns its fresh timing, execution and sensor reads.
         return null;

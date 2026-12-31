@@ -3,7 +3,7 @@ import { readExchangeFile, writeExchangeFile } from "./exchange_file.js";
 import { parseTrainingExecution, parseTrainingPlan, trainingHash } from "./training_session.js";
 
 import { decodePulse, PULSE_FILE_LIMIT } from "./training_pulse.js";
-import { sha256Hex } from "./sha256_hex.js";
+import { sha256Hex, utf8Length } from "./sha256_hex.js";
 
 const fs = { readFileSync: readFileSync, statSync: statSync, writeFileSync: writeFileSync };
 const PLAN_PREFIX = "forref_training_plan.";
@@ -11,6 +11,9 @@ const EXEC_PREFIX = "forref_training_exec.";
 const TRACK_PREFIX = "forref_training_track.";
 const TRACK_SCHEMA = "forref.training.track.v1";
 const TRACK_LIMIT = 48000;
+// The admitted plan can already occupy 16k before pauses, a terminal
+// timestamp and live metrics are added. Use the existing result read limit.
+const EXEC_LIMIT = 64000;
 const INSTALLATION = "data://forref_watch_installation_v1.txt";
 const ASSOCIATION = "data://forref_device_association_v2.json";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -139,7 +142,8 @@ export function saveTrainingExecution(execution) {
   const parsed = parseTrainingExecution(execution);
   if (!parsed) return null;
   const path = "data://" + EXEC_PREFIX + parsed.executionId + ".json";
-  return writeText(path, JSON.stringify(parsed)) ? parsed : null;
+  const data = JSON.stringify(parsed);
+  return utf8Length(data) <= EXEC_LIMIT && writeText(path, data, EXEC_LIMIT) ? parsed : null;
 }
 
 function parseTrack(executionId, value) {
@@ -160,7 +164,7 @@ function parseTrack(executionId, value) {
     if (!Number.isInteger(t) || t < 0 || t > 24 * 60 * 60 * 1000) return null;
     if (typeof lat !== "number" || typeof lon !== "number" || !isFinite(lat) || !isFinite(lon)) return null;
     if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
-    points.push([t, lat, lon]);
+    points.push(point);
     real += 1;
     if (real > 1200) return null;
   }
@@ -294,29 +298,59 @@ export function flushTrainingPulse(execution, series) {
 
 function resultFiles(id) {
   return [
-    { path: resultPath(EXEC_PREFIX, id), limit: 64000, utf8: true },
+    { path: resultPath(EXEC_PREFIX, id), limit: EXEC_LIMIT, utf8: true },
     { path: resultPath(TRACK_PREFIX, id), limit: TRACK_LIMIT },
     { path: pulsePath(id), limit: PULSE_FILE_LIMIT },
   ];
 }
 
+// Compare the parsed records without reserializing and hashing a second
+// full JSON tree (including the route and both high-volume sensor series).
+// The persisted byte digests remain the authoritative receipt binding.
+function sameRecord(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameRecord(a[i], b[i])) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key =>
+    Object.prototype.hasOwnProperty.call(b, key) && sameRecord(a[key], b[key]));
+}
+
+function readPart({ path, limit, utf8 }) {
+  return readExchangeFile(fs, path, limit, utf8);
+}
+
 export function prepareTrainingResult(execution) {
   const id = execution.executionId;
   if (!execution.end || !UUID.test(id)) return null;
-  const [base, track, pulse] = resultFiles(id).map(({ path, limit, utf8 }) => readExchangeFile(fs, path, limit, utf8));
-  if (base.status !== "read" || (track.status !== "read" && track.status !== "absent")) return null;
   try {
-    if (trainingHash(JSON.parse(base.text)) !== trainingHash(execution)) return null;
-    const parsedTrack = track.status === "read" ? parseTrack(id, JSON.parse(track.text)) : null;
-    if (track.status === "read" && !parsedTrack) return null;
-    const recordedPoints = parsedTrack?.points.filter((point) => point !== null).length ?? 0;
-    if (recordedPoints < (execution.metrics?.trackPoints || 0)) return null;
-    const payload = parsedTrack?.points.length ? { ...execution, track: parsedTrack.points } : execution;
-    const hashes = [digest(base), digest(track)];
-    if (pulse.status === "absent") return { payload, hashes };
-    const series = decodePulse(pulse, execution);
+    const files = resultFiles(id);
+    // Drop each raw file before loading the next one.
+    let raw = readPart(files[0]);
+    if (raw.status !== "read" || !sameRecord(JSON.parse(raw.text), execution)) return null;
+    const hashes = [digest(raw)];
+    raw = readPart(files[1]);
+    let points;
+    let count = 0;
+    if (raw.status === "read") {
+      const track = parseTrack(id, JSON.parse(raw.text));
+      if (!track) return null;
+      points = track.points;
+      for (let i = 0; i < points.length; i++) if (points[i] !== null) count++;
+    } else if (raw.status !== "absent") return null;
+    if (count < (execution.metrics?.trackPoints || 0)) return null;
+    hashes.push(digest(raw));
+    const payload = points?.length ? { ...execution, track: points } : execution;
+    raw = readPart(files[2]);
+    if (raw.status === "absent") return { payload, hashes };
+    const series = decodePulse(raw, execution);
     if (!series) return null;
-    hashes.push(digest(pulse));
+    hashes.push(digest(raw));
     const detail = series.motion || series.device || series.motionPartial ?
       { motionV1: series.motion, motionPartial: series.motionPartial, deviceV1: series.device || "" } : {};
     return { payload: { ...payload, pulseV1: series.data, pulsePartial: series.partial, ...detail }, hashes };
@@ -338,6 +372,25 @@ function readTrainingReceipt(id, prefix = SYNC_RECEIPT_PREFIX) {
         receiptText(body) === raw.text) return { status: "verified", hashes };
   } catch { /* Preserve uncertain evidence. */ }
   return { status: "uncertain" };
+}
+
+// Never transfer a parsed route through globalData or keep sensor arrays in
+// button closures. A pending result needs only the validated end record.
+// "Saved on phone" additionally requires the exact acknowledged bytes.
+export function trainingResultSummary(id) {
+  const item = trainingExecution(id);
+  if (!item?.end || item.warmup) return null;
+  const receipt = readTrainingReceipt(id, RETAINED_RECEIPT_PREFIX);
+  let delivered = receipt.status;
+  if (delivered === "verified") {
+    const matches = resultFiles(id).every((file, index) => {
+      const raw = readPart(file);
+      const expected = receipt.hashes[index];
+      return expected == null ? raw.status === "absent" : digest(raw) === expected;
+    });
+    if (!matches) delivered = "uncertain";
+  }
+  return { reason: item.end.reason, delivered };
 }
 
 function removeChecked(path, limit, utf8 = false) {
@@ -394,7 +447,7 @@ export function confirmTrainingCleanup(result) {
   const executionId = result.payload.executionId;
   const execution = trainingExecution(executionId);
   const stillHere = execution && prepareTrainingResult(execution);
-  if (!stillHere || trainingHash(stillHere.payload) !== trainingHash(result.payload) ||
+  if (!stillHere || !sameRecord(stillHere.payload, result.payload) ||
       JSON.stringify(stillHere.hashes) !== JSON.stringify(result.hashes)) return false;
   const prior = readTrainingReceipt(executionId);
   if (prior.status === "verified") {
@@ -418,7 +471,7 @@ export function retainTrainingDelivery(result) {
   const executionId = result.payload.executionId;
   const session = trainingExecution(executionId);
   const current = session && prepareTrainingResult(session);
-  if (!current || trainingHash(current.payload) !== trainingHash(result.payload) ||
+  if (!current || !sameRecord(current.payload, result.payload) ||
       JSON.stringify(current.hashes) !== JSON.stringify(result.hashes)) return false;
   const status = retainedTrainingDelivery(result);
   return status === "verified" || (status === "absent" &&

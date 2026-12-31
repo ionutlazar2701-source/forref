@@ -6,6 +6,7 @@ import { bindBack, clear, logDevice, paintBase } from "../../../utils/chrome";
 import { isTemporaryLinkFailure, nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { forgetMatchList } from "../../../utils/match_list_view";
 import { newProvisionRequestId, PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
+import { appGlobalData } from "../../../utils/state";
 import { afterPaint } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
 import { SYNC_SEPARATOR, medium, semibold, watchSurface } from "../../../utils/watch_surface";
@@ -95,7 +96,7 @@ Page({
   async execute(job) {
     const { app, visit } = job;
     const { peer } = sync.association();
-    const isCurrent = () => this.job === job && app.globalData?.linkVisit === visit;
+    const isCurrent = () => this.job === job && appGlobalData(app)?.linkVisit === visit;
     let result = null;
     try {
       if (peer && isCurrent()) {

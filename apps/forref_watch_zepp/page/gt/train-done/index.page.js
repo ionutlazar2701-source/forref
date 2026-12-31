@@ -8,11 +8,12 @@ import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { clear, logDevice } from "../../../utils/chrome";
 import { nextLinkVisit, requestWithLinkRecovery, retireLinkVisit } from "../../../utils/device_messaging";
 import { PROVISION_PAGE_TIMEOUT_MS } from "../../../utils/provision_request";
+import { appGlobalData } from "../../../utils/state";
 import { afterPaint } from "../../../utils/screen_yield";
 import { t } from "../../../utils/text";
 import { trainingPulse } from "../../../utils/training_haptic";
 import {
-  deleteDeliveredTraining, prepareTrainingResult, retainedTrainingDelivery, retainedTrainingDeletion, retryDeliveredTrainingDeletion,
+  deleteDeliveredTraining, prepareTrainingResult, trainingResultSummary, retainedTrainingDeletion, retryDeliveredTrainingDeletion,
   trainingExecution, trainingLink,
 } from "../../../utils/training_store";
 import { syncTrainingResult } from "../../../utils/training_sync";
@@ -41,10 +42,10 @@ Page({
     this._metrics = logDevice("train-done");
     onKey({ callback: (key, event) => key === KEY_BACK && event === KEY_EVENT_CLICK && this.leave() });
     onGesture({ callback: (gesture) => gesture === GESTURE_LEFT && this.leave() });
-    if (this._initial) {
-      const initial = this._initial;
-      this._initial = null;
-      this.paint(initial.result);
+    const initial = this._initial?.summary;
+    this._initial = null;
+    if (initial && initial.delivered !== "uncertain") {
+      this.paint(initial);
       screenMark("train-done.result");
       return;
     }
@@ -52,15 +53,24 @@ Page({
   },
   scheduleResult() {
     this._hidden = false;
+    this._ticket = null;
     const visit = this._loading = {};
     clear();
     paintLoading(this, this._metrics, true);
-    afterPaint(() => {
+    const load = retry => {
       if (this._loading !== visit) return;
+      const summary = trainingResultSummary(this._executionId);
+      // The first read can race the native hand-off after completion. Allow
+      // one more frame, never infer an end or receipt from a failed read.
+      if (retry && (!summary || summary.delivered === "uncertain")) {
+        afterPaint(() => load(false), 32);
+        return;
+      }
       this._loading = null;
-      this.paint();
+      this.paint(summary);
       screenMark("train-done.result");
-    });
+    };
+    afterPaint(() => load(true));
   },
   leave() {
     if (this._job) return true;
@@ -86,13 +96,13 @@ Page({
     retireLinkVisit(this._job.app, this._job.visit);
     this._job = null;
   },
-  paint(prepared) {
+  paint(summary) {
     dismissLoading(this);
     clear();
     const m = this._metrics;
     const title = t("trainSyncTitle");
-    const result = prepared === undefined ? readResult(this._executionId) : prepared;
-    const delivered = result && retainedTrainingDelivery(result);
+    const result = summary === undefined ? trainingResultSummary(this._executionId) : summary;
+    const delivered = result?.delivered;
     const ticket = this._ticket = {};
     const guard = (act) => () => { if (this._ticket === ticket && !this._job) act(); };
     if (this._deleted) {
@@ -112,10 +122,12 @@ Page({
         { label: t("trainCancel"), action: guard(() => { this._review = false; this.paint(); }) },
       ]);
     } else if (!result || delivered === "uncertain") {
-      trainingStatus(m, title, t(this._notice || "trainUncertain"), t("trainRecoveryRequired"));
+      trainingStatus(m, title, t("trainUncertain"), t("trainRecoveryRequired"), [
+        { label: t("trainCheckStatus"), action: guard(() => this.scheduleResult()) },
+      ]);
     } else {
       const confirmed = delivered === "verified";
-      const outcome = result.payload.end.reason === "completed" ? "trainTrainingEnded" : "trainTrainingStopped";
+      const outcome = result.reason === "completed" ? "trainTrainingEnded" : "trainTrainingStopped";
       const status = this._job ? "trainSyncing" : this._notice || (confirmed ? "trainSyncDone" : outcome);
       const syncAction = confirmed ? "trainSyncedAction" : this._notice === "trainConfirmationPending" ?
         "trainCheckStatus" : this._notice ? "trainRetrySync" : "trainSyncAction";
@@ -134,12 +146,12 @@ Page({
     this._notice = this._deleted ? null : "trainDeleteFailed";
     this.paint();
   },
-  start(prepared) {
+  start(summary) {
     const item = trainingExecution(this._executionId);
-    if (!item?.end) return;
+    if (!item?.end || item.warmup) { this.paint(null); return; }
     const peer = trainingLink();
     const app = typeof getApp === "function" ? getApp() : null;
-    if (!peer || !app) {
+    if (!peer || !appGlobalData(app)) {
       this._notice = "trainPhoneDisconnected";
       trainingPulse("syncFailed");
       this.paint();
@@ -147,22 +159,33 @@ Page({
     }
     const job = this._job = { app, visit: nextLinkVisit(app) };
     this._notice = null;
-    this.paint(prepared);
+    this.paint(summary);
     afterPaint(async () => {
-      const current = () => this._job === job && app.globalData?.linkVisit === job.visit;
-      if (!current()) return;
+      const current = () => this._job === job && appGlobalData(app)?.linkVisit === job.visit;
+      const interrupted = () => {
+        if (this._job !== job) return;
+        this.stop();
+        this._notice = "trainTransferInterrupted";
+        this.paint();
+      };
+      if (!current()) return interrupted();
+      let sent = false;
       let outcome = "uncertain";
       try {
-        outcome = await syncTrainingResult(item, (method, params) => requestWithLinkRecovery({
-          app, plugin: appPlugin, visit: job.visit, message: { method, params },
-          timeout: PROVISION_PAGE_TIMEOUT_MS, isCurrent: current,
-        }), peer, current);
+        outcome = await syncTrainingResult(item, (method, params) => {
+          sent = true;
+          return requestWithLinkRecovery({
+            app, plugin: appPlugin, visit: job.visit, message: { method, params },
+            timeout: PROVISION_PAGE_TIMEOUT_MS, isCurrent: current,
+          });
+        }, peer, current);
       } catch {
         // The local result and its exact retry identity remain available.
       }
-      if (!current()) return;
+      if (!current()) return interrupted();
       this.stop();
-      this._notice = outcome === "confirmed" ? null : outcome === "refused" ? "trainTransferInterrupted" : "trainConfirmationPending";
+      this._notice = outcome === "confirmed" ? null : !sent ? "trainStorageUnavailable" :
+        outcome === "refused" ? "trainTransferInterrupted" : "trainConfirmationPending";
       trainingPulse(outcome === "confirmed" ? "syncSucceeded" : "syncFailed");
       this.paint();
     });

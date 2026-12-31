@@ -9,6 +9,7 @@ let fileWrites = 0;
 export function fileWriteCount() { return fileWrites; }
 let removeFailure = null;
 let writeFailure = null;
+let nextReadFailure = null;
 
 export function resetPlatformFiles() {
   files.clear();
@@ -21,6 +22,7 @@ export function resetPlatformFiles() {
   fileWrites = 0;
   removeFailure = null;
   writeFailure = null;
+  nextReadFailure = null;
 }
 
 export function directoryReadCount() {
@@ -60,8 +62,16 @@ export function readdirSync(request) {
   return names;
 }
 
+export function failNextRead(path) {
+  nextReadFailure = path;
+}
+
 export function readFileSync(request) {
   const path = request && request.path;
+  if (nextReadFailure && nextReadFailure === path) {
+    nextReadFailure = null;
+    throw new Error("EIO");
+  }
   if (!files.has(path)) {
     throw new Error("ENOENT: " + path);
   }

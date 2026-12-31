@@ -8,7 +8,7 @@ import { createReceivedMatchDocuments } from "../utils/received_match_documents.
 import { createMatchRehearsal } from "../utils/match_rehearsal.js";
 import { forgetMatchList } from "../utils/match_list_view.js";
 import * as fs from "./platform/fs_backend.js";
-import { liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { liveWidgets, pushes, replaces, resetWidgets } from "./platform/zos_bundle.js";
 
 register("./platform/zos_hooks.js", import.meta.url);
 
@@ -84,7 +84,8 @@ function measure(spec, expected, fromList, label) {
     const instance = Object.create(spec);
     const source = fromList && Object.create(fromList);
     let select;
-    pushes.length = 0;
+    const routes = fromList === matches ? replaces : pushes;
+    routes.length = 0;
     if (source) {
       source.onInit();
       source.build();
@@ -104,15 +105,16 @@ function measure(spec, expected, fromList, label) {
     let painted;
     if (select) {
       select();
+      if (fromList === matches) globalThis.forrefDeferredTimer();
       painted = performance.now();
-      assert.equal(pushes.length, 0);
+      assert.equal(routes.length, 0);
       assert.ok(liveWidgets().some(node => node.props.text === (fromList === matches ? "Loading match…" : "Loading workout…")));
       assert.equal(fs.directoryReadCount(), before);
       drain();
-      assert.equal(pushes.length, 1);
+      assert.equal(routes.length, 1);
       source.onHide();
     }
-    instance.onInit?.(pushes[0]?.params);
+    instance.onInit?.(routes[0]?.params);
     instance.build();
     painted ??= performance.now();
     drain();

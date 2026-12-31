@@ -3,7 +3,7 @@ import { paintLoading, dismissLoading } from "../../../utils/navigation_loading"
 import { screenMark } from "../../../utils/screen_trace";
 import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "@zos/fs";
 import { onKey, onGesture, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, GESTURE_LEFT, GESTURE_RIGHT } from "@zos/interaction";
-import { back, push } from "@zos/router";
+import { back, push, replace } from "@zos/router";
 import { appPlugin } from "@zeppos/zml/3.0/module/messaging/plugin/app";
 import { notifyPeriod, periodDeadline, schedulePeriod } from "../../../utils/match_alerts";
 import { activityPulse } from "../../../utils/activity_haptic";
@@ -123,7 +123,11 @@ function currentPeer() {
 Page({
   onInit(params) {
     screenMark("match-rehearsal.init");
-    try { this.matchId = (typeof params === "string" ? JSON.parse(params) : params)?.matchId; } catch { this.matchId = null; }
+    try {
+      const selection = typeof params === "string" ? JSON.parse(params) : params;
+      this.matchId = selection?.matchId;
+      this.fromList = selection?.fromList === true;
+    } catch { this.matchId = null; }
     this.conditionBooted = false;
     this.timeAlerts = new Set();
     this.sheet = 1;
@@ -348,13 +352,21 @@ Page({
     this.sheet = index;
     this.paint();
   },
+  leaveMatch() {
+    this.release();
+    // Other entry points (including Provision) still own a real back stack.
+    if (this.fromList) {
+      try { return replace({ url: "page/gt/select/index.page" }); }
+      catch { /* The parent is Home if Zepp cannot reopen the list. */ }
+    }
+    back();
+  },
   open(selection) {
     this.choice = null;
     this.review = null;
     this.event = null;
     const opening = this.opening = {};
-    clear();
-    const preview = selection || takeSelection(this.matchId);
+    let preview = selection;
     const current = () => this.opening === opening;
     const present = (view, archived) => {
       const loaded = view.ok ? view : archived;
@@ -371,7 +383,6 @@ Page({
         archived = null;
       }
       dismissLoading(this);
-      this.opening = null;
       this.archived = archived;
       this.view = view;
       if (this.hiddenWarm && view.ok && view.current.clock.phase === "READY") {
@@ -395,46 +406,51 @@ Page({
       this.paint();
       screenMark(view.ok || archived?.ok ? "match-rehearsal.ready" : "match-rehearsal.blocked");
     };
+    const failed = () => {
+      if (!current()) return;
+      // Invalidate every partial action. Retry re-verifies the same match.
+      this.release();
+      clear();
+      screenMark("match-rehearsal.open-error");
+      const leave = this.exit = () => {
+        if (this.exit === leave) this.leaveMatch();
+      };
+      stack(this.metrics, t("rehearsalTitle"), [
+        { label: t("rehearsalUnavailable"), fitText: true, color: TEXT_WARNING },
+        { label: t("matchRetry"), action: () => { if (this.exit === leave) this.open(preview); } },
+        { label: t("back"), action: leave },
+      ]);
+    };
     const ready = (view, archived) => {
       if (!current()) return;
       try {
         present(view, archived);
-      } catch {
-        // A failed native widget must not leave the page blank or a partially
-        // painted action live. Retry goes through the verified reader again.
-        this.release();
-        clear();
-        screenMark("match-rehearsal.open-error");
-        const leave = this.exit = () => {
-          if (this.exit !== leave) return;
-          this.release();
-          back();
-        };
-        stack(this.metrics, t("rehearsalTitle"), [
-          { label: t("rehearsalUnavailable"), fitText: true, color: TEXT_WARNING },
-          { label: t("matchRetry"), action: () => { if (this.exit === leave) this.open(preview); } },
-          { label: t("back"), action: leave },
-        ]);
-      }
+        this.opening = null;
+      } catch { failed(); }
     };
-    if (preview?.unstarted && documents.hasRecent(this.matchId)) {
-      const view = rehearsal.preGame(this.matchId);
-      if (view.reason !== "defer" && view.reason !== "archived") {
-        if (view.ok) screenMark("match-rehearsal.pregame");
-        return ready(view, null);
-      }
-    }
-    paintLoading(this, this.metrics, false);
-    this.exit = () => { this.release(); back(); };
-    screenMark("match-rehearsal.preview");
-    afterPaint(() => {
+    const read = (archived, publish) => {
       if (!current()) return;
-      readInSlices(rehearsal.display(this.matchId), current, (view) => {
-        if (view.reason === "archived") {
-          readInSlices(rehearsal.display(this.matchId, true), current, (archived) => ready(view, archived));
-        } else ready(view, null);
-      });
-    });
+      try { readInSlices(rehearsal.display(this.matchId, archived), current, publish, failed); }
+      catch { failed(); }
+    };
+    try {
+      clear();
+      if (!preview) preview = takeSelection(this.matchId);
+      if (preview?.unstarted && documents.hasRecent(this.matchId)) {
+        const view = rehearsal.preGame(this.matchId);
+        if (view.reason !== "defer" && view.reason !== "archived") {
+          if (view.ok) screenMark("match-rehearsal.pregame");
+          return ready(view, null);
+        }
+      }
+      paintLoading(this, this.metrics, false);
+      this.exit = () => { if (current()) this.leaveMatch(); };
+      screenMark("match-rehearsal.preview");
+      afterPaint(() => read(false, view => {
+        if (view.reason === "archived") read(true, archived => ready(view, archived));
+        else ready(view, null);
+      }));
+    } catch { failed(); }
   },
   commit(expected, action, team, discipline, details) {
     if (expected !== this.view) return;
@@ -509,11 +525,11 @@ Page({
   },
   async syncFinished(remove) {
     if (this.returnJob) return;
-    const app = typeof globalThis.getApp === "function" ? globalThis.getApp() : null;
+    const app = typeof getApp === "function" ? getApp() : null;
     if (!app) return this.paint(remove ? "rehearsalRemovalUnconfirmed" : "matchDisconnected");
     const visit = nextLinkVisit(app);
     const job = this.returnJob = { app, visit };
-    const isCurrent = () => this.returnJob === job && app.globalData?.linkVisit === visit;
+    const isCurrent = () => this.returnJob === job && appGlobalData(app)?.linkVisit === visit;
     let issue = "matchDisconnected";
     const options = {
       fs, documents, association: currentPeer, allocate: newProvisionRequestId, isCurrent,
@@ -672,7 +688,7 @@ Page({
         return this.paint();
       }
       if (choice === "TOSS") { this.choice = "PRE"; return this.paint(); }
-      if (choice === "PRE") { this.release(); return back(); }
+      if (choice === "PRE") { return this.leaveMatch(); }
       if (!choice && shown?.ok && shown.current.clock.phase === "READY" && shown.current.kickoffTeamId) {
         this.choice = "TOSS";
         return this.paint();
@@ -693,7 +709,7 @@ Page({
         this.voiceDraft = null;
         this.paint();
       }
-      else { this.release(); back(); }
+      else { this.leaveMatch(); }
     };
     if (choice === "MATCH_EVENTS") {
       const match = this.review.match;

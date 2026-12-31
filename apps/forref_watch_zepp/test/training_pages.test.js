@@ -2,7 +2,7 @@ import test from "node:test";
 import { writeFileSync as writeSnapshot } from "node:fs";
 import assert from "node:assert/strict";
 import { register } from "node:module";
-import { directoryReadCount, platformFile, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure } from "./platform/fs_backend.js";
+import { directoryReadCount, platformFile, platformPaths, fileWriteCount, resetPlatformFiles, rmSync, writeFileSync, setRemoveFailure, setWriteFailure, failNextRead } from "./platform/fs_backend.js";
 import {
   Geolocation, HeartRate, Vibrator, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK,
   backs, liveWidgets, pushes, replaces, resetWidgets, emitWrist, WRIST_MOTION_LIFT,
@@ -1020,6 +1020,7 @@ test("pulse callbacks between ticks, duplicates, restart, delivery proof and del
   const path = "data://forref_training_pulse." + item.executionId + ".json";
   const original = platformFile(path);
   writeFileSync({ path, data: original.replace("003a", "003b") });
+  assert.equal(store.trainingResultSummary(item.executionId).delivered, "uncertain");
   assert.equal(store.deleteDeliveredTraining(result), false);
   writeFileSync({ path, data: original });
   assert.ok(store.deleteDeliveredTraining(result));
@@ -1707,4 +1708,209 @@ test("156 Train samples through 15 minutes of dim display, preserving a real GNS
   assert.equal(display.filter(([name]) => name === "page").length, 30);
   assert.deepEqual(display.slice(-2), releaseDisplay);
   assert.equal(refreshes.size, 0);
+});
+
+test("159 automatic finish, full sensor transfer and verified reopen with Zepp options-only state", async t => {
+  const { pages: [list, , live, done], store, timing, time, app, refreshes } = await setup(t);
+  pair();
+  app._options = { globalData: app.globalData };
+  delete app.globalData;
+  const item = startTraining({ ...plan, name: "Alergare ușoară", blocks: [timed(2, "work", "Efort", 900000)] }, id(159), start);
+  const executionId = item.executionId;
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  t.mock.method(Geolocation.prototype, "getStatus", () => "A");
+  t.mock.method(Geolocation.prototype, "getLatitude", () => 44 + 2.5 * (time.now - start) / 111195000);
+  t.mock.method(Geolocation.prototype, "getLongitude", () => 26);
+  t.mock.method(HeartRate.prototype, "getCurrent", () => 120 + ((time.now - start) / 1000) % 8);
+  open(live, { executionId });
+  const refresh = Array.from(refreshes.values())[0];
+  for (let second = 1; second <= 900; second++) {
+    time.now += 1000;
+    refresh.callback();
+  }
+  assert.equal(live._points, null);
+  assert.equal(live._series, null);
+  assert.equal(replaces.at(-1).url, "page/gt/train-done/index.page");
+  live.onDestroy();
+  const closed = store.trainingExecution(executionId);
+  assert.deepEqual(closed.end, { atUtc: start + 900000, reason: "completed" });
+  const expected = store.prepareTrainingResult(closed);
+  assert.ok(expected.payload.track.length > 400 && expected.payload.motionV1.length > 4000);
+  assert.equal(expected.payload.pulseV1.length, 3600);
+  const received = [];
+  const deadlines = [];
+  globalThis.testAppPlugin = () => ({
+    onCreate() {
+      this.globalData.messaging = {
+        onCall() {}, disConnect() {},
+        request({ params }, { timeout }) {
+          const { requestId, execution } = params;
+          deadlines.push(timeout);
+          received.push(execution);
+          if (process.env.FORREF_TRAIN_PROOF_DIR) {
+            writeSnapshot(process.env.FORREF_TRAIN_PROOF_DIR + "/train159-" + received.length + ".json", JSON.stringify(params));
+          }
+          return { ok: true, synced: true, requestId: received.length === 1 ? "lost" : requestId,
+            executionId, planHash: item.planHash, disposition: received.length === 1 ? "received" : "duplicate" };
+        },
+      };
+    },
+  });
+  open(done, JSON.parse(replaces.at(-1).params));
+  assert.ok(labels().includes("Training ended"));
+  click("Sync");
+  await new Promise(setImmediate);
+  assert.equal(action("Delete"), undefined);
+  assert.equal(store.trainingResultSummary(executionId).delivered, "absent");
+  click("Check status");
+  await new Promise(setImmediate);
+  assert.deepEqual(received, [expected.payload, expected.payload]);
+  assert.ok(deadlines.every(ms => ms > 8000 && ms <= 60000));
+  assert.ok(labels().includes("SAVED ON PHONE"));
+  done.onDestroy();
+  open(list);
+  click(item.planName);
+  assert.deepEqual(app._options.globalData.trainPending.value, { summary: { reason: "completed", delivered: "verified" } });
+  list.onHide();
+  const again = Object.create(specs[3]);
+  open(again, JSON.parse(pushes.at(-1).params));
+  assert.ok(labels().includes("SAVED ON PHONE"));
+  assert.equal(typeof action("Delete"), "function");
+  assert.deepEqual(store.prepareTrainingResult(store.trainingExecution(executionId)), expected);
+  again.onDestroy();
+  list.onDestroy();
+});
+
+test("159 near-limit plan retains runtime metrics and a terminal timestamp beyond 16k", async t => {
+  const { store } = await setup(t);
+  const expanded = { ...plan, name: "Alergare", blocks: [
+    { id: id(2), name: "Set", role: "repeat", repetitions: 26,
+      blocks: [3, 4, 5, 6].map(n => timed(n, "work", "Alergări", 5000)) },
+  ] };
+  expanded.blocks[0].blocks[0].name = "Alerg";
+  const item = startTraining(expanded, id(160), start);
+  const end = endTraining(item, start + 520000, "completed");
+  assert.ok(JSON.stringify(end).length <= 16000, "admitted before sensor observations");
+  const measured = { ...end, metrics: { hrSamples: 520, hrSum: 62400, hrMax: 120, distanceMeters: 0,
+    maxSpeedMps: null, trackPoints: 0, trackTruncated: false } };
+  assert.ok(JSON.stringify(measured).length > 16000);
+  assert.ok(store.saveTrainingExecution(measured));
+  assert.deepEqual(store.prepareTrainingResult(store.trainingExecution(item.executionId)).payload, measured);
+});
+
+test("159 transient final write and unavailable files retry without a false receipt or lost data", async t => {
+  const { pages: [, , live, done], time, store, timing } = await setup(t);
+  pair();
+  const item = startTraining({ ...plan, blocks: [timed(2, "work", "Run", 30000)] }, id(161), start);
+  const { executionId } = item;
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(timing.beginTrainingTiming(item, start));
+  open(live, { executionId });
+  setWriteFailure("data://forref_training_exec." + executionId + ".json");
+  time.now += 30000;
+  live.tick();
+  assert.ok(!store.trainingExecution(executionId).end);
+  assert.equal(replaces.length, 0);
+  setWriteFailure(null);
+  time.now += 1000;
+  live.tick();
+  assert.deepEqual(store.trainingExecution(executionId).end, { atUtc: start + 30000, reason: "completed" });
+  live.onDestroy();
+  const receipt = "data://forref_training_delivered." + executionId + ".json";
+  writeFileSync({ path: receipt, data: "{torn" });
+  open(done, { executionId });
+  assert.equal(action("Delete"), undefined);
+  assert.equal(action("Sync"), undefined);
+  rmSync({ path: receipt });
+  click("Check status");
+  const pulse = "data://forref_training_pulse." + executionId + ".json";
+  writeFileSync({ path: pulse, data: "{torn" });
+  click("Sync");
+  await new Promise(setImmediate);
+  assert.ok(labels().includes("Storage unavailable"));
+  assert.equal(typeof action("Retry sync"), "function");
+  assert.equal(action("Delete"), undefined);
+  assert.equal(platformFile(pulse), "{torn");
+  assert.ok(store.trainingExecution(executionId).end);
+  assert.equal(platformFile(receipt), null);
+  done.onDestroy();
+});
+
+test("159 superseded BLE visit never acknowledges the old job or locks its retry button", async t => {
+  const { pages: [, , , done], store, app } = await setup(t);
+  pair();
+  const executionId = id(162);
+  const closed = endTraining(startTraining(plan, executionId, start), start + 500, "ended-early");
+  assert.ok(store.saveTrainingExecution(closed));
+  open(done, { executionId });
+  globalThis.testAppPlugin = () => ({
+    onCreate() {
+      this.globalData.messaging = {
+        onCall() {}, disConnect() {},
+        request({ params }) {
+          app.globalData.linkVisit++;
+          return { ok: true, synced: true, requestId: params.requestId, executionId,
+            planHash: closed.planHash, disposition: "received" };
+        },
+      };
+    },
+  });
+  click("Sync");
+  await new Promise(setImmediate);
+  assert.ok(labels().includes("Transfer interrupted"));
+  assert.equal(typeof action("Retry sync"), "function");
+  assert.equal(action("Delete"), undefined);
+  assert.equal(store.trainingResultSummary(executionId).delivered, "absent");
+  done.onDestroy();
+});
+
+test("159 UTF-8 read limits agree for watch labels and a changed result cannot reuse the recorded hashes", async t => {
+  const { utf8Length, utf8Bytes } = await import("../utils/sha256_hex.js");
+  for (const name of ["Sprint", "Alergare ușoară", "走る", "🏃‍♂️", "\ud800"]) {
+    assert.equal(utf8Length(name), utf8Bytes(name).length);
+  }
+  const { store } = await setup(t);
+  const item = endTraining(startTraining(plan, id(163), start), start + 1000, "ended-early");
+  assert.ok(store.saveTrainingExecution(item));
+  assert.ok(store.saveTrainingTrack(item.executionId, [[500, 44, 26]]));
+  const result = store.prepareTrainingResult(item);
+  result.payload.track[0][1] = 45;
+  assert.equal(store.retainTrainingDelivery(result), false);
+  assert.equal(store.confirmTrainingCleanup(result), false);
+  assert.equal(store.trainingResultSummary(item.executionId).delivered, "absent");
+  assert.deepEqual(store.trainingTrack(item.executionId).points, [[500, 44, 26]]);
+});
+
+test("159 RO reopening a saved session tolerates a transient read and never publishes a hidden result", async t => {
+  const { pages: [, , , done], app, store } = await setup(t);
+  Object.assign(app.globalData, { display: "A", localeTest: "ro-RO" });
+  const executionId = id(164);
+  const closed = endTraining(startTraining(plan, executionId, start), start + 1620000, "completed");
+  assert.ok(store.saveTrainingExecution(closed));
+  const path = "data://forref_training_exec." + executionId + ".json";
+  const original = platformFile(path);
+  const writes = fileWriteCount();
+  t.after(() => {
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+    done.onDestroy();
+  });
+  failNextRead(path);
+  globalThis.forrefDeferTimers = true;
+  open(done, { executionId });
+  globalThis.forrefDeferredTimer();
+  const late = globalThis.forrefDeferredTimer;
+  assert.ok(!labels().includes("Recuperare necesară"));
+  done.onHide();
+  late();
+  assert.ok(!action("Sincronizează"));
+  delete globalThis.forrefDeferTimers;
+  failNextRead(path);
+  done.onShow();
+  assert.ok(labels().includes("Antrenament încheiat"));
+  assert.equal(typeof action("Sincronizează"), "function");
+  assert.ok(!labels().includes("Recuperare necesară"));
+  assert.equal(fileWriteCount(), writes);
+  assert.equal(platformFile(path), original);
 });

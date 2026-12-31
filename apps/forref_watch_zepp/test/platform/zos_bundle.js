@@ -287,6 +287,7 @@ export function push(url) {
 }
 
 export function replace(url) {
+  if (globalThis.forrefRejectReplace) throw new Error("Router unavailable");
   replaces.push(url);
 }
 

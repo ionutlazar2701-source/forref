@@ -16,7 +16,7 @@ import { createReceivedMatchDocuments } from "../utils/received_match_documents.
 import { disciplineReasons, PARTICIPANT, RED, REHEARSAL_LAW12_VERSION, TEAM_OFFICIAL, YELLOW } from "../utils/rehearsal_discipline.js";
 import { sha256Hex } from "../utils/sha256_hex.js";
 import * as fs from "./platform/fs_backend.js";
-import { VIBRATOR_SCENE_SHORT_STRONG, Vibrator, backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, resetWidgets } from "./platform/zos_bundle.js";
+import { VIBRATOR_SCENE_SHORT_STRONG, Vibrator, backs, emitGesture, emitKey, GESTURE_LEFT, GESTURE_RIGHT, KEY_BACK, KEY_EVENT_CLICK, KEY_EVENT_LONG_PRESS, KEY_SHORTCUT, liveWidgets, pushes, replaces, resetWidgets } from "./platform/zos_bundle.js";
 import { installVoiceHost } from "../utils/voice_capture.js";
 
 const canonical = JSON.parse(readFileSync(new URL("./fixtures/mm_02_verified_empty_score.json", import.meta.url))).assignmentCanonical;
@@ -155,6 +155,7 @@ async function loadPages() {
   }
   resetWidgets();
   pushes.splice(0, pushes.length);
+  replaces.length = 0;
   return pages;
 }
 
@@ -590,12 +591,12 @@ test("Matches List → Pre-Game → Coin Toss → Live 0–0 → Start Game; off
   assert.equal(labels().includes("NEXT"), false);
   assert.equal(labels().includes("PREVIOUS"), false);
   tap("Ș");
-  assert.deepEqual(pushes.at(-1), {
-    url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId: id }),
+  assert.deepEqual(replaces.at(-1), {
+    url: "page/gt/match-rehearsal/index.page", params: JSON.stringify({ matchId: id, fromList: true }),
   });
   const open = () => {
     const page = { ...rehearsalSpec };
-    page.onInit(pushes.at(-1).params);
+    page.onInit(replaces.at(-1).params);
     page.build();
     return page;
   };
@@ -1111,6 +1112,7 @@ test("the Home sync page sends finished match and training results and receives 
     page.onDestroy();
     delete globalThis.testAppPlugin;
     app.globalData = original;
+    delete app._options;
   });
   page.build();
   const syncWidgets = liveWidgets();
@@ -1135,6 +1137,8 @@ test("the Home sync page sends finished match and training results and receives 
   assert.equal(trainingPlan(plan.planId).name, plan.name);
   assert.equal(trainingExecution(execId), null);
   assert.ok(trainingExecution(active));
+  app._options = { globalData: app.globalData };
+  delete app.globalData;
   tap("Sync with phone");
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(labels().includes("Sync complete"));
@@ -1253,10 +1257,14 @@ test("selection paints immediately and a hidden or superseded read cannot enable
   const navigate = globalThis.forrefDeferredTimer;
   select.openReceived(matchId);
   assert.equal(globalThis.forrefDeferredTimer, navigate);
+  assert.ok(labels().includes("OFFICIATE"), "the tapped native button survives dispatch");
+  navigate();
+  const handoff = globalThis.forrefDeferredTimer;
   assert.ok(labels().includes("Loading match…"));
   assert.equal(fs.directoryReadCount(), before);
   select.onHide();
-  navigate();
+  handoff();
+  assert.equal(replaces.length, 0);
   assert.equal(pushes.length, 0);
 
   match.onInit(JSON.stringify({ matchId }));
@@ -1349,6 +1357,8 @@ test("the first verified rows open directly after navigation even after a long l
   const scans = fs.directoryReadCount();
   const writes = fs.fileWriteCount();
   select.openReceived(matchId);
+  globalThis.forrefDeferredTimer();
+  assert.equal(replaces.length, 0);
   assert.equal(pushes.length, 0);
   assert.equal(labels().at(-1), "Loading match…");
   assert.equal(fs.directoryReadCount(), scans);
@@ -1358,7 +1368,7 @@ test("the first verified rows open directly after navigation even after a long l
   assert.equal(docs.hasRecent(second), false);
   assert.equal(docs.readCached(watch, second).status, "miss");
   select.onHide();
-  match.onInit(pushes.at(-1).params);
+  match.onInit(replaces.at(-1).params);
   match.build();
   assert.equal(globalThis.forrefDeferredTimer, null);
   assert.equal(match.view.seq, 0);
@@ -1465,7 +1475,7 @@ test("a stale list row cannot enable controls and is repaired from the selected 
   list.onInit();
   list.build();
   list.openReceived(id);
-  page.onInit(pushes.at(-1).params);
+  page.onInit(replaces.at(-1).params);
   page.build();
   assert.equal(page.view.reason, "stale-index");
   assert.ok(!labels().includes("KICK-OFF"));
@@ -2430,7 +2440,7 @@ test("Match List recovers from native render failure and reopens the verified ma
   list.build();
   list.openReceived(matchId);
   list.onHide();
-  const route = pushes.at(-1);
+  const route = replaces.at(-1);
   assert.equal(route.url, "page/gt/match-rehearsal/index.page");
   page.onInit(route.params);
   globalThis.forrefRejectWidget = (_, props) => props.text === "KICK-OFF";
@@ -2466,7 +2476,7 @@ test("a running match opens from the list without a native loading container, wi
   list.openReceived(matchId);
   assert.deepEqual(labels().filter(Boolean), ["Loading match…"]);
   list.onHide();
-  page.onInit(JSON.parse(pushes.at(-1).params));
+  page.onInit(JSON.parse(replaces.at(-1).params));
   page.build();
   delete globalThis.forrefRejectWidget;
   assert.equal(page.view.key, live.key);
@@ -2497,4 +2507,101 @@ test("a running match opens from the list without a native loading container, wi
   tap("FINISH");
   tap("CONFIRM");
   assert.equal(store().exportFinished(matchId).count, 6);
+});
+
+for (const finished of [false, true]) {
+  test("159 list releases its native row before routing and reopens offline, finished=" + finished, async t => {
+    const id = start();
+    const writer = store();
+    if (finished) assert.ok(writer.perform(id, throughRegulation(id, 30), "FINISH", t0 + 81 * min).ok);
+    const original = writer.load(id);
+    const [listSpec, pageSpec] = await loadPages();
+    const list = Object.create(listSpec);
+    const page = Object.create(pageSpec);
+    t.after(() => {
+      delete globalThis.forrefDeferTimers;
+      delete globalThis.forrefDeferredTimer;
+      list.onDestroy();
+      page.onDestroy();
+    });
+    list.onInit();
+    list.build();
+    const row = liveWidgets().find(node => node.type === "button" && node.props.click_func);
+    globalThis.forrefDeferTimers = true;
+    row.props.click_func();
+    row.props.click_func();
+    assert.ok(liveWidgets().includes(row), "never destroy the target in its own callback");
+    const retire = globalThis.forrefDeferredTimer;
+    retire();
+    assert.ok(labels().includes("Loading match…"));
+    assert.equal(replaces.length, 0);
+    globalThis.forrefDeferredTimer();
+    assert.equal(replaces.length, 1);
+    assert.equal(pushes.length, 0);
+    delete globalThis.forrefDeferTimers;
+    list.onHide();
+    assert.ok(labels().includes("Loading match…"), "keep the last outgoing frame until replacement");
+    assert.equal(list._loadingPanel.timer, null);
+    list.onDestroy();
+    page.onInit(replaces[0].params);
+    page.build();
+    assert.equal(page.view.key, original.key);
+    assert.ok(labels().includes(finished ? "SYNC MATCH" : "KICK-OFF"));
+    swipe(GESTURE_RIGHT);
+    assert.equal(replaces.at(-1).url, "page/gt/select/index.page");
+    assert.equal(backs.length, 0);
+    page.onDestroy();
+    const fresh = Object.create(listSpec);
+    fresh.onInit();
+    fresh.build();
+    assert.ok(liveWidgets().some(node => node.type === "button" && node.props.click_func));
+    assert.equal(writer.load(id).key, original.key);
+    fresh.onDestroy();
+  });
+}
+
+test("159 hide cancels the queued route and rejected navigation leaves a usable row", async t => {
+  const matchId = start();
+  const list = Object.create((await loadPages())[0]);
+  t.after(() => {
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+    delete globalThis.forrefRejectReplace;
+    list.onDestroy();
+  });
+  list.onInit();
+  list.build();
+  globalThis.forrefDeferTimers = true;
+  list.openReceived(matchId);
+  list.onHide();
+  globalThis.forrefDeferredTimer();
+  assert.equal(replaces.length, 0);
+  delete globalThis.forrefDeferTimers;
+  list.onShow();
+  globalThis.forrefRejectReplace = true;
+  list.openReceived(matchId);
+  assert.equal(replaces.length, 0);
+  assert.equal(app.globalData.matchPreview, null);
+  delete globalThis.forrefRejectReplace;
+  liveWidgets().find(node => node.type === "button" && node.props.click_func).props.click_func();
+  assert.equal(replaces.length, 1);
+});
+
+test("159 interrupted reader reports failure even after a yield", async t => {
+  t.mock.method(Date, "now", () => t0);
+  const { readInSlices } = await import("../utils/screen_yield.js");
+  globalThis.forrefDeferTimers = true;
+  t.after(() => {
+    delete globalThis.forrefDeferTimers;
+    delete globalThis.forrefDeferredTimer;
+  });
+  function* interrupted() {
+    for (let i = 0; i < 8; i++) yield;
+    throw new Error("unavailable");
+  }
+  let failures = 0;
+  readInSlices(interrupted(), () => true, () => assert.fail("partial read"), () => failures++);
+  assert.equal(failures, 0);
+  globalThis.forrefDeferredTimer();
+  assert.equal(failures, 1);
 });
