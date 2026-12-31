@@ -4,6 +4,29 @@
 
 This report covers exchange build `1.0.113`. See the [offline match rehearsal](OFFLINE_MATCH_REHEARSAL.md) for Watch `1.0.114`, which adds a practice-only workflow on the same received bytes and does not change sporting admission.
 
+## Current sync and recovery
+
+Use paired debug builds. Keep FMobile and Zepp open on the Android phone and run **Sync** from Watch Home. The watch shows separate incoming and outgoing counts for matches and training. If the connection fails, reopen both phone apps, verify the existing pairing and retry.
+
+- **Match configurations.** FMobile can offer three at a time. Each offer lasts up to five minutes and ends on phone app restart. Issuing the document locks editing. FWatch reports storage only after reading back the exact copy. FMobile checks the current pairing, fetch request, match ID and document hash before closing the offer. Match Details shows the report for that pairing while it remains in transfer history. It confirms the earlier read-back and cannot establish that the copy is still present.
+- **Lost confirmation.** The watch keeps the configuration. Check Match Details on the phone. If storage is unconfirmed, retry Sync or offer the same match again if the offer has closed. An identical copy can be verified again without creating a second match. Older builds may leave storage unconfirmed.
+- **Match returns.** Only finished rehearsals return over this connection. The phone keeps these separate from official Match Memory. Neither a configuration receipt nor a rehearsal grants permission to record an official match.
+- **Training.** Plans travel in batches. The phone keeps each offered revision pending until the watch confirms it. Results can include up to 1,200 GPS fixes. The phone refuses receipt if advertised fixes are missing. To keep the result on the watch, sync from the training result screen. Home Sync removes results it sends after the phone confirms receipt.
+
+In watch 1.0.159 the execution file can use the existing 64,000-byte
+receiver allowance for runtime pauses, measurements and the end timestamp.
+The 16,000-character plan admission limit and sensor file limits are unchanged.
+The watch allows extra BLE time for large training results, up to 60 seconds
+per attempt. The phone bridge deadline and one-retry policy are unchanged.
+
+Sync looks up the current Zepp link visit in either supported app data location.
+An unavailable attachment blocks submission. A missing or mismatched reply
+keeps the result retryable. Only a matching received or duplicate receipt
+enables local deletion from the result screen. Check status can reread a
+temporarily unavailable result without discarding the local files.
+
+**LOCAL GATE REQUIRED.** On paired Android and Bip 6 hardware, interrupt Bluetooth during transfer and again during confirmation. Reconnect and retry. Check for one configuration per match, one execution with the full track in Training History and no loss of unconfirmed results. Verify that pending plans resume and a configuration opens offline. The original build report follows.
+
 ## What this build does
 
 - **Associate:** Compare five characters and approve on FMobile. FWatch reads back one current, installation-bound record before sending an ACK. FMobile persists its matching record before confirming. Repeated ACKs for the exact current association don't create another record. Verify checks the peer separately from local association. Explicit unpair needs no connection; the other endpoint learns about it on an exact reconnect.

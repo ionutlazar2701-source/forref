@@ -35,7 +35,11 @@ final class MatchConfigurationBoundary {
   final String? localPrincipalId;
 
   void bind() {
-    database.bindConfigurationCommit(commitMatch);
+    database.bindConfigurationCommit(
+      commitMatch,
+      preparation: (match, rules, persist) =>
+          commitMatch(match, persist, rules: rules),
+    );
     rulesStore.bindConfigurationCommit(commitRules);
     rulesStore.bindDocumentRulesReader(database.readDocumentRules);
     database.bindMatchDocumentIssuance(_issueDocument);
@@ -108,10 +112,14 @@ final class MatchConfigurationBoundary {
     }
   }
 
-  Future<void> commitMatch(Match match, Future<void> Function() persist) async {
+  Future<void> commitMatch(
+    Match match,
+    Future<void> Function() persist, {
+    CompetitionRulesContext? rules,
+  }) async {
     final result = await store.commitConfigurationChange(
       matchId: match.matchId,
-      propose: (stage) => _propose(match, stage, rulesOverride: null),
+      propose: (stage) => _propose(match, stage, rulesOverride: rules),
       apply: persist,
     );
     if (result is ConfigurationChangeRefused) {

@@ -44,8 +44,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    const english = 'Rehearsal received from Watch';
-    const romanian = 'Simulare primită de pe ceas';
+    const english = 'Match received from watch';
+    const romanian = 'Meci primit de pe ceas';
     await open('A45', 'en');
     expect(find.text(english), findsNothing);
     sync.received.add('A45');

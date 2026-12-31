@@ -25,7 +25,10 @@ export function validateDiscipline(header, teamId, value) {
   if (teamId !== header.homeTeamId && teamId !== header.awayTeamId) return null;
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 5) return null;
   const { sanction, kind, participantId, code, catalogueVersion } = value;
-  if (catalogueVersion !== REHEARSAL_LAW12_VERSION || !disciplineReasons(sanction, kind).includes(code)) return null;
+  if (sanction !== YELLOW && sanction !== RED) return null;
+  const reasons = disciplineReasons(sanction, kind);
+  if (catalogueVersion !== REHEARSAL_LAW12_VERSION || !reasons.length ||
+      (code !== "UNSPECIFIED" && !reasons.includes(code))) return null;
   if (participantId !== null && (kind !== PARTICIPANT || typeof participantId !== "string" ||
       !teamParticipants(header, teamId).some((entry) => entry.participantId === participantId))) return null;
   return { sanction, kind, participantId, code, catalogueVersion };

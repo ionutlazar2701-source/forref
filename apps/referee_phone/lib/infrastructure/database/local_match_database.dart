@@ -9,11 +9,57 @@ import 'package:match_core/match_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:referee_phone/infrastructure/competition_rules/match_competition_rules_store.dart';
 import 'package:referee_phone/infrastructure/match_memory/configuration_frozen.dart';
+import 'package:referee_phone/infrastructure/match_preparation/match_preparation.dart';
 import 'package:referee_phone/match/new_match.dart';
 import 'package:referee_phone/officiate/verified_assignment_store.dart';
 
 part 'local_match_database.g.dart';
 part 'match_document_storage.dart';
+
+/// Read-only input to a list. Editors and transfers re-read their own evidence.
+final class MatchListEntry {
+  MatchListEntry._(this.match, this._document, this._origin, this._payload,
+      this._canPrepare);
+
+  final Match match;
+  final Map<String, dynamic> _document;
+  final StoredDocumentOrigin? _origin;
+  final StoredIssuedDocument? _payload;
+  final bool _canPrepare;
+
+  MatchPreparation? get preparation => _decodePreparation(_document);
+  bool get hasDocumentScope => _origin != null || _payload != null;
+  late final issuance = _readSeal(match.matchId, _origin, _payload);
+  CompetitionRulesEvidence? get rules => _rulesEvidence(_origin, _payload);
+  bool get canEdit =>
+      _canPrepare &&
+      LocalMatchDatabase._editableOrigin(match, _origin) &&
+      _payload == null;
+}
+
+MatchPreparation? _decodePreparation(Map<String, dynamic> document) {
+  final raw = document['mobilePreparation'];
+  return raw == null
+      ? null
+      : MatchPreparation.fromJson(raw as Map<String, dynamic>);
+}
+
+/// Configuration shown by an editor, read with one database snapshot.
+final class MatchPreparationSnapshot {
+  const MatchPreparationSnapshot._(
+    this.match,
+    this.preparation,
+    this.rules,
+    this._document,
+    this._origin,
+  );
+
+  final Match match;
+  final MatchPreparation? preparation;
+  final CompetitionRulesEvidence? rules;
+  final String _document;
+  final StoredDocumentOrigin? _origin;
+}
 
 /// Zone value for one database's current permission. The value is that
 /// database's configuration token or its schema token, never a shared depth.
@@ -228,6 +274,11 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   final MatchJson codec = const MatchJson();
   Future<void> Function(Match match, Future<void> Function() persist)?
       _configurationCommit;
+  Future<void> Function(
+    Match,
+    core.CompetitionRulesContext,
+    Future<void> Function(),
+  )? _preparationCommit;
   MatchDocumentIssuanceGate? _documentIssuance;
 
   /// Runs at the start of an authorized match write. Tests use it as a barrier.
@@ -246,13 +297,87 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
   /// The gate receives a one-shot [persist] that writes this call's match and
   /// no other. A second bind is refused. An unbound database refuses writes.
   void bindConfigurationCommit(
-    Future<void> Function(Match match, Future<void> Function() persist) commit,
-  ) {
+    Future<void> Function(Match match, Future<void> Function() persist)
+        commit, {
+    Future<void> Function(
+      Match,
+      core.CompetitionRulesContext,
+      Future<void> Function(),
+    )? preparation,
+  }) {
     if (_configurationCommit != null) {
       throw StateError('configuration boundary already bound');
     }
     _configurationCommit = commit;
+    _preparationCommit = preparation;
   }
+
+  Future<void> savePreparation(
+    Match match,
+    MatchPreparation preparation,
+    core.CompetitionRulesContext rules, {
+    required MatchPreparationSnapshot expected,
+  }) async {
+    final commit = _preparationCommit;
+    if (commit == null) throw ConfigurationFrozen('boundary-unavailable');
+    if (!preparation.accepts(match)) {
+      throw ConfigurationFrozen('preparation-invalid');
+    }
+    var open = true;
+    try {
+      await commit(match, rules, () async {
+        if (!open) throw ConfigurationFrozen('authorization-expired');
+        open = false;
+        await _writeMatch(match,
+            preparation: preparation, rules: rules, expected: expected);
+      });
+    } finally {
+      open = false;
+    }
+  }
+
+  Future<MatchPreparationSnapshot?> readPreparationSnapshot(String matchId) =>
+      transaction(() async {
+        final row = await (select(matches)
+              ..where((t) => t.matchId.equals(matchId)))
+            .getSingleOrNull();
+        if (row == null) return null;
+        final origin = await _documentOrigin(matchId);
+        return MatchPreparationSnapshot._(
+          await _assemble(row),
+          _preparationFromRow(row),
+          await readDocumentRules(matchId),
+          row.documentJson,
+          origin,
+        );
+      });
+
+  Future<MatchPreparation?> readPreparation(String matchId) async {
+    final row = await (select(
+      matches,
+    )..where((t) => t.matchId.equals(matchId)))
+        .getSingleOrNull();
+    return row == null ? null : _preparationFromRow(row);
+  }
+
+  MatchPreparation? _preparationFromRow(StoredMatch row) {
+    final document = jsonDecode(row.documentJson) as Map<String, dynamic>;
+    return _decodePreparation(document);
+  }
+
+  Future<bool> canEditPreparation(Match match) async {
+    final origin = await _documentOrigin(match.matchId);
+    return _preparationCommit != null &&
+        _editableOrigin(match, origin) &&
+        await _issuedPayload(match.matchId) == null;
+  }
+
+  static bool _editableOrigin(Match match, StoredDocumentOrigin? origin) =>
+      _preparedSportingBaseline(match) &&
+      origin != null &&
+      _hasEmptyOrigin(origin) &&
+      _documentRules(origin) != null &&
+      origin.issuanceBinding == null;
 
   /// Persist the whole aggregate. No network.
   ///
@@ -280,13 +405,35 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
     }
   }
 
-  Future<void> _writeMatch(Match match) async {
+  Future<void> _writeMatch(
+    Match match, {
+    MatchPreparation? preparation,
+    core.CompetitionRulesContext? rules,
+    MatchPreparationSnapshot? expected,
+  }) async {
     final hook = beforeMatchWriteForTest;
     if (hook != null) await hook(match);
     return _runConfiguration(() {
       return transaction(() async {
-        final existing = await getMatch(match.matchId);
+        final row = await (select(
+          matches,
+        )..where((t) => t.matchId.equals(match.matchId)))
+            .getSingleOrNull();
+        final existing = row == null ? null : await _assemble(row);
         final origin = await _documentOrigin(match.matchId);
+        if (expected != null &&
+            (expected.match.matchId != match.matchId ||
+                expected._document != row?.documentJson ||
+                expected._origin != origin)) {
+          throw ConfigurationFrozen('preparation-stale');
+        }
+        if (preparation != null &&
+            (existing == null ||
+                !_preparedSportingBaseline(existing) ||
+                origin == null ||
+                _documentRules(origin) == null)) {
+          throw ConfigurationFrozen('document-origin');
+        }
         if (origin != null || await _issuedPayload(match.matchId) != null) {
           if (existing == null) throw ConfigurationFrozen('document-origin');
           await _requireEditableDocument(match.matchId, origin);
@@ -296,6 +443,16 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
         }
         final during = duringAuthorizedWriteForTest;
         if (during != null) await during();
+        if (rules != null &&
+            !await updateDocumentRules(
+              match.matchId,
+              rules,
+              ensureOnly: false,
+            )) {
+          throw ConfigurationFrozen('document-rules');
+        }
+        final mobile =
+            preparation ?? (row == null ? null : _preparationFromRow(row));
         await into(matches).insertOnConflictUpdate(
           MatchesCompanion(
             matchId: Value(match.matchId),
@@ -308,7 +465,12 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
             homeName: Value(match.teams.home.name),
             awayName: Value(match.teams.away.name),
             syncState: Value(match.sync.syncState.jsonValue),
-            documentJson: Value(jsonEncode(codec.documentToJson(match))),
+            documentJson: Value(
+              jsonEncode({
+                ...codec.documentToJson(match),
+                if (mobile != null) 'mobilePreparation': mobile.toJson(),
+              }),
+            ),
           ),
         );
 
@@ -409,7 +571,7 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
         _preparedSportingBaseline(match);
   }
 
-  bool _preparedSportingBaseline(Match match) {
+  static bool _preparedSportingBaseline(Match match) {
     if (match.status != MatchStatus.setup &&
         match.status != MatchStatus.ready) {
       return false;
@@ -468,24 +630,78 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
     return _assemble(row);
   }
 
-  /// Match list: newest first.
-  Future<List<Match>> listNewestFirst() async {
-    final rows = await (select(matches)
-          ..orderBy([
-            (t) => OrderingTerm.desc(t.updatedAt),
-          ]))
-        .get();
-    final result = <Match>[];
-    for (final row in rows) {
-      result.add(await _assemble(row));
-    }
-    return result;
-  }
+  Future<List<Match>> listNewestFirst() async =>
+      [for (final entry in await _list(includeDocuments: false)) entry.match];
 
-  Future<Match> _assemble(StoredMatch row) async {
-    final document = jsonDecode(row.documentJson) as Map;
-    final base = codec.fromJson(document);
+  Future<List<MatchListEntry>> listForReview() => _list(includeDocuments: true);
 
+  Future<MatchListEntry?> readForReview(String matchId) =>
+      transaction(() async {
+        final row = await (select(matches)
+              ..where((t) => t.matchId.equals(matchId)))
+            .getSingleOrNull();
+        if (row == null) return null;
+        final document = jsonDecode(row.documentJson) as Map<String, dynamic>;
+        return MatchListEntry._(
+          await _assemble(row, document),
+          document,
+          await _documentOrigin(matchId),
+          await _issuedPayload(matchId),
+          _preparationCommit != null,
+        );
+      });
+
+  // One SQLite snapshot. Separate ordered queries avoid multiplying events by
+  // history entries, and keep the query count independent of the list length.
+  Future<List<MatchListEntry>> _list({required bool includeDocuments}) =>
+      transaction(() async {
+        final rows = await (select(matches)
+              ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+            .get();
+        if (rows.isEmpty) return <MatchListEntry>[];
+        final events = <String, List<StoredEvent>>{};
+        for (final event in await (select(matchEvents)
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.matchId),
+                (t) => OrderingTerm.asc(t.sortOrder)
+              ]))
+            .get()) {
+          (events[event.matchId] ??= []).add(event);
+        }
+        final history = <String, List<StoredHistory>>{};
+        for (final item in await (select(matchHistory)
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.matchId),
+                (t) => OrderingTerm.asc(t.sortOrder)
+              ]))
+            .get()) {
+          (history[item.matchId] ??= []).add(item);
+        }
+        final origins = {
+          if (includeDocuments)
+            for (final row in await select(matchDocumentOrigins).get())
+              row.matchId: row
+        };
+        final issued = {
+          if (includeDocuments)
+            for (final row in await select(issuedMatchDocuments).get())
+              row.matchId: row
+        };
+        return rows.map((row) {
+          final id = row.matchId;
+          final document = jsonDecode(row.documentJson) as Map<String, dynamic>;
+          return MatchListEntry._(
+              _combine(
+                  document, events[id] ?? const [], history[id] ?? const []),
+              document,
+              origins[id],
+              issued[id],
+              _preparationCommit != null);
+        }).toList();
+      });
+
+  Future<Match> _assemble(StoredMatch row,
+      [Map<String, dynamic>? document]) async {
     final eventRows = await (select(matchEvents)
           ..where((t) => t.matchId.equals(row.matchId))
           ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
@@ -495,7 +711,13 @@ class LocalMatchDatabase extends _$LocalMatchDatabase {
           ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
         .get();
 
-    return base.copyWith(
+    return _combine(document ?? jsonDecode(row.documentJson) as Map, eventRows,
+        historyRows);
+  }
+
+  Match _combine(Map document, List<StoredEvent> eventRows,
+      List<StoredHistory> historyRows) {
+    return codec.fromJson(document).copyWith(
       events: [
         for (final eventRow in eventRows)
           codec.eventFromJson(jsonDecode(eventRow.eventJson) as Map),

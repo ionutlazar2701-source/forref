@@ -11,6 +11,7 @@ import 'package:referee_phone/infrastructure/database/local_match_database.dart'
 import 'package:referee_phone/match_application/match_application_boundary.dart';
 import 'package:referee_phone/officiate/selected_match_activation.dart';
 import 'package:referee_phone/officiate/verified_assignment_store.dart';
+import 'package:referee_phone/officiate/watch_match_presentation.dart';
 import 'package:referee_phone/officiate/watch_transport_gateway.dart';
 import 'package:referee_phone/officiate/watch_transfer_registry.dart';
 
@@ -593,6 +594,11 @@ class WatchProvisionDebugBridge extends ChangeNotifier {
             return traced(_refused('registry-write'), observe: false);
           }
         }
+      }
+      final assignment = prepared['assignment'];
+      if (correlationNamespace == 'transfer' && assignment is String) {
+        final presentation = await watchMatchPresentation(database, assignment);
+        if (presentation != null) prepared['matchPresentation'] = presentation;
       }
       return traced(prepared, observe: observe, observeReason: observeReason);
     }

@@ -60,6 +60,15 @@ function texts() {
   return liveWidgets().map((node) => node.props && node.props.text).filter((text) => typeof text === "string");
 }
 
+function clickFixture(code) {
+  const view = liveWidgets().find(node => node.type === "view-container");
+  const label = view.children.find(node => node.props.text === code);
+  const mid = label.props.y + label.props.h / 2;
+  const target = view.children.find(({ type, props }) =>
+    type === "button" && props.y <= mid && mid < props.y + props.h);
+  target.props.click_func();
+}
+
 function click(label) {
   const node = liveWidgets().find((item) => item.props && item.props.text === label && typeof item.props.click_func === "function");
   assert.ok(node, label);
@@ -96,10 +105,10 @@ test("select and hub callbacks stay on the selected match", async () => {
   select.onInit();
   select.build();
   const listed = texts();
-  assert.equal(listed.some((label) => label.includes("East")), true);
-  assert.equal(listed.some((label) => label.includes("Red")), true);
-  assert.equal(listed.some((label) => label.includes("North")), false);
-  click("East  ·  West");
+  assert.equal(listed.includes("E") && listed.includes("W"), true);
+  assert.equal(listed.includes("R") && listed.includes("B"), true);
+  assert.equal(listed.includes("N"), false);
+  clickFixture("E");
   click("OPEN MATCH");
   assert.equal(pushes.length, 1);
   assert.equal(pushes[0].url, "page/gt/hub/index.page");
@@ -152,7 +161,7 @@ test("Pre-Game callbacks reread only the selected match's verified score offline
     const before = snapshot();
     select.onInit();
     select.build();
-    click(match.homeName + "  ·  " + match.awayName);
+    clickFixture(match.homeName[0]);
     click("OPEN MATCH");
     const route = pushes[pushes.length - 1];
     assert.equal(route.url, "page/gt/hub/index.page");

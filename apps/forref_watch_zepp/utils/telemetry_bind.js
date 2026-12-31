@@ -1,3 +1,7 @@
+import { readFileSync, statSync, writeFileSync } from "@zos/fs";
+import { getDeviceInfo } from "@zos/device";
+import { deviceLabel } from "./physical_series.js";
+import { createMatchActivity } from "./match_activity.js";
 import { Geolocation, HeartRate } from "@zos/sensor";
 import { createTimer, stopTimer } from "@zos/timer";
 import { createMatchTelemetry, installMatchTelemetry, releaseMatchTelemetry } from "./telemetry.js";
@@ -24,7 +28,10 @@ function deferOnce(fn) {
 }
 
 export function attachMatchTelemetry(epoch) {
-  const engine = createMatchTelemetry({ epoch: epoch || "", store: deviceTelemetryStore() });
+  let model = "";
+  try { model = deviceLabel(getDeviceInfo()); } catch { /* Optional metadata. */ }
+  const engine = createMatchTelemetry({ epoch: epoch || "", store: deviceTelemetryStore(),
+    activity: createMatchActivity({ readFileSync, statSync, writeFileSync }, Date.now, model, elapsedMs => origin + elapsedMs) });
   const host = createTelemetryHost(
     { Geolocation: Geolocation, HeartRate: HeartRate },
     engine,

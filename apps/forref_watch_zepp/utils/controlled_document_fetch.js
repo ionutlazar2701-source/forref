@@ -1,12 +1,13 @@
 import { assignmentDigestName, assignmentFileName } from "./assignment_store.js";
 import {
-  CONFIGURATION_FETCH, CONFIGURATION_LIST, configurationGatewayPacket, configurationRefusal, readConfigurationReply,
+  CONFIGURATION_FETCH, CONFIGURATION_LIST, CONFIGURATION_STORED,
+  configurationGatewayPacket, configurationRefusal, readConfigurationReply,
 } from "./controlled_document_wire.js";
 import { traceDocumentExchange } from "./document_qualification_trace.js";
 import { PROVISION_ROOT_FILE } from "./goal_admission.js";
 import { parseMatchDocumentV1 } from "./match_document_v1.js";
 import { MATCH_REGISTRY_FILE, readMatchRegistry, transferAdmissionName, transferRootName } from "./match_registry.js";
-import { newProvisionRequestId, TRANSFER_ROOT_FILE } from "./provision_bridge.js";
+import { newProvisionRequestId, TRANSFER_ROOT_FILE } from "./provision_request.js";
 import { utf8Bytes } from "./sha256_hex.js";
 import { evidenceFileSystem, readCompatibleEvidence } from "./verified_file_evidence.js";
 import { validVisualId } from "./visual_pair_wire.js";
@@ -50,8 +51,7 @@ function legacyScope(fs, matchId) {
   return "";
 }
 
-// The only mutable state here is page-visit correlation. Leaving the
-// subsection invalidates open requests and their catalogue; it writes nothing.
+// Leaving the subsection invalidates open requests and their catalogue.
 export function createControlledDocumentFetch({ fs, association, allocate = newProvisionRequestId }) {
   const used = new Set();
   let catalogue = null;
@@ -140,16 +140,37 @@ export function createControlledDocumentFetch({ fs, association, allocate = newP
       if (!document) return refuse("codec", "document");
       if (document.documentHash !== reply.documentHash) return refuse("digest", "document");
       trace("verified", "ok", { hash: document.documentHash, bytes: utf8Bytes(document.canonical).length });
-      // Future import may consume this verified value. This operation never
-      // stores it, builds a receipt, ACKs, or grants sporting authority.
-      return { ok: true, verified: Object.freeze({ ...peer, matchId, document }) };
+      return { ok: true, requestId: params.requestId, verified: Object.freeze({ ...peer, matchId, document,
+        ...(reply.matchPresentation ? { matchPresentation: reply.matchPresentation } : {}),
+      }) };
     } finally {
       if (exchange === params) exchange = null;
     }
   }
 
+  // Echo the fetch correlation only after exact local read-back. A missing
+  // reply never rolls back the copy or grants any sporting permissions.
+  async function retainAndReport({ verified, requestId }, { documents, request, isCurrent }) {
+    const { watchInstallationId, phoneInstallationId, associationId, matchId, document } = verified;
+    const current = () => isCurrent() && sameAssociation(verified, catalogue) &&
+      sameAssociation(verified, association(watchInstallationId).peer);
+    if (!current() || !documents.retain(verified)) return { stored: false, reported: false };
+    const params = { requestId, watchInstallationId, phoneInstallationId, associationId, matchId,
+      documentHash: document.documentHash };
+    try {
+      if (current() && configurationGatewayPacket(CONFIGURATION_STORED, params)) {
+        const reply = await request({ method: CONFIGURATION_STORED, protocolVersion: 1, route: "configuration", params });
+        if (current() && readConfigurationReply(CONFIGURATION_STORED, params, reply)?.ok) {
+          return { stored: true, reported: true };
+        }
+      }
+    } catch { /* The same offer can be retried without rewriting the copy. */ }
+    return { stored: true, reported: false };
+  }
+
   return {
     invalidate,
+    retainAndReport,
     list: (options) => run(CONFIGURATION_LIST, options),
     fetch: (options) => run(CONFIGURATION_FETCH, options),
   };

@@ -96,6 +96,17 @@ void main() {
       expect(verified, isTrue);
       final issued = await db.readIssuedMatchDocument(match.matchId);
       expect(issued, isNotNull);
+      expect(sync.hasActiveDocumentOffer(match.matchId), isFalse);
+      expect(
+          sync.hasDocumentStorageReport(
+              match.matchId, issued!.documentHash, _watch),
+          isTrue);
+      final training = sync.trainingStore!.readExecutions().single;
+      expect(training['planName'], 'Ședință GPS');
+      final track = training['track'] as List;
+      expect(track, hasLength(1201));
+      expect(track[42], isNull);
+      expect(track.last, [3597000, 44.4268, 26.1025]);
       expect(
           await composition.boundary.durableStore
               .readCommittedForMatch(match.matchId),
@@ -108,7 +119,7 @@ void main() {
       expect(sync.visualPairing!.activeSessionId, association);
       expect(sync.visualPairing!.sessionId, isNull);
       expect(await sync.offerMatchDocument(match.matchId), 'offered');
-      final hash = issued!.documentHash;
+      final hash = issued.documentHash;
       final replay = await Process.run('node', [
         _driver,
         sync.endpoint,

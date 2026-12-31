@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../infrastructure/database/local_match_database.dart';
 import 'minimal_watch_association.dart';
+import 'watch_match_report.dart';
 
 typedef _Seal = ({String matchId, String documentHash, String head, int count});
 typedef _Issuance = ({
@@ -53,6 +54,7 @@ final class RehearsalReturn {
   final ActiveWatchAssociation pairing;
   final _clock = Stopwatch()..start();
   _Upload? _stage;
+  final _physical = PhysicalUpload();
   int _admitted = 0;
 
   String get _file => '${root.path}/forref_rehearsal_replica_v1.sqlite';
@@ -64,8 +66,9 @@ final class RehearsalReturn {
     ) serialize,
     void Function() onReceived,
   ) async {
+    final hasActivity = body?.containsKey('activity') == true;
     if (body == null ||
-        body.length != _keys.length ||
+        body.length != _keys.length + (hasActivity ? 2 : 0) ||
         !_keys.every(body.containsKey) ||
         body['protocolVersion'] != 1 ||
         body['operation'] != 'rehearsal.return' ||
@@ -95,6 +98,16 @@ final class RehearsalReturn {
         !raw.every(_isStep) ||
         jsonEncode(raw).length > _maxBatch) {
       return _refused('message');
+    }
+    final activity = body['activity'];
+    if (hasActivity &&
+        (offset != 0 ||
+            raw.isNotEmpty ||
+            activity is! String ||
+            activity.length > 13000 ||
+            !_ascii.hasMatch(activity) ||
+            body['activityHash'] != core.sha256Hex(activity))) {
+      return _refused('activity');
     }
     final steps = raw.cast<String>();
     final peer = VerifiedWatchAssociation(
@@ -140,12 +153,28 @@ final class RehearsalReturn {
               'documentHash': hash,
               'count': count,
               'next': next,
+              if (hasActivity) 'activityHash': body['activityHash'],
             };
         final committed = _read(seal.matchId, issuance);
         if (committed != null) {
           final (storedSeal, storedSteps) = committed;
           if (storedSeal != seal || !_matches(storedSteps, offset, steps)) {
             return _refused('replica-conflict');
+          }
+          if (hasActivity) {
+            final report = WatchMatchReport.fromVerifiedSteps(
+                issuance.document, storedSteps);
+            String? assembled;
+            try {
+              assembled = _physical.accept((peer, seal), activity as String);
+            } on FormatException {
+              return _refused('activity');
+            }
+            if (assembled == null) return reply('staged', 0);
+            if (WatchActivity.parse(assembled, report.periods) == null) {
+              return _refused('activity');
+            }
+            if (_storeActivity(seal, assembled)) onReceived();
           }
           return reply('received', count);
         }
@@ -189,6 +218,72 @@ final class RehearsalReturn {
       return issuance != null && _read(matchId, issuance) != null;
     } on Object {
       return false;
+    }
+  }
+
+  /// Reuse the issuance already checked for this list row or detail view.
+  WatchMatchReport? report(MatchListEntry entry, {bool physical = true}) {
+    final issuance = entry.issuance;
+    if (issuance == null || !File(_file).existsSync()) return null;
+    final db = sqlite3.open(_file, mode: OpenMode.readOnly);
+    try {
+      final result = _readRow(db, entry.match.matchId, issuance);
+      if (result == null) return null;
+      final (seal, steps) = result;
+      final report =
+          WatchMatchReport.fromVerifiedSteps(issuance.document, steps);
+      if (!physical) return report;
+      try {
+        final data = _activity(db, seal);
+        if (data == null) return report;
+        final activity = WatchActivity.parse(data, report.periods);
+        return report.withActivity(activity);
+      } on Object {
+        // A damaged sensor attachment must not obscure the verified journal.
+        return report.withActivity(null);
+      }
+    } finally {
+      db.close();
+    }
+  }
+
+  String? _activity(Database db, _Seal seal) {
+    if (db
+        .select(
+            "SELECT 1 FROM sqlite_schema WHERE name='watch_activity' AND type='table'")
+        .isEmpty) {
+      return null;
+    }
+    final rows = db.select('''
+      SELECT head, digest, CASE WHEN length(payload) <= 240000 THEN payload END AS payload
+      FROM watch_activity WHERE match_id = ?
+    ''', [seal.matchId]);
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    final data = row['payload'] as String;
+    if (row['head'] != seal.head || row['digest'] != core.sha256Hex(data)) {
+      throw const FormatException('activity');
+    }
+    return data;
+  }
+
+  // Optional, immutable attachment. A lost acknowledgement permits an
+  // identical retry, never replacement of the original sensor observations.
+  bool _storeActivity(_Seal seal, String data) {
+    final db = sqlite3.open(_file);
+    try {
+      db.execute('''CREATE TABLE IF NOT EXISTS watch_activity (
+        match_id TEXT NOT NULL PRIMARY KEY, head TEXT NOT NULL,
+        digest TEXT NOT NULL, payload TEXT NOT NULL)''');
+      final previous = _activity(db, seal);
+      if (previous == data) return false;
+      if (previous != null) throw StateError('activity-conflict');
+      db.execute('INSERT INTO watch_activity VALUES (?, ?, ?, ?)',
+          [seal.matchId, seal.head, core.sha256Hex(data), data]);
+      if (_activity(db, seal) != data) throw StateError('activity-readback');
+      return true;
+    } finally {
+      db.close();
     }
   }
 
@@ -310,10 +405,12 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
   var previous = seal.documentHash;
   var lastAt = 0;
   var phase = 'ready';
+  Object? kickoff;
   int? openSince;
   var elapsedClosed = 0;
-  final periodLimit =
-      header.halfDurationMs + const Duration(minutes: 30).inMilliseconds;
+  var extraTime = false;
+  var halfDuration = header.halfDurationMs;
+  const maxAdded = Duration(minutes: 30);
   for (final (index, raw) in steps.indexed) {
     final step = jsonDecode(raw) as Map<String, Object?>;
     final action = step['action'];
@@ -327,7 +424,30 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
         (action != 'DISCIPLINE' && raw.length > 1280)) {
       return false;
     }
+    final shirt = step['shirtNumber'];
+    final incoming = step['incomingNumber'];
+    final observation = step['observation'];
+    bool validShirt(Object? n) => n is int && n >= 1 && n <= 99;
+    if (step.containsKey('shirtNumber') &&
+        (!validShirt(shirt) ||
+            !const ['GOAL', 'DISCIPLINE', 'SUBSTITUTION'].contains(action))) {
+      return false;
+    }
+    if (extraTime && action == 'GOAL' && !validShirt(shirt)) return false;
+    if (action == 'SUBSTITUTION' &&
+        (!validShirt(shirt) || !validShirt(incoming) || shirt == incoming)) {
+      return false;
+    }
+    if (action == 'OBSERVATION' &&
+        (observation is! String ||
+            !RegExp(r'^(DISCIPLINE|SAFETY|ADMIN|OTHER)(/(SURFACE|EQUIPMENT|OTHER))?$')
+                .hasMatch(observation))) {
+      return false;
+    }
     final teamAction = action == 'SELECT_KICKOFF' ||
+        action == 'CHANGE_KICKOFF' ||
+        action == 'SUBSTITUTION' ||
+        (action == 'OBSERVATION' && team != null) ||
         action == 'GOAL' ||
         action == 'DISCIPLINE';
     if (teamAction
@@ -337,6 +457,8 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     }
     final next = switch ((phase, action)) {
       ('ready', 'SELECT_KICKOFF') => 'selected',
+      ('selected', 'CHANGE_KICKOFF') when team != kickoff => 'selected',
+      ('ready' || 'selected', 'OBSERVATION') => phase,
       ('ready', 'KICK_OFF') when index == 0 => 'first',
       ('selected', 'START_GAME') || ('firstPaused', 'RESUME') => 'first',
       ('first', 'PAUSE') => 'firstPaused',
@@ -352,6 +474,12 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
         'fullTime',
       ('second' || 'secondPaused', 'SUSPEND_GAME') => 'secondSuspended',
       ('secondSuspended', 'RESUME_GAME') => 'second',
+      // A single marker opens a second pair of halves in the same journal.
+      ('fullTime', 'START_EXTRA_TIME')
+          when !extraTime &&
+              header.halfDurationMs ==
+                  const Duration(minutes: 45).inMilliseconds =>
+        'first',
       ('fullTime', 'FINISH') => 'finished',
       (
         'first' ||
@@ -372,7 +500,7 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
             'secondPaused' ||
             'firstSuspended' ||
             'secondSuspended',
-        'GOAL'
+        'GOAL' || 'SUBSTITUTION'
       ) =>
         phase,
       (
@@ -390,7 +518,25 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
       _ => null,
     };
     if (next == null) return false;
-    if (action == 'END_FIRST_HALF_AT_LIMIT' || action == 'FULL_TIME_AT_LIMIT') {
+    if (action == 'SELECT_KICKOFF' || action == 'CHANGE_KICKOFF') {
+      kickoff = team;
+    }
+    if (action == 'START_EXTRA_TIME') {
+      extraTime = true;
+      halfDuration = const Duration(minutes: 15).inMilliseconds;
+    }
+    final periodLimit = halfDuration + maxAdded.inMilliseconds;
+    final atLimit =
+        action == 'END_FIRST_HALF_AT_LIMIT' || action == 'FULL_TIME_AT_LIMIT';
+    if (extraTime &&
+        openSince != null &&
+        at is int &&
+        !atLimit &&
+        (at - openSince > const Duration(hours: 6).inMilliseconds ||
+            elapsedClosed + at - openSince >= periodLimit)) {
+      return false;
+    }
+    if (atLimit) {
       if (at is! int || openSince == null || elapsedClosed > periodLimit) {
         return false;
       }
@@ -402,11 +548,19 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     }
     if (at is int) {
       switch (action) {
-        case 'KICK_OFF' || 'START_GAME' || 'START_SECOND_HALF':
+        case 'KICK_OFF' ||
+              'START_GAME' ||
+              'START_SECOND_HALF' ||
+              'START_EXTRA_TIME':
           elapsedClosed = 0;
           openSince = at;
         case 'RESUME' || 'RESUME_GAME':
           openSince = at;
+        case 'END_FIRST_HALF' ||
+              'FULL_TIME' ||
+              'END_FIRST_HALF_AT_LIMIT' ||
+              'FULL_TIME_AT_LIMIT':
+          openSince = null;
         case 'PAUSE' || 'SUSPEND_GAME':
           if (openSince != null) elapsedClosed += at - openSince;
           openSince = null;
@@ -414,6 +568,7 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
     }
     if (action == 'DISCIPLINE' &&
         (discipline is! Map ||
+            (shirt != null && discipline['kind'] != 'PARTICIPANT') ||
             (discipline['sanction'] != 'YELLOW_CARD' &&
                 discipline['sanction'] != 'SEND_OFF') ||
             (discipline['kind'] != 'PARTICIPANT' &&
@@ -425,6 +580,7 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
                 (discipline['kind'] != 'PARTICIPANT' ||
                     !(header.participants ?? const []).any((entry) =>
                         entry.teamId == team &&
+                        (shirt == null || entry.shirtNumber == shirt) &&
                         entry.participantId ==
                             discipline['participantId']))))) {
       return false;
@@ -450,6 +606,10 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
           ])
             key: discipline[key],
         },
+      // Older goal records have no number. Verify their original bytes.
+      if (shirt != null) 'shirtNumber': shirt,
+      if (action == 'SUBSTITUTION') 'incomingNumber': incoming,
+      if (action == 'OBSERVATION') 'observation': observation,
     });
     final digest = core.sha256Hex(canonical);
     if (raw !=
@@ -465,3 +625,45 @@ bool _verify(_Seal seal, _Issuance issuance, List<String> steps) {
 
 Map<String, Object?> _refused(String reason) =>
     {'ok': false, 'disposition': 'refused', 'reason': reason};
+
+/// Bounded, ephemeral staging. A retry restarts at zero. No intermediate
+/// response authorizes deletion. Existing immutable storage checks the replay.
+class PhysicalUpload {
+  Object? _identity;
+  final _parts = <String>[];
+  String? accept(Object identity, String packet) {
+    if (!packet.startsWith('P2|')) return packet;
+    final pieces = packet.split('|');
+    if (pieces.length != 5 || !_hash.hasMatch(pieces[1])) {
+      throw const FormatException();
+    }
+    final index = int.tryParse(pieces[2]), count = int.tryParse(pieces[3]);
+    final chunk = pieces.last;
+    if (count == null ||
+        count < 2 ||
+        count > 24 ||
+        index == null ||
+        index < 0 ||
+        index >= count ||
+        chunk.isEmpty ||
+        chunk.length > 10000 ||
+        index < count - 1 && chunk.length != 10000) {
+      throw const FormatException();
+    }
+    final key = (identity, pieces[1], count);
+    if (index == 0) {
+      _identity = key;
+      _parts.clear();
+    }
+    if (key != _identity || index != _parts.length) {
+      throw const FormatException();
+    }
+    _parts.add(chunk);
+    if (index < count - 1) return null;
+    final result = _parts.join();
+    _parts.clear();
+    _identity = null;
+    if (core.sha256Hex(result) != pieces[1]) throw const FormatException();
+    return result;
+  }
+}

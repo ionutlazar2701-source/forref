@@ -5,8 +5,8 @@
     "appName": "FORREF",
     "appType": "app",
     "version": {
-      "code": 134,
-      "name": "1.0.134"
+      "code": 160,
+      "name": "1.0.160"
     },
     "icon": "icon.png",
     "vender": "zepp",
@@ -18,7 +18,8 @@
     "device:os.geolocation",
     "device:os.mic",
     "data:user.hd.heart_rate",
-    "device:os.bg_service"
+    "device:os.bg_service",
+    "device:os.alarm"
   ],
   "runtime": {
     "apiVersion": {
@@ -42,6 +43,7 @@
             "page/gt/ready/index.page",
             "page/gt/toss/index.page",
             "page/gt/match-live/index.page",
+            "page/gt/match-entry/index.page",
             "page/gt/match-rehearsal/index.page",
             "page/gt/goal/index.page",
             "page/gt/match-controls/index.page",
@@ -69,7 +71,7 @@
           "path": "app-side/index"
         },
         "app-service": {
-          "services": ["app-service/clock_service"]
+          "services": ["app-service/clock_service", "app-service/training_service", "app-service/training_alarm", "app-service/match_alarm"]
         }
       },
       "platforms": [

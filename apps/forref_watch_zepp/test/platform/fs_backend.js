@@ -5,7 +5,11 @@ let failJournal = false;
 let failSettled = false;
 let openOverride = null;
 let directoryReads = 0;
+let fileWrites = 0;
+export function fileWriteCount() { return fileWrites; }
 let removeFailure = null;
+let writeFailure = null;
+let nextReadFailure = null;
 
 export function resetPlatformFiles() {
   files.clear();
@@ -15,7 +19,10 @@ export function resetPlatformFiles() {
   failSettled = false;
   openOverride = null;
   directoryReads = 0;
+  fileWrites = 0;
   removeFailure = null;
+  writeFailure = null;
+  nextReadFailure = null;
 }
 
 export function directoryReadCount() {
@@ -55,15 +62,29 @@ export function readdirSync(request) {
   return names;
 }
 
+export function failNextRead(path) {
+  nextReadFailure = path;
+}
+
 export function readFileSync(request) {
   const path = request && request.path;
+  if (nextReadFailure && nextReadFailure === path) {
+    nextReadFailure = null;
+    throw new Error("EIO");
+  }
   if (!files.has(path)) {
     throw new Error("ENOENT: " + path);
   }
   return files.get(path);
 }
 
+export function setWriteFailure(path) {
+  writeFailure = path;
+}
+
 export function writeFileSync(request) {
+  if (writeFailure && request.path === writeFailure) throw new Error("write denied");
+  fileWrites++;
   if (failSettled && String(request.data).indexOf("\"admission\":\"settled\"") >= 0) throw new Error("lost-ack");
   files.set(request.path, String(request.data));
 }

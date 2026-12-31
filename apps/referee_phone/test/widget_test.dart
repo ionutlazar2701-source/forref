@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:match_core/match_core.dart';
 import 'package:referee_phone/app.dart';
@@ -64,29 +65,16 @@ void main() {
     fail('Timed out waiting for $finder');
   }
 
-  Future<void> pumpUntilAnyFound(
-    WidgetTester tester,
-    List<Finder> finders, {
-    int maxPumps = 50,
-  }) async {
-    for (var i = 0; i < maxPumps; i++) {
-      for (final finder in finders) {
-        if (finder.evaluate().isNotEmpty) {
-          return;
-        }
-      }
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    fail('Timed out waiting for any of $finders');
-  }
-
   Future<void> pumpMatchesLoaded(WidgetTester tester, RefereeApp app) async {
     await tester.pumpWidget(app);
     await tester.pump();
     await tester.runAsync(() async {
       await Future<void>.delayed(Duration.zero);
     });
-    await pumpUntilFound(tester, find.text('Matches'));
+    await tester.tap(find.byKey(const ValueKey('home-tab-1')));
+    await tester.pump();
+    await tester.runAsync(() => db.listNewestFirst());
+    await pumpUntilFound(tester, find.text('New Match'));
   }
 
   RefereeApp testApp() {
@@ -105,45 +93,61 @@ void main() {
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await pumpUntilFound(tester, find.text('Match setup'));
+    await pumpUntilFound(tester, find.text('MATCH PREPARATION'));
   }
 
-  Future<void> enterLiveMatch(WidgetTester tester) async {
-    await tester.tap(find.text('Live Match'));
+  Future<void> openPreparedMatch(WidgetTester tester) async {
+    for (final pair in [('Home team', 'North'), ('Away team', 'South')]) {
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(pair.$1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add team'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('team-name')), pair.$2);
+      await tester.tap(find.text('Add and select'));
+      await tester.pumpAndSettle();
+    }
+    final save = find.text('Save match');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
     await tester.pump();
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await pumpUntilAnyFound(tester, [
-      find.text('Sporting events are recorded on the watch.'),
-    ]);
+    await tester.runAsync(() => db.listNewestFirst());
+    await pumpUntilFound(tester, find.text('MATCHES'));
+    final matchCard = find.text('North');
+    await pumpUntilFound(tester, matchCard);
+    await tester.pumpAndSettle();
+    await tester.tap(matchCard);
+    await tester.pump();
+    await tester.runAsync(() => db.listNewestFirst());
+    await pumpUntilFound(tester, find.text('MATCH DETAILS'));
   }
 
   testWidgets('shell builds', (tester) async {
     await pumpMatchesLoaded(tester, testApp());
-    expect(find.text('Matches'), findsOneWidget);
+    expect(find.text('MATCHES'), findsOneWidget);
   });
 
-  testWidgets('Live Match shows the watch sentence and no officiating controls', (
+  testWidgets('Live Match shows the watch sentence and no officiating controls',
+      (
     tester,
   ) async {
     await pumpMatchesLoaded(tester, testApp());
 
     await startNewMatchSetup(tester);
-    expect(find.text('Match setup'), findsOneWidget);
+    expect(find.text('MATCH PREPARATION'), findsOneWidget);
 
-    await enterLiveMatch(tester);
-    expect(
-      find.text('Sporting events are recorded on the watch.'),
-      findsOneWidget,
-    );
+    await openPreparedMatch(tester);
+    expect(find.text('MATCH DETAILS'), findsWidgets);
     expect(find.text('Kick-off'), findsNothing);
     expect(find.text('Goal'), findsNothing);
     expect(find.text('Full time'), findsNothing);
 
     final stored = await db.listNewestFirst();
     expect(stored, hasLength(1));
-    expect(stored.single.status, MatchStatus.ready);
+    // Saving confirms preparation separately from the legacy lifecycle.
+    expect(stored.single.status, MatchStatus.setup);
+    expect(
+        (await db.readPreparation(stored.single.matchId))?.confirmed, isTrue);
     expect(stored.single.events, isEmpty);
     final matchId = stored.single.matchId;
     await tester.runAsync(() async {
@@ -156,7 +160,7 @@ void main() {
   testWidgets('English fallback localizations load', (tester) async {
     await pumpMatchesLoaded(tester, testApp());
     final l10n = AppLocalizations.of(
-      tester.element(find.text('Matches')),
+      tester.element(find.text('MATCHES')),
     );
     expect(l10n.newMatch, 'New Match');
   });

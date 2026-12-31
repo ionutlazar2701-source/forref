@@ -1,10 +1,10 @@
 // Identity logged at boot so a simulator trace can be matched to a commit.
-// BUILD_REV is the functional commit. The evidence commit may follow it.
+// For this uncommitted preview BUILD_REV identifies the last committed base before the 1.0.160 Officiate memory fix.
 // Device App and Side Service both import this module, so one package has one id.
-export const BUILD_NAME = "watch-operational-134";
-export const BUILD_REV = "5c7f656a3d3a066c475bdbe907815ea5859371f4";
-export const BUILD_VERSION = "1.0.134";
-export const BUILD_CODE = 134;
+export const BUILD_NAME = "watch-operational-160";
+export const BUILD_REV = "67b027313c912a67a663a2c6b33f3fb8cbe8e8f3";
+export const BUILD_VERSION = "1.0.160";
+export const BUILD_CODE = 160;
 
 export function bootLine() {
   return "FORREF_LIVE002_BOOT build=" + BUILD_NAME + " rev=" + BUILD_REV + " version=" + BUILD_VERSION + " code=" + BUILD_CODE + "!";

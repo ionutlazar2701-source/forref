@@ -1,5 +1,6 @@
 export const SAFE_MARGIN = 12;
 export const SQUARE_STATUS_BAR = 64;
+export const BRAND_DIVIDER_HEIGHT = 3;
 
 export function radius(info) {
   return Math.min(info.width, info.height) / 2 - SAFE_MARGIN;
@@ -256,27 +257,23 @@ export function layoutHome(info) {
   };
 }
 
-// Figma Shape=Rectangular: equal primary rows, a shorter Settings row, and
-// Fit the Home destinations below the native status bar without scrolling.
+// Home v2 places the equal primary rows between two three-pixel dividers.
 export function layoutSyncHome(info) {
-  const top = info.round ? 37 : SQUARE_STATUS_BAR + 2;
-  const bottom = info.height - (info.round ? 37 : 26);
-  const wanted = info.round ? info.width - 80 : info.width - 56;
-  const height = bottom - top;
-  const gap = Math.max(12, Math.floor(height * 0.045));
-  const small = 54;
-  const primary = Math.floor((height - small * 2 - gap * 3) / 2);
-  const zones = [small, primary, primary, small];
+  const scale = Math.min(info.width / (info.round ? 480 : 390), info.height / (info.round ? 480 : 450));
+  const px = (value) => Math.round(value * scale);
+  const height = info.round ? [70, 92, 92, 74] : [68, 95, 95, 76];
+  let y = info.round ? px(78) : Math.max(info.originY ?? SQUARE_STATUS_BAR, px(62));
   const dividers = [];
-  let y = top;
-  const [sync, train, officiate, settings] = zones.map((h, index) => {
-    const zone = place(info, y, h, wanted);
-    if (index < zones.length - 1) {
-      const w = Math.min(Math.floor(info.width / 2), zone.w,
-        place(info, y + h, 28, Math.floor(info.width / 2)).w);
-      dividers.push({ x: Math.floor((info.width - w) / 2), y: y + h + Math.floor(gap / 2), w, h: 1 });
+  const [sync, train, officiate, settings] = height.map((referenceHeight, index) => {
+    const h = px(referenceHeight);
+    const primary = index === 1 || index === 2;
+    const w = info.round ? px(primary ? 370 : 260) : info.width - 2 * px(24);
+    const zone = place(info, y, h, w);
+    y += h;
+    if (index === 0 || index === 2) {
+      dividers.push(y);
+      y += BRAND_DIVIDER_HEIGHT;
     }
-    y += h + gap;
     return zone;
   });
   return { sync, train, officiate, settings, dividers };

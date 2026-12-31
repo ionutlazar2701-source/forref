@@ -1,3 +1,5 @@
+import { validVisualId } from "./visual_pair_wire.js";
+import { liveElapsedMs } from "./utc_segment.js";
 import { sha256Hex } from "./sha256_hex.js";
 
 export const TRAINING_PLAN = "forref.training.plan.v1";
@@ -133,7 +135,7 @@ export function plannedDurationMs(plan) {
 
 function activeBetween(pauses, from, to) {
   if (!Number.isInteger(from) || !Number.isInteger(to) || to < from) return null;
-  let time = to - from;
+  let time = liveElapsedMs(0, from, to);
   for (let i = 0; i < pauses.length; i += 1) {
     const pause = pauses[i];
     const resume = pause.resumedAtUtc == null ? to : pause.resumedAtUtc;
@@ -203,7 +205,7 @@ export function projectTraining(execution, now) {
         if (elapsed == null) return uncertain;
         return present(execution, progress, step, i, null, elapsed, completed, repeatDone, repeatSeen, false, null);
       }
-      if (confirmed < cursor) return uncertain;
+      if (confirmed < cursor || confirmed > progress.at) return uncertain;
       const waited = activeBetween(execution.pauses, cursor, confirmed);
       if (waited == null) return uncertain;
       cursor = confirmed;
@@ -285,6 +287,7 @@ function copy(execution, patch) {
     end: Object.prototype.hasOwnProperty.call(patch, "end") ? patch.end : execution.end,
     steps: execution.steps,
   };
+  if (execution.warmup) next.warmup = execution.warmup;
   if (execution.metrics) next.metrics = execution.metrics;
   return next;
 }
@@ -424,12 +427,21 @@ export function parseTrainingExecution(value) {
     end: end,
     steps: steps,
   };
+  if (value.warmup !== undefined) {
+    const { matchId, phoneInstallationId, watchInstallationId } = value.warmup || {};
+    if (!validVisualId(matchId) || !validVisualId(phoneInstallationId) ||
+        !validVisualId(watchInstallationId) || phoneInstallationId === watchInstallationId) return null;
+    execution.warmup = { matchId, phoneInstallationId, watchInstallationId };
+  }
   const metrics = parseMetrics(value.metrics);
   if (metrics) execution.metrics = metrics;
   const openPause = !end && pauses.length && pauses[pauses.length - 1].resumedAtUtc == null
     ? pauses[pauses.length - 1].atUtc
     : null;
-  const projected = projectTraining(execution, end ? end.atUtc : openPause || value.startedAtUtc);
+  // A manual first step may have advanced the cursor beyond session start.
+  // Validate an open record at its last confirmation, never at wall time.
+  const projected = projectTraining(execution,
+    end?.atUtc ?? openPause ?? confirms[confirms.length - 1]?.atUtc ?? value.startedAtUtc);
   if (!projected.ok) return null;
   if (end && end.reason === "completed" && !projected.finished) return null;
   if (end && end.reason === "ended-early" && projected.finished) return null;

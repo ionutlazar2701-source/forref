@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   attachDeviceMessaging, nextLinkVisit, releaseDeviceMessaging, requestWithLinkRecovery, retireLinkVisit,
 } from "../utils/device_messaging.js";
+import { TRAINING_RESULT, TRAINING_PULL, trainingTransferTimeout } from "../utils/training_wire.js";
 import { messagingAlive, messagingUsable } from "../utils/provision_identity.js";
 
 const helper = readFileSync(new URL("../utils/device_messaging.js", import.meta.url), "utf8");
@@ -231,4 +232,11 @@ test("LINK destruction retires ownership and PROVISION will not send on that obj
   assert.equal(provision.includes("onDestroy()"), true);
   assert.equal(app.includes("App({"), true);
   assert.equal(app.includes("@zeppos/zml"), false);
+});
+
+test("159 only large training results extend the BLE deadline within the ZML limit", () => {
+  const params = { execution: { track: Array(1200), pulseV1: "0".repeat(46000), motionV1: "0".repeat(132000) } };
+  assert.equal(trainingTransferTimeout({ method: TRAINING_PULL, params }, 8000), 8000);
+  assert.equal(trainingTransferTimeout({ method: TRAINING_RESULT, params: { execution: { track: [] } } }, 8000), 8000);
+  assert.equal(trainingTransferTimeout({ method: TRAINING_RESULT, params }, 8000), 60000);
 });

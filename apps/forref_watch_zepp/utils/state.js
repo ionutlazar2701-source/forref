@@ -1,11 +1,11 @@
+export function appGlobalData(app = typeof getApp === "function" ? getApp() : null) {
+  return app?.globalData ?? app?._options?.globalData ?? null;
+}
+
 function bag() {
   const app = getApp();
-  if (app.globalData) {
-    return app.globalData;
-  }
-  if (app._options && app._options.globalData) {
-    return app._options.globalData;
-  }
+  const data = appGlobalData(app);
+  if (data) return data;
   app.globalData = {};
   return app.globalData;
 }
